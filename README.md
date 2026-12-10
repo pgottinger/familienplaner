@@ -1,6 +1,6 @@
 # Familienplaner
 
-Eine Web-App, die den Alltag einer Familie an einem Ort bündelt: gemeinsamer Kalender, Todo- und Einkaufslisten, Wochen-Essensplan und die Verteilung der Hausaufgaben. Sie läuft auf einem Raspberry Pi zu Hause, ist über Tailscale auch unterwegs erreichbar und lässt sich auf jedem Handy wie eine App installieren.
+Eine Web-App, die den Alltag einer Familie an einem Ort bündelt: gemeinsamer Kalender, Todo- und Einkaufslisten, Wochen-Essensplan und die Verteilung der Hausaufgaben. Sie läuft auf einem Raspberry Pi zu Hause, ist im Heimnetz und über Tailscale (oder WireGuard) auch unterwegs erreichbar und lässt sich auf jedem Handy wie eine App installieren – die Einkaufsliste funktioniert auch ohne Empfang.
 
 ## Funktionen
 
@@ -8,8 +8,11 @@ Eine Web-App, die den Alltag einer Familie an einem Ort bündelt: gemeinsamer Ka
 | --- | --- | --- |
 | **Anmeldung & Personen** | Eigener Login pro Familienmitglied (PIN), Personenverwaltung für Admins, Farbe und Kürzel pro Person | ✅ Phase 0 |
 | **App & PWA** | Handy-Ansicht mit Tab-Leiste, Desktop mit Seitenleiste, Hell-/Dunkelmodus, installierbar auf iPhone und Android | ✅ Phase 0 |
-| **Todos** | Mehrere Listen, Zuständige, Fälligkeit, „Meine Todos“, Live-Abgleich zwischen Handys | Phase 1a |
-| **Einkauf** | Listen in Ladenreihenfolge, Stammartikel mit Kaufintervall und Vorschlägen, Live-Abgleich; offline nutzbar ab Phase 1b | Phase 1a/1b |
+| **Startseite „Mein Tag“** | Eigene überfällige und bald fällige Todos (direkt abhakbar), Einkaufslisten mit offenen Artikeln und Vorschlägen | ✅ |
+| **Todos** | Mehrere Listen, Zuständige, Fälligkeit („heute“, „überfällig“), „Meine Todos“, Live-Abgleich zwischen Handys | ✅ Phase 1a |
+| **Einkauf** | Mehrere Listen (z. B. pro Geschäft), Reihenfolge wie im Laden, Mengen-Erkennung, Stammartikel mit Kaufintervall, Stammgeschäft und Vorschlägen mit Vorlauf, Live-Abgleich | ✅ Phase 1a |
+| **Einkauf offline** | Einkaufslisten starten ohne Netz, Abhaken und Hinzufügen im Funkloch, automatischer Abgleich bei Netzrückkehr | ✅ Phase 1b |
+| **Einkaufsstatistik** | Am meisten gekaufte Artikel mit durchschnittlichem Kaufabstand, Einkäufe pro Woche/Monat, Aufteilung nach Geschäft und Person; Grundlage ist die Kaufhistorie | ✅ |
 | **Familienkalender** | Monatsplaner mit Tagen als Zeilen und Personen als Spalten, angebunden an den bestehenden Google-Familienkalender | Phase 2 |
 | **Wochen-Essensplan** | Mittag und Abend pro Tag, Gerichte mit Zutaten, Zutaten als Vorschlag für die Einkaufsliste | Phase 3 |
 | **Wochenaufgaben** | Hausaufgaben mit Rotation über die Personen, Wochenansicht, erledigt markieren | Phase 4 |
@@ -27,14 +30,18 @@ Eine Web-App, die den Alltag einer Familie an einem Ort bündelt: gemeinsamer Ka
 - [SvelteKit](https://svelte.dev/docs/kit) 3 mit Svelte 5 und TypeScript, Tailwind CSS 4
 - SQLite mit [Drizzle ORM](https://orm.drizzle.team) und `better-sqlite3`; Migrationen werden beim Start angewendet
 - Node.js 24 LTS, Docker-Image für `linux/arm64` (Raspberry Pi 5) und `linux/amd64`
-- Zugriff von außen nur über [Tailscale](https://tailscale.com) mit HTTPS (`tailscale serve`); die App lauscht nur auf `127.0.0.1:3000`
+- Zugriff nur aus dem eigenen Netz: über [Tailscale](https://tailscale.com) (`tailscale serve`) oder im Heimnetz bzw. per WireGuard über einen optionalen Caddy-Proxy – beides unter derselben HTTPS-Adresse; die App selbst lauscht nur auf `127.0.0.1:3000`
+- Live-Abgleich per Server-Sent Events, Offline-Einkauf mit Service Worker und IndexedDB
 
 ```mermaid
 flowchart LR
-    phones["Handys, Browser<br/>(PWA)"] -- "HTTPS über Tailscale" --> app
+    phones["Handys, Browser<br/>(PWA)"] -- "HTTPS über Tailscale" --> serve["tailscale serve"]
+    phones -- "HTTPS im Heimnetz / WireGuard<br/>(Pi-hole löst den Namen auf)" --> caddy
     subgraph pi["Raspberry Pi 5 · Docker"]
+        caddy["Caddy (optional)"] --> app
         app["Familienplaner<br/>SvelteKit"] --> db[("SQLite")]
     end
+    serve --> app
     app -. "ab Phase 2" .-> google["Google Kalender"]
     app -. "ab Phase 6" .-> claude["Claude API"]
 ```
@@ -87,6 +94,8 @@ docker compose up -d --build
 sudo tailscale serve --bg 3000
 ```
 
+Updates einspielen: `git pull && docker compose up -d --build` – neue Migrationen laufen beim Start automatisch. Für den Zugriff im Heimnetz ohne Tailscale siehe [Schritt 5a](docs/setup.md#5a-zugriff-im-heimnetz-ohne-tailscale-optional).
+
 ## Projektstruktur
 
 ```text
@@ -95,19 +104,26 @@ src/
 ├── hooks.server.ts           Sitzung prüfen, Person in locals setzen
 ├── lib/
 │   ├── components/           Gemeinsame UI-Komponenten
+│   ├── live.svelte.ts        Live-Aktualisierung (Server-Sent Events)
+│   ├── shopping/             Offline-Einkauf: IndexedDB, Warteschlange, Abgleich
 │   └── server/
 │       ├── auth/             PIN, Sitzungen, Sperre, Personen
-│       └── db/               Drizzle-Schema und Datenbankanbindung
+│       ├── db/               Drizzle-Schema und Datenbankanbindung
+│       ├── todos/            Todo-Listen
+│       ├── shopping/         Einkaufslisten, Stammartikel, Abgleich, Statistik
+│       └── events.ts         Ereignis-Bus für den Live-Abgleich
 ├── routes/
-│   ├── (app)/                Geschützte Seiten (Start, Module, Einstellungen)
+│   ├── (app)/                Geschützte Seiten (Start, Todos, Einkauf, Einstellungen …)
+│   ├── api/                  Live-Ereignisse, Offline-Abgleich
 │   ├── einrichtung/          Ersteinrichtung
 │   ├── login/ logout/        Anmeldung
 │   └── healthz/              Healthcheck für Docker
 └── service-worker/           PWA-Service-Worker
 drizzle/                      Migrationen (eingecheckt)
+caddy/ scripts/               Optionaler Heimnetz-Zugang (Caddyfile, Zertifikat-Skript)
 docs/                         Umsetzungsplan und Einrichtung
 ```
 
 ## Sicherheit
 
-Die App ist nicht öffentlich im Internet erreichbar, sondern nur im eigenen Tailnet. Zusätzlich hat jede Person einen eigenen Login; PINs und Sitzungs-Tokens werden nur gehasht gespeichert. Hinweise zu Tailscale-Zugriffsregeln, Backups und Geheimnissen stehen in [docs/setup.md](docs/setup.md#sicherheit).
+Die App ist nicht öffentlich im Internet erreichbar, sondern nur im eigenen Tailnet und – optional – im Heimnetz. Zusätzlich hat jede Person einen eigenen Login; PINs und Sitzungs-Tokens werden nur gehasht gespeichert, alle Schreibzugriffe und Schnittstellen verlangen eine Anmeldung. Beim Abmelden werden offline gespeicherte Daten auf dem Gerät gelöscht. Hinweise zu Tailscale-Zugriffsregeln, Backups und Geheimnissen stehen in [docs/setup.md](docs/setup.md#sicherheit).
