@@ -1,0 +1,27 @@
+# Abhängigkeiten und Build-Ausgaben entstehen im Image neu
+node_modules
+build
+.svelte-kit
+.output
+
+# Git, Editor, CI
+.git
+.github
+.vscode
+.DS_Store
+
+# Daten und Geheimnisse
+data
+secrets
+*.db
+*.db-*
+.env
+.env.*
+!.env.example
+
+# Dokumentation und Docker-Dateien selbst
+docs
+*.md
+Dockerfile
+.dockerignore
+docker-compose.yml

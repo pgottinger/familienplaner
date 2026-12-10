@@ -1,0 +1,106 @@
+<script lang="ts">
+	import type { Snippet } from 'svelte';
+	import { resolve } from '$app/paths';
+	import { page } from '$app/state';
+	import Icon from '#lib/components/Icon.svelte';
+	import PageHeader from '#lib/components/PageHeader.svelte';
+	import UserMenu from '#lib/components/UserMenu.svelte';
+	import { isActive, navItems, titleFor } from '#lib/components/nav.ts';
+
+	// Typisiert über CurrentPerson statt über ./$types, damit die Hülle unabhängig
+	// vom genauen Rückgabetyp von +layout.server.ts bleibt.
+	interface Props {
+		data: { person: CurrentPerson | null };
+		children: Snippet;
+	}
+
+	let { data, children }: Props = $props();
+
+	const title = $derived(titleFor(page.url.pathname));
+</script>
+
+<svelte:head>
+	<title>{title === 'Familienplaner' ? title : `${title} · Familienplaner`}</title>
+</svelte:head>
+
+<div class="md:flex md:min-h-dvh">
+	<!-- Seitenleiste ab md -->
+	<nav
+		aria-label="Hauptnavigation"
+		class="hidden shrink-0 border-r border-slate-200 bg-white pl-safe md:sticky md:top-0 md:flex md:h-dvh md:w-60 md:flex-col dark:border-slate-800 dark:bg-slate-900"
+	>
+		<div class="flex h-14 items-center gap-2 px-5 font-semibold text-teal-700 dark:text-teal-300">
+			<Icon name="home" class="size-6" strokeWidth={2.25} />
+			Familienplaner
+		</div>
+		<ul class="flex flex-col gap-1 p-3">
+			{#each navItems as item (item.href)}
+				{@const active = isActive(item.href, page.url.pathname)}
+				<li>
+					<a
+						href={resolve(item.route)}
+						aria-current={active ? 'page' : undefined}
+						class={[
+							'flex items-center gap-3 rounded-lg px-3 py-2.5 font-medium',
+							active
+								? 'bg-teal-50 text-teal-800 dark:bg-teal-950 dark:text-teal-200'
+								: 'text-slate-700 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800'
+						]}
+					>
+						<Icon name={item.icon} class="size-5" strokeWidth={active ? 2.5 : 2} />
+						{item.label}
+					</a>
+				</li>
+			{/each}
+		</ul>
+	</nav>
+
+	<div class="min-w-0 flex-1">
+		<PageHeader {title}>
+			{#snippet actions()}
+				{#if data.person}
+					<UserMenu person={data.person} />
+				{/if}
+			{/snippet}
+		</PageHeader>
+
+		<!-- Unten Platz für die Tab-Leiste (4rem + Home-Indikator) -->
+		<main
+			class="mx-auto max-w-5xl pt-4 px-safe pb-[calc(5rem+env(safe-area-inset-bottom))] md:pb-8"
+		>
+			{@render children()}
+		</main>
+	</div>
+
+	<!-- Tab-Leiste mobil -->
+	<nav
+		aria-label="Hauptnavigation"
+		class="fixed inset-x-0 bottom-0 z-20 border-t border-slate-200 bg-white/95 pb-safe backdrop-blur md:hidden dark:border-slate-800 dark:bg-slate-900/95"
+	>
+		<ul class="grid h-16 grid-cols-5">
+			{#each navItems as item (item.href)}
+				{@const active = isActive(item.href, page.url.pathname)}
+				<li>
+					<a
+						href={resolve(item.route)}
+						aria-current={active ? 'page' : undefined}
+						class={[
+							'flex h-full flex-col items-center justify-center gap-0.5 text-[0.7rem] font-medium',
+							active ? 'text-teal-700 dark:text-teal-300' : 'text-slate-500 dark:text-slate-400'
+						]}
+					>
+						<span
+							class={[
+								'flex h-7 w-12 items-center justify-center rounded-full transition-colors',
+								active && 'bg-teal-50 dark:bg-teal-950'
+							]}
+						>
+							<Icon name={item.icon} class="size-6" strokeWidth={active ? 2.5 : 2} />
+						</span>
+						{item.label}
+					</a>
+				</li>
+			{/each}
+		</ul>
+	</nav>
+</div>

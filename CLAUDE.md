@@ -1,0 +1,35 @@
+# Familienplaner
+
+Web-App für die Familie (Kalender, Listen, Essensplan, Wochenaufgaben). Plan und Phasen: `docs/umsetzungsplan.md`. Einrichtung der fertigen App auf dem Pi: `docs/setup.md`.
+
+## Umgebung
+
+- Node.js **24 LTS**. Auf dem Entwicklungs-Mac ist das Homebrew-`node` (25) defekt; vor jedem Befehl `export PATH=/opt/homebrew/opt/node@24/bin:$PATH`.
+- SvelteKit 3 (Svelte 5, Runes), TypeScript, Tailwind CSS 4, Drizzle ORM 0.45 mit `better-sqlite3`, Vitest.
+- Umgebungsvariablen werden in `src/env.ts` mit `defineEnvVars` deklariert und über `$app/env/private` gelesen (nicht `$env/...`).
+- Läuft produktiv in Docker auf einem Raspberry Pi 5 (arm64), nur an `127.0.0.1:3000` gebunden, HTTPS über `tailscale serve`.
+
+## Befehle
+
+```bash
+npm run dev          # Entwicklungsserver
+npm run check        # svelte-check / TypeScript
+npm run lint         # prettier --check + eslint
+npm run format       # prettier --write
+npm test             # Vitest (einmalig)
+npm run db:generate  # Migration aus schema.ts erzeugen (Ordner drizzle/, wird eingecheckt)
+npm run build        # Produktions-Build nach build/
+```
+
+Migrationen werden beim Start der App automatisch angewendet (`src/lib/server/db/index.ts`). Schemaänderungen immer per `npm run db:generate`, nie `db:push`.
+
+## Konventionen
+
+- **Oberfläche auf Deutsch**, Code (Bezeichner) auf Englisch, Kommentare dürfen deutsch sein. Ausnahme: Felder mit fachlichen deutschen Namen aus dem Datenmodell (`kuerzel`, `farbe`).
+- Mobile first: alles muss auf einem Handy (ca. 375 px Breite) gut bedienbar sein.
+- Formulare als SvelteKit Form Actions (funktionieren ohne JavaScript), `use:enhance` für bessere UX.
+- Geschützte Seiten liegen unter `src/routes/(app)/`; dessen `+layout.server.ts` leitet nicht angemeldete Nutzer auf `/login` um.
+- Die angemeldete Person steht in `event.locals.person` (Typ `CurrentPerson` in `src/app.d.ts`).
+- Keine neuen Abhängigkeiten ohne guten Grund; native Module vermeiden (Build auf arm64).
+- Geheimnisse (`.env`, Schlüsseldateien) nie einchecken.
+- Markdown-Dateien sind von Prettier ausgenommen und werden von Hand formatiert.

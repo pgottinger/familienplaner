@@ -1,0 +1,94 @@
+@import 'tailwindcss';
+@plugin '@tailwindcss/forms';
+
+/* Systemschrift (San Francisco auf dem iPhone, Roboto auf Android). */
+@theme {
+	--font-sans:
+		system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial,
+		sans-serif;
+}
+
+/* Abstände für Notch, Dynamic Island und Home-Indikator (viewport-fit=cover in app.html). */
+@utility pt-safe {
+	padding-top: env(safe-area-inset-top);
+}
+@utility pb-safe {
+	padding-bottom: env(safe-area-inset-bottom);
+}
+@utility px-safe {
+	padding-left: max(1rem, env(safe-area-inset-left));
+	padding-right: max(1rem, env(safe-area-inset-right));
+}
+@utility pl-safe {
+	padding-left: env(safe-area-inset-left);
+}
+
+/*
+ * Gemeinsame Bausteine für Karten, Formulare und Buttons (Präfix `ui-`).
+ * Akzentfarbe: teal (Petrol), Grautöne: slate; jeweils mit Dunkelmodus.
+ */
+@utility ui-card {
+	@apply rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900;
+}
+@utility ui-label {
+	@apply block text-sm font-medium text-slate-700 dark:text-slate-300;
+}
+@utility ui-input {
+	@apply mt-1 block w-full rounded-lg border-slate-300 bg-white text-base text-slate-900 shadow-sm focus:border-teal-600 focus:ring-teal-600 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100 dark:focus:border-teal-400 dark:focus:ring-teal-400;
+}
+@utility ui-checkbox {
+	@apply size-5 rounded border-slate-300 text-teal-700 focus:ring-teal-600 dark:border-slate-600 dark:bg-slate-950 dark:text-teal-500 dark:checked:bg-teal-500;
+}
+@utility ui-hint {
+	@apply text-sm text-slate-500 dark:text-slate-400;
+}
+@utility ui-field-error {
+	@apply text-sm text-red-600 dark:text-red-400;
+}
+@utility ui-btn {
+	@apply inline-flex items-center justify-center gap-2 rounded-lg px-4 py-3 text-base font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-600 disabled:opacity-60;
+}
+@utility ui-btn-primary {
+	@apply ui-btn bg-teal-700 text-white hover:bg-teal-800 dark:bg-teal-600 dark:hover:bg-teal-500;
+}
+@utility ui-btn-secondary {
+	@apply ui-btn border border-slate-300 bg-white text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800;
+}
+@utility ui-btn-danger {
+	@apply ui-btn border border-red-300 bg-white text-red-700 hover:bg-red-50 dark:border-red-900 dark:bg-slate-900 dark:text-red-400 dark:hover:bg-red-950;
+}
+@utility ui-link {
+	@apply font-medium text-teal-700 underline-offset-2 hover:underline dark:text-teal-300;
+}
+@utility ui-alert-error {
+	@apply rounded-lg bg-red-50 p-3 text-sm text-red-700 dark:bg-red-950 dark:text-red-300;
+}
+@utility ui-alert-success {
+	@apply rounded-lg bg-green-50 p-3 text-sm text-green-800 dark:bg-green-950 dark:text-green-300;
+}
+@utility ui-alert-warning {
+	@apply rounded-lg bg-amber-50 p-3 text-sm text-amber-800 dark:bg-amber-950 dark:text-amber-300;
+}
+
+@layer base {
+	html {
+		color-scheme: light dark;
+		-webkit-text-size-adjust: 100%;
+		-webkit-tap-highlight-color: transparent;
+	}
+
+	body {
+		@apply min-h-dvh bg-slate-50 font-sans text-slate-900 antialiased dark:bg-slate-950 dark:text-slate-100;
+	}
+
+	/* Klickbare Elemente ohne Verzögerung durch Doppeltipp-Zoom. */
+	a,
+	button,
+	summary,
+	label,
+	input,
+	select,
+	textarea {
+		touch-action: manipulation;
+	}
+}

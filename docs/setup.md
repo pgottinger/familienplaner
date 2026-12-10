@@ -2,8 +2,6 @@
 
 Diese Anleitung beschreibt alles, was außerhalb des Codes eingerichtet werden muss, damit der Familienplaner auf dem Raspberry Pi läuft und von allen Familienhandys erreichbar ist. Hintergrund und Entscheidungen stehen in [umsetzungsplan.md](umsetzungsplan.md).
 
-Abschnitte mit **(geplant)** hängen vom Code ab, der in Phase 0 entsteht. Namen von Variablen und Dateien dort sind Vorschläge und werden beim Bau der App festgelegt.
-
 ## Übersicht
 
 | Schritt | Was | Wo | Benötigt ab |
@@ -11,7 +9,7 @@ Abschnitte mit **(geplant)** hängen vom Code ab, der in Phase 0 entsteht. Namen
 | 1 | Pi prüfen und vorbereiten | Raspberry Pi | Phase 0 |
 | 2 | Tailscale einrichten, inkl. Zugriffsregeln | Tailscale-Konsole, Pi, Handys | Phase 0 |
 | 3 | Zugriff auf das GitHub-Repository vom Pi | GitHub, Pi | Phase 0 |
-| 4 | App auf dem Pi starten **(geplant)** | Pi | Phase 0 |
+| 4 | App auf dem Pi starten | Pi | Phase 0 |
 | 5 | App über Tailscale mit HTTPS freigeben | Pi | Phase 0 |
 | 6 | App auf den Handys installieren (PWA) | Handys | Phase 0 |
 | 7 | Backups und SD-Karten-Schutz | Pi, NAS/Cloud | Phase 1 |
@@ -169,45 +167,51 @@ mkdir -p ~/apps && cd ~/apps
 git clone github-familienplaner:pgottinger/familienplaner.git
 ```
 
-## 4. App auf dem Pi starten (geplant)
-
-Wird mit Phase 0 konkret; der Ablauf wird so aussehen:
+## 4. App auf dem Pi starten
 
 ```bash
 cd ~/apps/familienplaner
 
-# Konfiguration aus der Vorlage anlegen und ausfüllen
+# Konfiguration aus der Vorlage anlegen; ORIGIN auf die eigene Tailscale-Adresse setzen
 cp .env.example .env
+chmod 600 .env
 nano .env
 
-# Datenverzeichnis für die SQLite-Datei
+# Datenverzeichnis für die SQLite-Datei. Der Container läuft als Nutzer "node" (UID 1000)
+# und muss hier schreiben dürfen.
 mkdir -p data
+sudo chown 1000:1000 data
 
-# Bauen und starten
+# Bauen und starten (der erste Build dauert auf dem Pi einige Minuten)
 docker compose up -d --build
 docker compose logs -f      # mit Strg+C beenden
 ```
 
-Geplante Einträge in `.env`:
+Ohne vorher angelegtes `data` erzeugt Docker den Ordner mit Besitzer root, und die App kann die Datenbank nicht anlegen. Die Datenbank liegt danach in `~/apps/familienplaner/data/familienplaner.db`; Migrationen werden beim Start automatisch angewendet.
+
+Einträge in `.env`:
 
 | Variable | Beispiel | Zweck | Ab Phase |
 | --- | --- | --- | --- |
-| `ORIGIN` | `https://pi5.<tailnet>.ts.net` | Öffentliche Adresse der App (SvelteKit braucht sie für Formulare) | 0 |
-| `DATABASE_PATH` | `/data/familienplaner.db` | Pfad der SQLite-Datei im Container | 0 |
-| `SESSION_SECRET` | Ausgabe von `openssl rand -hex 32` | Signiert Login-Sitzungen | 0 |
+| `ORIGIN` | `https://pi5.<tailnet>.ts.net` | Öffentliche Adresse der App; SvelteKit prüft damit Formular-Anfragen (Schutz gegen CSRF). Falscher Wert: Formulare schlagen mit 403 fehl | 0 |
 | `GOOGLE_CALENDAR_ID` | `…@group.calendar.google.com` | Familienkalender, siehe Schritt 8 | 2 |
 | `GOOGLE_SERVICE_ACCOUNT_FILE` | `/secrets/google-service-account.json` | Schlüssel des Service-Accounts | 2 |
 | `ANTHROPIC_API_KEY` | `sk-ant-…` | Claude API, siehe Schritt 9 | 6 |
 
-Die App lauscht nur auf `127.0.0.1:3000`; direkt im Heimnetz ist sie absichtlich nicht erreichbar.
+`DATABASE_URL` (Pfad der SQLite-Datei) ist im Image auf `/data/familienplaner.db` gesetzt und gehört **nicht** in `.env` – ein Wert dort würde den Pfad im Container überschreiben. Ein Geheimnis für Sitzungen ist nicht nötig; Logins nutzen zufällige Tokens in der Datenbank.
 
-Alternativ lässt sich `docker-compose.yml` in **Portainer** als Stack anlegen (Stacks → Add stack → Repository). Die Werte aus `.env` werden dort als Umgebungsvariablen eingetragen.
+Die App lauscht nur auf `127.0.0.1:3000`; direkt im Heimnetz ist sie absichtlich nicht erreichbar. Docker-Logs sind auf 3 × 10 MB begrenzt.
+
+Alternativ lässt sich `docker-compose.yml` in **Portainer** als Stack anlegen (Stacks → Add stack → Repository). Die Werte aus `.env` werden dort als Umgebungsvariablen eingetragen; das Datenverzeichnis wie oben vorher anlegen.
 
 Prüfen:
 
 ```bash
-curl -sI http://127.0.0.1:3000 | head -1     # erwartet: HTTP/1.1 200 OK
+curl -s http://127.0.0.1:3000/healthz      # erwartet: {"status":"ok"}
+docker compose ps                          # Status: Up … (healthy)
 ```
+
+`/healthz` prüft auch die Datenbank und antwortet bei einem Fehler mit `503`; Docker nutzt den Endpunkt für den Healthcheck.
 
 ## 5. App über Tailscale mit HTTPS freigeben
 
@@ -232,7 +236,7 @@ Tailscale muss auf dem Handy aktiv sein.
 - **iPhone:** Adresse in **Safari** öffnen → Teilen-Symbol → **Zum Home-Bildschirm**.
 - **Android:** Adresse in **Chrome** öffnen → Menü (⋮) → **App installieren**.
 
-Danach meldet sich jede Person mit ihrem eigenen Login an. Die Logins legt der erste Nutzer in der App unter den Einstellungen an **(geplant, Phase 0)**.
+Beim allerersten Aufruf führt die App über `/einrichtung` durch die Anlage der ersten Person; diese wird Admin. Weitere Personen legt ein Admin unter **Einstellungen → Personen** an. Danach meldet sich jede Person mit ihrem eigenen Login an.
 
 ## 7. Backups und SD-Karten-Schutz
 
@@ -391,6 +395,8 @@ Unabhängig von Tailscale:
 | Zertifikatsfehler im Browser | HTTPS Certificates in der Tailscale-Konsole aktiviert? Adresse mit vollem Namen `pi5.<tailnet>.ts.net` aufgerufen? |
 | „App installieren“ fehlt | Seite über `https://` geöffnet? iPhone: nur Safari kann installieren |
 | App startet nicht | `docker compose logs --tail 100`; `.env` vollständig? |
+| Log zeigt `unable to open database file` oder `readonly database` | Rechte am Datenordner: `sudo chown -R 1000:1000 ~/apps/familienplaner/data` |
+| Formulare (z. B. Login) melden „Cross-site … forbidden“ | `ORIGIN` in `.env` muss exakt der Adresse im Browser entsprechen (`https://pi5.<tailnet>.ts.net`), danach `docker compose up -d` |
 | Pi-hole löst nach Tailscale-Installation nicht mehr auf | `sudo tailscale set --accept-dns=false`, dann `cat /etc/resolv.conf` prüfen |
 | Pi nach Monaten nicht mehr im Tailnet | Pi mit `tag:server` markiert (Schritt 2.4)? Markierte Geräte laufen nicht ab |
 | Kinderhandy erreicht den Familienplaner nicht | Konto in `group:kinder` eingetragen? Pi mit `tag:server` markiert? Vorschau in **Access controls** |
