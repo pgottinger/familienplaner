@@ -8,7 +8,8 @@ Eine Web-App, die den Alltag einer Familie an einem Ort bündelt: gemeinsamer Ka
 | --- | --- | --- |
 | **Anmeldung & Personen** | Eigener Login pro Familienmitglied (PIN), Personenverwaltung für Admins, Farbe und Kürzel pro Person | ✅ Phase 0 |
 | **App & PWA** | Handy-Ansicht mit Tab-Leiste, Desktop mit Seitenleiste, Hell-/Dunkelmodus, installierbar auf iPhone und Android | ✅ Phase 0 |
-| **Todo- und Einkaufslisten** | Mehrere Listen, Stammartikel mit Kaufintervall, Live-Abgleich zwischen Handys, offline nutzbar | Phase 1 |
+| **Todos** | Mehrere Listen, Zuständige, Fälligkeit, „Meine Todos“, Live-Abgleich zwischen Handys | Phase 1a |
+| **Einkauf** | Listen in Ladenreihenfolge, Stammartikel mit Kaufintervall und Vorschlägen, Live-Abgleich; offline nutzbar ab Phase 1b | Phase 1a/1b |
 | **Familienkalender** | Monatsplaner mit Tagen als Zeilen und Personen als Spalten, angebunden an den bestehenden Google-Familienkalender | Phase 2 |
 | **Wochen-Essensplan** | Mittag und Abend pro Tag, Gerichte mit Zutaten, Zutaten als Vorschlag für die Einkaufsliste | Phase 3 |
 | **Wochenaufgaben** | Hausaufgaben mit Rotation über die Personen, Wochenansicht, erledigt markieren | Phase 4 |

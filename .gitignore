@@ -27,3 +27,6 @@ vite.config.ts.timestamp-*
 
 # Lokale Daten (Docker-Volume)
 /data/
+
+# Tailscale-Zertifikat für den Heimnetz-Zugriff (scripts/lan-cert.sh)
+/caddy/certs/

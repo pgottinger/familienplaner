@@ -26,3 +26,30 @@ services:
       options:
         max-size: 10m
         max-file: '3'
+
+  # Optional: Zugriff aus dem Heimnetz ohne Tailscale (docs/setup.md, Schritt 6a).
+  # Aktiv nur mit COMPOSE_PROFILES=lan in .env.
+  caddy:
+    image: caddy:2-alpine
+    container_name: familienplaner-caddy
+    profiles: ['lan']
+    restart: unless-stopped
+    depends_on:
+      - familienplaner
+    # Nur an die LAN-IP binden: auf der Tailscale-IP belegt tailscale serve Port 443.
+    ports:
+      - '${LAN_IP:-127.0.0.1}:443:443'
+    environment:
+      ORIGIN: ${ORIGIN:-}
+    volumes:
+      - ./caddy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - ./caddy/certs:/certs:ro
+      - caddy-data:/data
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: '3'
+
+volumes:
+  caddy-data:

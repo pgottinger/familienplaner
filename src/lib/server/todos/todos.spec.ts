@@ -1,0 +1,265 @@
+import { beforeEach, describe, expect, it } from 'vitest';
+import { count } from 'drizzle-orm';
+import { person, todoItem, todoItemAssignee } from '../db/schema';
+import { createTestDb } from '../auth/test-db';
+import type { Db } from '../auth/db-type';
+import {
+	addItem,
+	clearDone,
+	createList,
+	deleteItem,
+	deleteList,
+	ensureDefaultList,
+	getItem,
+	listItems,
+	listLists,
+	moveItem,
+	myTodos,
+	parseItemFields,
+	parseListName,
+	renameList,
+	setDone,
+	updateItem,
+	type ItemFields
+} from './index';
+
+const TODAY = '2026-12-10';
+
+function fd(values: Record<string, string | string[]>) {
+	const form = new FormData();
+	for (const [k, v] of Object.entries(values)) {
+		for (const x of Array.isArray(v) ? v : [v]) form.append(k, x);
+	}
+	return form;
+}
+
+function fields(title: string, extra: Partial<ItemFields> = {}): ItemFields {
+	return { title, note: null, dueDate: null, assigneeIds: [], ...extra };
+}
+
+function addPerson(db: Db, name: string, kuerzel: string) {
+	return db
+		.insert(person)
+		.values({ name, kuerzel, farbe: '#2563eb', pinHash: 'x' })
+		.returning({ id: person.id })
+		.get().id;
+}
+
+describe('Todo-Listen', () => {
+	let db: Db;
+	let anna: string;
+	let ben: string;
+
+	beforeEach(() => {
+		db = createTestDb();
+		anna = addPerson(db, 'Anna', 'A');
+		ben = addPerson(db, 'Ben', 'B');
+	});
+
+	it('legt „Allgemein“ nur an, wenn es keine Liste gibt', () => {
+		expect(ensureDefaultList(db)).toBe(true);
+		expect(ensureDefaultList(db)).toBe(false);
+		const lists = listLists(db);
+		expect(lists.map(({ name, openCount }) => ({ name, openCount }))).toEqual([
+			{ name: 'Allgemein', openCount: 0 }
+		]);
+	});
+
+	it('zählt offene Einträge je Liste und sortiert nach Position', () => {
+		const a = createList(db, 'Haushalt');
+		const b = createList(db, 'Garten');
+		addItem(db, a, fields('Fenster putzen'), anna);
+		const done = addItem(db, a, fields('Bad putzen'), anna);
+		setDone(db, done, true, anna);
+		renameList(db, b, 'Garten & Balkon');
+		expect(listLists(db).map((l) => [l.name, l.openCount])).toEqual([
+			['Haushalt', 1],
+			['Garten & Balkon', 0]
+		]);
+	});
+
+	it('prüft Listennamen', () => {
+		expect(parseListName(fd({ name: '  ' })).error).toBeDefined();
+		expect(parseListName(fd({ name: 'x'.repeat(61) })).error).toBeDefined();
+		expect(parseListName(fd({ name: ' Schule ' }))).toEqual({ name: 'Schule' });
+	});
+
+	it('Löschen einer Liste entfernt ihre Einträge und Zuständigen', () => {
+		const a = createList(db, 'Weg');
+		const b = createList(db, 'Bleibt');
+		addItem(db, a, fields('x', { assigneeIds: [anna, ben] }), anna);
+		addItem(db, b, fields('y', { assigneeIds: [anna] }), anna);
+		deleteList(db, a);
+		expect(listLists(db).map((l) => l.name)).toEqual(['Bleibt']);
+		expect(db.select({ n: count() }).from(todoItem).get()?.n).toBe(1);
+		expect(db.select({ n: count() }).from(todoItemAssignee).get()?.n).toBe(1);
+	});
+});
+
+describe('Todo-Einträge', () => {
+	let db: Db;
+	let anna: string;
+	let ben: string;
+	let list: string;
+
+	beforeEach(() => {
+		db = createTestDb();
+		anna = addPerson(db, 'Anna', 'A');
+		ben = addPerson(db, 'Ben', 'B');
+		list = createList(db, 'Allgemein');
+	});
+
+	it('legt an, hakt ab und öffnet wieder', () => {
+		const id = addItem(
+			db,
+			list,
+			fields('Müll rausbringen', { dueDate: '2026-12-11', assigneeIds: [ben], note: 'gelb' }),
+			anna
+		);
+		let item = getItem(db, id, TODAY)!;
+		expect(item).toMatchObject({
+			title: 'Müll rausbringen',
+			note: 'gelb',
+			done: false,
+			due: { label: 'morgen' },
+			assignees: [{ id: ben, name: 'Ben' }]
+		});
+
+		const now = new Date('2026-12-10T18:00:00Z');
+		setDone(db, id, true, ben, now);
+		const row = db.select().from(todoItem).get()!;
+		expect(row.doneAt).toEqual(now);
+		expect(row.doneBy).toBe(ben);
+		item = getItem(db, id, TODAY)!;
+		expect(item).toMatchObject({ done: true, doneByName: 'Ben', due: null });
+
+		// Zweites Abhaken (anderes Gerät) überschreibt nicht, wer es erledigt hat.
+		setDone(db, id, true, anna, new Date('2026-12-10T18:01:00Z'));
+		expect(db.select().from(todoItem).get()!.doneBy).toBe(ben);
+
+		setDone(db, id, false, anna);
+		expect(getItem(db, id, TODAY)).toMatchObject({ done: false, doneByName: null });
+		expect(db.select().from(todoItem).get()!.doneAt).toBeNull();
+	});
+
+	it('sortiert offene nach Fälligkeit (ohne Datum zuletzt), dann Position; Erledigte getrennt', () => {
+		addItem(db, list, fields('ohne 1'), anna);
+		addItem(db, list, fields('später', { dueDate: '2026-12-20' }), anna);
+		addItem(db, list, fields('ohne 2'), anna);
+		addItem(db, list, fields('überfällig', { dueDate: '2026-12-01' }), anna);
+		addItem(db, list, fields('heute A', { dueDate: TODAY }), anna);
+		addItem(db, list, fields('heute B', { dueDate: TODAY }), anna);
+		const erledigt = addItem(db, list, fields('erledigt', { dueDate: '2026-12-02' }), anna);
+		setDone(db, erledigt, true, anna);
+
+		const { open, done } = listItems(db, list, TODAY);
+		expect(open.map((i) => i.title)).toEqual([
+			'überfällig',
+			'heute A',
+			'heute B',
+			'später',
+			'ohne 1',
+			'ohne 2'
+		]);
+		expect(open[0].due).toEqual({ label: 'überfällig seit 9 Tagen', tone: 'overdue' });
+		expect(done.map((i) => [i.title, i.doneByName])).toEqual([['erledigt', 'Anna']]);
+	});
+
+	it('ändert Felder und Zuständige, verschiebt und löscht', () => {
+		const other = createList(db, 'Schule');
+		addItem(db, other, fields('schon da'), anna);
+		const id = addItem(db, list, fields('alt', { assigneeIds: [anna] }), anna);
+
+		updateItem(db, id, fields('neu', { note: 'n', dueDate: TODAY, assigneeIds: [ben] }));
+		expect(getItem(db, id, TODAY)).toMatchObject({
+			title: 'neu',
+			note: 'n',
+			dueDate: TODAY,
+			assignees: [{ id: ben }]
+		});
+
+		moveItem(db, id, other);
+		expect(listItems(db, list, TODAY).open).toEqual([]);
+		// „neu“ ist heute fällig und steht deshalb vorn; die Position hängt es hinten an.
+		expect(listItems(db, other, TODAY).open.map((i) => i.title)).toEqual(['neu', 'schon da']);
+		const positions = db
+			.select({ title: todoItem.title, p: todoItem.position })
+			.from(todoItem)
+			.all();
+		const pos = Object.fromEntries(positions.map((r) => [r.title, r.p]));
+		expect(pos.neu).toBeGreaterThan(pos['schon da']);
+
+		deleteItem(db, id);
+		expect(getItem(db, id, TODAY)).toBeUndefined();
+		expect(db.select({ n: count() }).from(todoItemAssignee).get()?.n).toBe(0);
+	});
+
+	it('„Erledigte löschen“ entfernt nur erledigte Einträge der Liste', () => {
+		const other = createList(db, 'Andere');
+		const a = addItem(db, list, fields('a'), anna);
+		addItem(db, list, fields('b'), anna);
+		const c = addItem(db, other, fields('c'), anna);
+		setDone(db, a, true, anna);
+		setDone(db, c, true, anna);
+		expect(clearDone(db, list)).toBe(1);
+		expect(listItems(db, list, TODAY)).toMatchObject({ open: [{ title: 'b' }], done: [] });
+		expect(listItems(db, other, TODAY).done).toHaveLength(1);
+	});
+
+	it('„Meine Todos“: offene, zugewiesene Einträge aller Listen nach Fälligkeit', () => {
+		const schule = createList(db, 'Schule');
+		addItem(db, list, fields('ohne Datum', { assigneeIds: [anna] }), ben);
+		addItem(
+			db,
+			schule,
+			fields('Referat', { dueDate: '2026-12-08', assigneeIds: [anna, ben] }),
+			ben
+		);
+		addItem(db, list, fields('Ben allein', { dueDate: TODAY, assigneeIds: [ben] }), ben);
+		addItem(db, list, fields('niemand', { dueDate: TODAY }), ben);
+		const done = addItem(db, list, fields('erledigt', { assigneeIds: [anna] }), ben);
+		setDone(db, done, true, anna);
+		addItem(db, list, fields('morgen', { dueDate: '2026-12-11', assigneeIds: [anna] }), ben);
+
+		const mine = myTodos(db, anna, TODAY);
+		expect(mine.map((i) => [i.title, i.listName, i.due?.tone ?? null])).toEqual([
+			['Referat', 'Schule', 'overdue'],
+			['morgen', 'Allgemein', 'soon'],
+			['ohne Datum', 'Allgemein', null]
+		]);
+		// Alle Zuständigen werden angezeigt, nicht nur die eigene Person.
+		expect(mine[0].assignees.map((p) => p.name)).toEqual(['Anna', 'Ben']);
+	});
+});
+
+describe('Eingabeprüfung für Einträge', () => {
+	let db: Db;
+	let anna: string;
+
+	beforeEach(() => {
+		db = createTestDb();
+		anna = addPerson(db, 'Anna', 'A');
+	});
+
+	it('akzeptiert gültige Eingaben und normalisiert sie', () => {
+		const { values, errors } = parseItemFields(
+			db,
+			fd({ title: '  Zahnarzt  ', note: ' ', dueDate: '', assignee: [anna, anna] })
+		);
+		expect(errors).toEqual({});
+		expect(values).toEqual({ title: 'Zahnarzt', note: null, dueDate: null, assigneeIds: [anna] });
+	});
+
+	it('prüft Titel (1–200 Zeichen), Datum und Personen', () => {
+		expect(parseItemFields(db, fd({ title: ' ' })).errors.title).toBeDefined();
+		expect(parseItemFields(db, fd({ title: 'x'.repeat(200) })).errors).toEqual({});
+		expect(parseItemFields(db, fd({ title: 'x'.repeat(201) })).errors.title).toBeDefined();
+		expect(parseItemFields(db, fd({ title: 'a', dueDate: '2026-02-30' })).errors.dueDate).toBe(
+			'Bitte ein gültiges Datum wählen.'
+		);
+		expect(parseItemFields(db, fd({ title: 'a', dueDate: '2026-12-24' })).errors).toEqual({});
+		expect(
+			parseItemFields(db, fd({ title: 'a', assignee: [anna, 'gibt-es-nicht'] })).errors.assignees
+		).toBeDefined();
+	});
+});

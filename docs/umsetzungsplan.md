@@ -11,8 +11,8 @@ Empfehlung in einem Satz: eine TypeScript-Web-App (SvelteKit + SQLite) im Docker
 | Modul | Kern-Funktionen | Datenquelle |
 | --- | --- | --- |
 | Familienkalender | Monatsplaner: Zeilen = Tage, Spalten = Personen (3, später 4) + Familie; Termine für eine oder mehrere Personen; anlegen, bearbeiten, löschen | Bestehender Google Kalender (API) |
-| Todo-Listen | Mehrere Listen, Zuständige, Fälligkeitsdatum, abhaken | Eigene Datenbank |
-| Einkaufslisten | Mehrere Listen (z. B. Supermarkt, Drogerie), Kategorien/Gänge, Stammartikel mit einem Tipp hinzufügen, Echtzeit-Abgleich beim Einkaufen | Eigene Datenbank |
+| Todos | Eigener Bereich: mehrere Listen, Zuständige, Fälligkeitsdatum, abhaken, „Meine Todos“ | Eigene Datenbank |
+| Einkauf | Eigener Bereich: mehrere Listen (z. B. Supermarkt, Drogerie), Reihenfolge wie im Laden (keine Kategorien), Stammartikel mit einem Tipp hinzufügen, Echtzeit-Abgleich beim Einkaufen | Eigene Datenbank |
 | Wochen-Essensplan | Mittag/Abend pro Tag manuell eintragen; Gerichte mit Zutaten; Zutaten als Vorschlag in die Einkaufsliste; später KI-Vorschläge, die aus Gewohnheiten lernen und Neues einstreuen | Eigene Datenbank |
 | Wochenaufgaben | Aufgaben (Müll, Bad, Spülmaschine …) mit Rotation über Personen, Wochenansicht, erledigt markieren | Eigene Datenbank |
 | Wanddisplay | Stromsparende Nur-Lese-Ansicht von Kalender, Essensplan und Aufgaben | Render-Endpunkt der App |
@@ -108,9 +108,9 @@ Handys und Display sprechen nur mit der App auf dem Pi; nur die Kalender-Anbindu
 | Tabelle | Wichtige Felder | Zweck |
 | --- | --- | --- |
 | `person` | id, name, kürzel, farbe, google_email?, pin_hash | Spalten im Monatsplaner, Zuständige überall, Login |
-| `todo_list` / `todo_item` | titel, notiz, fällig_am, person_ids, erledigt_am | Todo-Listen |
-| `shopping_list` / `shopping_item` | liste, artikel_id, menge, einheit, gekauft_am, quelle (manuell / Essensplan / Stammartikel) | Aktuelle Einkaufslisten |
-| `article` (Stammartikel) | name, kategorie/gang, standard_menge, wiederkehrend, intervall_tage, zuletzt_gekauft | Artikelkatalog, wiederkehrende Einkäufe, Autovervollständigung |
+| `todo_list` / `todo_item` / `todo_item_assignee` | titel, notiz, fällig_am, position, erledigt_am/-von; Zuständige als eigene Tabelle | Todo-Listen |
+| `shopping_list` / `shopping_item` | liste, artikel_id, name, menge (Freitext), position (Reihenfolge im Laden), abgehakt_am/-von, quelle (manuell / Essensplan / Stammartikel) | Aktuelle Einkaufslisten |
+| `article` (Stammartikel) | name, name_key (normalisiert, eindeutig), standard_menge, wiederkehrend, intervall_tage, zuletzt_gekauft | Artikelkatalog, wiederkehrende Einkäufe, Autovervollständigung |
 | `recipe` / `recipe_ingredient` | name, portionen, tags, artikel_id, menge, einheit | Gerichte mit Zutaten |
 | `meal_plan_entry` | datum, mahlzeit (Mittag/Abend), recipe_id oder freier Text, notiz | Wochen-Essensplan |
 | `meal_feedback` | recipe_id, datum, bewertung, angenommen/abgelehnt | Lerngrundlage für KI-Vorschläge |
@@ -204,12 +204,13 @@ Die Vorschläge kommen über die Claude API: Die App schickt Essens-Historie, Be
 
 ## Umsetzungsphasen
 
-Sieben Phasen, zusammen etwa 3–4 Monate bei Feierabend-Entwicklung (Schätzung: 5–8 Stunden pro Woche). Module ohne externe Abhängigkeiten kommen zuerst, damit die Familie früh etwas nutzt. Ab Phase 1 ist die App im Alltag nutzbar.
+Sieben Phasen (Phase 1 aufgeteilt in 1a und 1b), zusammen etwa 3–4 Monate bei Feierabend-Entwicklung (Schätzung: 5–8 Stunden pro Woche). Module ohne externe Abhängigkeiten kommen zuerst, damit die Familie früh etwas nutzt. Ab Phase 1 ist die App im Alltag nutzbar.
 
 | Phase | Inhalt | Aufwand (ca.) | Fertig, wenn … |
 | --- | --- | --- | --- |
 | 0 · Grundlage | SvelteKit-Projekt, SQLite + Drizzle, Container auf dem Pi 5 (Docker läuft bereits), Tailscale, Personen mit eigenem Login | 1 Wochenende | die App per HTTPS auf allen Familienhandys läuft |
-| **1 · Todo- und Einkaufslisten** | Mehrere Listen, Stammartikel mit Kaufintervall, Live-Abgleich, installierbare PWA mit Offline-Cache | 2–3 Wochen | eine Woche lang nur mit der App eingekauft wird |
+| **1a · Todos und Einkauf** | Getrennte Bereiche „Todos“ und „Einkauf“; mehrere Listen, Einkauf in Ladenreihenfolge ohne Kategorien, Stammartikel mit Kaufintervall und Vorschlägen, Live-Abgleich | 1–2 Wochen | eine Woche lang nur mit der App eingekauft wird |
+| 1b · Offline | Einkaufsliste im Funkloch nutzbar: Änderungen zwischenspeichern und beim Wiederverbinden abgleichen | ca. 1 Woche | im Laden ohne Empfang abgehakt, danach korrekt auf allen Geräten |
 | 2 · Familienkalender | Service-Account, inkrementeller Sync, Monatsplaner Tage × Personen, Termine anlegen und bearbeiten | 2–3 Wochen | am Handy angelegte Termine in der richtigen Personen-Spalte erscheinen |
 | 3 · Wochen-Essensplan | Gerichte mit Zutaten, Mittag und Abend pro Tag, Bewertung je Gericht, Zutaten als Einkaufsvorschlag | 2 Wochen | der Plan der Woche die Einkaufsliste mit einem Klick befüllt |
 | 4 · Wochenaufgaben | Aufgaben-Vorlagen, Rotation über Personen, Wochenansicht, erledigt markieren | 1–2 Wochen | die Zuteilung jeden Montag automatisch weiterrotiert |
@@ -260,6 +261,9 @@ Mit Claude Code verkürzt sich die Umsetzung von 3–4 Monaten auf etwa **3–6 
 | Wanddisplay | Später | Phase 5 zurückgestellt; Geräteauswahl bleibt als Vorauswahl im Dokument |
 | Essensvorschläge | KI-basiert, lernt aus Gewohnheiten | Bewertungen ab Phase 3 erfassen; Umsetzung siehe KI-Essensvorschläge |
 | Neue Gerichte | Auf Knopfdruck | Button „Neues Gericht vorschlagen“ im Essensplan; der Wochenvorschlag nutzt bewährte Gerichte |
+| Todos und Einkauf | Getrennte Bereiche | Eigene Tabs „Todos“ und „Einkauf“ (Tab-Leiste mit 6 Einträgen) |
+| Kategorien im Einkauf | Keine; Liste wird in der Reihenfolge im Laden geschrieben | Reihenfolge per `position`, im Bearbeitungsmodus verschiebbar |
+| Offline-Nutzung | Später | Eigene Phase 1b nach den ersten Erfahrungen im Alltag |
 
 ### Nächster Schritt
 

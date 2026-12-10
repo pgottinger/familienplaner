@@ -4,7 +4,13 @@ export interface NavItem {
 	/** Pfad der Seite (ohne Basis-Pfad). */
 	href: string;
 	/** Route-ID für `resolve()` aus `$app/paths`. */
-	route: '/(app)' | '/(app)/kalender' | '/(app)/listen' | '/(app)/essen' | '/(app)/aufgaben';
+	route:
+		| '/(app)'
+		| '/(app)/kalender'
+		| '/(app)/todos'
+		| '/(app)/einkauf'
+		| '/(app)/essen'
+		| '/(app)/aufgaben';
 	/** Kurzer Name für Tab-Leiste und Seitenleiste. */
 	label: string;
 	/** Seitentitel in der Kopfzeile. */
@@ -37,13 +43,22 @@ export const navItems: NavItem[] = [
 		phase: 2
 	},
 	{
-		href: '/listen',
-		route: '/(app)/listen',
-		label: 'Listen',
-		title: 'Listen',
+		href: '/todos',
+		route: '/(app)/todos',
+		label: 'Todos',
+		title: 'Todos',
 		icon: 'list',
-		description: 'Todos und Einkaufsliste',
-		phase: 1
+		description: 'Was zu erledigen ist',
+		phase: null
+	},
+	{
+		href: '/einkauf',
+		route: '/(app)/einkauf',
+		label: 'Einkauf',
+		title: 'Einkauf',
+		icon: 'cart',
+		description: 'Einkaufslisten und Stammartikel',
+		phase: null
 	},
 	{
 		href: '/essen',

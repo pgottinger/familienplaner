@@ -11,6 +11,7 @@ Diese Anleitung beschreibt alles, was außerhalb des Codes eingerichtet werden m
 | 3 | Zugriff auf das GitHub-Repository vom Pi | GitHub, Pi | Phase 0 |
 | 4 | App auf dem Pi starten | Pi | Phase 0 |
 | 5 | App über Tailscale mit HTTPS freigeben | Pi | Phase 0 |
+| 5a | Zugriff im Heimnetz ohne Tailscale (optional) | Pi-hole, Pi | Phase 1 |
 | 6 | App auf den Handys installieren (PWA) | Handys | Phase 0 |
 | 7 | Backups und SD-Karten-Schutz | Pi, NAS/Cloud | Phase 1 |
 | 8 | Google Kalender anbinden | Google Cloud, Google Kalender | Phase 2 |
@@ -229,9 +230,77 @@ Hinweise:
 - Freigabe aufheben: `sudo tailscale serve reset`.
 - **Niemals `tailscale funnel` verwenden.** Funnel stellt den Dienst ins öffentliche Internet. In der Ausgabe von `tailscale serve status` darf kein „Funnel on“ stehen.
 
+## 5a. Zugriff im Heimnetz ohne Tailscale (optional)
+
+Damit Geräte ohne Tailscale-App (Gäste, ein Wandtablet) die App zu Hause nutzen können, ist sie im Heimnetz unter **derselben Adresse** erreichbar wie über Tailscale:
+
+```text
+Unterwegs (Tailscale an):   MagicDNS → 100.x.y.z (Tailscale-IP)  → tailscale serve → App
+Zu Hause (ohne Tailscale):  Pi-hole  → 192.168.0.3 (LAN-IP)       → Caddy :443      → App
+```
+
+Login, Live-Abgleich und die installierte App funktionieren in beiden Fällen gleich; ein App-Icon reicht für zu Hause und unterwegs. Caddy nutzt dasselbe gültige Zertifikat von Tailscale, das ein Skript auf dem Pi besorgt (Caddy bekommt bewusst keinen Zugriff auf die Steuerschnittstelle von Tailscale).
+
+**Voraussetzungen**
+
+- Feste LAN-IP des Pi (im Router als DHCP-Reservierung), hier `192.168.0.3`.
+- Die Geräte im Heimnetz nutzen Pi-hole als DNS-Server (üblicherweise per DHCP-Einstellung im Router).
+- Port 443 auf der LAN-IP ist frei (geprüft am 10.12.2026: Pi-hole veröffentlicht 443 nicht).
+
+### 5a.1 DNS-Eintrag in Pi-hole
+
+Pi-hole-Weboberfläche (`http://192.168.0.3:8080/admin`) → **Settings → Local DNS Records**:
+
+| Domain | IP |
+| --- | --- |
+| `bruchtal.hamster-fiordland.ts.net` | `192.168.0.3` |
+
+Der Name muss genau zu `ORIGIN` in `.env` passen. Test von einem Rechner im Heimnetz ohne Tailscale:
+
+```bash
+nslookup bruchtal.hamster-fiordland.ts.net 192.168.0.3   # erwartet: 192.168.0.3
+```
+
+### 5a.2 Zertifikat holen und Caddy starten
+
+```bash
+cd ~/apps/familienplaner
+
+# In .env ergänzen
+cat >> .env <<'ENV'
+COMPOSE_PROFILES=lan
+LAN_IP=192.168.0.3
+ENV
+
+# Zertifikat von Tailscale in caddy/certs/ schreiben
+./scripts/lan-cert.sh
+
+# Caddy zusätzlich starten
+docker compose up -d
+docker compose ps        # familienplaner und familienplaner-caddy laufen
+```
+
+Das Zertifikat ist 90 Tage gültig. Wöchentliche Erneuerung per Cron (`crontab -e`):
+
+```bash
+0 4 * * 1 $HOME/apps/familienplaner/scripts/lan-cert.sh >> $HOME/apps/lan-cert.log 2>&1
+```
+
+Das Skript ruft `sudo tailscale cert` auf. Damit das per Cron ohne Passwort klappt, entweder den Cron-Eintrag in der Crontab von root anlegen (`sudo crontab -e`, Pfad zum Projekt absolut angeben) oder für `tailscale cert` eine passende sudoers-Regel setzen.
+
+### 5a.3 Test
+
+Von einem Gerät im Heimnetz **mit ausgeschaltetem Tailscale**: `https://bruchtal.hamster-fiordland.ts.net` öffnen. Die Seite lädt ohne Zertifikatswarnung, Anmelden funktioniert.
+
+Hinweise:
+
+- **Android:** Steht „Privates DNS“ auf einem festen Anbieter, umgeht das Handy Pi-hole und findet den Namen nicht. Auf „Automatisch“ oder „Aus“ stellen.
+- Jedes Gerät im WLAN erreicht jetzt die Anmeldeseite. Die PIN schützt weiterhin; ein Gäste-WLAN ohne Zugang zum Heimnetz bleibt außen vor.
+- Abschalten: `COMPOSE_PROFILES=lan` aus `.env` entfernen, `docker compose up -d --remove-orphans`, DNS-Eintrag in Pi-hole löschen.
+
 ## 6. App auf den Handys installieren (PWA)
 
-Tailscale muss auf dem Handy aktiv sein.
+Tailscale muss auf dem Handy aktiv sein – oder das Handy ist im Heimnetz und Schritt 5a ist eingerichtet.
 
 - **iPhone:** Adresse in **Safari** öffnen → Teilen-Symbol → **Zum Home-Bildschirm**.
 - **Android:** Adresse in **Chrome** öffnen → Menü (⋮) → **App installieren**.
@@ -376,6 +445,7 @@ Tailscale ist deutlich sicherer als eine Portfreigabe am Router: Nichts ist öff
 | Übernommenes Login-Konto (Google, Apple …) bringt fremde Geräte ins Tailnet | Zwei-Faktor-Anmeldung oder Passkey; Device approval | Schritte 2.3, 2.5 |
 | Kompromittierter Koordinationsserver von Tailscale | Tailnet Lock | Schritt 2.5 |
 | Dienst versehentlich öffentlich freigegeben | Nur `tailscale serve`, nie `tailscale funnel`; `tailscale serve status` prüfen | Schritt 5 |
+| Mit Schritt 5a erreicht jedes Gerät im WLAN die Anmeldeseite | PIN-Login mit Sperre; Gäste ins Gäste-WLAN; Caddy hat nur Lesezugriff auf das Zertifikat, keinen Zugriff auf Tailscale | Schritt 5a |
 | Ganzes Heimnetz (NAS, Router, Drucker) aus dem Tailnet erreichbar | Pi **nicht** als Subnet Router oder Exit Node einrichten, solange es nicht gebraucht wird | – |
 | Sicherheitslücken in Tailscale | `sudo tailscale set --auto-update` | Schritt 2.2 |
 
@@ -392,6 +462,8 @@ Unabhängig von Tailscale:
 | Problem | Prüfen |
 | --- | --- |
 | App vom Handy nicht erreichbar | Tailscale-App aktiv? `tailscale status` auf dem Pi; `tailscale serve status` |
+| Im Heimnetz ohne Tailscale: „Adresse nicht gefunden“ | Pi-hole-Eintrag vorhanden (5a.1)? Nutzt das Gerät Pi-hole als DNS? Android: „Privates DNS“ prüfen |
+| Im Heimnetz ohne Tailscale: Zertifikatsfehler oder Verbindung abgelehnt | `docker compose ps` (läuft `familienplaner-caddy`?), `./scripts/lan-cert.sh` erneut ausführen, `docker compose logs caddy` |
 | Statt der App erscheint eine andere Seite oder nichts | Adresse mit `https://` aufrufen. Ohne landet der Browser auf Port 80 des Pi (dort antwortet ein anderer Dienst). Am besten die App installieren (Schritt 6) oder ein Lesezeichen mit `https://` anlegen |
 | Zertifikatsfehler im Browser | HTTPS Certificates in der Tailscale-Konsole aktiviert? Adresse mit vollem Namen `pi5.<tailnet>.ts.net` aufgerufen? |
 | „App installieren“ fehlt | Seite über `https://` geöffnet? iPhone: nur Safari kann installieren |

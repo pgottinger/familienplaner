@@ -1,0 +1,16 @@
+# Reverse-Proxy für den Zugriff aus dem Heimnetz ohne Tailscale.
+# Gleiche Adresse wie über Tailscale (ORIGIN aus .env); Pi-hole löst den Namen
+# im Heimnetz auf die LAN-IP des Pi auf. Zertifikat: scripts/lan-cert.sh.
+{
+	# Kein Let's-Encrypt, keine HTTP-Umleitung: Port 80 gehört einem anderen Dienst.
+	auto_https disable_redirects
+}
+
+{$ORIGIN} {
+	tls /certs/site.crt /certs/site.key
+	encode zstd gzip
+	reverse_proxy familienplaner:3000 {
+		# Server-Sent Events (Live-Abgleich) sofort durchreichen.
+		flush_interval -1
+	}
+}
