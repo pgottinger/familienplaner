@@ -348,8 +348,6 @@ Die Essensvorschläge laufen über einen eigenen API-Schlüssel und werden **nic
 4. **API Keys → Create Key**, Name z. B. `familienplaner-pi5`. Der Schlüssel wird nur einmal angezeigt.
 5. In `.env` auf dem Pi als `ANTHROPIC_API_KEY` eintragen, dann `docker compose up -d`.
 
-Wenn Claude Code beim Programmieren anbietet, API-Guthaben zu nutzen, ist das eine andere Sache: Das wird zusätzlich zum Pro-Plan abgerechnet und sollte abgelehnt werden.
-
 ## 10. Updates einspielen
 
 ```bash
