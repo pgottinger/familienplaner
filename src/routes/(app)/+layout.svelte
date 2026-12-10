@@ -77,7 +77,7 @@
 		aria-label="Hauptnavigation"
 		class="fixed inset-x-0 bottom-0 z-20 border-t border-slate-200 bg-white/95 pb-safe backdrop-blur md:hidden dark:border-slate-800 dark:bg-slate-900/95"
 	>
-		<ul class="grid h-16 grid-cols-5">
+		<ul class="grid h-16 grid-cols-6">
 			{#each navItems as item (item.href)}
 				{@const active = isActive(item.href, page.url.pathname)}
 				<li>
@@ -85,13 +85,13 @@
 						href={resolve(item.route)}
 						aria-current={active ? 'page' : undefined}
 						class={[
-							'flex h-full flex-col items-center justify-center gap-0.5 text-[0.7rem] font-medium',
+							'flex h-full flex-col items-center justify-center gap-0.5 text-[0.65rem] font-medium',
 							active ? 'text-teal-700 dark:text-teal-300' : 'text-slate-500 dark:text-slate-400'
 						]}
 					>
 						<span
 							class={[
-								'flex h-7 w-12 items-center justify-center rounded-full transition-colors',
+								'flex h-7 w-11 items-center justify-center rounded-full transition-colors',
 								active && 'bg-teal-50 dark:bg-teal-950'
 							]}
 						>

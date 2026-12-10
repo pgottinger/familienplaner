@@ -1,0 +1,58 @@
+<script lang="ts">
+	import Icon from './Icon.svelte';
+
+	interface Props {
+		name: string;
+		quantity: string | null;
+		/** Liegt im Wagen (abgehakt). */
+		checked: boolean;
+	}
+
+	let { name, quantity, checked }: Props = $props();
+</script>
+
+<!--
+	Ganze Zeile als Submit-Button des umgebenden Formulars: große Tippfläche,
+	funktioniert ohne JavaScript.
+-->
+<button
+	type="submit"
+	aria-pressed={checked}
+	class={[
+		'flex min-h-14 w-full items-center gap-3 px-4 py-3 text-left transition-colors select-none',
+		checked
+			? 'active:bg-slate-200 dark:active:bg-slate-800'
+			: 'hover:bg-slate-50 active:bg-teal-50 dark:hover:bg-slate-800/60 dark:active:bg-teal-950'
+	]}
+>
+	<span
+		class={[
+			'flex size-7 shrink-0 items-center justify-center rounded-full border-2 transition-colors',
+			checked
+				? 'border-teal-600 bg-teal-600 text-white dark:border-teal-500 dark:bg-teal-500 dark:text-slate-950'
+				: 'border-slate-300 dark:border-slate-600'
+		]}
+	>
+		{#if checked}<Icon name="check" class="size-4" strokeWidth={3} />{/if}
+	</span>
+	<span
+		class={[
+			'min-w-0 flex-1 text-lg leading-snug break-words',
+			checked && 'text-slate-500 line-through decoration-slate-400 dark:text-slate-500'
+		]}
+	>
+		{name}
+	</span>
+	{#if quantity}
+		<span
+			class={[
+				'max-w-[40%] shrink-0 truncate text-base font-medium',
+				checked
+					? 'text-slate-400 line-through dark:text-slate-600'
+					: 'text-slate-600 dark:text-slate-300'
+			]}
+		>
+			{quantity}
+		</span>
+	{/if}
+</button>

@@ -1,0 +1,110 @@
+import { fail, redirect } from '@sveltejs/kit';
+import { db } from '#lib/server/db/index.ts';
+import {
+	addItem,
+	addSuggestion,
+	createList,
+	deleteItem,
+	finishShopping,
+	formFlag,
+	formText,
+	listArticleNames,
+	listItems,
+	listLists,
+	listOtherRecurring,
+	listSuggestions,
+	moveItem,
+	parseItemFields,
+	parseListName,
+	setChecked,
+	type CatalogEntry
+} from '#lib/server/shopping/index.ts';
+import { notify, rememberList, requireList, requirePerson } from '../shared.server.ts';
+import type { Actions, PageServerLoad } from './$types';
+
+function toSuggestion(a: CatalogEntry) {
+	return { id: a.id, name: a.name, quantity: a.defaultQuantity, status: a.status };
+}
+
+export const load: PageServerLoad = ({ params, url, depends, cookies }) => {
+	depends('live:shopping');
+	const list = requireList(params.id);
+	rememberList(cookies, list.id);
+	const now = new Date();
+	return {
+		list: { id: list.id, name: list.name },
+		items: listItems(db, list.id).map((i) => ({
+			id: i.id,
+			name: i.name,
+			quantity: i.quantity,
+			checkedAt: i.checkedAt?.getTime() ?? null
+		})),
+		suggestions: listSuggestions(db, list.id, now).map(toSuggestion),
+		otherRecurring: listOtherRecurring(db, list.id, now).map(toSuggestion),
+		articleNames: listArticleNames(db),
+		lists: listLists(db),
+		editing: url.searchParams.has('bearbeiten'),
+		creatingList: url.searchParams.has('neu')
+	};
+};
+
+export const actions: Actions = {
+	createList: async ({ request, locals }) => {
+		const me = requirePerson(locals);
+		const { values, errors } = parseListName(await request.formData());
+		if (errors.name) return fail(400, { createList: { values, errors } });
+		const created = createList(db, values.name);
+		notify(me, created.id);
+		redirect(303, `/einkauf/${created.id}`);
+	},
+
+	add: async ({ request, params, locals }) => {
+		const me = requirePerson(locals);
+		const list = requireList(params.id);
+		const form = await request.formData();
+		const { values, errors } = parseItemFields(form);
+		if (Object.keys(errors).length > 0) return fail(400, { add: { values, errors } });
+		const { item, duplicate } = addItem(db, { listId: list.id, ...values, personId: me.id });
+		notify(me, list.id);
+		return { added: { name: item.name, duplicate } };
+	},
+
+	check: async ({ request, params, locals }) => {
+		const me = requirePerson(locals);
+		const list = requireList(params.id);
+		const form = await request.formData();
+		const ok = setChecked(db, list.id, formText(form, 'id'), formFlag(form, 'checked'), me.id);
+		// Eintrag schon weg (z. B. von anderer Person gelöscht): einfach neu laden.
+		if (ok) notify(me, list.id);
+	},
+
+	suggest: async ({ request, params, locals }) => {
+		const me = requirePerson(locals);
+		const list = requireList(params.id);
+		const form = await request.formData();
+		if (addSuggestion(db, list.id, formText(form, 'articleId'), me.id)) notify(me, list.id);
+	},
+
+	move: async ({ request, params, locals }) => {
+		const me = requirePerson(locals);
+		const list = requireList(params.id);
+		const form = await request.formData();
+		const dir = formText(form, 'dir') === 'up' ? 'up' : 'down';
+		if (moveItem(db, list.id, formText(form, 'id'), dir)) notify(me, list.id);
+	},
+
+	delete: async ({ request, params, locals }) => {
+		const me = requirePerson(locals);
+		const list = requireList(params.id);
+		const form = await request.formData();
+		if (deleteItem(db, list.id, formText(form, 'id'))) notify(me, list.id);
+	},
+
+	finish: ({ params, locals }) => {
+		const me = requirePerson(locals);
+		const list = requireList(params.id);
+		const removed = finishShopping(db, list.id);
+		if (removed > 0) notify(me, list.id);
+		return { finished: removed };
+	}
+};

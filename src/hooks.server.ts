@@ -24,5 +24,15 @@ export const handle: Handle = async ({ event, resolve }) => {
 		}
 	}
 
+	// Zentrale Zugriffsprüfung: Alles unter (app) und /api braucht eine Anmeldung –
+	// auch Form Actions und Endpunkte, die das Layout-`load` nicht durchlaufen.
+	const routeId = event.route.id ?? '';
+	// Seitenaufrufe (GET) leitet das `load` in (app)/+layout.server.ts auf /login um.
+	if (!event.locals.person) {
+		const isApi = routeId.startsWith('/api/');
+		const isAppWrite = routeId.startsWith('/(app)') && event.request.method !== 'GET';
+		if (isApi || isAppWrite) return new Response('Nicht angemeldet', { status: 401 });
+	}
+
 	return resolve(event);
 };

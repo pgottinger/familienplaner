@@ -8,6 +8,20 @@
       "when": 1796915013655,
       "tag": "0000_personen_sitzungen",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "6",
+      "when": 1796918184171,
+      "tag": "0001_listen",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "6",
+      "when": 1796919494931,
+      "tag": "0002_stammgeschaeft",
+      "breakpoints": true
     }
   ]
 }

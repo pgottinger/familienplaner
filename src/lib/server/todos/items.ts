@@ -1,0 +1,321 @@
+import { and, asc, desc, eq, inArray, isNotNull, isNull, max, sql } from 'drizzle-orm';
+import { alias } from 'drizzle-orm/sqlite-core';
+import { person, todoItem, todoItemAssignee, todoList } from '../db/schema';
+import type { Db } from '../auth/db-type';
+import { formString } from '../auth/persons';
+import { dueInfo, isValidDate, type DueInfo } from './dates';
+
+export const TITLE_MAX = 200;
+export const NOTE_MAX = 2000;
+
+export interface ItemFields {
+	title: string;
+	note: string | null;
+	/** "YYYY-MM-DD" oder null. */
+	dueDate: string | null;
+	assigneeIds: string[];
+}
+
+export type ItemErrors = Partial<Record<'title' | 'note' | 'dueDate' | 'assignees', string>>;
+
+export interface PersonRef {
+	id: string;
+	name: string;
+	kuerzel: string;
+	farbe: string;
+}
+
+export interface ItemView {
+	id: string;
+	listId: string;
+	title: string;
+	note: string | null;
+	dueDate: string | null;
+	/** Relativer Fälligkeitstext (null ohne Datum). */
+	due: DueInfo | null;
+	assignees: PersonRef[];
+	done: boolean;
+	/** Name der Person, die abgehakt hat (null, wenn offen oder Person gelöscht). */
+	doneByName: string | null;
+}
+
+/** Personen für Auswahl und Anzeige (ohne PIN-Daten), Reihenfolge wie in den Einstellungen. */
+export function listPersonRefs(db: Db): PersonRef[] {
+	return db
+		.select({ id: person.id, name: person.name, kuerzel: person.kuerzel, farbe: person.farbe })
+		.from(person)
+		.orderBy(asc(person.createdAt), asc(person.name))
+		.all();
+}
+
+/**
+ * Liest und prüft Titel, Notiz, Fälligkeit und Zuständige
+ * (Felder `title`, `note`, `dueDate`, mehrfach `assignee`).
+ */
+export function parseItemFields(
+	db: Db,
+	form: FormData
+): { values: ItemFields; errors: ItemErrors } {
+	const title = formString(form, 'title');
+	const note = formString(form, 'note');
+	const dueDate = formString(form, 'dueDate');
+	const assigneeIds = [
+		...new Set(
+			form.getAll('assignee').filter((v): v is string => typeof v === 'string' && v !== '')
+		)
+	];
+	const values: ItemFields = {
+		title,
+		note: note || null,
+		dueDate: dueDate || null,
+		assigneeIds
+	};
+
+	const errors: ItemErrors = {};
+	if (!title) errors.title = 'Bitte einen Titel eingeben.';
+	else if ([...title].length > TITLE_MAX)
+		errors.title = `Der Titel darf höchstens ${TITLE_MAX} Zeichen haben.`;
+	if ([...note].length > NOTE_MAX)
+		errors.note = `Die Notiz darf höchstens ${NOTE_MAX} Zeichen haben.`;
+	if (dueDate && !isValidDate(dueDate)) errors.dueDate = 'Bitte ein gültiges Datum wählen.';
+	if (assigneeIds.length > 0) {
+		const found = db
+			.select({ id: person.id })
+			.from(person)
+			.where(inArray(person.id, assigneeIds))
+			.all();
+		if (found.length !== assigneeIds.length) errors.assignees = 'Unbekannte Person ausgewählt.';
+	}
+	return { values, errors };
+}
+
+function nextPosition(db: Db, listId: string): number {
+	const last = db
+		.select({ p: max(todoItem.position) })
+		.from(todoItem)
+		.where(eq(todoItem.listId, listId))
+		.get()?.p;
+	return (last ?? 0) + 1;
+}
+
+function setAssignees(db: Db, itemId: string, personIds: string[]): void {
+	db.delete(todoItemAssignee).where(eq(todoItemAssignee.itemId, itemId)).run();
+	if (personIds.length > 0) {
+		db.insert(todoItemAssignee)
+			.values(personIds.map((personId) => ({ itemId, personId })))
+			.run();
+	}
+}
+
+/** Neuer Eintrag am Ende der Liste; gibt die ID zurück. */
+export function addItem(db: Db, listId: string, fields: ItemFields, createdBy: string): string {
+	return db.transaction((tx) => {
+		const id = tx
+			.insert(todoItem)
+			.values({
+				listId,
+				title: fields.title,
+				note: fields.note,
+				dueDate: fields.dueDate,
+				position: nextPosition(tx, listId),
+				createdBy
+			})
+			.returning({ id: todoItem.id })
+			.get().id;
+		setAssignees(tx, id, fields.assigneeIds);
+		return id;
+	});
+}
+
+/** Ändert Titel, Notiz, Fälligkeit und Zuständige. */
+export function updateItem(db: Db, itemId: string, fields: ItemFields): void {
+	db.transaction((tx) => {
+		tx.update(todoItem)
+			.set({ title: fields.title, note: fields.note, dueDate: fields.dueDate })
+			.where(eq(todoItem.id, itemId))
+			.run();
+		setAssignees(tx, itemId, fields.assigneeIds);
+	});
+}
+
+/** Verschiebt einen Eintrag ans Ende einer anderen Liste. */
+export function moveItem(db: Db, itemId: string, targetListId: string): void {
+	db.transaction((tx) => {
+		const item = tx
+			.select({ listId: todoItem.listId })
+			.from(todoItem)
+			.where(eq(todoItem.id, itemId))
+			.get();
+		if (!item || item.listId === targetListId) return;
+		tx.update(todoItem)
+			.set({ listId: targetListId, position: nextPosition(tx, targetListId) })
+			.where(eq(todoItem.id, itemId))
+			.run();
+	});
+}
+
+/**
+ * Hakt ab (`done = true`, setzt doneAt/doneBy) oder öffnet wieder.
+ * Bewusst ein Zielzustand statt „umschalten“: zwei Geräte, die gleichzeitig abhaken,
+ * öffnen den Eintrag so nicht versehentlich wieder.
+ */
+export function setDone(
+	db: Db,
+	itemId: string,
+	done: boolean,
+	personId: string,
+	now: Date = new Date()
+): void {
+	if (done) {
+		db.update(todoItem)
+			.set({ doneAt: now, doneBy: personId })
+			.where(and(eq(todoItem.id, itemId), isNull(todoItem.doneAt)))
+			.run();
+	} else {
+		db.update(todoItem).set({ doneAt: null, doneBy: null }).where(eq(todoItem.id, itemId)).run();
+	}
+}
+
+export function deleteItem(db: Db, itemId: string): void {
+	db.delete(todoItem).where(eq(todoItem.id, itemId)).run();
+}
+
+/** Löscht alle erledigten Einträge einer Liste; gibt die Anzahl zurück. */
+export function clearDone(db: Db, listId: string): number {
+	return db
+		.delete(todoItem)
+		.where(and(eq(todoItem.listId, listId), isNotNull(todoItem.doneAt)))
+		.run().changes;
+}
+
+/** Rohdaten eines Eintrags (für Existenz- und Zugehörigkeitsprüfung). */
+export function getItemRow(db: Db, itemId: string) {
+	return db.select().from(todoItem).where(eq(todoItem.id, itemId)).get();
+}
+
+// ---------------------------------------------------------------------------
+// Lesen für die Anzeige
+// ---------------------------------------------------------------------------
+
+const doneByPerson = alias(person, 'done_by_person');
+
+const itemColumns = {
+	id: todoItem.id,
+	listId: todoItem.listId,
+	title: todoItem.title,
+	note: todoItem.note,
+	dueDate: todoItem.dueDate,
+	doneAt: todoItem.doneAt,
+	doneByName: doneByPerson.name
+};
+
+type ItemRow = {
+	id: string;
+	listId: string;
+	title: string;
+	note: string | null;
+	dueDate: string | null;
+	doneAt: Date | null;
+	doneByName: string | null;
+};
+
+/** Sortierung offener Einträge: Fälligkeit (ohne Datum zuletzt), dann Position. */
+const dueOrder = [sql`${todoItem.dueDate} is null`, asc(todoItem.dueDate)] as const;
+
+function assigneesFor(db: Db, itemIds: string[]): Map<string, PersonRef[]> {
+	const map = new Map<string, PersonRef[]>();
+	if (itemIds.length === 0) return map;
+	const rows = db
+		.select({
+			itemId: todoItemAssignee.itemId,
+			id: person.id,
+			name: person.name,
+			kuerzel: person.kuerzel,
+			farbe: person.farbe
+		})
+		.from(todoItemAssignee)
+		.innerJoin(person, eq(person.id, todoItemAssignee.personId))
+		.where(inArray(todoItemAssignee.itemId, itemIds))
+		.orderBy(asc(person.createdAt), asc(person.name))
+		.all();
+	for (const { itemId, ...p } of rows) {
+		const list = map.get(itemId);
+		if (list) list.push(p);
+		else map.set(itemId, [p]);
+	}
+	return map;
+}
+
+function toViews(db: Db, rows: ItemRow[], today: string): ItemView[] {
+	const assignees = assigneesFor(
+		db,
+		rows.map((r) => r.id)
+	);
+	return rows.map((r) => ({
+		id: r.id,
+		listId: r.listId,
+		title: r.title,
+		note: r.note,
+		dueDate: r.dueDate,
+		due: r.dueDate && !r.doneAt ? dueInfo(r.dueDate, today) : null,
+		assignees: assignees.get(r.id) ?? [],
+		done: r.doneAt !== null,
+		doneByName: r.doneAt ? r.doneByName : null
+	}));
+}
+
+/** Offene und erledigte Einträge einer Liste. `today` = "YYYY-MM-DD" in Berlin. */
+export function listItems(
+	db: Db,
+	listId: string,
+	today: string
+): { open: ItemView[]; done: ItemView[] } {
+	const base = () =>
+		db
+			.select(itemColumns)
+			.from(todoItem)
+			.leftJoin(doneByPerson, eq(doneByPerson.id, todoItem.doneBy))
+			.$dynamic();
+	const open = base()
+		.where(and(eq(todoItem.listId, listId), isNull(todoItem.doneAt)))
+		.orderBy(...dueOrder, asc(todoItem.position), asc(todoItem.createdAt))
+		.all();
+	const done = base()
+		.where(and(eq(todoItem.listId, listId), isNotNull(todoItem.doneAt)))
+		.orderBy(desc(todoItem.doneAt))
+		.all();
+	return { open: toViews(db, open, today), done: toViews(db, done, today) };
+}
+
+/** Ein Eintrag mit Zuständigen (oder undefined). */
+export function getItem(db: Db, itemId: string, today: string): ItemView | undefined {
+	const row = db
+		.select(itemColumns)
+		.from(todoItem)
+		.leftJoin(doneByPerson, eq(doneByPerson.id, todoItem.doneBy))
+		.where(eq(todoItem.id, itemId))
+		.get();
+	return row ? toViews(db, [row], today)[0] : undefined;
+}
+
+/** „Meine Todos“: offene Einträge aller Listen, die `personId` zugewiesen sind, nach Fälligkeit. */
+export function myTodos(
+	db: Db,
+	personId: string,
+	today: string
+): (ItemView & { listName: string })[] {
+	const rows = db
+		.select({ ...itemColumns, listName: todoList.name, listPosition: todoList.position })
+		.from(todoItem)
+		.innerJoin(
+			todoItemAssignee,
+			and(eq(todoItemAssignee.itemId, todoItem.id), eq(todoItemAssignee.personId, personId))
+		)
+		.innerJoin(todoList, eq(todoList.id, todoItem.listId))
+		.leftJoin(doneByPerson, eq(doneByPerson.id, todoItem.doneBy))
+		.where(isNull(todoItem.doneAt))
+		.orderBy(...dueOrder, asc(todoList.position), asc(todoItem.position))
+		.all();
+	const views = toViews(db, rows, today);
+	return views.map((v, i) => ({ ...v, listName: rows[i].listName }));
+}
