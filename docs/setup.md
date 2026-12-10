@@ -1,0 +1,401 @@
+# Familienplaner – Einrichtung Schritt für Schritt
+
+Diese Anleitung beschreibt alles, was außerhalb des Codes eingerichtet werden muss, damit der Familienplaner auf dem Raspberry Pi läuft und von allen Familienhandys erreichbar ist. Hintergrund und Entscheidungen stehen in [umsetzungsplan.md](umsetzungsplan.md).
+
+Abschnitte mit **(geplant)** hängen vom Code ab, der in Phase 0 entsteht. Namen von Variablen und Dateien dort sind Vorschläge und werden beim Bau der App festgelegt.
+
+## Übersicht
+
+| Schritt | Was | Wo | Benötigt ab |
+| --- | --- | --- | --- |
+| 1 | Pi prüfen und vorbereiten | Raspberry Pi | Phase 0 |
+| 2 | Tailscale einrichten, inkl. Zugriffsregeln | Tailscale-Konsole, Pi, Handys | Phase 0 |
+| 3 | Zugriff auf das GitHub-Repository vom Pi | GitHub, Pi | Phase 0 |
+| 4 | App auf dem Pi starten **(geplant)** | Pi | Phase 0 |
+| 5 | App über Tailscale mit HTTPS freigeben | Pi | Phase 0 |
+| 6 | App auf den Handys installieren (PWA) | Handys | Phase 0 |
+| 7 | Backups und SD-Karten-Schutz | Pi, NAS/Cloud | Phase 1 |
+| 8 | Google Kalender anbinden | Google Cloud, Google Kalender | Phase 2 |
+| 9 | Claude-API-Schlüssel für Essensvorschläge | Claude Console | Phase 6 |
+| 10 | Updates einspielen | Pi | laufend |
+
+---
+
+## 1. Pi prüfen und vorbereiten
+
+Ausgangslage: Raspberry Pi 5 mit SD-Karte, Docker läuft bereits, außerdem Home Assistant (Host-Netzwerk, Port 8123), Pi-hole (53, 8080), Portainer (8000, 9443), evcc (7070) und entry-page (80).
+
+```bash
+# System aktuell halten
+sudo apt update && sudo apt full-upgrade -y
+
+# Docker Compose v2 vorhanden?
+docker compose version
+
+# Git-Version: das Repository nutzt SHA-256, dafür ist Git >= 2.29 nötig
+git --version
+
+# Port 3000 muss frei sein (geprüft am 10.12.2026: frei)
+sudo ss -tlnp | grep ':3000\b' || echo "Port 3000 frei"
+```
+
+Fehlt `git`: `sudo apt install -y git`.
+
+## 2. Tailscale einrichten
+
+### 2.1 Tailnet anlegen
+
+1. Auf [tailscale.com](https://tailscale.com) mit einem Konto anmelden (Google, Apple, Microsoft oder GitHub). Dieses Konto ist der Besitzer des Tailnets.
+2. In der Admin-Konsole unter **DNS**:
+   - **MagicDNS** aktivieren.
+   - **HTTPS Certificates** aktivieren. Ohne diese Einstellung kann `tailscale serve` kein HTTPS anbieten, und die App lässt sich nicht als PWA installieren.
+3. Unter **DNS** den Tailnet-Namen notieren (Form `<name>.ts.net`). Er wird Teil der App-Adresse.
+
+### 2.2 Tailscale auf dem Pi
+
+```bash
+curl -fsSL https://tailscale.com/install.sh | sh
+
+# --accept-dns=false: Pi-hole läuft auf diesem Pi, Tailscale soll dessen DNS nicht überschreiben
+sudo tailscale up --accept-dns=false
+```
+
+Der Befehl zeigt einen Link; im Browser öffnen und den Pi dem Tailnet hinzufügen. Danach:
+
+```bash
+tailscale status        # Pi erscheint mit 100.x.y.z-Adresse
+tailscale ip -4         # eigene Tailscale-Adresse
+```
+
+In der Admin-Konsole unter **Machines** den Pi bei Bedarf umbenennen (z. B. `pi5`). Der Name bestimmt die Adresse `https://pi5.<tailnet>.ts.net`.
+
+Automatische Updates für Tailscale einschalten:
+
+```bash
+sudo tailscale set --auto-update
+```
+
+Der Ablauf der Anmeldung (Key expiry) wird in Schritt 2.4 abgeschaltet: Markierte Geräte (`tag:server`) laufen nicht ab.
+
+### 2.3 Familienmitglieder einladen
+
+1. Admin-Konsole → **Users** → **Invite users**, Einladung an jedes Familienmitglied mit eigenem Konto.
+2. Die kostenlose Personal-Stufe erlaubt nach Stand der Planung **3 Nutzer**. Für das vierte Familienmitglied entweder
+   - dessen Gerät mit einem bestehenden Konto anmelden, oder
+   - auf die bezahlte Stufe wechseln.
+
+   Aktuelle Grenzen vor dem Einladen auf der Preisseite von Tailscale prüfen.
+3. Für alle Konten im Tailnet **Zwei-Faktor-Anmeldung oder Passkey** beim jeweiligen Anbieter (Google, Apple …) einschalten. Wer ein solches Konto übernimmt, kann sonst eigene Geräte ins Tailnet bringen.
+4. Auf jedem Handy die **Tailscale-App** (App Store / Play Store) installieren, anmelden und das VPN einschalten. Alle Handys brauchen eine Bildschirmsperre.
+
+### 2.4 Zugriffsregeln (wichtig)
+
+Ohne Regeln erreicht jedes Gerät im Tailnet **jeden Port** des Pi – auch Portainer (Vollzugriff auf Docker, praktisch Root auf dem Pi), evcc (Wallbox-Steuerung), Home Assistant und die Pi-hole-Oberfläche. Docker-Ports mit `0.0.0.0` sind über Tailscale ebenfalls offen, die Router-Firewall greift hier nicht. Die Regeln setzt Tailscale auf dem Pi selbst durch.
+
+Admin-Konsole → **Access controls**, Inhalt ersetzen (E-Mail-Adressen sind Platzhalter):
+
+```json
+{
+  "groups": {
+    "group:eltern": ["elternteil1@example.com", "elternteil2@example.com"],
+    "group:kinder": ["kind1@example.com"]
+  },
+  "tagOwners": {
+    "tag:server": ["group:eltern"]
+  },
+  "grants": [
+    // Eltern: voller Zugriff, auch auf Portainer, Home Assistant, evcc
+    { "src": ["group:eltern"], "dst": ["*"], "ip": ["*"] },
+    // Kinder: nur der Familienplaner (HTTPS über tailscale serve)
+    { "src": ["group:kinder"], "dst": ["tag:server"], "ip": ["tcp:443"] }
+  ]
+}
+```
+
+Danach den Pi markieren (erst nach dem Speichern der Regeln, sonst wird der Tag abgelehnt):
+
+```bash
+sudo tailscale up --accept-dns=false --advertise-tags=tag:server
+```
+
+Markierte Geräte gehören keinem einzelnen Nutzer mehr, und ihre Anmeldung läuft nicht ab.
+
+Die Regeln entsprechen dem Wissensstand bei der Planung; vor dem Einsatz mit der aktuellen Tailscale-Dokumentation abgleichen. Mit der Vorschau in der Admin-Konsole prüfen, was jede Gruppe erreicht.
+
+### 2.5 Zusätzliche Absicherung (falls im Plan enthalten)
+
+- **Device approval:** Neue Geräte müssen in der Admin-Konsole freigegeben werden, bevor sie ins Tailnet dürfen.
+- **Tailnet Lock:** Neue Geräte müssen von einem eigenen, vertrauenswürdigen Gerät signiert werden. Schützt auch für den Fall, dass der Koordinationsserver von Tailscale kompromittiert wird.
+
+Ob beides in der kostenlosen Stufe verfügbar ist, auf der Tailscale-Website prüfen.
+
+### 2.6 Test
+
+Vom Handy mit aktivem Tailscale (WLAN aus, mobiles Netz an):
+
+- In der Tailscale-App muss der Pi als verbunden erscheinen.
+- Mit einem **Elternkonto**: `http://pi5:8123` (Home Assistant) öffnen. Funktioniert das, steht die Verbindung.
+- Mit einem **Kinderkonto**: `http://pi5:8123` und `https://pi5:9443` dürfen **nicht** laden. Der Familienplaner (ab Schritt 5) muss laden.
+
+## 3. Zugriff auf das GitHub-Repository vom Pi
+
+Das Repository `pgottinger/familienplaner` ist privat. Der Pi braucht Lesezugriff.
+
+**Empfohlen: Deploy Key (nur Lesen, nur dieses Repository)**
+
+```bash
+# auf dem Pi
+ssh-keygen -t ed25519 -C "pi5-familienplaner" -f ~/.ssh/familienplaner_deploy -N ""
+cat ~/.ssh/familienplaner_deploy.pub
+```
+
+1. Den ausgegebenen öffentlichen Schlüssel auf GitHub eintragen: Repository → **Settings** → **Deploy keys** → **Add deploy key**, Haken bei „Allow write access“ **nicht** setzen.
+2. SSH-Konfiguration auf dem Pi ergänzen:
+
+```bash
+cat >> ~/.ssh/config <<'EOF'
+Host github-familienplaner
+    HostName github.com
+    User git
+    IdentityFile ~/.ssh/familienplaner_deploy
+    IdentitiesOnly yes
+EOF
+```
+
+3. Klonen:
+
+```bash
+mkdir -p ~/apps && cd ~/apps
+git clone github-familienplaner:pgottinger/familienplaner.git
+```
+
+## 4. App auf dem Pi starten (geplant)
+
+Wird mit Phase 0 konkret; der Ablauf wird so aussehen:
+
+```bash
+cd ~/apps/familienplaner
+
+# Konfiguration aus der Vorlage anlegen und ausfüllen
+cp .env.example .env
+nano .env
+
+# Datenverzeichnis für die SQLite-Datei
+mkdir -p data
+
+# Bauen und starten
+docker compose up -d --build
+docker compose logs -f      # mit Strg+C beenden
+```
+
+Geplante Einträge in `.env`:
+
+| Variable | Beispiel | Zweck | Ab Phase |
+| --- | --- | --- | --- |
+| `ORIGIN` | `https://pi5.<tailnet>.ts.net` | Öffentliche Adresse der App (SvelteKit braucht sie für Formulare) | 0 |
+| `DATABASE_PATH` | `/data/familienplaner.db` | Pfad der SQLite-Datei im Container | 0 |
+| `SESSION_SECRET` | Ausgabe von `openssl rand -hex 32` | Signiert Login-Sitzungen | 0 |
+| `GOOGLE_CALENDAR_ID` | `…@group.calendar.google.com` | Familienkalender, siehe Schritt 8 | 2 |
+| `GOOGLE_SERVICE_ACCOUNT_FILE` | `/secrets/google-service-account.json` | Schlüssel des Service-Accounts | 2 |
+| `ANTHROPIC_API_KEY` | `sk-ant-…` | Claude API, siehe Schritt 9 | 6 |
+
+Die App lauscht nur auf `127.0.0.1:3000`; direkt im Heimnetz ist sie absichtlich nicht erreichbar.
+
+Alternativ lässt sich `docker-compose.yml` in **Portainer** als Stack anlegen (Stacks → Add stack → Repository). Die Werte aus `.env` werden dort als Umgebungsvariablen eingetragen.
+
+Prüfen:
+
+```bash
+curl -sI http://127.0.0.1:3000 | head -1     # erwartet: HTTP/1.1 200 OK
+```
+
+## 5. App über Tailscale mit HTTPS freigeben
+
+```bash
+sudo tailscale serve --bg 3000
+tailscale serve status
+```
+
+Die App ist danach im Tailnet unter `https://pi5.<tailnet>.ts.net` erreichbar, mit gültigem Zertifikat. Die Einstellung bleibt über Neustarts erhalten.
+
+Hinweise:
+
+- `tailscale serve` lauscht nur auf der Tailscale-Schnittstelle. Es stört weder entry-page (Port 80) noch andere Dienste im Heimnetz.
+- Der erste Aufruf kann einige Sekunden dauern, weil das Zertifikat ausgestellt wird.
+- Freigabe aufheben: `sudo tailscale serve reset`.
+- **Niemals `tailscale funnel` verwenden.** Funnel stellt den Dienst ins öffentliche Internet. In der Ausgabe von `tailscale serve status` darf kein „Funnel on“ stehen.
+
+## 6. App auf den Handys installieren (PWA)
+
+Tailscale muss auf dem Handy aktiv sein.
+
+- **iPhone:** Adresse in **Safari** öffnen → Teilen-Symbol → **Zum Home-Bildschirm**.
+- **Android:** Adresse in **Chrome** öffnen → Menü (⋮) → **App installieren**.
+
+Danach meldet sich jede Person mit ihrem eigenen Login an. Die Logins legt der erste Nutzer in der App unter den Einstellungen an **(geplant, Phase 0)**.
+
+## 7. Backups und SD-Karten-Schutz
+
+### 7.1 Logs in den Arbeitsspeicher (log2ram)
+
+Schont die SD-Karte. Installation laut [Projektseite von log2ram](https://github.com/azlux/log2ram); vorher dort prüfen, ob sich der Weg geändert hat:
+
+```bash
+echo "deb [signed-by=/usr/share/keyrings/azlux-archive-keyring.gpg] http://packages.azlux.fr/debian/ $(. /etc/os-release && echo "$VERSION_CODENAME") main" \
+  | sudo tee /etc/apt/sources.list.d/azlux.list
+sudo wget -O /usr/share/keyrings/azlux-archive-keyring.gpg https://azlux.fr/repo.gpg
+sudo apt update && sudo apt install -y log2ram
+sudo reboot
+```
+
+Nach dem Neustart prüfen: `df -h | grep log2ram`.
+
+### 7.2 Tägliches Backup mit restic
+
+Beispiel mit einem NAS per SFTP; andere Ziele (S3, Backblaze B2, USB-Platte) funktionieren genauso.
+
+```bash
+sudo apt install -y restic sqlite3
+
+# Repository auf dem NAS anlegen; Passwort sicher aufbewahren (ohne Passwort ist das Backup verloren)
+export RESTIC_REPOSITORY="sftp:backup@nas.local:/backups/familienplaner"
+export RESTIC_PASSWORD_FILE="$HOME/.restic-password"
+openssl rand -base64 32 > "$RESTIC_PASSWORD_FILE" && chmod 600 "$RESTIC_PASSWORD_FILE"
+restic init
+```
+
+Backup-Skript `~/apps/backup-familienplaner.sh`:
+
+```bash
+#!/usr/bin/env bash
+set -euo pipefail
+export RESTIC_REPOSITORY="sftp:backup@nas.local:/backups/familienplaner"
+export RESTIC_PASSWORD_FILE="$HOME/.restic-password"
+
+DATA=~/apps/familienplaner/data
+SNAP=$(mktemp -d)
+
+# Konsistente Kopie der laufenden Datenbank
+sqlite3 "$DATA/familienplaner.db" ".backup '$SNAP/familienplaner.db'"
+cp ~/apps/familienplaner/.env "$SNAP/"
+
+restic backup "$SNAP" --tag familienplaner
+restic forget --keep-daily 14 --keep-weekly 8 --keep-monthly 12 --prune
+rm -rf "$SNAP"
+```
+
+```bash
+chmod +x ~/apps/backup-familienplaner.sh
+crontab -e
+# Zeile ergänzen: täglich 03:30 Uhr
+30 3 * * * $HOME/apps/backup-familienplaner.sh >> $HOME/apps/backup.log 2>&1
+```
+
+**Wiederherstellung testen** (einmal nach der Einrichtung, dann halbjährlich):
+
+```bash
+restic snapshots
+restic restore latest --target /tmp/restore-test
+ls /tmp/restore-test
+```
+
+### 7.3 Später: NVMe-SSD
+
+Mittelfristig eine NVMe-SSD per M.2-HAT am Pi 5 nachrüsten und das System von der SSD starten. Dafür entsteht eine eigene Anleitung, wenn es so weit ist.
+
+## 8. Google Kalender anbinden (ab Phase 2)
+
+### 8.1 Google-Cloud-Projekt und Service-Account
+
+1. [console.cloud.google.com](https://console.cloud.google.com) öffnen, mit einem Google-Konto anmelden.
+2. **Neues Projekt** anlegen, z. B. `familienplaner`.
+3. **APIs & Dienste → Bibliothek** → „Google Calendar API“ → **Aktivieren**.
+4. **IAM & Verwaltung → Dienstkonten → Dienstkonto erstellen**, Name z. B. `familienplaner-kalender`. Rollen im Projekt sind nicht nötig.
+5. Das Dienstkonto öffnen → **Schlüssel → Schlüssel hinzufügen → Neuen Schlüssel erstellen → JSON**. Die Datei wird heruntergeladen.
+6. Die **E-Mail-Adresse des Dienstkontos** notieren (Form `…@familienplaner.iam.gserviceaccount.com`).
+
+Die JSON-Datei ist ein Passwort: nicht ins Git-Repository legen, nicht per Messenger verschicken.
+
+### 8.2 Familienkalender freigeben
+
+1. [calendar.google.com](https://calendar.google.com) → beim Familienkalender **⋮ → Einstellungen und Freigabe**.
+2. **Für bestimmte Personen freigeben → Personen hinzufügen**: die E-Mail-Adresse des Dienstkontos eintragen, Berechtigung **„Änderungen an Terminen vornehmen“**.
+3. Weiter unten unter **Kalender integrieren** die **Kalender-ID** kopieren.
+
+### 8.3 Auf den Pi übertragen
+
+```bash
+# vom Rechner aus, auf dem die JSON-Datei liegt
+scp ~/Downloads/familienplaner-*.json pi5:~/apps/familienplaner/secrets/google-service-account.json
+
+# auf dem Pi
+chmod 600 ~/apps/familienplaner/secrets/google-service-account.json
+```
+
+In `.env` `GOOGLE_CALENDAR_ID` und `GOOGLE_SERVICE_ACCOUNT_FILE` setzen, dann `docker compose up -d`.
+
+### 8.4 Termine den Personen zuordnen
+
+Termine, die am Handy direkt in Google Kalender angelegt werden, bekommen ein Präfix mit Kürzeln oder Namen, z. B. `A+B: Zahnarzt` oder `[Anna, Ben] Zahnarzt`. Termine ohne Präfix erscheinen in der Spalte „Familie“. Termine aus der App werden automatisch zugeordnet.
+
+## 9. Claude-API-Schlüssel für Essensvorschläge (ab Phase 6)
+
+Die Essensvorschläge laufen über einen eigenen API-Schlüssel und werden **nicht** über den Claude-Pro-Plan abgerechnet. Erwartete Kosten: ca. 1–2 $ im Monat mit Claude Opus 5.5, weniger mit Sonnet oder Haiku.
+
+1. [platform.claude.com](https://platform.claude.com) öffnen (Claude Console) und anmelden.
+2. **Billing**: Guthaben aufladen, z. B. 10 $.
+3. **Limits**: ein monatliches Ausgabenlimit setzen, z. B. 5 $. Ein Fehler in der App kann dann keine hohen Kosten verursachen.
+4. **API Keys → Create Key**, Name z. B. `familienplaner-pi5`. Der Schlüssel wird nur einmal angezeigt.
+5. In `.env` auf dem Pi als `ANTHROPIC_API_KEY` eintragen, dann `docker compose up -d`.
+
+Wenn Claude Code beim Programmieren anbietet, API-Guthaben zu nutzen, ist das eine andere Sache: Das wird zusätzlich zum Pro-Plan abgerechnet und sollte abgelehnt werden.
+
+## 10. Updates einspielen
+
+```bash
+cd ~/apps/familienplaner
+git pull
+docker compose up -d --build
+docker image prune -f      # alte Images aufräumen
+```
+
+Vor größeren Updates das Backup-Skript einmal von Hand ausführen.
+
+## Sicherheit
+
+Tailscale ist deutlich sicherer als eine Portfreigabe am Router: Nichts ist öffentlich im Internet erreichbar, der Datenverkehr ist Ende-zu-Ende verschlüsselt (WireGuard), auch Tailscales Relais-Server können nicht mitlesen. Tailscale sieht aber Metadaten (welche Geräte wann verbunden sind). Die Risiken liegen vor allem darin, **wer im Tailnet ist und was er dort erreicht**.
+
+| Risiko | Gegenmaßnahme | Wo |
+| --- | --- | --- |
+| Jedes Gerät im Tailnet erreicht alle Ports des Pi (Portainer, evcc, Home Assistant, Pi-hole) | Zugriffsregeln: Kinder nur `tcp:443` auf `tag:server` | Schritt 2.4 |
+| Familiengeräte erreichen sich gegenseitig (z. B. freigegebene Ordner auf Laptops) | Zugriffsregeln wie oben | Schritt 2.4 |
+| Docker-Ports mit `0.0.0.0` umgehen die Router-Firewall über Tailscale | Zugriffsregeln; der Familienplaner bindet nur an `127.0.0.1` | Schritte 2.4, 4 |
+| Verlorenes oder gestohlenes Handy mit aktivem Tailscale | Bildschirmsperre; Gerät sofort in der Admin-Konsole unter **Machines** entfernen | Schritt 2.3 |
+| Übernommenes Login-Konto (Google, Apple …) bringt fremde Geräte ins Tailnet | Zwei-Faktor-Anmeldung oder Passkey; Device approval | Schritte 2.3, 2.5 |
+| Kompromittierter Koordinationsserver von Tailscale | Tailnet Lock | Schritt 2.5 |
+| Dienst versehentlich öffentlich freigegeben | Nur `tailscale serve`, nie `tailscale funnel`; `tailscale serve status` prüfen | Schritt 5 |
+| Ganzes Heimnetz (NAS, Router, Drucker) aus dem Tailnet erreichbar | Pi **nicht** als Subnet Router oder Exit Node einrichten, solange es nicht gebraucht wird | – |
+| Sicherheitslücken in Tailscale | `sudo tailscale set --auto-update` | Schritt 2.2 |
+
+Unabhängig von Tailscale:
+
+- **Portainer und Home Assistant** brauchen starke, eigene Passwörter, auch wenn sie nur im Heimnetz laufen.
+- **Der Familienplaner** hat eigene Logins pro Person. Eine Verbindung über Tailscale allein reicht nicht für den Zugriff.
+- **Geheimnisse** (`.env`, Google-JSON-Schlüssel, Claude-API-Schlüssel, restic-Passwort) gehören nicht ins Git-Repository; Dateirechte `600`.
+
+**Regelmäßig prüfen** (z. B. halbjährlich mit dem Backup-Test): Geräteliste in der Admin-Konsole – unbekannte oder alte Geräte entfernen; `tailscale serve status`; Zugriffsregeln noch passend?
+
+## Fehlersuche
+
+| Problem | Prüfen |
+| --- | --- |
+| App vom Handy nicht erreichbar | Tailscale-App aktiv? `tailscale status` auf dem Pi; `tailscale serve status` |
+| Zertifikatsfehler im Browser | HTTPS Certificates in der Tailscale-Konsole aktiviert? Adresse mit vollem Namen `pi5.<tailnet>.ts.net` aufgerufen? |
+| „App installieren“ fehlt | Seite über `https://` geöffnet? iPhone: nur Safari kann installieren |
+| App startet nicht | `docker compose logs --tail 100`; `.env` vollständig? |
+| Pi-hole löst nach Tailscale-Installation nicht mehr auf | `sudo tailscale set --accept-dns=false`, dann `cat /etc/resolv.conf` prüfen |
+| Pi nach Monaten nicht mehr im Tailnet | Pi mit `tag:server` markiert (Schritt 2.4)? Markierte Geräte laufen nicht ab |
+| Kinderhandy erreicht den Familienplaner nicht | Konto in `group:kinder` eingetragen? Pi mit `tag:server` markiert? Vorschau in **Access controls** |
+| `--advertise-tags` wird abgelehnt | Zugriffsregeln mit `tagOwners` zuerst speichern; Befehl von einem Elternkonto aus bestätigen |
+| Kalender bleibt leer | Kalender für das Dienstkonto freigegeben? Kalender-ID korrekt? Logs nach `403` durchsuchen |
+| Backup schlägt fehl | `~/apps/backup.log` lesen; NAS erreichbar? `restic snapshots` |

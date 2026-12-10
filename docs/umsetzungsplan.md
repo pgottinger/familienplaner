@@ -2,6 +2,8 @@
 
 Stand: 10.12.2026
 
+Einrichtungsschritte (Tailscale, Google, Backups usw.): siehe [setup.md](setup.md).
+
 Empfehlung in einem Satz: eine TypeScript-Web-App (SvelteKit + SQLite) im Docker-Container auf dem Raspberry Pi, von außen erreichbar über Tailscale, mit KI-gestützten Essensvorschlägen und später einem E-Ink-Wanddisplay – gebaut in sieben Phasen, beginnend mit Listen ohne externe Abhängigkeiten.
 
 ## Überblick & Funktionsumfang
