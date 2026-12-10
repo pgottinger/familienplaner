@@ -298,6 +298,31 @@ Hinweise:
 - Jedes Gerät im WLAN erreicht jetzt die Anmeldeseite. Die PIN schützt weiterhin; ein Gäste-WLAN ohne Zugang zum Heimnetz bleibt außen vor.
 - Abschalten: `COMPOSE_PROFILES=lan` aus `.env` entfernen, `docker compose up -d --remove-orphans`, DNS-Eintrag in Pi-hole löschen.
 
+### 5a.4 Verlässlich im Heimnetz
+
+Damit der Zugriff dauerhaft funktioniert, ohne dass Geräte an Pi-hole vorbei fragen:
+
+**Familienhandys: Tailscale immer anlassen.** Zu Hause verbindet Tailscale Handy und Pi direkt über das WLAN, kaum langsamer; der übrige Internetverkehr läuft normal weiter. So muss nie umgeschaltet werden. Der Heimnetz-Weg über Caddy bleibt für Geräte ohne Tailscale (Gäste, Wandtablet).
+
+- Android: Einstellungen → Netzwerk & Internet → VPN → Zahnrad bei Tailscale → **„Durchgehend aktives VPN“** einschalten. **Nicht** „Verbindungen ohne VPN blockieren“ einschalten – sonst ist das Handy ohne Tailscale komplett offline.
+- iPhone: In der Tailscale-App „VPN On Demand“ aktivieren.
+
+**Router: nur Pi-hole als DNS verteilen – für IPv4 und IPv6.** Das ist die einzige Einstellung, die für alle Geräte auf einmal wirkt, auch für neue.
+
+- IPv4: Im DHCP des Routers `192.168.0.3` als DNS-Server eintragen.
+- IPv6: Bei den IPv6-Einstellungen des Routers Pi-hole als DNS-Server ankündigen oder keinen eigenen IPv6-DNS-Server verteilen lassen. Sonst fragt besonders Android den Router statt Pi-hole – der kennt den `ts.net`-Namen nicht. Laptops bevorzugen meist das IPv4-DNS, deshalb fällt das Problem dort oft nicht auf.
+
+**Pro Gerät prüfen** (bei jedem neuen Gerät):
+
+| Einstellung | Wo | Richtig |
+| --- | --- | --- |
+| Privates DNS (Android) | Einstellungen → Netzwerk & Internet → Privates DNS | „Automatisch“ oder „Aus“ |
+| Sicheres DNS (Chrome) | Chrome → Einstellungen → Datenschutz und Sicherheit → Sicheres DNS | „Automatisch“ oder aus |
+
+**Nach dem Ausschalten von Tailscale** kennt das Gerät kurz noch die Tailscale-Adresse des Pi. WLAN einmal aus- und wieder einschalten leert den Zwischenspeicher.
+
+**Prüfen, ob ein Gerät Pi-hole nutzt:** Pi-hole → **Query Log**, nach der IP des Geräts filtern. Erscheinen dort keine Anfragen nach `bruchtal.hamster-fiordland.ts.net`, fragt das Gerät einen anderen DNS-Server.
+
 ## 6. App auf den Handys installieren (PWA)
 
 Tailscale muss auf dem Handy aktiv sein – oder das Handy ist im Heimnetz und Schritt 5a ist eingerichtet.
@@ -462,7 +487,7 @@ Unabhängig von Tailscale:
 | Problem | Prüfen |
 | --- | --- |
 | App vom Handy nicht erreichbar | Tailscale-App aktiv? `tailscale status` auf dem Pi; `tailscale serve status` |
-| Im Heimnetz ohne Tailscale: „Adresse nicht gefunden“ | Pi-hole-Eintrag vorhanden (5a.1)? Nutzt das Gerät Pi-hole als DNS? Android: „Privates DNS“ prüfen |
+| Im Heimnetz ohne Tailscale: „Adresse nicht gefunden“ oder in der App „Keine Verbindung“ | Gerät fragt nicht Pi-hole (Query Log prüfen). Ursachen: IPv6-DNS vom Router, „Privates DNS“ (Android), „Sicheres DNS“ (Chrome) – siehe 5a.4. Direkt nach dem Ausschalten von Tailscale: WLAN aus und an. In Chrome statt in der App öffnen zeigt den genauen Fehlercode |
 | Im Heimnetz ohne Tailscale: Zertifikatsfehler oder Verbindung abgelehnt | `docker compose ps` (läuft `familienplaner-caddy`?), `./scripts/lan-cert.sh` erneut ausführen, `docker compose logs caddy` |
 | Statt der App erscheint eine andere Seite oder nichts | Adresse mit `https://` aufrufen. Ohne landet der Browser auf Port 80 des Pi (dort antwortet ein anderer Dienst). Am besten die App installieren (Schritt 6) oder ein Lesezeichen mit `https://` anlegen |
 | Zertifikatsfehler im Browser | HTTPS Certificates in der Tailscale-Konsole aktiviert? Adresse mit vollem Namen `pi5.<tailnet>.ts.net` aufgerufen? |
