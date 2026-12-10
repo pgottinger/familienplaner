@@ -185,8 +185,71 @@ export const shoppingItem = sqliteTable(
 	]
 );
 
+// ---------------------------------------------------------------------------
+// Phase 1b: Offline-Einkauf
+// ---------------------------------------------------------------------------
+
+/**
+ * Bereits verarbeitete Offline-Operationen (Abgleich `POST /api/einkauf/sync`).
+ * Doppelt gesendete Operationen liefern das gespeicherte Ergebnis, statt erneut
+ * ausgeführt zu werden. Bei „Hinzufügen“ merkt sich die Tabelle außerdem, auf
+ * welchen Eintrag die vom Gerät vergebene ID zeigt (`client_item_id` → `item_id`),
+ * auch wenn der Server stattdessen einen vorhandenen Eintrag genommen hat.
+ * Alte Zeilen werden beim Abgleich aufgeräumt.
+ */
+export const shoppingSyncOp = sqliteTable(
+	'shopping_sync_op',
+	{
+		/** UUID der Operation, vom Gerät vergeben. */
+		id: text('id').primaryKey(),
+		/** Vom Gerät vergebene Eintrags-ID (nur bei „Hinzufügen“). */
+		clientItemId: text('client_item_id'),
+		/** Tatsächlich betroffener Eintrag auf dem Server. */
+		itemId: text('item_id'),
+		/** Ergebnis, z. B. "ok", "duplicate", "gone" (siehe sync.ts). */
+		status: text('status').notNull(),
+		processedAt: integer('processed_at', { mode: 'timestamp_ms' }).notNull()
+	},
+	(t) => [
+		index('shopping_sync_op_client_item_idx').on(t.clientItemId),
+		index('shopping_sync_op_processed_idx').on(t.processedAt)
+	]
+);
+
+/**
+ * Kaufhistorie: eine Zeile pro gekauftem Eintrag, geschrieben, wenn ein abgehakter
+ * Eintrag die Liste verlässt („Einkauf abschließen“, abgehakten Eintrag löschen,
+ * Liste löschen). Grundlage für Statistiken und gelernte Kaufintervalle.
+ * Name, Menge und Listenname sind Kopien, damit die Historie auch nach dem Löschen
+ * von Artikel oder Liste lesbar bleibt.
+ */
+export const purchase = sqliteTable(
+	'purchase',
+	{
+		id: text('id')
+			.primaryKey()
+			.$defaultFn(() => crypto.randomUUID()),
+		articleId: text('article_id').references(() => article.id, { onDelete: 'set null' }),
+		name: text('name').notNull(),
+		quantity: text('quantity'),
+		listId: text('list_id').references(() => shoppingList.id, { onDelete: 'set null' }),
+		listName: text('list_name').notNull(),
+		/** Person, die abgehakt hat. */
+		personId: text('person_id').references(() => person.id, { onDelete: 'set null' }),
+		/** Kaufzeitpunkt = Abhak-Zeitpunkt. */
+		boughtAt: integer('bought_at', { mode: 'timestamp_ms' }).notNull(),
+		source: text('source').notNull().default('manuell')
+	},
+	(t) => [
+		index('purchase_article_idx').on(t.articleId, t.boughtAt),
+		index('purchase_bought_at_idx').on(t.boughtAt)
+	]
+);
+
 export type TodoList = typeof todoList.$inferSelect;
 export type TodoItem = typeof todoItem.$inferSelect;
 export type ShoppingList = typeof shoppingList.$inferSelect;
 export type Article = typeof article.$inferSelect;
 export type ShoppingItem = typeof shoppingItem.$inferSelect;
+export type ShoppingSyncOp = typeof shoppingSyncOp.$inferSelect;
+export type Purchase = typeof purchase.$inferSelect;

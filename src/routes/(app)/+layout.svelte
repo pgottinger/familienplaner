@@ -6,6 +6,7 @@
 	import PageHeader from '#lib/components/PageHeader.svelte';
 	import UserMenu from '#lib/components/UserMenu.svelte';
 	import { isActive, navItems, titleFor } from '#lib/components/nav.ts';
+	import { prepareLogout } from '#lib/shopping/offline.svelte.ts';
 
 	// Typisiert über CurrentPerson statt über ./$types, damit die Hülle unabhängig
 	// vom genauen Rückgabetyp von +layout.server.ts bleibt.
@@ -17,6 +18,29 @@
 	let { data, children }: Props = $props();
 
 	const title = $derived(titleFor(page.url.pathname));
+
+	// Abmelden (alle Formulare mit action="/logout"): vorher offline gespeicherte
+	// Einkaufsdaten übertragen bzw. warnen und danach auf dem Gerät löschen.
+	let loggingOut = false;
+	function onSubmitCapture(event: SubmitEvent) {
+		const form = event.target;
+		if (!(form instanceof HTMLFormElement) || loggingOut) return;
+		if (new URL(form.action, location.href).pathname !== '/logout') return;
+		// Weder Browser noch `use:enhance` sollen das Formular jetzt absenden.
+		event.preventDefault();
+		event.stopImmediatePropagation();
+		loggingOut = true;
+		void prepareLogout()
+			.then((ok) => {
+				if (ok) HTMLFormElement.prototype.submit.call(form);
+			})
+			.finally(() => (loggingOut = false));
+	}
+
+	$effect(() => {
+		document.addEventListener('submit', onSubmitCapture, true);
+		return () => document.removeEventListener('submit', onSubmitCapture, true);
+	});
 </script>
 
 <svelte:head>

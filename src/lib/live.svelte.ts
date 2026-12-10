@@ -27,7 +27,8 @@ export function live(...topics: LiveTopic[]): void {
 		// Nach Rückkehr aus dem Hintergrund (Handy entsperrt) sofort aktualisieren,
 		// weil Ereignisse in der Zwischenzeit verpasst sein können.
 		const onVisible = () => {
-			if (document.visibilityState === 'visible') {
+			// Ohne Netz nicht neu laden (sonst zeigt SvelteKit eine Fehlerseite).
+			if (document.visibilityState === 'visible' && navigator.onLine) {
 				for (const t of topics) void invalidate(`live:${t}`);
 			}
 		};

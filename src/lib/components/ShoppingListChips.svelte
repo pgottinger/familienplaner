@@ -7,9 +7,14 @@
 		activeId: string;
 		/** Formular „Neue Liste“ ist offen. */
 		creating: boolean;
+		/**
+		 * Kein Netz: Listen per vollständigem Seitenaufruf öffnen (dann liefert der
+		 * Service Worker den gespeicherten Stand), „Neue Liste“ deaktivieren.
+		 */
+		offline?: boolean;
 	}
 
-	let { lists, activeId, creating }: Props = $props();
+	let { lists, activeId, creating, offline = false }: Props = $props();
 
 	let active: HTMLAnchorElement | undefined = $state();
 
@@ -46,6 +51,7 @@
 				{:else}
 					<a
 						href={resolve('/(app)/einkauf/[id]', { id: list.id })}
+						data-sveltekit-reload={offline ? '' : undefined}
 						class="{chip} border-slate-300 bg-white text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
 					>
 						{list.name}
@@ -61,16 +67,26 @@
 			</li>
 		{/each}
 		<li>
-			<a
-				href={creating
-					? resolve('/(app)/einkauf/[id]', { id: activeId })
-					: resolve('/(app)/einkauf/[id]?neu', { id: activeId })}
-				aria-expanded={creating}
-				class="{chip} border-dashed border-slate-300 text-teal-700 hover:bg-teal-50 dark:border-slate-600 dark:text-teal-300 dark:hover:bg-teal-950"
-			>
-				<Icon name="plus" class="size-4" strokeWidth={2.5} />
-				Neue Liste
-			</a>
+			{#if offline}
+				<span
+					class="{chip} cursor-not-allowed border-dashed border-slate-300 text-slate-400 dark:border-slate-700 dark:text-slate-600"
+					title="Offline nicht möglich"
+				>
+					<Icon name="plus" class="size-4" strokeWidth={2.5} />
+					Neue Liste
+				</span>
+			{:else}
+				<a
+					href={creating
+						? resolve('/(app)/einkauf/[id]', { id: activeId })
+						: resolve('/(app)/einkauf/[id]?neu', { id: activeId })}
+					aria-expanded={creating}
+					class="{chip} border-dashed border-slate-300 text-teal-700 hover:bg-teal-50 dark:border-slate-600 dark:text-teal-300 dark:hover:bg-teal-950"
+				>
+					<Icon name="plus" class="size-4" strokeWidth={2.5} />
+					Neue Liste
+				</a>
+			{/if}
 		</li>
 	</ul>
 </nav>

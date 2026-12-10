@@ -22,6 +22,20 @@
       "when": 1796919494931,
       "tag": "0002_stammgeschaeft",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "6",
+      "when": 1796922760118,
+      "tag": "0003_offline_sync",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "6",
+      "when": 1796924138736,
+      "tag": "0004_kaufhistorie",
+      "breakpoints": true
     }
   ]
 }

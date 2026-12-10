@@ -111,6 +111,7 @@ Handys und Display sprechen nur mit der App auf dem Pi; nur die Kalender-Anbindu
 | `todo_list` / `todo_item` / `todo_item_assignee` | titel, notiz, fällig_am, position, erledigt_am/-von; Zuständige als eigene Tabelle | Todo-Listen |
 | `shopping_list` / `shopping_item` | liste, artikel_id, name, menge (Freitext), position (Reihenfolge im Laden), abgehakt_am/-von, quelle (manuell / Essensplan / Stammartikel) | Aktuelle Einkaufslisten |
 | `article` (Stammartikel) | name, name_key (normalisiert, eindeutig), standard_menge, wiederkehrend, intervall_tage, zuletzt_gekauft | Artikelkatalog, wiederkehrende Einkäufe, Autovervollständigung |
+| `purchase` (Kaufhistorie) | artikel_id, name, menge, liste_id, listen_name, person_id, gekauft_am, quelle – eine Zeile pro Kauf, geschrieben bei „Einkauf abschließen“; Kopien der Namen bleiben nach Löschen lesbar | Statistiken, später gelernte Kaufintervalle |
 | `recipe` / `recipe_ingredient` | name, portionen, tags, artikel_id, menge, einheit | Gerichte mit Zutaten |
 | `meal_plan_entry` | datum, mahlzeit (Mittag/Abend), recipe_id oder freier Text, notiz | Wochen-Essensplan |
 | `meal_feedback` | recipe_id, datum, bewertung, angenommen/abgelehnt | Lerngrundlage für KI-Vorschläge |

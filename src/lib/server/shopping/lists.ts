@@ -1,7 +1,7 @@
 import { and, asc, count, eq, isNotNull, isNull, max } from 'drizzle-orm';
 import { shoppingItem, shoppingList, type ShoppingList } from '../db/schema.ts';
 import type { Db } from '../auth/db-type.ts';
-import { recordPurchase } from './articles.ts';
+import { recordItemPurchase } from './articles.ts';
 import { cleanText } from './text.ts';
 
 export const DEFAULT_LIST_NAME = 'Einkaufsliste';
@@ -68,11 +68,11 @@ export function renameList(db: Db, id: string, name: string): void {
 export function deleteList(db: Db, id: string): void {
 	db.transaction((tx) => {
 		const checked = tx
-			.select({ articleId: shoppingItem.articleId, at: shoppingItem.checkedAt })
+			.select()
 			.from(shoppingItem)
 			.where(and(eq(shoppingItem.listId, id), isNotNull(shoppingItem.checkedAt)))
 			.all();
-		for (const c of checked) if (c.articleId) recordPurchase(tx, c.articleId, c.at!);
+		for (const item of checked) recordItemPurchase(tx, item);
 		tx.delete(shoppingList).where(eq(shoppingList.id, id)).run();
 	});
 }

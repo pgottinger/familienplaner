@@ -1,5 +1,12 @@
 import { and, asc, eq, isNotNull, isNull, ne } from 'drizzle-orm';
-import { article, shoppingItem, type Article } from '../db/schema.ts';
+import {
+	article,
+	purchase,
+	shoppingItem,
+	shoppingList,
+	type Article,
+	type ShoppingItem
+} from '../db/schema.ts';
 import type { Db } from '../auth/db-type.ts';
 import { daysSince } from './dates.ts';
 import { cleanText, nameKey } from './text.ts';
@@ -61,6 +68,32 @@ export function recordPurchase(db: Db, articleId: string, boughtAt: Date): void 
 	if (!a) return;
 	if (a.lastBoughtAt && a.lastBoughtAt.getTime() >= boughtAt.getTime()) return;
 	db.update(article).set({ lastBoughtAt: boughtAt }).where(eq(article.id, articleId)).run();
+}
+
+/**
+ * Ein abgehakter Eintrag verlässt die Liste: Kauf in der Historie festhalten und
+ * `article.lastBoughtAt` nachziehen. Offene Einträge zählen nicht als Kauf.
+ */
+export function recordItemPurchase(db: Db, item: ShoppingItem): void {
+	if (!item.checkedAt) return;
+	const list = db
+		.select({ name: shoppingList.name })
+		.from(shoppingList)
+		.where(eq(shoppingList.id, item.listId))
+		.get();
+	db.insert(purchase)
+		.values({
+			articleId: item.articleId,
+			name: item.name,
+			quantity: item.quantity,
+			listId: item.listId,
+			listName: list?.name ?? '',
+			personId: item.checkedBy,
+			boughtAt: item.checkedAt,
+			source: item.source
+		})
+		.run();
+	if (item.articleId) recordPurchase(db, item.articleId, item.checkedAt);
 }
 
 /**

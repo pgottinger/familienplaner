@@ -1,7 +1,12 @@
 import { and, asc, eq, isNotNull, isNull, max } from 'drizzle-orm';
 import { shoppingItem, type ShoppingItem } from '../db/schema.ts';
 import type { Db } from '../auth/db-type.ts';
-import { findArticleByName, findOrCreateArticle, getArticle, recordPurchase } from './articles.ts';
+import {
+	findArticleByName,
+	findOrCreateArticle,
+	getArticle,
+	recordItemPurchase
+} from './articles.ts';
 import { cleanText, splitQuantity } from './text.ts';
 
 export type ItemSource = 'manuell' | 'stammartikel';
@@ -56,6 +61,8 @@ export interface AddItemInput {
 	quantity: string | null;
 	personId: string | null;
 	source?: ItemSource;
+	/** Vom Gerät vergebene ID (Offline-Abgleich); sonst erzeugt die DB eine. */
+	id?: string;
 }
 
 /**
@@ -83,6 +90,7 @@ export function addItem(db: Db, input: AddItemInput): { item: ShoppingItem; dupl
 		const item = tx
 			.insert(shoppingItem)
 			.values({
+				id: input.id,
 				listId: input.listId,
 				articleId: art.id,
 				name: art.name,
@@ -102,7 +110,9 @@ export function addSuggestion(
 	db: Db,
 	listId: string,
 	articleId: string,
-	personId: string | null
+	personId: string | null,
+	/** Vom Gerät vergebene ID (Offline-Abgleich). */
+	id?: string
 ): ShoppingItem | undefined {
 	const art = getArticle(db, articleId);
 	if (!art) return undefined;
@@ -112,6 +122,7 @@ export function addSuggestion(
 		return tx
 			.insert(shoppingItem)
 			.values({
+				id,
 				listId,
 				articleId: art.id,
 				name: art.name,
@@ -214,7 +225,7 @@ export function deleteItem(db: Db, listId: string, itemId: string): boolean {
 	return db.transaction((tx) => {
 		const item = getItem(tx, listId, itemId);
 		if (!item) return false;
-		if (item.checkedAt && item.articleId) recordPurchase(tx, item.articleId, item.checkedAt);
+		recordItemPurchase(tx, item);
 		tx.delete(shoppingItem).where(eq(shoppingItem.id, itemId)).run();
 		return true;
 	});
@@ -232,7 +243,7 @@ export function finishShopping(db: Db, listId: string): number {
 			.where(and(eq(shoppingItem.listId, listId), isNotNull(shoppingItem.checkedAt)))
 			.all();
 		for (const item of checked) {
-			if (item.articleId) recordPurchase(tx, item.articleId, item.checkedAt!);
+			recordItemPurchase(tx, item);
 		}
 		tx.delete(shoppingItem)
 			.where(and(eq(shoppingItem.listId, listId), isNotNull(shoppingItem.checkedAt)))

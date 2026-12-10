@@ -14,6 +14,8 @@
 				--fg: #0f172a;
 				--muted: #475569;
 				--brand: #0f766e;
+				--card: #ffffff;
+				--border: #e2e8f0;
 			}
 			@media (prefers-color-scheme: dark) {
 				:root {
@@ -21,6 +23,8 @@
 					--fg: #f1f5f9;
 					--muted: #94a3b8;
 					--brand: #5eead4;
+					--card: #0f172a;
+					--border: #1e293b;
 				}
 			}
 			body {
@@ -62,12 +66,103 @@
 				font: inherit;
 				font-weight: 600;
 			}
+			#lists {
+				width: 100%;
+				max-width: 22rem;
+			}
+			#lists h2 {
+				margin: 0 0 0.5rem;
+				font-size: 0.8rem;
+				letter-spacing: 0.05em;
+				text-transform: uppercase;
+				color: var(--muted);
+			}
+			#lists ul {
+				list-style: none;
+				margin: 0;
+				padding: 0;
+				display: flex;
+				flex-direction: column;
+				gap: 0.5rem;
+			}
+			#lists a {
+				display: flex;
+				align-items: center;
+				justify-content: space-between;
+				gap: 0.75rem;
+				min-height: 3.25rem;
+				padding: 0.5rem 1rem;
+				border-radius: 0.75rem;
+				background: var(--card);
+				border: 1px solid var(--border);
+				color: var(--fg);
+				text-decoration: none;
+				font-weight: 600;
+				text-align: left;
+			}
+			#lists small {
+				font-weight: 400;
+				color: var(--muted);
+				white-space: nowrap;
+			}
 		</style>
 	</head>
 	<body>
 		<img src="/icons/icon.svg" alt="" />
 		<h1>Keine Verbindung</h1>
 		<p>Der Familienplaner ist gerade nicht erreichbar. Prüfe WLAN oder mobile Daten.</p>
+		<section id="lists" hidden>
+			<h2>Offline verfügbar</h2>
+			<ul></ul>
+		</section>
 		<button type="button" onclick="location.reload()">Erneut versuchen</button>
+		<script>
+			// Einkaufslisten, die auf diesem Gerät schon online offen waren (letzter Stand).
+			// Datenbank/Cache-Namen wie in src/lib/shopping/offline-db.ts.
+			(async () => {
+				try {
+					const cache = await caches.open('familienplaner-einkauf-seiten');
+					const db = await new Promise((resolve, reject) => {
+						const req = indexedDB.open('familienplaner-offline');
+						req.onsuccess = () => resolve(req.result);
+						req.onerror = () => reject(req.error);
+						// Datenbank gibt es noch nicht: nichts anlegen.
+						req.onupgradeneeded = () => req.transaction.abort();
+					});
+					if (!db.objectStoreNames.contains('snapshots')) return;
+					const snapshots = await new Promise((resolve, reject) => {
+						const req = db.transaction('snapshots').objectStore('snapshots').getAll();
+						req.onsuccess = () => resolve(req.result);
+						req.onerror = () => reject(req.error);
+					});
+					const ul = document.querySelector('#lists ul');
+					const time = new Intl.DateTimeFormat('de-DE', {
+						weekday: 'short',
+						hour: '2-digit',
+						minute: '2-digit'
+					});
+					for (const s of snapshots.sort((a, b) => a.name.localeCompare(b.name, 'de'))) {
+						const path = '/einkauf/' + s.listId;
+						if (!(await cache.match(path))) continue;
+						const a = document.createElement('a');
+						a.href = path;
+						a.textContent = s.name;
+						const small = document.createElement('small');
+						small.textContent = 'Stand ' + time.format(new Date(s.loadedAt));
+						a.append(small);
+						const li = document.createElement('li');
+						li.append(a);
+						ul.append(li);
+					}
+					if (ul.children.length > 0) {
+						document.getElementById('lists').hidden = false;
+						document.querySelector('h1 + p').textContent =
+							'Der Familienplaner ist gerade nicht erreichbar. Einkaufslisten gehen trotzdem – Änderungen werden später übertragen.';
+					}
+				} catch {
+					// Kein IndexedDB/Cache: nur die Meldung zeigen.
+				}
+			})();
+		</script>
 	</body>
 </html>

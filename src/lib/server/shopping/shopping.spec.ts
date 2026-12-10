@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { eq } from 'drizzle-orm';
-import { article, person, shoppingItem } from '../db/schema.ts';
+import { article, person, purchase, shoppingItem } from '../db/schema.ts';
 import { createTestDb } from '../auth/test-db.ts';
 import type { Db } from '../auth/db-type.ts';
 import {
@@ -483,5 +483,73 @@ describe('Listen', () => {
 			{ id: listId, name: 'Supermarkt', openCount: 1 },
 			expect.objectContaining({ name: 'Drogerie', openCount: 0 })
 		]);
+	});
+});
+
+describe('Kaufhistorie', () => {
+	const history = () => db.select().from(purchase).all();
+
+	it('„Einkauf abschließen“ schreibt eine Zeile pro abgehaktem Eintrag', () => {
+		const milch = add('Milch', '1 l');
+		add('Käse');
+		setChecked(db, listId, milch.id, true, personId, daysAgo(1));
+		finishShopping(db, listId);
+
+		const rows = history();
+		expect(rows).toHaveLength(1);
+		expect(rows[0]).toMatchObject({
+			articleId: milch.articleId,
+			name: 'Milch',
+			quantity: '1 l',
+			listId,
+			listName: 'Supermarkt',
+			personId,
+			boughtAt: daysAgo(1),
+			source: 'manuell'
+		});
+	});
+
+	it('Abhaken und Zurücknehmen allein schreiben nichts', () => {
+		const item = add('Milch');
+		setChecked(db, listId, item.id, true, personId, NOW);
+		setChecked(db, listId, item.id, false, personId, NOW);
+		expect(history()).toHaveLength(0);
+	});
+
+	it('Löschen: abgehakter Eintrag zählt als Kauf, offener nicht', () => {
+		const milch = add('Milch');
+		const brot = add('Brot');
+		setChecked(db, listId, milch.id, true, personId, NOW);
+		deleteItem(db, listId, milch.id);
+		deleteItem(db, listId, brot.id);
+		expect(history().map((r) => r.name)).toEqual(['Milch']);
+	});
+
+	it('Liste löschen: Käufe bleiben mit Listennamen erhalten, Verweis wird null', () => {
+		const milch = add('Milch');
+		setChecked(db, listId, milch.id, true, personId, NOW);
+		deleteList(db, listId);
+		const [row] = history();
+		expect(row.listId).toBeNull();
+		expect(row.listName).toBe('Supermarkt');
+	});
+
+	it('Artikel löschen lässt die Historie lesbar', () => {
+		const milch = add('Milch');
+		setChecked(db, listId, milch.id, true, personId, NOW);
+		finishShopping(db, listId);
+		deleteArticle(db, milch.articleId!);
+		const [row] = history();
+		expect(row.articleId).toBeNull();
+		expect(row.name).toBe('Milch');
+	});
+
+	it('mehrere Käufe desselben Artikels ergeben mehrere Zeilen', () => {
+		for (const ago of [14, 7, 0]) {
+			const item = add('Milch');
+			setChecked(db, listId, item.id, true, personId, daysAgo(ago));
+			finishShopping(db, listId);
+		}
+		expect(history().map((r) => r.boughtAt)).toEqual([daysAgo(14), daysAgo(7), daysAgo(0)]);
 	});
 });

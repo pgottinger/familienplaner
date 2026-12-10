@@ -10,9 +10,13 @@ export const load: PageServerLoad = ({ locals }) => {
 };
 
 export const actions: Actions = {
-	default: ({ locals, cookies }) => {
+	default: ({ locals, cookies, setHeaders }) => {
 		if (locals.sessionId) invalidateSession(db, locals.sessionId);
 		deleteSessionCookie(cookies, !dev);
+		// Offline gespeicherte Daten (Seiten-Cache, IndexedDB, Service Worker) auf
+		// diesem Gerät löschen – auch ohne JavaScript. Mit JS löscht der Client vorher
+		// selbst und warnt, wenn noch Änderungen nicht übertragen sind.
+		setHeaders({ 'clear-site-data': '"cache", "storage"' });
 		redirect(303, '/login');
 	}
 };

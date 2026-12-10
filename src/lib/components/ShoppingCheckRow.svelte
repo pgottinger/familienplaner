@@ -6,9 +6,11 @@
 		quantity: string | null;
 		/** Liegt im Wagen (abgehakt). */
 		checked: boolean;
+		/** Lokale Änderung, noch nicht übertragen (offline). */
+		pending?: boolean;
 	}
 
-	let { name, quantity, checked }: Props = $props();
+	let { name, quantity, checked, pending = false }: Props = $props();
 </script>
 
 <!--
@@ -43,6 +45,11 @@
 	>
 		{name}
 	</span>
+	{#if pending}
+		<span class="shrink-0 text-slate-400 dark:text-slate-500" title="Noch nicht übertragen">
+			<Icon name="offline" class="size-4" label="noch nicht übertragen" />
+		</span>
+	{/if}
 	{#if quantity}
 		<span
 			class={[

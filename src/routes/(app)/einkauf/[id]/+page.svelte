@@ -7,88 +7,236 @@
 	import BackLink from '#lib/components/BackLink.svelte';
 	import ShoppingListChips from '#lib/components/ShoppingListChips.svelte';
 	import ShoppingSuggestions from '#lib/components/ShoppingSuggestions.svelte';
+	import ShoppingSyncStatus from '#lib/components/ShoppingSyncStatus.svelte';
 	import { live } from '#lib/live.svelte.ts';
+	import {
+		metaSet,
+		PAGES_CACHE,
+		snapshotGet,
+		snapshotPut,
+		type ListSnapshot
+	} from '#lib/shopping/offline-db.ts';
+	import { enqueue, offline, startOfflineSync, syncNow } from '#lib/shopping/offline.svelte.ts';
+	import { applyOutbox, newId, type ViewItem } from '#lib/shopping/ops.ts';
+	import { cleanText, LIMITS, nameKey, splitQuantity } from '#lib/shopping/text.ts';
 	import type { PageProps } from './$types';
 
 	let { data, form }: PageProps = $props();
 	live('shopping');
 
-	type Item = (typeof data.items)[number];
-
-	// Optimistisches Abhaken: Der gewünschte Zustand gilt sofort, bis der Server
-	// geantwortet und die Daten neu geladen hat. `v` verhindert, dass eine ältere
-	// Antwort den Zustand eines späteren Tipps überschreibt.
-	let pending = $state<Record<string, { checked: boolean; at: number; v: number }>>({});
-	let version = 0;
-	let connectionError = $state(false);
-	let nameInput: HTMLInputElement | undefined = $state();
-
-	const items = $derived(
-		data.items.map((i): Item => {
-			const p = pending[i.id];
-			if (!p) return i;
-			return { ...i, checkedAt: p.checked ? (i.checkedAt ?? p.at) : null };
-		})
+	// --- Offline-Stand ---------------------------------------------------------
+	// Grundlage ist der Server-Stand (`data`). Offline – z. B. beim Kaltstart aus dem
+	// Seiten-Cache des Service Workers – kann der in IndexedDB gespeicherte Stand
+	// neuer sein; dann gilt er. Darüber liegen die noch nicht übertragenen Änderungen.
+	type ListState = Pick<
+		typeof data,
+		'list' | 'items' | 'suggestions' | 'otherRecurring' | 'articleNames' | 'lists'
+	>;
+	const serverState: ListState = $derived({
+		list: data.list,
+		items: data.items,
+		suggestions: data.suggestions,
+		otherRecurring: data.otherRecurring,
+		articleNames: data.articleNames,
+		lists: data.lists
+	});
+	let stored = $state<ListSnapshot<ListState> | null>(null);
+	const base = $derived(
+		stored && stored.listId === data.list.id && stored.loadedAt > data.loadedAt
+			? stored.state
+			: serverState
 	);
+
+	$effect(() => startOfflineSync());
+
+	// Je Liste: gespeicherten Stand laden, als „zuletzt benutzt“ merken und die Seite
+	// für den Kaltstart offline im Service Worker speichern lassen.
+	$effect(() => {
+		const id = data.list.id;
+		stored = null;
+		snapshotGet<ListState>(id)
+			.then((s) => {
+				if (s && data.list.id === id) stored = s;
+			})
+			.catch(() => {});
+		metaSet('lastListId', id).catch(() => {});
+		if (navigator.onLine && 'serviceWorker' in navigator) {
+			const path = location.pathname;
+			void caches
+				.match(path, { cacheName: PAGES_CACHE })
+				.then(async (hit) => {
+					if (hit) return;
+					const reg = await navigator.serviceWorker.ready;
+					reg.active?.postMessage({ type: 'cache-list-page', path });
+				})
+				.catch(() => {});
+		}
+	});
+
+	// Jeden neuen Server-Stand für offline speichern (älterer wird ignoriert).
+	$effect(() => {
+		const snapshot: ListSnapshot<ListState> = {
+			listId: data.list.id,
+			name: data.list.name,
+			loadedAt: data.loadedAt,
+			state: JSON.parse(JSON.stringify(serverState)) as ListState
+		};
+		snapshotPut(snapshot).catch(() => {});
+	});
+
+	const listOps = $derived(offline.ops.filter((o) => o.listId === data.list.id));
+	const items: ViewItem[] = $derived(applyOutbox(base.items, listOps, data.list.id));
 	const openItems = $derived(items.filter((i) => i.checkedAt === null));
 	// Zuletzt abgehakt zuerst – so lässt sich ein Fehltipp schnell zurücknehmen.
 	const cartItems = $derived(
 		items.filter((i) => i.checkedAt !== null).sort((a, b) => b.checkedAt! - a.checkedAt!)
 	);
 
-	function toggle(item: Item): SubmitFunction {
-		return () => {
-			const v = ++version;
-			pending[item.id] = { checked: item.checkedAt === null, at: Date.now(), v };
-			return async ({ result, update }) => {
-				if (result.type === 'error') {
-					// Netz weg o. Ä.: Haken zurücksetzen statt Fehlerseite im Laden.
-					connectionError = true;
-				} else {
-					connectionError = false;
-					await update({ reset: false });
-				}
-				if (pending[item.id]?.v === v) delete pending[item.id];
-			};
+	// Vorschläge ohne Artikel, die gerade (lokal) auf die Liste gekommen sind.
+	const openKeys = $derived(new Set(openItems.map((i) => nameKey(i.name))));
+	const pendingArticles = $derived(
+		new Set(listOps.flatMap((o) => (o.type === 'suggest' ? [o.articleId] : [])))
+	);
+	const visible = (s: { id: string; name: string }) =>
+		!pendingArticles.has(s.id) && !openKeys.has(nameKey(s.name));
+	const suggestions = $derived(base.suggestions.filter(visible));
+	const otherRecurring = $derived(base.otherRecurring.filter(visible));
+
+	/** Katalognamen nach Schlüssel – für Mengen-Erkennung und Schreibweise wie online. */
+	const articleByKey = $derived(new Map(base.articleNames.map((n) => [nameKey(n), n])));
+
+	/** Bearbeiten, Sortieren, Löschen, Abschließen brauchen den Server. */
+	const canEdit = $derived(offline.online);
+	const useOutbox = $derived(!offline.storageUnavailable);
+
+	let nameInput: HTMLInputElement | undefined = $state();
+	let addError = $state<string | null>(null);
+	let addNotice = $state<string | null>(null);
+	let onlineOnlyHint = $state<string | null>(null);
+
+	// --- Aktionen --------------------------------------------------------------
+	// Mit JS laufen Abhaken, Hinzufügen und Vorschläge über die Warteschlange
+	// (sofort sichtbar, auch ohne Netz). Ohne JS bleiben es normale Form Actions.
+
+	const formValue = (fd: FormData, key: string) => {
+		const v = fd.get(key);
+		return typeof v === 'string' ? v : '';
+	};
+
+	type AfterSubmit = Exclude<Awaited<ReturnType<SubmitFunction>>, void>;
+	/** Fallback, wenn IndexedDB nicht nutzbar ist: normal an den Server, Formular behalten. */
+	const keepForm: AfterSubmit = async ({ update }) => {
+		await update({ reset: false });
+	};
+
+	function toggle(item: ViewItem): SubmitFunction {
+		return ({ cancel }) => {
+			if (!useOutbox) return keepForm;
+			cancel();
+			void enqueue({
+				id: newId(),
+				type: 'check',
+				listId: data.list.id,
+				itemId: item.id,
+				checked: item.checkedAt === null,
+				at: Date.now()
+			}).catch(() => (offline.storageUnavailable = true));
 		};
 	}
 
-	const quiet: SubmitFunction = () => {
-		return async ({ result, update }) => {
-			connectionError = result.type === 'error';
-			if (!connectionError) await update({ reset: false });
-		};
+	const suggestSubmit: SubmitFunction = ({ formData, cancel }) => {
+		if (!useOutbox) return keepForm;
+		cancel();
+		const articleId = formValue(formData, 'articleId');
+		const s = [...base.suggestions, ...base.otherRecurring].find((x) => x.id === articleId);
+		if (!s) return;
+		void enqueue({
+			id: newId(),
+			type: 'suggest',
+			listId: data.list.id,
+			itemId: newId(),
+			articleId,
+			name: s.name,
+			quantity: s.quantity,
+			at: Date.now()
+		}).catch(() => (offline.storageUnavailable = true));
 	};
 
-	const addSubmit: SubmitFunction = () => {
-		return async ({ result, update }) => {
-			connectionError = result.type === 'error';
-			if (connectionError) return;
-			await update({ reset: result.type === 'success' });
-			// Tastatur offen lassen für den nächsten Artikel.
-			await tick();
-			nameInput?.focus();
-		};
+	const addSubmit: SubmitFunction = ({ formData, formElement, cancel }) => {
+		if (!useOutbox) {
+			return async ({ update }) => {
+				await update({ reset: true });
+				await tick();
+				nameInput?.focus();
+			};
+		}
+		cancel();
+		addError = null;
+		addNotice = null;
+		let name = cleanText(formValue(formData, 'name'));
+		let quantity: string | null = cleanText(formValue(formData, 'quantity')) || null;
+		if (!name) return void (addError = 'Bitte einen Namen eingeben.');
+		if ([...name].length > LIMITS.name) {
+			return void (addError = `Der Name darf höchstens ${LIMITS.name} Zeichen haben.`);
+		}
+		if (quantity && [...quantity].length > LIMITS.quantity) {
+			return void (addError = `Die Menge darf höchstens ${LIMITS.quantity} Zeichen haben.`);
+		}
+		// Wie auf dem Server: Menge nur abtrennen, wenn keine angegeben ist und der
+		// ganze Text kein bekannter Artikel ist; Schreibweise aus dem Katalog.
+		if (!quantity && !articleByKey.has(nameKey(name))) ({ name, quantity } = splitQuantity(name));
+		name = articleByKey.get(nameKey(name)) ?? name;
+
+		formElement.reset();
+		void tick().then(() => nameInput?.focus());
+		if (openKeys.has(nameKey(name))) {
+			addNotice = `„${name}“ steht schon auf der Liste.`;
+			return;
+		}
+		void enqueue({
+			id: newId(),
+			type: 'add',
+			listId: data.list.id,
+			itemId: newId(),
+			name,
+			quantity,
+			at: Date.now()
+		}).catch(() => (offline.storageUnavailable = true));
 	};
 
-	const finishSubmit: SubmitFunction = ({ cancel }) => {
+	/**
+	 * Für Aktionen, die nur online gehen: vorher die Warteschlange übertragen
+	 * (z. B. damit „Einkauf abschließen“ alle Haken kennt).
+	 */
+	async function ensureSynced(cancel: () => void): Promise<boolean> {
+		onlineOnlyHint = null;
+		if (!offline.online || !(await syncNow())) {
+			cancel();
+			onlineOnlyHint = 'Ohne Verbindung nicht möglich – bitte später noch einmal.';
+			return false;
+		}
+		return true;
+	}
+
+	const onlineOnly: SubmitFunction = async ({ cancel }) => {
+		if (await ensureSynced(cancel)) return keepForm;
+	};
+
+	const finishSubmit: SubmitFunction = async ({ cancel }) => {
 		if (!confirm(`${cartItems.length} Artikel aus dem Wagen von der Liste nehmen?`)) {
 			cancel();
 			return;
 		}
-		return async ({ result, update }) => {
-			connectionError = result.type === 'error';
-			if (!connectionError) await update({ reset: false });
-		};
+		if (await ensureSynced(cancel)) return keepForm;
 	};
 </script>
 
 <svelte:head>
-	<title>{data.list.name} · Familienplaner</title>
+	<title>{base.list.name} · Familienplaner</title>
 </svelte:head>
 
 <datalist id="article-names">
-	{#each data.articleNames as name (name)}
+	{#each base.articleNames as name (name)}
 		<option value={name}></option>
 	{/each}
 </datalist>
@@ -96,25 +244,44 @@
 <div class="mx-auto max-w-xl space-y-4">
 	<BackLink href={resolve('/(app)/einkauf')}>Alle Listen</BackLink>
 	<div class="flex items-center justify-between gap-3">
-		<h2 class="min-w-0 truncate text-2xl font-bold">{data.list.name}</h2>
-		<a
-			href={data.editing
-				? resolve('/(app)/einkauf/[id]', { id: data.list.id })
-				: resolve('/(app)/einkauf/[id]?bearbeiten', { id: data.list.id })}
-			class={[
-				'shrink-0 rounded-lg px-3 py-2 text-sm font-semibold',
-				data.editing
-					? 'bg-teal-700 text-white dark:bg-teal-600'
-					: 'text-teal-700 hover:bg-teal-50 dark:text-teal-300 dark:hover:bg-teal-950'
-			]}
-		>
-			{data.editing ? 'Fertig' : 'Bearbeiten'}
-		</a>
+		<h2 class="min-w-0 truncate text-2xl font-bold">{base.list.name}</h2>
+		{#if !canEdit}
+			<span
+				class="shrink-0 cursor-not-allowed px-3 py-2 text-sm font-semibold text-slate-400 dark:text-slate-600"
+				title="Offline nicht möglich"
+			>
+				Bearbeiten
+			</span>
+		{:else}
+			<a
+				href={data.editing
+					? resolve('/(app)/einkauf/[id]', { id: data.list.id })
+					: resolve('/(app)/einkauf/[id]?bearbeiten', { id: data.list.id })}
+				class={[
+					'shrink-0 rounded-lg px-3 py-2 text-sm font-semibold',
+					data.editing
+						? 'bg-teal-700 text-white dark:bg-teal-600'
+						: 'text-teal-700 hover:bg-teal-50 dark:text-teal-300 dark:hover:bg-teal-950'
+				]}
+			>
+				{data.editing ? 'Fertig' : 'Bearbeiten'}
+			</a>
+		{/if}
 	</div>
 
-	<ShoppingListChips lists={data.lists} activeId={data.list.id} creating={data.creatingList} />
+	<ShoppingListChips
+		lists={base.lists}
+		activeId={data.list.id}
+		creating={data.creatingList && canEdit}
+		offline={!canEdit}
+	/>
 
-	{#if data.creatingList}
+	<ShoppingSyncStatus pending={listOps.length} />
+	{#if onlineOnlyHint}
+		<p role="alert" class="ui-alert-warning">{onlineOnlyHint}</p>
+	{/if}
+
+	{#if data.creatingList && canEdit}
 		<form
 			method="POST"
 			action="?neu&/createList"
@@ -151,18 +318,12 @@
 		</form>
 	{/if}
 
-	{#if connectionError}
-		<p role="alert" class="ui-alert-warning">
-			Keine Verbindung zum Server – die letzte Änderung wurde nicht gespeichert.
-		</p>
-	{/if}
-
-	{#if !data.editing && data.suggestions.length > 0}
+	{#if !data.editing && suggestions.length > 0}
 		<ShoppingSuggestions
 			id="vorschlaege"
 			title="Vorschläge"
-			items={data.suggestions}
-			submit={quiet}
+			items={suggestions}
+			submit={suggestSubmit}
 		>
 			{#snippet footer()}
 				Bald fällige <a href={resolve('/(app)/einkauf/stammartikel')} class="ui-link">
@@ -171,12 +332,12 @@
 			{/snippet}
 		</ShoppingSuggestions>
 	{/if}
-	{#if !data.editing && data.otherRecurring.length > 0}
+	{#if !data.editing && otherRecurring.length > 0}
 		<ShoppingSuggestions
 			id="weitere-stammartikel"
 			title="Weitere Stammartikel"
-			items={data.otherRecurring}
-			submit={quiet}
+			items={otherRecurring}
+			submit={suggestSubmit}
 		/>
 	{/if}
 
@@ -187,7 +348,7 @@
 			>
 				{#each openItems as item, i (item.id)}
 					<li>
-						{#if data.editing}
+						{#if data.editing && canEdit}
 							<div class="flex min-h-14 items-center gap-1 pr-1">
 								<a
 									href={resolve('/(app)/einkauf/[id]/eintrag/[itemId]', {
@@ -204,7 +365,7 @@
 										</span>
 									{/if}
 								</a>
-								<form method="POST" action="?bearbeiten&/move" use:enhance={quiet}>
+								<form method="POST" action="?bearbeiten&/move" use:enhance={onlineOnly}>
 									<input type="hidden" name="id" value={item.id} />
 									<input type="hidden" name="dir" value="up" />
 									<button
@@ -216,7 +377,7 @@
 										<Icon name="chevronUp" class="size-6" />
 									</button>
 								</form>
-								<form method="POST" action="?bearbeiten&/move" use:enhance={quiet}>
+								<form method="POST" action="?bearbeiten&/move" use:enhance={onlineOnly}>
 									<input type="hidden" name="id" value={item.id} />
 									<input type="hidden" name="dir" value="down" />
 									<button
@@ -228,7 +389,7 @@
 										<Icon name="chevronDown" class="size-6" />
 									</button>
 								</form>
-								<form method="POST" action="?bearbeiten&/delete" use:enhance={quiet}>
+								<form method="POST" action="?bearbeiten&/delete" use:enhance={onlineOnly}>
 									<input type="hidden" name="id" value={item.id} />
 									<button
 										type="submit"
@@ -243,7 +404,12 @@
 							<form method="POST" action="?/check" use:enhance={toggle(item)}>
 								<input type="hidden" name="id" value={item.id} />
 								<input type="hidden" name="checked" value="1" />
-								<ShoppingCheckRow name={item.name} quantity={item.quantity} checked={false} />
+								<ShoppingCheckRow
+									name={item.name}
+									quantity={item.quantity}
+									checked={false}
+									pending={item.pending && !offline.online}
+								/>
 							</form>
 						{/if}
 					</li>
@@ -303,6 +469,8 @@
 			<Icon name="plus" class="size-6" strokeWidth={2.5} />
 		</button>
 	</form>
+	{#if addError}<p class="ui-field-error">{addError}</p>{/if}
+	{#if addNotice}<p role="status" class="ui-hint">{addNotice}</p>{/if}
 	{#if form?.add?.errors}
 		{#each Object.values(form.add.errors) as message (message)}
 			<p class="ui-field-error">{message}</p>
@@ -328,18 +496,27 @@
 						<form method="POST" action="?/check" use:enhance={toggle(item)}>
 							<input type="hidden" name="id" value={item.id} />
 							<input type="hidden" name="checked" value="0" />
-							<ShoppingCheckRow name={item.name} quantity={item.quantity} checked={true} />
+							<ShoppingCheckRow
+								name={item.name}
+								quantity={item.quantity}
+								checked={true}
+								pending={item.pending && !offline.online}
+							/>
 						</form>
 					</li>
 				{/each}
 			</ul>
 			<form method="POST" action="?/finish" use:enhance={finishSubmit}>
-				<button type="submit" class="ui-btn-secondary w-full">
+				<button type="submit" disabled={!canEdit} class="ui-btn-secondary w-full">
 					<Icon name="check" class="size-5" />
 					Einkauf abschließen
 				</button>
 			</form>
-			<p class="px-1 ui-hint">Nimmt alles im Wagen von der Liste.</p>
+			<p class="px-1 ui-hint">
+				{canEdit
+					? 'Nimmt alles im Wagen von der Liste.'
+					: 'Offline nicht möglich – geht wieder, sobald Verbindung besteht.'}
+			</p>
 		</section>
 	{/if}
 

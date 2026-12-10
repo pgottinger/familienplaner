@@ -32,6 +32,8 @@ export const load: PageServerLoad = ({ params, url, depends, cookies }) => {
 	rememberList(cookies, list.id);
 	const now = new Date();
 	return {
+		/** Serverzeit des Stands – der Offline-Speicher nimmt jeweils den neueren. */
+		loadedAt: now.getTime(),
 		list: { id: list.id, name: list.name },
 		items: listItems(db, list.id).map((i) => ({
 			id: i.id,
