@@ -392,6 +392,7 @@ Unabhängig von Tailscale:
 | Problem | Prüfen |
 | --- | --- |
 | App vom Handy nicht erreichbar | Tailscale-App aktiv? `tailscale status` auf dem Pi; `tailscale serve status` |
+| Statt der App erscheint eine andere Seite oder nichts | Adresse mit `https://` aufrufen. Ohne landet der Browser auf Port 80 des Pi (dort antwortet ein anderer Dienst). Am besten die App installieren (Schritt 6) oder ein Lesezeichen mit `https://` anlegen |
 | Zertifikatsfehler im Browser | HTTPS Certificates in der Tailscale-Konsole aktiviert? Adresse mit vollem Namen `pi5.<tailnet>.ts.net` aufgerufen? |
 | „App installieren“ fehlt | Seite über `https://` geöffnet? iPhone: nur Safari kann installieren |
 | App startet nicht | `docker compose logs --tail 100`; `.env` vollständig? |
