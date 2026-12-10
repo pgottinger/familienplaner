@@ -144,4 +144,20 @@
 		</span>
 		<Icon name="chevronRight" class="size-5 text-slate-400" />
 	</a>
+
+	<a
+		href={resolve('/(app)/einkauf/statistik')}
+		class="flex items-center gap-3 ui-card hover:bg-slate-50 dark:hover:bg-slate-800"
+	>
+		<span
+			class="flex size-10 shrink-0 items-center justify-center rounded-xl bg-teal-50 text-teal-700 dark:bg-teal-950 dark:text-teal-300"
+		>
+			<Icon name="chart" class="size-5" />
+		</span>
+		<span class="min-w-0 flex-1">
+			<span class="block font-medium">Einkaufsstatistik</span>
+			<span class="block ui-hint">Meistgekaufte Artikel, wie oft eingekauft wird</span>
+		</span>
+		<Icon name="chevronRight" class="size-5 text-slate-400" />
+	</a>
 </div>

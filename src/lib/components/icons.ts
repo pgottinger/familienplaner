@@ -45,6 +45,7 @@ export const icons = {
 		'M22 8.8A15 15 0 0 0 10.7 5',
 		'M12 20h.01'
 	],
+	chart: ['M3 3v18h18', 'M8 17v-5', 'M13 17V8', 'M18 17v-8'],
 	chevronUp: ['m6 15 6-6 6 6'],
 	chevronDown: ['m6 9 6 6 6-6'],
 	plus: ['M12 5v14', 'M5 12h14'],
