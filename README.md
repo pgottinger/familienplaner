@@ -13,7 +13,7 @@ Eine Web-App, die den Alltag einer Familie an einem Ort bündelt: gemeinsamer Ka
 | **Einkauf** | Mehrere Listen (z. B. pro Geschäft), Reihenfolge wie im Laden, Mengen-Erkennung, Stammartikel mit Kaufintervall, Stammgeschäft und Vorschlägen mit Vorlauf, Live-Abgleich | ✅ Phase 1a |
 | **Einkauf offline** | Einkaufslisten starten ohne Netz, Abhaken und Hinzufügen im Funkloch, automatischer Abgleich bei Netzrückkehr | ✅ Phase 1b |
 | **Einkaufsstatistik** | Am meisten gekaufte Artikel mit durchschnittlichem Kaufabstand, Einkäufe pro Woche/Monat, Aufteilung nach Geschäft und Person; Grundlage ist die Kaufhistorie | ✅ |
-| **Familienkalender** | Monatsplaner mit Tagen als Zeilen und Personen als Spalten, angebunden an den bestehenden Google-Familienkalender | Phase 2 |
+| **Familienkalender** | Monatsplaner mit Tagen als Zeilen und Personen als Spalten, liest den bestehenden Google-Familienkalender (anlegen/bearbeiten weiter in Google Kalender), „Meine Termine“ auf der Startseite | Phase 2 |
 | **Wochen-Essensplan** | Mittag und Abend pro Tag, Gerichte mit Zutaten, Zutaten als Vorschlag für die Einkaufsliste | Phase 3 |
 | **Wochenaufgaben** | Hausaufgaben mit Rotation über die Personen, Wochenansicht, erledigt markieren | Phase 4 |
 | **E-Ink-Wanddisplay** | Stromsparende Anzeige von Kalender, Essensplan und Aufgaben | zurückgestellt |

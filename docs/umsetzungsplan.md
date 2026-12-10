@@ -10,7 +10,7 @@ Empfehlung in einem Satz: eine TypeScript-Web-App (SvelteKit + SQLite) im Docker
 
 | Modul | Kern-Funktionen | Datenquelle |
 | --- | --- | --- |
-| Familienkalender | Monatsplaner: Zeilen = Tage, Spalten = Personen (3, später 4) + Familie; Termine für eine oder mehrere Personen; anlegen, bearbeiten, löschen | Bestehender Google Kalender (API) |
+| Familienkalender | Monatsplaner: Zeilen = Tage, Spalten = Personen (3, später 4) + Familie; Termine für eine oder mehrere Personen; **nur Anzeige** – anlegen und bearbeiten weiter in Google Kalender | Bestehender Google Kalender (API, nur lesend) |
 | Todos | Eigener Bereich: mehrere Listen, Zuständige, Fälligkeitsdatum, abhaken, „Meine Todos“ | Eigene Datenbank |
 | Einkauf | Eigener Bereich: mehrere Listen (z. B. Supermarkt, Drogerie), Reihenfolge wie im Laden (keine Kategorien), Stammartikel mit einem Tipp hinzufügen, Echtzeit-Abgleich beim Einkaufen | Eigene Datenbank |
 | Wochen-Essensplan | Mittag/Abend pro Tag manuell eintragen; Gerichte mit Zutaten; Zutaten als Vorschlag in die Einkaufsliste; später KI-Vorschläge, die aus Gewohnheiten lernen und Neues einstreuen | Eigene Datenbank |
@@ -118,7 +118,7 @@ Handys und Display sprechen nur mit der App auf dem Pi; nur die Kalender-Anbindu
 | `preference` | person_id, art (mag / mag nicht / Unverträglichkeit), begriff | Vorlieben für KI-Vorschläge |
 | `chore` | name, häufigkeit (wöchentlich / n× pro Woche), rotation (person_ids, Reihenfolge), punkte? | Hausaufgaben-Vorlagen |
 | `chore_assignment` | chore_id, kalenderwoche, person_id, erledigt_am | Wer macht was in Woche X |
-| `calendar_person_map` | event-Kennung oder Regel, person_ids | Personenzuordnung für Termine, die nicht über die App angelegt wurden |
+| `calendar_person_map` | event-Kennung oder Regel, person_ids | Optional: feste Zuordnung einzelner Termine oder Serien, wenn Präfix und Gäste nicht reichen |
 
 ### Wiederkehrende Einkäufe und Essensplan-Vorschläge
 
@@ -129,28 +129,27 @@ Handys und Display sprechen nur mit der App auf dem Pi; nur die Kalender-Anbindu
 
 ## Google-Kalender-Integration & Monatsplaner
 
-Der bestehende gemeinsame Familienkalender bleibt die einzige Quelle für Termine; die App liest und schreibt ihn über die Google Calendar API und speichert keine eigene Kopie außer einem kurzen Cache.
+Der bestehende gemeinsame Familienkalender bleibt die einzige Quelle für Termine; die App **liest** ihn über die Google Calendar API und speichert keine eigene Kopie außer einem kurzen Cache. Termine werden weiter in der Google-Kalender-App angelegt und bearbeitet; die App baut keine eigene Kalenderverwaltung nach.
 
 ### Zugriff
 
-- **Service-Account** (empfohlen): In der Google Cloud Console ein Projekt anlegen, Calendar API aktivieren, Service-Account erstellen. Den Familienkalender in Google Kalender mit der E-Mail-Adresse des Service-Accounts teilen („Änderungen an Terminen vornehmen“). Vorteil: kein OAuth-Login, kein Redirect-URL-Problem hinter Tailscale, Token läuft nie ab.
+- **Service-Account** (empfohlen): In der Google Cloud Console ein Projekt anlegen, Calendar API aktivieren, Service-Account erstellen. Den Familienkalender in Google Kalender mit der E-Mail-Adresse des Service-Accounts teilen, Berechtigung **„Alle Termindetails sehen“** (nur lesen). Vorteil: kein OAuth-Login, kein Redirect-URL-Problem hinter Tailscale, Token läuft nie ab.
 - Alternative OAuth 2.0 mit einem Familienmitglied als Kontoinhaber – nötig nur, wenn auch private Kalender der Einzelnen eingeblendet werden sollen (derzeit nicht geplant).
 - Synchronisation: `events.list` mit `syncToken` alle 5 Minuten (inkrementell) plus Neuladen beim Öffnen der Ansicht; optional Push-Benachrichtigungen (`events.watch`), die aber eine öffentliche HTTPS-Adresse brauchen.
 
 ### Personenzuordnung
 
-Google kennt keine „Personen-Spalten“. Die Zuordnung wird in drei Stufen ermittelt:
+Google kennt keine „Personen-Spalten“. Die Zuordnung wird in zwei Stufen ermittelt:
 
-1. **App-eigene Markierung:** Termine, die in der App angelegt werden, bekommen `extendedProperties.shared.persons = "anna,ben"`. Unsichtbar für andere Kalender-Apps, bleibt beim Bearbeiten erhalten.
-2. **Titel-Präfix** für Termine vom Handy: `A+B: Zahnarzt` oder `[Anna, Ben] Zahnarzt`. Die App erkennt Kürzel und Namen und blendet das Präfix in der Anzeige aus.
-3. **Fallback:** Teilnehmer-E-Mail-Adressen (`attendees`) gegen `person.google_email`; ohne Treffer landet der Termin in der Spalte „Familie“.
+1. **Titel-Präfix** beim Anlegen in Google Kalender: `A+B: Zahnarzt` oder `[Anna, Ben] Zahnarzt`. Die App erkennt Kürzel und Namen und blendet das Präfix in der Anzeige aus.
+2. **Gäste:** Teilnehmer-E-Mail-Adressen (`attendees`) gegen `person.google_email`; ohne Treffer landet der Termin in der Spalte „Familie“.
 
 ### Monatsplaner-Ansicht
 
 - Zeilen = Tage des Monats (Wochenende und Feiertage hinterlegt, heute hervorgehoben), Spalten = Personen + eine Spalte „Familie“.
 - Ein Termin für mehrere Personen erscheint in jeder betroffenen Spalte, farblich verbunden; bei allen Personen wird er als durchgehender Balken über die Zeile gezeichnet.
 - Mehrtägige Termine (Urlaub, Klassenfahrt) als senkrechter Balken über mehrere Zeilen.
-- Klick in eine Zelle = neuer Termin mit vorausgefüllter Person und Datum.
+- Antippen eines Termins zeigt Details (Uhrzeit, Ort, Beschreibung) und den Link „In Google Kalender öffnen“ zum Bearbeiten.
 - Auf dem Handy: Spalten horizontal scrollbar mit fixierter Datumsspalte, alternativ Umschalter auf Listenansicht.
 - Optional als Zusatzspalten: Essensplan (Abendessen) und Müllabfuhr-Termine.
 
@@ -212,7 +211,7 @@ Sieben Phasen (Phase 1 aufgeteilt in 1a und 1b), zusammen etwa 3–4 Monate bei 
 | 0 · Grundlage | SvelteKit-Projekt, SQLite + Drizzle, Container auf dem Pi 5 (Docker läuft bereits), Tailscale, Personen mit eigenem Login | 1 Wochenende | die App per HTTPS auf allen Familienhandys läuft |
 | **1a · Todos und Einkauf** | Getrennte Bereiche „Todos“ und „Einkauf“; mehrere Listen, Einkauf in Ladenreihenfolge ohne Kategorien, Stammartikel mit Kaufintervall und Vorschlägen, Live-Abgleich | 1–2 Wochen | eine Woche lang nur mit der App eingekauft wird |
 | 1b · Offline | Einkaufsliste im Funkloch nutzbar: Änderungen zwischenspeichern und beim Wiederverbinden abgleichen | ca. 1 Woche | im Laden ohne Empfang abgehakt, danach korrekt auf allen Geräten |
-| 2 · Familienkalender | Service-Account, inkrementeller Sync, Monatsplaner Tage × Personen, Termine anlegen und bearbeiten | 2–3 Wochen | am Handy angelegte Termine in der richtigen Personen-Spalte erscheinen |
+| 2 · Familienkalender | Service-Account (nur lesend), inkrementeller Sync, Monatsplaner Tage × Personen, „Meine Termine“ auf der Startseite; Anlegen/Bearbeiten bleibt in Google Kalender | 1–2 Wochen | am Handy angelegte Termine in der richtigen Personen-Spalte erscheinen |
 | 3 · Wochen-Essensplan | Gerichte mit Zutaten, Mittag und Abend pro Tag, Bewertung je Gericht, Zutaten als Einkaufsvorschlag | 2 Wochen | der Plan der Woche die Einkaufsliste mit einem Klick befüllt |
 | 4 · Wochenaufgaben | Aufgaben-Vorlagen, Rotation über Personen, Wochenansicht, erledigt markieren | 1–2 Wochen | die Zuteilung jeden Montag automatisch weiterrotiert |
 | 5 · E-Ink-Wanddisplay | *zurückgestellt* – Render-Endpunkt `/display` als PNG, Wochenansicht für 7,5 Zoll, Gerät per BYOS oder ESPHome anbinden | 1–2 Wochen | das Display tagsüber alle 30 Minuten aktualisiert und der Akku Wochen hält |
@@ -256,7 +255,8 @@ Mit Claude Code verkürzt sich die Umsetzung von 3–4 Monaten auf etwa **3–6 
 | --- | --- | --- |
 | Personen | 3 Familienmitglieder, später 4 | Monatsplaner mit 3–4 Personen-Spalten + „Familie“; Personen per Einstellung hinzufügbar |
 | Anmeldung | Jede Person, auch die Kinder, hat einen eigenen Login | Personenauswahl + PIN oder Passkey pro Person ab Phase 0; Todos, Aufgaben und Bewertungen werden der Person zugeordnet |
-| Google Kalender | Ein gemeinsamer Familienkalender | Service-Account mit Zugriff auf genau diesen Kalender; keine privaten Kalender |
+| Google Kalender | Ein gemeinsamer Familienkalender | Service-Account mit Lesezugriff auf genau diesen Kalender; keine privaten Kalender |
+| Kalender in der App | Nur Anzeige | Anlegen und Bearbeiten bleibt in Google Kalender; ein früher geplanter Schreibteil („2b“) entfällt vorerst |
 | Zugriff von außen | Tailscale | `tailscale serve` auf dem Pi; Nutzergrenze der Gratis-Stufe beim 4. Mitglied prüfen |
 | Hardware | Raspberry Pi 5 mit SD-Karte, Docker läuft bereits, weitere Anwendungen laufen schon | Eigener Docker-Container im vorhandenen Docker; WAL-Modus, `log2ram`, tägliches Backup; NVMe-SSD mittelfristig |
 | Wanddisplay | Später | Phase 5 zurückgestellt; Geräteauswahl bleibt als Vorauswahl im Dokument |

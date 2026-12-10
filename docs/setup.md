@@ -456,7 +456,7 @@ Die JSON-Datei ist ein Passwort: nicht ins Git-Repository legen, nicht per Messe
 ### 8.2 Familienkalender freigeben
 
 1. [calendar.google.com](https://calendar.google.com) → beim Familienkalender **⋮ → Einstellungen und Freigabe**.
-2. **Für bestimmte Personen freigeben → Personen hinzufügen**: die E-Mail-Adresse des Dienstkontos eintragen, Berechtigung **„Änderungen an Terminen vornehmen“**.
+2. **Für bestimmte Personen freigeben → Personen hinzufügen**: die E-Mail-Adresse des Dienstkontos eintragen, Berechtigung **„Alle Termindetails sehen“** – die App liest nur, Termine werden weiter in Google Kalender angelegt.
 3. Weiter unten unter **Kalender integrieren** die **Kalender-ID** kopieren.
 
 ### 8.3 Auf den Pi übertragen
