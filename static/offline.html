@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="de">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+		<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)" />
+		<meta name="theme-color" content="#0f172a" media="(prefers-color-scheme: dark)" />
+		<title>Offline · Familienplaner</title>
+		<link rel="icon" href="/icons/icon.svg" type="image/svg+xml" />
+		<style>
+			:root {
+				color-scheme: light dark;
+				--bg: #f8fafc;
+				--fg: #0f172a;
+				--muted: #475569;
+				--brand: #0f766e;
+			}
+			@media (prefers-color-scheme: dark) {
+				:root {
+					--bg: #020617;
+					--fg: #f1f5f9;
+					--muted: #94a3b8;
+					--brand: #5eead4;
+				}
+			}
+			body {
+				margin: 0;
+				min-height: 100dvh;
+				display: flex;
+				flex-direction: column;
+				align-items: center;
+				justify-content: center;
+				gap: 1rem;
+				padding: env(safe-area-inset-top) max(1rem, env(safe-area-inset-right))
+					env(safe-area-inset-bottom) max(1rem, env(safe-area-inset-left));
+				box-sizing: border-box;
+				text-align: center;
+				background: var(--bg);
+				color: var(--fg);
+				font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+			}
+			img {
+				width: 72px;
+				height: 72px;
+			}
+			h1 {
+				margin: 0;
+				font-size: 1.25rem;
+			}
+			p {
+				margin: 0;
+				max-width: 22rem;
+				color: var(--muted);
+			}
+			button {
+				margin-top: 0.5rem;
+				padding: 0.7rem 1.4rem;
+				border: 0;
+				border-radius: 0.5rem;
+				background: #0f766e;
+				color: #fff;
+				font: inherit;
+				font-weight: 600;
+			}
+		</style>
+	</head>
+	<body>
+		<img src="/icons/icon.svg" alt="" />
+		<h1>Keine Verbindung</h1>
+		<p>Der Familienplaner ist gerade nicht erreichbar. Prüfe WLAN oder mobile Daten.</p>
+		<button type="button" onclick="location.reload()">Erneut versuchen</button>
+	</body>
+</html>
