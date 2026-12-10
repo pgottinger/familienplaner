@@ -11,7 +11,7 @@ Diese Anleitung beschreibt alles, was außerhalb des Codes eingerichtet werden m
 | 3 | Zugriff auf das GitHub-Repository vom Pi | GitHub, Pi | Phase 0 |
 | 4 | App auf dem Pi starten | Pi | Phase 0 |
 | 5 | App über Tailscale mit HTTPS freigeben | Pi | Phase 0 |
-| 5a | Zugriff im Heimnetz ohne Tailscale (optional) | Pi-hole, Pi | Phase 1 |
+| 5a | Zugriff im Heimnetz ohne Tailscale (optional), Alternative WireGuard der FRITZ!Box (5a.5) | Pi-hole, Pi, FRITZ!Box | Phase 1 |
 | 6 | App auf den Handys installieren (PWA) | Handys | Phase 0 |
 | 7 | Backups und SD-Karten-Schutz | Pi, NAS/Cloud | Phase 1 |
 | 8 | Google Kalender anbinden | Google Cloud, Google Kalender | Phase 2 |
@@ -309,8 +309,13 @@ Damit der Zugriff dauerhaft funktioniert, ohne dass Geräte an Pi-hole vorbei fr
 
 **Router: nur Pi-hole als DNS verteilen – für IPv4 und IPv6.** Das ist die einzige Einstellung, die für alle Geräte auf einmal wirkt, auch für neue.
 
-- IPv4: Im DHCP des Routers `192.168.0.3` als DNS-Server eintragen.
-- IPv6: Bei den IPv6-Einstellungen des Routers Pi-hole als DNS-Server ankündigen oder keinen eigenen IPv6-DNS-Server verteilen lassen. Sonst fragt besonders Android den Router statt Pi-hole – der kennt den `ts.net`-Namen nicht. Laptops bevorzugen meist das IPv4-DNS, deshalb fällt das Problem dort oft nicht auf.
+Bei der **FRITZ!Box 7590** (FRITZ!OS 7.5x/8.x; Bezeichnungen können je Version leicht abweichen; „Ansicht: Erweitert“ einschalten):
+
+- **IPv4:** Heimnetz → Netzwerk → Netzwerkeinstellungen → **IPv4-Einstellungen** → „Lokaler DNS-Server“: `192.168.0.3`.
+- **IPv6:** Heimnetz → Netzwerk → Netzwerkeinstellungen → **IPv6-Einstellungen**:
+  - Hat Pi-hole eine feste IPv6-Adresse (ULA, beginnt mit `fd`): als „Lokaler DNSv6-Server“ eintragen.
+  - Sonst: „DNSv6-Server auch über Router Advertisement bekanntgeben (RFC 5006)“ **ausschalten** und beim DHCPv6-Server keinen DNS-Server verteilen. Die Geräte fragen dann über IPv4 Pi-hole.
+- Ohne diese IPv6-Einstellung fragt besonders Android die FRITZ!Box statt Pi-hole – die kennt den `ts.net`-Namen nicht. Laptops bevorzugen meist das IPv4-DNS, deshalb fällt das Problem dort oft nicht auf.
 
 **Pro Gerät prüfen** (bei jedem neuen Gerät):
 
@@ -323,9 +328,43 @@ Damit der Zugriff dauerhaft funktioniert, ohne dass Geräte an Pi-hole vorbei fr
 
 **Prüfen, ob ein Gerät Pi-hole nutzt:** Pi-hole → **Query Log**, nach der IP des Geräts filtern. Erscheinen dort keine Anfragen nach `bruchtal.hamster-fiordland.ts.net`, fragt das Gerät einen anderen DNS-Server.
 
+### 5a.5 Alternative: Fernzugriff per WireGuard der FRITZ!Box statt Tailscale
+
+Unterwegs kann ein Handy auch über das WireGuard-VPN der FRITZ!Box ins Heimnetz kommen und die App dann genau wie zu Hause erreichen (Pi-hole → `192.168.0.3` → Caddy). Tailscale bleibt nur auf dem Pi installiert, damit `scripts/lan-cert.sh` weiter das gültige HTTPS-Zertifikat bekommt; auf den Handys ist Tailscale dann nicht nötig.
+
+```text
+Unterwegs:  Handy → WireGuard (FRITZ!Box) → Heimnetz → Pi-hole → 192.168.0.3 → Caddy → App
+Zu Hause:   Handy →                         Heimnetz → Pi-hole → 192.168.0.3 → Caddy → App
+```
+
+**Einrichten**
+
+1. FRITZ!Box: Internet → Freigaben → **VPN (WireGuard)** → **Verbindung hinzufügen** → „Einzelgerät verbinden“ → Name (z. B. `Pixel Peter`). Die Box zeigt einen QR-Code und bietet die Konfigurationsdatei zum Herunterladen an.
+2. Handy: App **WireGuard** installieren → „+“ → QR-Code scannen.
+3. **DNS anpassen** (wichtig): In der WireGuard-App den Tunnel bearbeiten und unter „DNS-Server“ `192.168.0.3` eintragen. Die FRITZ!Box trägt sich selbst ein – sie kennt den Namen `bruchtal.hamster-fiordland.ts.net` nicht, und die App ist dann unterwegs nicht erreichbar.
+4. „Zulässige IPs“ (AllowedIPs) muss `192.168.0.0/24` enthalten. Die FRITZ!Box-Vorlage leitet meist zusätzlich den gesamten Internetverkehr über zu Hause (`0.0.0.0/0`); wer das nicht möchte, lässt nur `192.168.0.0/24` stehen.
+5. Optional: In der WireGuard-App „Bei Bedarf“ bzw. „Always-on VPN“ (Android-Einstellungen → VPN) aktivieren, damit der Tunnel automatisch steht.
+
+**Test:** WLAN aus, mobile Daten an, WireGuard an, Tailscale aus → `https://bruchtal.hamster-fiordland.ts.net` lädt ohne Zertifikatswarnung.
+
+Wird der Name über WireGuard nicht aufgelöst, obwohl der DNS-Server stimmt: Im Pi-hole **Query Log** nachsehen, ob die Anfrage ankommt. Beantwortet Pi-hole nur „lokale“ Anfragen (Settings → DNS → Interface settings) und die FRITZ!Box vergibt den VPN-Geräten Adressen außerhalb von `192.168.0.0/24`, lehnt Pi-hole sie ab. Dann in der WireGuard-Verbindung der FRITZ!Box prüfen, welche Adresse das Handy bekommt, und Pi-hole so einstellen, dass es diesen Bereich ebenfalls beantwortet – nicht „Permit all origins“ verwenden.
+
+**Abwägung gegenüber Tailscale**
+
+| | Tailscale | WireGuard der FRITZ!Box |
+| --- | --- | --- |
+| Zugriff | Per Zugriffsregeln begrenzbar, z. B. Kinder nur auf die App | Jedes VPN-Gerät erreicht **das ganze Heimnetz** (Portainer, Home Assistant, evcc, NAS …); die FRITZ!Box kann das nicht auf einzelne Geräte oder Ports beschränken |
+| Erreichbarkeit | funktioniert auch ohne öffentliche IP | braucht eine von außen erreichbare FRITZ!Box (öffentliche IPv4 oder IPv6, MyFRITZ!-Adresse) |
+| Geräte verwalten | zentral in der Tailscale-Konsole | pro Gerät in der FRITZ!Box (Verbindung löschen = Gerät gesperrt) |
+| HTTPS-Zertifikat | über `tailscale serve` | über Caddy mit `scripts/lan-cert.sh` (Tailscale auf dem Pi bleibt dafür nötig) |
+
+**Empfehlung:** WireGuard für die Geräte der Eltern ist in Ordnung. Für Kinderhandys Tailscale mit Zugriffsregeln (Schritt 2.4) verwenden oder gar keinen Fernzugriff einrichten.
+
+Ganz ohne Tailscale ginge es nur mit einem anderen gültigen Zertifikat, z. B. eigene Domain + Let's Encrypt per DNS-Challenge in Caddy (eigenes Caddy-Image mit DNS-Modul des Domain-Anbieters). Selbst signierte Zertifikate sind keine gute Wahl: Sie müssten auf jedem Gerät installiert werden, und ohne gültiges HTTPS funktionieren Anmeldung, App-Installation und Offline-Modus nicht.
+
 ## 6. App auf den Handys installieren (PWA)
 
-Tailscale muss auf dem Handy aktiv sein – oder das Handy ist im Heimnetz und Schritt 5a ist eingerichtet.
+Tailscale muss auf dem Handy aktiv sein – oder das Handy ist im Heimnetz bzw. per WireGuard verbunden und Schritt 5a ist eingerichtet.
 
 - **iPhone:** Adresse in **Safari** öffnen → Teilen-Symbol → **Zum Home-Bildschirm**.
 - **Android:** Adresse in **Chrome** öffnen → Menü (⋮) → **App installieren**.
