@@ -55,7 +55,9 @@
 			{@const relative = relativeDay(day.date, today)}
 			<li id={day.today ? 'heute' : undefined} class="scroll-mt-20">
 				<h3
+					id="tag-{day.date}"
 					class={[
+						'scroll-mt-20',
 						'mb-1.5 flex flex-wrap items-baseline gap-x-2 text-sm font-semibold',
 						day.today
 							? 'text-teal-800 dark:text-teal-200'

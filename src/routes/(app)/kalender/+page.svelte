@@ -1,5 +1,5 @@
 <!--
-	Familienkalender: Monatsplaner (Tage × Personen) oder Liste.
+	Familienkalender: Plan (Tage × Personen), Monat (Wochenraster) oder Liste.
 	Termine kommen aus dem Google-Familienkalender; angelegt und bearbeitet wird dort.
 	Zustand steckt komplett in der URL (?monat, ?ansicht, ?termin), damit alles
 	auch ohne JavaScript funktioniert.
@@ -12,6 +12,7 @@
 	import CalendarEventDetails from '#lib/components/CalendarEventDetails.svelte';
 	import CalendarGrid from '#lib/components/CalendarGrid.svelte';
 	import CalendarList from '#lib/components/CalendarList.svelte';
+	import CalendarMonth from '#lib/components/CalendarMonth.svelte';
 	import Icon from '#lib/components/Icon.svelte';
 	import { formatTimestamp, monthLabel } from '#lib/calendar/format.ts';
 	import { buildPlanner, shiftMonth } from '#lib/calendar/grid.ts';
@@ -37,12 +38,15 @@
 		const monat = q.monat ?? data.month;
 		if (monat !== currentMonth) params.push(`monat=${monat}`);
 		const ansicht = q.ansicht ?? data.view;
-		if (ansicht === 'liste') params.push('ansicht=liste');
+		if (ansicht !== 'raster') params.push(`ansicht=${ansicht}`);
 		if (q.termin) params.push(`termin=${encodeURIComponent(q.termin)}`);
 		const query = params.join('&');
 		return resolve('/(app)/kalender') + (query ? `?${query}` : '') + hash;
 	}
 	const eventHref = (id: string) => href({ termin: id });
+	// Tagesübersicht: Listenansicht des Monats mit Sprung zum Tag.
+	const dayHref = (date: string) =>
+		href({ monat: date.slice(0, 7), ansicht: 'liste' }, `#tag-${date}`);
 
 	// „Jetzt abgleichen“: Monat und Ansicht bleiben erhalten (auch ohne JavaScript).
 	const refreshAction = $derived(
@@ -67,9 +71,9 @@
 
 	// Bedienelemente auf dem Monatsbild: halbtransparent, damit das Bild durchscheint.
 	const onImage =
-		'inline-flex h-10 items-center justify-center rounded-lg bg-white/85 text-slate-800 shadow-sm backdrop-blur hover:bg-white dark:bg-slate-900/75 dark:text-slate-100 dark:hover:bg-slate-900';
+		'inline-flex h-9 items-center justify-center rounded-lg bg-white/85 sm:h-10 text-slate-800 shadow-sm backdrop-blur hover:bg-white dark:bg-slate-900/75 dark:text-slate-100 dark:hover:bg-slate-900';
 	const segment =
-		'flex min-h-9 min-w-10 items-center justify-center gap-1.5 rounded-md px-2.5 text-sm font-medium';
+		'flex min-h-8 min-w-9 items-center justify-center gap-1.5 rounded-md px-2 text-sm font-medium sm:min-h-9 sm:min-w-10 sm:px-2.5';
 	const segmentActive = 'bg-teal-700 text-white dark:bg-teal-600';
 	const segmentIdle =
 		'text-slate-700 hover:text-slate-950 dark:text-slate-300 dark:hover:text-white';
@@ -111,17 +115,17 @@
 			></div>
 
 			<!-- Steuerung oben in den Ecken, Titel unten links – die Bildmitte bleibt frei -->
-			<div class="absolute top-2 left-2 flex items-center gap-1.5">
+			<div class="absolute top-2 left-2 flex items-center gap-1 sm:gap-1.5">
 				<a
 					href={href({ monat: shiftMonth(data.month, -1) })}
-					class="{onImage} w-10"
+					class="{onImage} w-9 sm:w-10"
 					data-sveltekit-reset="false"
 				>
 					<Icon name="chevronLeft" class="size-5" label="Vorheriger Monat" />
 				</a>
 				<a
 					href={href({ monat: shiftMonth(data.month, 1) })}
-					class="{onImage} w-10"
+					class="{onImage} w-9 sm:w-10"
 					data-sveltekit-reset="false"
 				>
 					<Icon name="chevronRight" class="size-5" label="Nächster Monat" />
@@ -129,7 +133,7 @@
 				{#if data.month !== currentMonth}
 					<a
 						href={href({ monat: currentMonth }, '#heute')}
-						class="{onImage} px-3 text-sm font-semibold"
+						class="{onImage} px-2.5 text-sm font-semibold sm:px-3"
 					>
 						Heute
 					</a>
@@ -147,7 +151,7 @@
 				>
 					<button
 						type="submit"
-						class="{onImage} w-10 disabled:opacity-70"
+						class="{onImage} w-9 disabled:opacity-70 sm:w-10"
 						disabled={refreshing}
 						title="Jetzt mit Google Kalender abgleichen"
 					>
@@ -172,6 +176,15 @@
 				>
 					<Icon name="grid" class="size-4" />
 					<span class="max-sm:sr-only">Plan</span>
+				</a>
+				<a
+					href={href({ ansicht: 'monat' })}
+					data-sveltekit-reset="false"
+					aria-current={data.view === 'monat' ? 'page' : undefined}
+					class={[segment, data.view === 'monat' ? segmentActive : segmentIdle]}
+				>
+					<Icon name="calendar" class="size-4" />
+					<span class="max-sm:sr-only">Monat</span>
 				</a>
 				<a
 					href={href({ ansicht: 'liste' })}
@@ -208,6 +221,15 @@
 				persons={data.persons}
 				today={data.today}
 				{eventHref}
+			/>
+		{:else if data.view === 'monat'}
+			<CalendarMonth
+				month={data.month}
+				today={data.today}
+				events={data.events}
+				persons={data.persons}
+				{eventHref}
+				{dayHref}
 			/>
 		{:else}
 			<CalendarGrid
