@@ -3,6 +3,7 @@
 	import { resolve } from '$app/paths';
 	import Avatar from '#lib/components/Avatar.svelte';
 	import Icon from '#lib/components/Icon.svelte';
+	import { THEMES, THEME_LABELS } from '#lib/theme.ts';
 	import type { PageProps } from './$types';
 
 	let { data, form }: PageProps = $props();
@@ -34,6 +35,37 @@
 		<span class="font-medium">Personen</span>
 		<Icon name="chevronRight" class="size-5 text-slate-400" />
 	</a>
+
+	<section class="ui-card">
+		<h2 class="text-lg font-semibold">Darstellung</h2>
+		<form method="POST" action="?/setTheme" class="mt-3" use:enhance>
+			<div
+				role="group"
+				aria-label="Darstellung"
+				class="grid grid-cols-3 gap-1 rounded-xl bg-slate-100 p-1 dark:bg-slate-800"
+			>
+				{#each THEMES as theme (theme)}
+					{@const active = me.theme === theme}
+					<button
+						type="submit"
+						name="theme"
+						value={theme}
+						aria-pressed={active}
+						class={[
+							'rounded-lg px-3 py-2 text-sm font-medium transition-colors',
+							active
+								? 'bg-white text-teal-800 shadow-sm dark:bg-slate-950 dark:text-teal-300'
+								: 'text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white'
+						]}
+					>
+						{THEME_LABELS[theme]}
+					</button>
+				{/each}
+			</div>
+			<p class="mt-2 ui-hint">„System“ folgt der Einstellung des Geräts.</p>
+			{#if form?.themeError}<p class="mt-1 ui-field-error">{form.themeError}</p>{/if}
+		</form>
+	</section>
 
 	<section class="ui-card">
 		<h2 class="text-lg font-semibold">PIN ändern</h2>

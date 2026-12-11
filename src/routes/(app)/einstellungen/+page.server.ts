@@ -9,9 +9,19 @@ import {
 	invalidatePersonSessions,
 	parseNewPin
 } from '#lib/server/auth/index.ts';
+import { isTheme } from '#lib/theme.ts';
 import type { Actions } from './$types';
 
 export const actions: Actions = {
+	/** Darstellung (System/Hell/Dunkel) der eigenen Person speichern. */
+	setTheme: async ({ request, locals }) => {
+		if (!locals.person) redirect(303, '/login');
+		const theme = formString(await request.formData(), 'theme');
+		if (!isTheme(theme)) return fail(400, { themeError: 'Unbekannte Darstellung.' });
+		db.update(person).set({ theme }).where(eq(person.id, locals.person.id)).run();
+		return { themeSaved: true };
+	},
+
 	/** Eigene PIN ändern (alte PIN nötig; Fehlversuche zählen zur Sperre). */
 	changePin: async ({ request, locals }) => {
 		if (!locals.person) redirect(303, '/login');

@@ -3,6 +3,7 @@ import { and, eq, lt, ne } from 'drizzle-orm';
 import type { Cookies } from '@sveltejs/kit';
 import { person, session } from '../db/schema';
 import type { Db } from './db-type';
+import { toTheme } from '../../theme.ts';
 
 export const SESSION_COOKIE = 'session';
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -19,7 +20,14 @@ export function hashSessionToken(token: string): string {
 }
 
 export function toCurrentPerson(p: typeof person.$inferSelect): CurrentPerson {
-	return { id: p.id, name: p.name, kuerzel: p.kuerzel, farbe: p.farbe, isAdmin: p.isAdmin };
+	return {
+		id: p.id,
+		name: p.name,
+		kuerzel: p.kuerzel,
+		farbe: p.farbe,
+		isAdmin: p.isAdmin,
+		theme: toTheme(p.theme)
+	};
 }
 
 /** Legt eine Sitzung an und gibt das (nur im Cookie gespeicherte) Token zurück. Räumt abgelaufene Sitzungen auf. */

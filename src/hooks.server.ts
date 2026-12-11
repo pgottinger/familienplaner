@@ -8,6 +8,7 @@ import {
 	setSessionCookie,
 	validateSessionToken
 } from '#lib/server/auth/index.ts';
+import { themeColorMeta } from '#lib/theme.ts';
 
 // Läuft einmal beim Start des Servers (auch im Dev-Server), nicht in Tests.
 export const init: ServerInit = () => {
@@ -41,5 +42,10 @@ export const handle: Handle = async ({ event, resolve }) => {
 		if (isApi || isAppWrite) return new Response('Nicht angemeldet', { status: 401 });
 	}
 
-	return resolve(event);
+	// Darstellung der angemeldeten Person; ohne Anmeldung (Login-Seite) wie das Gerät.
+	const theme = event.locals.person?.theme ?? 'system';
+	return resolve(event, {
+		transformPageChunk: ({ html }) =>
+			html.replace('%fp.theme%', theme).replace('%fp.themecolor%', themeColorMeta(theme))
+	});
 };

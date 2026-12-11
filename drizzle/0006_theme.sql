@@ -1,0 +1,1 @@
+ALTER TABLE `person` ADD `theme` text DEFAULT 'system' NOT NULL;

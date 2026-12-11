@@ -24,6 +24,8 @@ declare global {
 		farbe: string;
 		/** Darf Personen verwalten. */
 		isAdmin: boolean;
+		/** Darstellung: hell, dunkel oder wie das Gerät. */
+		theme: import('#lib/theme.ts').Theme;
 	}
 }
 

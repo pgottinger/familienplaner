@@ -23,6 +23,8 @@ export const person = sqliteTable(
 		/** scrypt-Hash der PIN, Format siehe src/lib/server/auth/pin.ts. */
 		pinHash: text('pin_hash').notNull(),
 		isAdmin: integer('is_admin', { mode: 'boolean' }).notNull().default(false),
+		/** Darstellung: "system", "light" oder "dark" (siehe src/lib/theme.ts). */
+		theme: text('theme').notNull().default('system'),
 		/** Fehlversuche seit der letzten erfolgreichen Anmeldung bzw. Sperre. */
 		failedAttempts: integer('failed_attempts').notNull().default(0),
 		/** Gesperrt bis (null = nicht gesperrt). */
