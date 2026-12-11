@@ -10,7 +10,7 @@ Empfehlung in einem Satz: eine TypeScript-Web-App (SvelteKit + SQLite) im Docker
 
 | Modul | Kern-Funktionen | Datenquelle |
 | --- | --- | --- |
-| Familienkalender | Monatsplaner: Zeilen = Tage, Spalten = Personen (3, später 4) + Familie; Termine für eine oder mehrere Personen; **nur Anzeige** – anlegen und bearbeiten weiter in Google Kalender | Bestehender Google Kalender (API, nur lesend) |
+| Familienkalender | Monatsplaner: Zeilen = Tage, Spalten = Personen (3, später 4) + Familie; Termine für eine oder mehrere Personen; Monats- und Listenansicht; **Termine in der App anlegen, bearbeiten und löschen** | Bestehender Google Kalender (API, Service-Account mit Schreibrecht für Termine) |
 | Todos | Eigener Bereich: mehrere Listen, Zuständige, Fälligkeitsdatum, abhaken, „Meine Todos“ | Eigene Datenbank |
 | Einkauf | Eigener Bereich: mehrere Listen (z. B. Supermarkt, Drogerie), Reihenfolge wie im Laden (keine Kategorien), Stammartikel mit einem Tipp hinzufügen, Echtzeit-Abgleich beim Einkaufen | Eigene Datenbank |
 | Wochen-Essensplan | Mittag/Abend pro Tag manuell eintragen; Gerichte mit Zutaten; Zutaten als Vorschlag in die Einkaufsliste; später KI-Vorschläge, die aus Gewohnheiten lernen und Neues einstreuen | Eigene Datenbank |
@@ -129,11 +129,11 @@ Handys und Display sprechen nur mit der App auf dem Pi; nur die Kalender-Anbindu
 
 ## Google-Kalender-Integration & Monatsplaner
 
-Der bestehende gemeinsame Familienkalender bleibt die einzige Quelle für Termine; die App **liest** ihn über die Google Calendar API und speichert keine eigene Kopie außer einem kurzen Cache. Termine werden weiter in der Google-Kalender-App angelegt und bearbeitet; die App baut keine eigene Kalenderverwaltung nach.
+Der bestehende gemeinsame Familienkalender bleibt die einzige Quelle für Termine; die App **liest** ihn über die Google Calendar API und speichert keine eigene Kopie außer einem kurzen Cache. Termine können zusätzlich in der App angelegt, bearbeitet und gelöscht werden (Titel, Personen, Datum/Zeit, Ort, Wiederholung, Notiz; bei Serien nur dieser Termin oder ganze Serie).
 
 ### Zugriff
 
-- **Service-Account** (empfohlen): In der Google Cloud Console ein Projekt anlegen, Calendar API aktivieren, Service-Account erstellen. Den Familienkalender in Google Kalender mit der E-Mail-Adresse des Service-Accounts teilen, Berechtigung **„Alle Termindetails sehen“** (nur lesen). Vorteil: kein OAuth-Login, kein Redirect-URL-Problem hinter Tailscale, Token läuft nie ab.
+- **Service-Account** (empfohlen): In der Google Cloud Console ein Projekt anlegen, Calendar API aktivieren, Service-Account erstellen. Den Familienkalender in Google Kalender mit der E-Mail-Adresse des Service-Accounts teilen, Berechtigung **„Änderungen an Terminen vornehmen“** (Scope `calendar.events`). Vorteil: kein OAuth-Login, kein Redirect-URL-Problem hinter Tailscale, Token läuft nie ab.
 - Alternative OAuth 2.0 mit einem Familienmitglied als Kontoinhaber – nötig nur, wenn auch private Kalender der Einzelnen eingeblendet werden sollen (derzeit nicht geplant).
 - Synchronisation: `events.list` mit `syncToken` alle 5 Minuten (inkrementell) plus Neuladen beim Öffnen der Ansicht; optional Push-Benachrichtigungen (`events.watch`), die aber eine öffentliche HTTPS-Adresse brauchen.
 
@@ -256,7 +256,7 @@ Mit Claude Code verkürzt sich die Umsetzung von 3–4 Monaten auf etwa **3–6 
 | Personen | 3 Familienmitglieder, später 4 | Monatsplaner mit 3–4 Personen-Spalten + „Familie“; Personen per Einstellung hinzufügbar |
 | Anmeldung | Jede Person, auch die Kinder, hat einen eigenen Login | Personenauswahl + PIN oder Passkey pro Person ab Phase 0; Todos, Aufgaben und Bewertungen werden der Person zugeordnet |
 | Google Kalender | Ein gemeinsamer Familienkalender | Service-Account mit Lesezugriff auf genau diesen Kalender; keine privaten Kalender |
-| Kalender in der App | Nur Anzeige | Anlegen und Bearbeiten bleibt in Google Kalender; ein früher geplanter Schreibteil („2b“) entfällt vorerst |
+| Kalender in der App | Anzeigen, anlegen, bearbeiten und löschen (11.12.2026, zuvor nur Anzeige) | Personen als Titel-Präfix (Dienstkonto darf keine Gäste einladen); Serien mit Regeln, die die App nicht anbietet, als Ganzes nur in Google Kalender änderbar |
 | Zugriff von außen | Tailscale | `tailscale serve` auf dem Pi; Nutzergrenze der Gratis-Stufe beim 4. Mitglied prüfen |
 | Hardware | Raspberry Pi 5 mit SD-Karte, Docker läuft bereits, weitere Anwendungen laufen schon | Eigener Docker-Container im vorhandenen Docker; WAL-Modus, `log2ram`, tägliches Backup; NVMe-SSD mittelfristig |
 | Wanddisplay | Später | Phase 5 zurückgestellt; Geräteauswahl bleibt als Vorauswahl im Dokument |

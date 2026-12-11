@@ -258,7 +258,7 @@ export const purchase = sqliteTable(
 // ---------------------------------------------------------------------------
 
 /**
- * Zwischenspeicher der Termine aus dem Google-Familienkalender (nur lesen, siehe
+ * Zwischenspeicher der Termine aus dem Google-Familienkalender (siehe
  * src/lib/server/calendar/sync.ts). Eine Zeile pro Einzeltermin bzw. Serieninstanz.
  * Die Personenzuordnung wird erst beim Lesen bestimmt, damit Änderungen an Kürzeln
  * und E-Mail-Adressen sofort wirken.

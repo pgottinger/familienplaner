@@ -15,9 +15,13 @@
 		event: CalendarEvent;
 		persons: CalendarPerson[];
 		closeHref: string;
+		/** Links zum Bearbeiten (ganze Serie mit `series`) und Löschen; ohne = keine Knöpfe. */
+		editHref?: (id: string, series: boolean) => string;
+		deleteHref?: (id: string) => string;
 	}
 
-	let { event, persons, closeHref }: Props = $props();
+	let { event, persons, closeHref, editHref, deleteHref }: Props = $props();
+	const isSeries = $derived(event.recurringEventId !== null);
 
 	const assigned = $derived(persons.filter((p) => event.personIds.includes(p.id)));
 	const colors = $derived(colorsFor(event.personIds, persons));
@@ -112,14 +116,43 @@
 				<p class="ui-hint">In Google Kalender: „{event.rawTitle}“</p>
 			{/if}
 
+			{#if editHref && deleteHref}
+				<div class="space-y-2">
+					{#if isSeries}
+						<p class="text-sm text-slate-600 dark:text-slate-400">
+							Dieser Termin gehört zu einer Serie.
+						</p>
+						<div class="grid grid-cols-2 gap-2">
+							<a href={editHref(event.id, false)} class="ui-btn-primary px-3 text-sm">
+								<Icon name="pencil" class="size-4" />
+								Nur diesen
+							</a>
+							<a href={editHref(event.id, true)} class="ui-btn-secondary px-3 text-sm">
+								<Icon name="pencil" class="size-4" />
+								Ganze Serie
+							</a>
+						</div>
+					{:else}
+						<a href={editHref(event.id, false)} class="ui-btn-primary w-full">
+							<Icon name="pencil" class="size-5" />
+							Bearbeiten
+						</a>
+					{/if}
+					<a href={deleteHref(event.id)} class="ui-btn-danger w-full">
+						<Icon name="trash" class="size-5" />
+						Löschen …
+					</a>
+				</div>
+			{/if}
+
 			{#if event.htmlLink}
 				<a
 					href={event.htmlLink}
 					target="_blank"
 					rel="noopener noreferrer"
-					class="ui-btn-secondary w-full"
+					class="flex min-h-11 items-center justify-center gap-1.5 text-sm ui-link"
 				>
-					<Icon name="externalLink" class="size-5" />
+					<Icon name="externalLink" class="size-4" />
 					In Google Kalender öffnen
 				</a>
 			{/if}

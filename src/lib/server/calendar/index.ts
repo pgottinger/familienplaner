@@ -6,12 +6,26 @@
  */
 import { resolve } from 'node:path';
 import { GOOGLE_CALENDAR_ID, GOOGLE_SERVICE_ACCOUNT_FILE } from '$app/env/private';
-import type { CalendarEvent, CalendarStatus } from '../../calendar/types.ts';
+import type {
+	CalendarEvent,
+	CalendarStatus,
+	EditScope,
+	EditableCalendarEvent,
+	NewCalendarEvent
+} from '../../calendar/types.ts';
 import type { Db } from '../auth/db-type.ts';
 import { publish } from '../events.ts';
-import { createGoogleClient, type ListEvents } from './google.ts';
-import { queryEvents, queryEventsForPerson } from './store.ts';
+import { UNSUPPORTED_RECURRENCE, buildPatch, toEditable } from './edit.ts';
+import {
+	CalendarApiError,
+	EVENT_GONE,
+	createGoogleClient,
+	type GoogleClient,
+	type GoogleEvent
+} from './google.ts';
+import { loadPersonRefs, queryEvents, queryEventsForPerson } from './store.ts';
 import { getSyncState, syncCalendar } from './sync.ts';
+import { buildInsertBody } from './write.ts';
 
 export type { CalendarEvent, CalendarStatus };
 
@@ -46,8 +60,16 @@ export function getCalendarStatus(db: Db): CalendarStatus {
 
 // --- Abgleich -----------------------------------------------------------------
 
-let client: { listEvents: ListEvents } | null = null;
+let client: GoogleClient | null = null;
 let running: Promise<void> | null = null;
+
+function getClient(): GoogleClient {
+	client ??= createGoogleClient({
+		calendarId: GOOGLE_CALENDAR_ID,
+		keyFile: resolve(process.cwd(), GOOGLE_SERVICE_ACCOUNT_FILE)
+	});
+	return client;
+}
 
 /** Ein Abgleich; läuft schon einer, wird auf diesen gewartet (Promise-Sperre). */
 function runSync(): Promise<void> {
@@ -55,11 +77,7 @@ function runSync(): Promise<void> {
 	running ??= (async () => {
 		try {
 			const { db } = await import('../db/index.ts');
-			client ??= createGoogleClient({
-				calendarId: GOOGLE_CALENDAR_ID,
-				keyFile: resolve(process.cwd(), GOOGLE_SERVICE_ACCOUNT_FILE)
-			});
-			const result = await syncCalendar(db, GOOGLE_CALENDAR_ID, client.listEvents);
+			const result = await syncCalendar(db, GOOGLE_CALENDAR_ID, getClient().listEvents);
 			if (result.changed) publish({ topic: 'calendar' });
 		} catch (err) {
 			// syncCalendar wirft nicht; das hier fängt nur Unvorhergesehenes (z. B. DB-Import).
@@ -114,4 +132,168 @@ export function startCalendarScheduler(): void {
 	g[SCHEDULER_KEY] = timer;
 	// Erster Abgleich kurz nach dem Start, ohne den Start zu verzögern.
 	setTimeout(() => void runSync(), 1000).unref();
+}
+
+/**
+ * Legt einen Termin im Google-Familienkalender an (Personen als Titel-Präfix, siehe
+ * write.ts), gleicht danach ab und meldet `calendar` live. Wirft nie.
+ */
+export async function createEvent(
+	input: NewCalendarEvent
+): Promise<{ ok: true; id: string } | { ok: false; error: string }> {
+	if (!configured) return NOT_CONFIGURED;
+	try {
+		const { db } = await import('../db/index.ts');
+		const body = buildInsertBody(input, loadPersonRefs(db));
+		if (!body) return { ok: false, error: PERSONS_UNENCODABLE };
+		const created = await getClient().insertEvent(body);
+		await afterWrite();
+		return { ok: true, id: created.id };
+	} catch (err) {
+		return failure(err, 'Termin anlegen');
+	}
+}
+
+const NOT_CONFIGURED = {
+	ok: false as const,
+	error:
+		'Der Google Kalender ist nicht eingerichtet (GOOGLE_CALENDAR_ID und Schlüsseldatei fehlen).'
+};
+const PERSONS_UNENCODABLE =
+	'Die ausgewählten Personen lassen sich nicht eindeutig im Titel kennzeichnen – bitte die Kürzel prüfen.';
+
+/** Nach einer Änderung: abgleichen (auch wenn gerade einer lief) und live melden. */
+async function afterWrite(): Promise<void> {
+	if (running) await running;
+	await runSync();
+	publish({ topic: 'calendar' });
+}
+
+function failure(err: unknown, what: string): { ok: false; error: string } {
+	if (err instanceof CalendarApiError) return { ok: false, error: err.message };
+	console.error(`[kalender] ${what} fehlgeschlagen`, err);
+	return { ok: false, error: `Unerwarteter Fehler: ${what} fehlgeschlagen.` };
+}
+
+/** Liest einen Termin frisch; abgesagte gelten als nicht vorhanden. */
+async function fetchLive(id: string): Promise<GoogleEvent> {
+	const event = await getClient().getEvent(id);
+	if (event.status === 'cancelled') throw new CalendarApiError(EVENT_GONE, 410);
+	return event;
+}
+
+/**
+ * Ziel einer Änderung: bei scope 'series' und einer Serieninstanz der Serien-Master,
+ * sonst der Termin selbst.
+ */
+async function resolveTarget(
+	id: string,
+	scope: EditScope
+): Promise<{ instance: GoogleEvent; target: GoogleEvent }> {
+	const instance = await fetchLive(id);
+	if (scope === 'series' && instance.recurringEventId) {
+		return { instance, target: await fetchLive(instance.recurringEventId) };
+	}
+	return { instance, target: instance };
+}
+
+/**
+ * Liest einen Termin frisch aus Google zum Bearbeiten. `id` ist die ID aus
+ * CalendarEvent (bei Serien die Instanz); mit scope 'series' wird die Serie
+ * (recurringEventId) geladen. Wirft nie.
+ */
+export async function getEditableEvent(
+	id: string,
+	scope: EditScope
+): Promise<{ ok: true; event: EditableCalendarEvent } | { ok: false; error: string }> {
+	if (!configured) return NOT_CONFIGURED;
+	try {
+		const { db } = await import('../db/index.ts');
+		const persons = loadPersonRefs(db);
+		const { instance, target } = await resolveTarget(id, scope);
+		const isRecurring = Boolean(instance.recurringEventId || instance.recurrence?.length);
+		const master =
+			target.recurrence?.length || !instance.recurringEventId
+				? target
+				: await fetchLive(instance.recurringEventId);
+		const masterEditable = toEditable(master, persons);
+		const seriesEditable = !isRecurring || (masterEditable?.recurrence ?? null) !== null;
+		if (scope === 'series' && isRecurring && !seriesEditable) {
+			return { ok: false, error: UNSUPPORTED_RECURRENCE };
+		}
+		const editable = target === master ? masterEditable : toEditable(target, persons);
+		if (!editable) return { ok: false, error: 'Der Termin hat ungültige Zeitangaben.' };
+		const event = editable.event;
+		// Instanz einer Serie: Wiederholung gehört zur Serie.
+		if (target.recurringEventId) event.recurrence = { frequency: 'none', end: { type: 'never' } };
+		return {
+			ok: true,
+			event: {
+				id: target.id,
+				scope,
+				isRecurring,
+				seriesEditable,
+				event,
+				htmlLink: target.htmlLink ?? null
+			}
+		};
+	} catch (err) {
+		return failure(err, 'Termin laden');
+	}
+}
+
+/**
+ * Ändert einen Termin per PATCH (Gäste, Erinnerungen, Farbe usw. bleiben erhalten),
+ * danach Abgleich + Live. Die Wiederholung wird bei der Serie bzw. einem Einzeltermin
+ * gesetzt (so wird aus einem Einzeltermin auch eine Serie), bei einer Instanz nie.
+ */
+export async function updateEvent(
+	id: string,
+	scope: EditScope,
+	input: NewCalendarEvent
+): Promise<{ ok: true } | { ok: false; error: string }> {
+	if (!configured) return NOT_CONFIGURED;
+	try {
+		const { db } = await import('../db/index.ts');
+		const persons = loadPersonRefs(db);
+		const { target } = await resolveTarget(id, scope);
+		const withRecurrence = !target.recurringEventId;
+		if (withRecurrence && target.recurrence?.length && !toEditable(target, persons)?.recurrence) {
+			return { ok: false, error: UNSUPPORTED_RECURRENCE };
+		}
+		const patch = buildPatch(target, input, persons, withRecurrence);
+		if (!patch) return { ok: false, error: PERSONS_UNENCODABLE };
+		await getClient().patchEvent(target.id, patch);
+		await afterWrite();
+		return { ok: true };
+	} catch (err) {
+		return failure(err, 'Termin ändern');
+	}
+}
+
+/** Löscht einen Termin (Instanz oder ganze Serie), danach Abgleich + Live. Schon gelöscht = ok. */
+export async function deleteEvent(
+	id: string,
+	scope: EditScope
+): Promise<{ ok: true } | { ok: false; error: string }> {
+	if (!configured) return NOT_CONFIGURED;
+	try {
+		const client = getClient();
+		let targetId = id;
+		if (scope === 'series') {
+			try {
+				const instance = await client.getEvent(id);
+				targetId = instance.recurringEventId ?? id;
+			} catch (err) {
+				// Instanz schon weg: nichts mehr zu tun.
+				if (!(err instanceof CalendarApiError && (err.status === 404 || err.status === 410)))
+					throw err;
+			}
+		}
+		await client.deleteEvent(targetId);
+		await afterWrite();
+		return { ok: true };
+	} catch (err) {
+		return failure(err, 'Termin löschen');
+	}
 }

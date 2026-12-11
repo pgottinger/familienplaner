@@ -16,6 +16,7 @@ function ev(p: Partial<CalendarEvent>): CalendarEvent {
 		description: null,
 		htmlLink: null,
 		personIds: [],
+		recurringEventId: null,
 		...p
 	};
 }

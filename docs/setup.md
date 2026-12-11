@@ -456,7 +456,7 @@ Die JSON-Datei ist ein Passwort: nicht ins Git-Repository legen, nicht per Messe
 ### 8.2 Familienkalender freigeben
 
 1. [calendar.google.com](https://calendar.google.com) → beim Familienkalender **⋮ → Einstellungen und Freigabe**.
-2. **Für bestimmte Personen freigeben → Personen hinzufügen**: die E-Mail-Adresse des Dienstkontos eintragen, Berechtigung **„Alle Termindetails sehen“** – die App liest nur, Termine werden weiter in Google Kalender angelegt.
+2. **Für bestimmte Personen freigeben → Personen hinzufügen**: die E-Mail-Adresse des Dienstkontos eintragen, Berechtigung **„Änderungen an Terminen vornehmen“** – die App liest den Kalender und legt neue Termine an. („Änderungen vornehmen und Freigabe verwalten“ ist nicht nötig.) Mit nur „Alle Termindetails sehen“ funktioniert die Anzeige weiter, beim Anlegen erscheint dann „Keine Schreibrechte …“.
 3. Weiter unten unter **Kalender integrieren** die **Kalender-ID** kopieren.
 
 ### 8.3 Auf den Pi übertragen
@@ -482,7 +482,7 @@ Dann `docker compose up -d`. Die App gleicht den Kalender beim Start, alle 5 Min
 
 ### 8.4 Termine den Personen zuordnen
 
-Termine werden weiter in Google Kalender angelegt und bearbeitet; die App zeigt sie nur an. Die Spalte im Monatsplaner ergibt sich so:
+Neue Termine lassen sich in der App anlegen (Kalender → „+“); die ausgewählten Personen schreibt die App als Präfix in den Titel. Gäste kann das Dienstkonto nicht einladen. Bearbeiten und Löschen geht in der Termin-Ansicht (bei Serien „nur dieser Termin“ oder „ganze Serie“); Serien mit Regeln, die die App nicht anbietet (z. B. „Mo und Mi“), werden als Ganzes weiter in Google Kalender geändert. Die Spalte im Monatsplaner ergibt sich so:
 
 1. **Präfix im Titel** mit Kürzeln oder Namen: `A+B: Zahnarzt`, `A: Training`, `[Anna, Ben] Kino`. Das Präfix wird in der App ausgeblendet. Es zählt nur, wenn alle Teile bekannte Personen sind – „Info: Elternabend“ bleibt unverändert.
 2. **Eingeladene Gäste:** Ist eine Person mit ihrer Google-E-Mail als Gast eingetragen (Einstellungen → Personen → „Google-E-Mail“), erscheint der Termin bei ihr.

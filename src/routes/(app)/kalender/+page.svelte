@@ -44,6 +44,40 @@
 		return resolve('/(app)/kalender') + (query ? `?${query}` : '') + hash;
 	}
 	const eventHref = (id: string) => href({ termin: id });
+
+	/** „Neuer Termin“, optional mit Tag und Person; die Ansicht kommt mit zurück. */
+	function newHref(date?: string, personId?: string | null): string {
+		const params: string[] = [];
+		if (date) params.push(`datum=${date}`);
+		if (personId) params.push(`person=${encodeURIComponent(personId)}`);
+		if (data.view !== 'raster') params.push(`ansicht=${data.view}`);
+		return resolve('/(app)/kalender/neu') + (params.length ? `?${params.join('&')}` : '');
+	}
+	// Schwebender Knopf: im aktuellen Monat heute, sonst der Monatserste.
+	const fabHref = $derived(newHref(data.month === currentMonth ? undefined : `${data.month}-01`));
+	const notice = $derived(
+		page.url.searchParams.has('angelegt')
+			? 'Termin angelegt.'
+			: page.url.searchParams.has('geaendert')
+				? 'Termin geändert.'
+				: page.url.searchParams.has('geloescht')
+					? 'Termin gelöscht.'
+					: null
+	);
+
+	/** Bearbeiten (Einzeltermin oder ganze Serie) und Löschen; die Ansicht kommt mit zurück. */
+	function editHref(id: string, series: boolean, remove = false): string {
+		const params: string[] = [];
+		if (series) params.push('serie=1');
+		if (data.view !== 'raster') params.push(`ansicht=${data.view}`);
+		if (remove) params.push('loeschen=1');
+		return (
+			resolve('/(app)/kalender/termin/[id]/bearbeiten', { id }) +
+			(params.length ? `?${params.join('&')}` : '')
+		);
+	}
+	const editLink = (id: string, series: boolean) => editHref(id, series);
+	const deleteHref = (id: string) => editHref(id, false, true);
 	// Tagesübersicht: Listenansicht des Monats mit Sprung zum Tag.
 	const dayHref = (date: string) =>
 		href({ monat: date.slice(0, 7), ansicht: 'liste' }, `#tag-${date}`);
@@ -99,7 +133,7 @@
 		</div>
 	</div>
 {:else}
-	<div class="space-y-3">
+	<div class="space-y-3 pb-16 md:pb-12">
 		<!-- Monatsbild mit Monatsnavigation und Ansicht (feste Höhe, kein Layout-Sprung) -->
 		<div
 			class="relative h-28 overflow-hidden rounded-2xl bg-slate-200 shadow-sm sm:h-36 md:h-44 dark:bg-slate-800 short:h-24"
@@ -203,6 +237,10 @@
 			</h2>
 		</div>
 
+		{#if notice}
+			<p role="status" class="ui-alert-success">{notice}</p>
+		{/if}
+
 		{#if data.status.lastError}
 			<p role="status" class="ui-alert-warning">
 				Abgleich mit Google Kalender fehlgeschlagen: {data.status.lastError}
@@ -230,25 +268,38 @@
 				persons={data.persons}
 				{eventHref}
 				{dayHref}
+				{newHref}
 			/>
 		{:else}
-			<CalendarGrid {planner} persons={data.persons} {eventHref} />
+			<CalendarGrid {planner} persons={data.persons} {eventHref} {newHref} />
 		{/if}
 
 		<p class="ui-hint">
-			Termine werden in Google Kalender angelegt und bearbeitet. Ein Präfix im Titel ordnet sie
-			Personen zu, z. B. „{prefixExample}“; ohne Präfix stehen sie bei „Familie“.
+			Termine lassen sich hier anlegen („Termin“), ändern und löschen (Termin antippen) – oder
+			direkt in Google Kalender. Dort ordnet ein Präfix im Titel sie Personen zu, z. B. „{prefixExample}“;
+			ohne Präfix stehen sie bei „Familie“.
 			{#if data.status.lastSyncAt && !data.status.lastError}
 				Zuletzt abgeglichen: {formatTimestamp(data.status.lastSyncAt)} Uhr.
 			{/if}
 		</p>
 	</div>
 
+	<!-- Schwebender Knopf über der Tab-Leiste: auf dem Handy ist im Banner kein Platz mehr. -->
+	<a
+		href={fabHref}
+		class="fixed right-4 bottom-[calc(5rem+env(safe-area-inset-bottom))] z-30 inline-flex h-14 items-center gap-2 rounded-full bg-teal-700 pr-5 pl-4 text-base font-semibold text-white shadow-lg shadow-slate-900/20 hover:bg-teal-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-600 md:right-8 md:bottom-8 dark:bg-teal-600 dark:hover:bg-teal-500"
+	>
+		<Icon name="plus" class="size-6" strokeWidth={2.5} />
+		Termin
+	</a>
+
 	{#if selected}
 		<CalendarEventDetails
 			event={selected}
 			persons={data.persons}
 			closeHref={href({ termin: undefined })}
+			editHref={editLink}
+			{deleteHref}
 		/>
 	{/if}
 {/if}

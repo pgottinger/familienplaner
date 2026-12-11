@@ -28,9 +28,11 @@
 		persons: CalendarPerson[];
 		/** Link zur Detailansicht eines Termins. */
 		eventHref: (id: string) => string;
+		/** Link „Neuer Termin“ für Tag und Person (null = Familie); ohne = keine Links. */
+		newHref?: (date: string, personId: string | null) => string;
 	}
 
-	let { planner, persons, eventHref }: Props = $props();
+	let { planner, persons, eventHref, newHref }: Props = $props();
 
 	const personById = $derived(new Map(persons.map((p) => [p.id, p])));
 
@@ -212,12 +214,29 @@
 				></div>
 			{/each}
 
+			<!-- Leere Fläche einer Zelle: neuer Termin für Tag und Person -->
+			{#if newHref}
+				{#each planner.columns as col (col.key)}
+					{@const p = col.personId ? personById.get(col.personId) : undefined}
+					{#each planner.days as day, i (day.date)}
+						<a
+							href={newHref(day.date, col.personId)}
+							tabindex="-1"
+							aria-label="Neuer Termin am {day.day}. für {p ? p.name : 'die Familie'}"
+							class="hover:bg-teal-500/5 dark:hover:bg-teal-400/5"
+							style:grid-row="{bandRow(i)} / span 2"
+							style:grid-column="{col.firstTrack} / {col.contentTrack + 1}"
+						></a>
+					{/each}
+				{/each}
+			{/if}
+
 			<!-- Eintägige Termine je Zelle -->
 			{#each planner.columns as col (col.key)}
 				{#each planner.cells[col.key] as events, i (i)}
 					{#if events.length > 0}
 						<div
-							class="flex min-w-0 flex-col gap-1 p-1"
+							class="pointer-events-none flex min-w-0 flex-col gap-1 p-1 *:pointer-events-auto"
 							style:grid-row={contentRow(i)}
 							style:grid-column={col.contentTrack}
 						>

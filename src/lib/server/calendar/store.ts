@@ -42,7 +42,8 @@ export function toCalendarEvent(row: CalendarEventRow, persons: PersonRef[]): Ca
 		location: row.location,
 		description: row.description,
 		htmlLink: row.htmlLink,
-		personIds
+		personIds,
+		recurringEventId: row.recurringEventId ?? null
 	};
 }
 
