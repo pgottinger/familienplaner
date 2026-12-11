@@ -16,6 +16,12 @@
 	}
 }
 
+/*
+ * Niedrige Bildschirme (Handy quer): kompakte Navigation und kleinere Bilder,
+ * damit für Inhalte wie den Kalender genug Höhe bleibt.
+ */
+@custom-variant short (@media (orientation: landscape) and (max-height: 540px));
+
 /* Formularelemente und Scrollbalken passend zur Darstellung. */
 :root {
 	color-scheme: light dark;
