@@ -58,13 +58,14 @@
 		}: Zahnarzt`
 	);
 
-	const navBtn =
-		'inline-flex size-10 items-center justify-center rounded-lg border border-slate-300 bg-white text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800';
+	// Bedienelemente auf dem Monatsbild: halbtransparent, damit das Bild durchscheint.
+	const onImage =
+		'inline-flex h-10 items-center justify-center rounded-lg bg-white/85 text-slate-800 shadow-sm backdrop-blur hover:bg-white dark:bg-slate-900/75 dark:text-slate-100 dark:hover:bg-slate-900';
 	const segment =
 		'flex min-h-9 min-w-10 items-center justify-center gap-1.5 rounded-md px-2.5 text-sm font-medium';
-	const segmentActive = 'bg-white text-teal-800 shadow-sm dark:bg-slate-700 dark:text-teal-200';
+	const segmentActive = 'bg-teal-700 text-white dark:bg-teal-600';
 	const segmentIdle =
-		'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white';
+		'text-slate-700 hover:text-slate-950 dark:text-slate-300 dark:hover:text-white';
 </script>
 
 <svelte:head>
@@ -88,39 +89,47 @@
 	</div>
 {:else}
 	<div class="space-y-3">
-		<!-- Monatsnavigation und Ansicht -->
-		<div class="flex flex-wrap items-center gap-x-3 gap-y-2">
-			<div class="flex items-center gap-1.5">
+		<!-- Monatsbild mit Monatsnavigation und Ansicht (feste Höhe, kein Layout-Sprung) -->
+		<div
+			class="relative h-28 overflow-hidden rounded-2xl bg-slate-200 shadow-sm sm:h-36 md:h-44 dark:bg-slate-800"
+		>
+			<img
+				src={data.image}
+				alt=""
+				aria-hidden="true"
+				class="absolute inset-0 size-full object-cover object-[50%_60%] md:object-[50%_66%] dark:brightness-[.72] dark:saturate-[.85]"
+			/>
+			<div
+				class="absolute inset-0 bg-gradient-to-t from-slate-950/55 via-transparent to-transparent"
+			></div>
+
+			<!-- Steuerung oben in den Ecken, Titel unten links – die Bildmitte bleibt frei -->
+			<div class="absolute top-2 left-2 flex items-center gap-1.5">
 				<a
 					href={href({ monat: shiftMonth(data.month, -1) })}
-					class={navBtn}
+					class="{onImage} w-10"
 					data-sveltekit-reset="false"
 				>
 					<Icon name="chevronLeft" class="size-5" label="Vorheriger Monat" />
 				</a>
 				<a
 					href={href({ monat: shiftMonth(data.month, 1) })}
-					class={navBtn}
+					class="{onImage} w-10"
 					data-sveltekit-reset="false"
 				>
 					<Icon name="chevronRight" class="size-5" label="Nächster Monat" />
 				</a>
+				{#if data.month !== currentMonth}
+					<a
+						href={href({ monat: currentMonth }, '#heute')}
+						class="{onImage} px-3 text-sm font-semibold"
+					>
+						Heute
+					</a>
+				{/if}
 			</div>
-			<h2
-				class="order-first w-full min-w-0 truncate text-xl font-bold sm:order-none sm:w-auto sm:flex-1"
-			>
-				{monthLabel(data.month)}
-			</h2>
-			{#if data.month !== currentMonth}
-				<a
-					href={href({ monat: currentMonth }, '#heute')}
-					class="ui-btn-secondary px-3 py-2 text-sm"
-				>
-					Heute
-				</a>
-			{/if}
 			<div
-				class="ml-auto flex rounded-lg bg-slate-200/70 p-1 dark:bg-slate-800"
+				class="absolute top-2 right-2 flex rounded-lg {onImage} p-0.5"
 				role="group"
 				aria-label="Ansicht"
 			>
@@ -143,6 +152,11 @@
 					<span class="max-sm:sr-only">Liste</span>
 				</a>
 			</div>
+			<h2
+				class="absolute bottom-2.5 left-3 max-w-[calc(100%-1.5rem)] truncate text-2xl font-bold text-white [text-shadow:0_1px_6px_rgb(0_0_0/0.5)] sm:bottom-3 sm:left-4 sm:text-3xl"
+			>
+				{monthLabel(data.month)}
+			</h2>
 		</div>
 
 		{#if data.status.lastError}
@@ -169,7 +183,7 @@
 				{planner}
 				persons={data.persons}
 				{eventHref}
-				class="h-[calc(100dvh-13.5rem-env(safe-area-inset-top)-env(safe-area-inset-bottom))] min-h-96 md:h-[calc(100dvh-10.5rem)]"
+				class="h-[calc(100dvh-15.5rem-env(safe-area-inset-top)-env(safe-area-inset-bottom))] min-h-96 md:h-[calc(100dvh-17.5rem)]"
 			/>
 		{/if}
 

@@ -18,9 +18,12 @@ export const load: PageServerLoad = async ({ url, depends }) => {
 		farbe
 	}));
 
+	// Saisonale Illustration zum angezeigten Monat (static/monatsbilder/MM.svg).
+	const image = `/monatsbilder/${month.slice(5, 7)}.svg`;
+
 	const status = getCalendarStatus(db);
 	if (!status.configured) {
-		return { today, month, view, persons, status, events: [] };
+		return { today, month, view, persons, status, image, events: [] };
 	}
 
 	// Beim Öffnen frische Daten holen, aber höchstens kurz warten.
@@ -31,6 +34,7 @@ export const load: PageServerLoad = async ({ url, depends }) => {
 		month,
 		view,
 		persons,
+		image,
 		status: getCalendarStatus(db),
 		events: listEvents(db, from, to)
 	};
