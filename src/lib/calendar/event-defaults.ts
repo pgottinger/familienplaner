@@ -2,6 +2,7 @@
  * Vorbelegung und Mitführen von Datum/Uhrzeit im Formular „Neuer Termin“.
  * Reine Funktionen (laufen auf Server und im Browser).
  */
+import type { NewCalendarEvent } from './types.ts';
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 const TIME_RE = /^([01]\d|2[0-3]):([0-5]\d)$/;
@@ -111,4 +112,24 @@ export function formValues(form: FormData): EventFormValues {
 	}
 	values.personIds ??= [];
 	return values;
+}
+
+/** Formularwerte aus einem vorhandenen Termin (zum Bearbeiten). */
+export function eventToFormValues(event: NewCalendarEvent): EventFormValues {
+	const { end } = event.recurrence;
+	return {
+		title: event.title,
+		personIds: [...event.personIds],
+		...(event.allDay ? { allDay: 'on' } : {}),
+		startDate: event.startDate,
+		endDate: event.endDate,
+		startTime: event.startTime ?? '',
+		endTime: event.endTime ?? '',
+		location: event.location ?? '',
+		description: event.description ?? '',
+		frequency: event.recurrence.frequency,
+		endType: end.type,
+		untilDate: end.type === 'until' ? end.date : '',
+		count: end.type === 'count' ? String(end.count) : '10'
+	};
 }

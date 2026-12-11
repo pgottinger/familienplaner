@@ -24,7 +24,8 @@ function ev(p: Partial<CalendarEvent> & { startDate: string }): CalendarEvent {
 		location: null,
 		description: null,
 		htmlLink: null,
-		personIds: p.personIds ?? []
+		personIds: p.personIds ?? [],
+		recurringEventId: null
 	};
 }
 

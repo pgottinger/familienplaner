@@ -15,7 +15,8 @@ function ev(id: string, startDate: string, endDate = startDate, startTime?: stri
 		location: null,
 		description: null,
 		htmlLink: null,
-		personIds: []
+		personIds: [],
+		recurringEventId: null
 	};
 }
 

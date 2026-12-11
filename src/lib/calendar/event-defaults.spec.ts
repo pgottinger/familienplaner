@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
 	addDaysTo,
 	defaultEventValues,
+	eventToFormValues,
 	formValues,
 	isDate,
 	isTime,
@@ -61,5 +62,56 @@ describe('event-defaults', () => {
 		form.append('personIds', 'b');
 		expect(formValues(form)).toEqual({ title: 'Zahnarzt', personIds: ['a', 'b'] });
 		expect(formValues(new FormData())).toEqual({ personIds: [] });
+	});
+
+	it('eventToFormValues: Termin mit Uhrzeit und Serie', () => {
+		expect(
+			eventToFormValues({
+				title: 'Schwimmkurs',
+				personIds: ['a', 'b'],
+				allDay: false,
+				startDate: '2026-12-15',
+				endDate: '2026-12-15',
+				startTime: '16:00',
+				endTime: '17:00',
+				location: null,
+				description: 'Badesachen',
+				recurrence: { frequency: 'weekly', end: { type: 'count', count: 8 } }
+			})
+		).toEqual({
+			title: 'Schwimmkurs',
+			personIds: ['a', 'b'],
+			startDate: '2026-12-15',
+			endDate: '2026-12-15',
+			startTime: '16:00',
+			endTime: '17:00',
+			location: '',
+			description: 'Badesachen',
+			frequency: 'weekly',
+			endType: 'count',
+			untilDate: '',
+			count: '8'
+		});
+	});
+
+	it('eventToFormValues: ganztägig, Ende am Datum', () => {
+		const v = eventToFormValues({
+			title: 'Urlaub',
+			personIds: [],
+			allDay: true,
+			startDate: '2026-12-27',
+			endDate: '2027-01-02',
+			startTime: null,
+			endTime: null,
+			location: 'Allgäu',
+			description: null,
+			recurrence: { frequency: 'yearly', end: { type: 'until', date: '2030-01-01' } }
+		});
+		expect(v).toMatchObject({
+			allDay: 'on',
+			startTime: '',
+			endType: 'until',
+			untilDate: '2030-01-01'
+		});
 	});
 });

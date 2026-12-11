@@ -27,6 +27,8 @@ export interface CalendarEvent {
 	htmlLink: string | null;
 	/** Zugeordnete Personen (IDs aus `person`); leer = Spalte „Familie“. */
 	personIds: string[];
+	/** ID der Serie, wenn der Termin zu einer Wiederholung gehört, sonst null. */
+	recurringEventId: string | null;
 }
 
 export interface CalendarStatus {
@@ -63,4 +65,26 @@ export interface NewCalendarEvent {
 	location: string | null;
 	description: string | null;
 	recurrence: NewEventRecurrence;
+}
+
+/** Bearbeiten/Löschen: nur dieser Termin oder die ganze Serie. */
+export type EditScope = 'instance' | 'series';
+
+/** Termin zum Bearbeiten, frisch aus Google gelesen. */
+export interface EditableCalendarEvent {
+	/** ID des bearbeiteten Google-Termins (Instanz- bzw. Serien-ID je nach Scope). */
+	id: string;
+	scope: EditScope;
+	/** Gehört zu einer Serie (dann ist die Wahl „nur dieser / ganze Serie“ nötig). */
+	isRecurring: boolean;
+	/**
+	 * Die ganze Serie lässt sich in der App bearbeiten. false, wenn ihre Wiederholung
+	 * nicht in die angebotenen Formen passt (z. B. mehrere Wochentage) – dann nur
+	 * „nur dieser Termin“ anbieten (bzw. Löschen) und für die Serie auf Google
+	 * verweisen. Bei Einzelterminen immer true.
+	 */
+	seriesEditable: boolean;
+	/** Formularwerte; bei scope 'instance' ist recurrence immer 'none' und wird ignoriert. */
+	event: NewCalendarEvent;
+	htmlLink: string | null;
 }

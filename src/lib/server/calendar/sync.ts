@@ -76,14 +76,19 @@ async function fetchAll(
 	throw new CalendarApiError('Zu viele Termine im Kalender (Abbruch nach 50 Seiten).', 0);
 }
 
+/** Gäste-E-Mails für die Zuordnung (klein; ohne abgelehnte Gäste und Räume). */
+export function attendeeEmails(e: GoogleEvent): string[] {
+	return (e.attendees ?? [])
+		.filter((a) => a.email && !a.resource && a.responseStatus !== 'declined')
+		.map((a) => a.email!.trim().toLowerCase());
+}
+
 /** Google-Termin → Cache-Zeile; null, wenn unbrauchbar oder außerhalb des Horizonts. */
 export function toRow(e: GoogleEvent, horizonDate: string): CalendarEventRow | null {
 	if (!e.id || !e.start) return null;
 	const span = toLocalSpan(e.start, e.end);
 	if (!span || span.startDate > horizonDate) return null;
-	const attendees = (e.attendees ?? [])
-		.filter((a) => a.email && !a.resource && a.responseStatus !== 'declined')
-		.map((a) => a.email!.trim().toLowerCase());
+	const attendees = attendeeEmails(e);
 	return {
 		id: e.id,
 		summary: e.summary ?? '',
@@ -187,6 +192,14 @@ async function incrementalSync(
 					.values(row)
 					.onConflictDoUpdate({ target: calendarEvent.id, set: row })
 					.run();
+				// Einzeltermin wurde zur Serie: die alte Zeile trägt die ID des Masters
+				// (Google meldet sie nicht zuverlässig als gelöscht).
+				if (e.recurringEventId) {
+					tx.delete(calendarEvent).where(eq(calendarEvent.id, e.recurringEventId)).run();
+				} else {
+					// Serie wurde zum Einzeltermin: übrige Instanzen entfernen.
+					tx.delete(calendarEvent).where(eq(calendarEvent.recurringEventId, e.id)).run();
+				}
 			} else {
 				tx.delete(calendarEvent).where(eq(calendarEvent.id, e.id)).run();
 				// Ganze Serie gelöscht: Instanzen hängen über recurringEventId daran.

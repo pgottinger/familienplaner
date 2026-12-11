@@ -139,6 +139,37 @@ describe('Kalender-Abgleich', () => {
 		expect(getSyncState(db)?.syncToken).toBe('tok2');
 	});
 
+	it('inkrementell: Einzeltermin wird Serie und umgekehrt', async () => {
+		await syncCalendar(
+			db,
+			CAL,
+			fakeApi({
+				items: [
+					ev('x', '2026-12-14'),
+					ev('s_1', '2026-12-15', { recurringEventId: 's' }),
+					ev('s_2', '2026-12-16', { recurringEventId: 's' })
+				],
+				nextSyncToken: 't1'
+			}).listEvents,
+			NOW
+		);
+		const later = new Date(NOW.getTime() + 60_000);
+		await syncCalendar(
+			db,
+			CAL,
+			fakeApi({
+				items: [
+					ev('x_1', '2026-12-14', { recurringEventId: 'x' }),
+					ev('x_2', '2026-12-21', { recurringEventId: 'x' }),
+					ev('s', '2026-12-15')
+				],
+				nextSyncToken: 't2'
+			}).listEvents,
+			later
+		);
+		expect(ids(db)).toEqual(['s', 'x_1', 'x_2']);
+	});
+
 	it('inkrementell ohne Änderungen: changed = false', async () => {
 		await syncCalendar(db, CAL, fakeApi({ items: [], nextSyncToken: 't' }).listEvents, NOW);
 		const r = await syncCalendar(
@@ -414,7 +445,7 @@ describe('Google-Client (gemocktes fetch)', () => {
 			[403, 'requiredAccessLevel', 'Keine Schreibrechte'],
 			[403, 'rateLimitExceeded', 'zu viele Anfragen'],
 			[404, 'notFound', 'Kein Zugriff auf den Kalender'],
-			[400, 'invalid', 'ungültige Angaben'],
+			[400, 'invalid', 'Google hat die Angaben abgelehnt'],
 			[503, 'backendError', 'nicht verfügbar']
 		] as const;
 		for (const [status, reason, text] of cases) {
@@ -432,6 +463,58 @@ describe('Google-Client (gemocktes fetch)', () => {
 				})
 			).rejects.toThrow(text);
 		}
+	});
+
+	it('GET, PATCH und DELETE einzelner Termine', async () => {
+		const f = mockFetch((url, init) => {
+			if (url.includes('oauth2')) return Response.json({ access_token: 'AT', expires_in: 3600 });
+			if (init?.method === 'DELETE') return new Response(null, { status: 204 });
+			return Response.json({ id: 'a/b', status: 'confirmed' });
+		});
+		const client = createGoogleClient({ calendarId: CAL, keyFile, fetch: f.fn });
+		const base = `https://www.googleapis.com/calendar/v3/calendars/${encodeURIComponent(CAL)}/events`;
+		expect((await client.getEvent('a/b')).id).toBe('a/b');
+		expect(f.calls[1].url).toBe(`${base}/a%2Fb`);
+		expect(f.calls[1].init?.method).toBe('GET');
+		const patch = { summary: 'x', start: { date: '2027-01-01', dateTime: null } };
+		await client.patchEvent('e1', patch);
+		expect(f.calls[2].init?.method).toBe('PATCH');
+		expect(f.calls[2].url).toBe(`${base}/e1`);
+		expect(f.calls[2].init?.body).toBe(JSON.stringify(patch));
+		await expect(client.deleteEvent('e1')).resolves.toBeUndefined();
+		expect(f.calls[3].init?.method).toBe('DELETE');
+	});
+
+	it('Fehler bei Einzelterminen: schon gelöscht, Schreibrechte, Konflikt', async () => {
+		const respond = (status: number, reason = 'x') =>
+			createGoogleClient({
+				calendarId: CAL,
+				keyFile,
+				fetch: mockFetch((url) =>
+					url.includes('oauth2')
+						? Response.json({ access_token: 'AT', expires_in: 3600 })
+						: Response.json({ error: { errors: [{ reason }] } }, { status })
+				).fn
+			});
+		await expect(respond(404).deleteEvent('e')).resolves.toBeUndefined();
+		await expect(respond(410).deleteEvent('e')).resolves.toBeUndefined();
+		await expect(respond(403, 'requiredAccessLevel').deleteEvent('e')).rejects.toThrow(
+			'Keine Schreibrechte'
+		);
+		await expect(respond(404).getEvent('e')).rejects.toThrow('nicht mehr vorhanden');
+		await expect(respond(404).patchEvent('e', {})).rejects.toThrow('nicht mehr vorhanden');
+		await expect(respond(403, 'forbidden').getEvent('e')).rejects.toThrow('Kein Zugriff');
+		await expect(respond(403, 'requiredAccessLevel').patchEvent('e', {})).rejects.toThrow(
+			'Keine Schreibrechte'
+		);
+		await expect(respond(412).patchEvent('e', {})).rejects.toThrow('inzwischen geändert');
+		await expect(respond(409).patchEvent('e', {})).rejects.toThrow('inzwischen geändert');
+		await expect(respond(400).patchEvent('e', {})).rejects.toThrow(
+			'Der Termin konnte nicht geändert werden'
+		);
+		await expect(respond(418).deleteEvent('e')).rejects.toThrow(
+			'Der Termin konnte nicht gelöscht werden (HTTP 418).'
+		);
 	});
 
 	it('Netzwerkfehler, fehlende Schlüsseldatei, abgelehntes Token', async () => {

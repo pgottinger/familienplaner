@@ -8,7 +8,7 @@ import { readFile } from 'node:fs/promises';
 import type { GoogleTime } from './time.ts';
 
 /**
- * Termine lesen und anlegen (seit „Termine anlegen“). Der Kalender muss für das
+ * Termine lesen, anlegen, ändern und löschen. Der Kalender muss für das
  * Dienstkonto mit „Änderungen an Terminen vornehmen“ freigegeben sein; Lesen
  * funktioniert auch mit „Alle Termindetails sehen“.
  */
@@ -29,6 +29,8 @@ export interface GoogleEvent {
 	start?: GoogleTime;
 	end?: GoogleTime;
 	attendees?: { email?: string; responseStatus?: string; resource?: boolean }[];
+	/** Nur bei Serien (Master): RRULE/EXDATE/RDATE-Zeilen. */
+	recurrence?: string[];
 }
 
 export interface EventsPage {
@@ -60,12 +62,36 @@ export interface GoogleEventInput {
 	extendedProperties?: { private?: Record<string, string>; shared?: Record<string, string> };
 }
 
+/** Zeitangabe im PATCH: null löscht das jeweils andere Feld (date ↔ dateTime). */
+export interface GoogleTimePatch {
+	date?: string | null;
+	dateTime?: string | null;
+	timeZone?: string | null;
+}
+
+/** Body für `events.patch`: nur gesetzte Felder ändern sich; null löscht ein Feld. */
+export interface GoogleEventPatch {
+	summary?: string;
+	location?: string | null;
+	description?: string | null;
+	start?: GoogleTimePatch;
+	end?: GoogleTimePatch;
+	recurrence?: string[];
+}
+
 export type InsertEvent = (event: GoogleEventInput) => Promise<GoogleEvent>;
 
 export interface GoogleClient {
 	listEvents: ListEvents;
 	insertEvent: InsertEvent;
+	/** Einzelner Termin (auch Serien-Master oder Instanz); abgesagte kommen mit status "cancelled". */
+	getEvent: (id: string) => Promise<GoogleEvent>;
+	patchEvent: (id: string, patch: GoogleEventPatch) => Promise<GoogleEvent>;
+	/** Löscht; ein schon gelöschter Termin (404/410) gilt als Erfolg. */
+	deleteEvent: (id: string) => Promise<void>;
 }
+
+export type WriteAction = 'create' | 'read' | 'update' | 'delete';
 
 export interface GoogleClientOptions {
 	calendarId: string;
@@ -118,17 +144,35 @@ async function errorReason(res: Response): Promise<string | null> {
 	}
 }
 
-/** Deutsche Meldung für einen HTTP-Fehler beim Anlegen eines Termins. */
-export function insertErrorMessage(status: number, reason: string | null): string {
+export const EVENT_GONE = 'Termin nicht mehr vorhanden – er wurde wohl in Google gelöscht.';
+
+const ACTION_TEXT: Record<WriteAction, string> = {
+	create: 'Der Termin konnte nicht angelegt werden',
+	read: 'Der Termin konnte nicht geladen werden',
+	update: 'Der Termin konnte nicht geändert werden',
+	delete: 'Der Termin konnte nicht gelöscht werden'
+};
+
+/** Deutsche Meldung für einen HTTP-Fehler bei einem einzelnen Termin. */
+export function eventErrorMessage(
+	status: number,
+	reason: string | null,
+	action: WriteAction = 'create'
+): string {
 	if (status === 403 && reason && /rate|quota|usageLimits/i.test(reason))
 		return 'Google Kalender lehnt gerade zu viele Anfragen ab. Bitte gleich noch einmal versuchen.';
-	if (status === 403) return NO_WRITE_ACCESS;
-	if (status === 401 || status === 404) return ACCESS_DENIED;
+	if (status === 403) return action === 'read' ? ACCESS_DENIED : NO_WRITE_ACCESS;
+	if (status === 401) return ACCESS_DENIED;
+	// Beim Anlegen heißt 404: Kalender nicht gefunden; sonst: Termin nicht gefunden.
+	if (status === 404) return action === 'create' ? ACCESS_DENIED : EVENT_GONE;
+	if (status === 410) return EVENT_GONE;
+	if (status === 409 || status === 412)
+		return 'Der Termin wurde inzwischen geändert. Bitte neu laden und noch einmal versuchen.';
 	if (status === 400)
-		return 'Google Kalender hat den Termin abgelehnt (ungültige Angaben). Bitte Datum, Uhrzeit und Wiederholung prüfen.';
+		return `${ACTION_TEXT[action]}: Google hat die Angaben abgelehnt. Bitte Datum, Uhrzeit und Wiederholung prüfen.`;
 	if (status === 429 || status >= 500)
 		return `Google Kalender ist gerade nicht verfügbar (HTTP ${status}). Bitte später noch einmal versuchen.`;
-	return `Der Termin konnte nicht angelegt werden (HTTP ${status}).`;
+	return `${ACTION_TEXT[action]} (HTTP ${status}).`;
 }
 
 /** Deutsche Meldung für einen HTTP-Fehler der Kalender-API. */
@@ -230,33 +274,63 @@ export function createGoogleClient(options: GoogleClientOptions): GoogleClient {
 		}
 	}
 
-	async function insertEvent(event: GoogleEventInput): Promise<GoogleEvent> {
-		const url = `${API}/calendars/${encodeURIComponent(options.calendarId)}/events`;
+	/** Anfrage auf einen einzelnen Termin; liefert die JSON-Antwort (null bei 204). */
+	async function eventRequest(
+		action: WriteAction,
+		method: string,
+		path: string,
+		body?: unknown
+	): Promise<GoogleEvent | null> {
+		const url = `${API}/calendars/${encodeURIComponent(options.calendarId)}/events${path}`;
+		const headers: Record<string, string> = { authorization: `Bearer ${await accessToken()}` };
+		if (body !== undefined) headers['content-type'] = 'application/json';
 		const res = await request(url, {
-			method: 'POST',
-			headers: {
-				authorization: `Bearer ${await accessToken()}`,
-				'content-type': 'application/json'
-			},
-			body: JSON.stringify(event)
+			method,
+			headers,
+			body: body === undefined ? undefined : JSON.stringify(body)
 		});
 		if (res.status === 401) token = null;
 		if (!res.ok) {
 			throw new CalendarApiError(
-				insertErrorMessage(res.status, await errorReason(res)),
+				eventErrorMessage(res.status, await errorReason(res), action),
 				res.status
 			);
 		}
-		let created: GoogleEvent;
+		if (res.status === 204) return null;
+		let event: GoogleEvent;
 		try {
-			created = (await res.json()) as GoogleEvent;
+			event = (await res.json()) as GoogleEvent;
 		} catch {
 			throw new CalendarApiError('Ungültige Antwort von Google Kalender.', res.status);
 		}
-		if (!created.id)
+		if (!event?.id)
 			throw new CalendarApiError('Ungültige Antwort von Google Kalender.', res.status);
-		return created;
+		return event;
 	}
 
-	return { listEvents, insertEvent };
+	const eventPath = (id: string) => `/${encodeURIComponent(id)}`;
+
+	async function insertEvent(event: GoogleEventInput): Promise<GoogleEvent> {
+		return (await eventRequest('create', 'POST', '', event))!;
+	}
+
+	async function getEvent(id: string): Promise<GoogleEvent> {
+		return (await eventRequest('read', 'GET', eventPath(id)))!;
+	}
+
+	async function patchEvent(id: string, patch: GoogleEventPatch): Promise<GoogleEvent> {
+		return (await eventRequest('update', 'PATCH', eventPath(id), patch))!;
+	}
+
+	async function deleteEvent(id: string): Promise<void> {
+		try {
+			await eventRequest('delete', 'DELETE', eventPath(id));
+		} catch (err) {
+			// Schon gelöscht → Ziel erreicht.
+			if (err instanceof CalendarApiError && (err.status === 404 || err.status === 410)) return;
+			throw err;
+		}
+	}
+
+	return { listEvents, insertEvent, getEvent, patchEvent, deleteEvent };
 }

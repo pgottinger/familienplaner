@@ -55,7 +55,29 @@
 	}
 	// Schwebender Knopf: im aktuellen Monat heute, sonst der Monatserste.
 	const fabHref = $derived(newHref(data.month === currentMonth ? undefined : `${data.month}-01`));
-	const created = $derived(page.url.searchParams.has('angelegt'));
+	const notice = $derived(
+		page.url.searchParams.has('angelegt')
+			? 'Termin angelegt.'
+			: page.url.searchParams.has('geaendert')
+				? 'Termin geändert.'
+				: page.url.searchParams.has('geloescht')
+					? 'Termin gelöscht.'
+					: null
+	);
+
+	/** Bearbeiten (Einzeltermin oder ganze Serie) und Löschen; die Ansicht kommt mit zurück. */
+	function editHref(id: string, series: boolean, remove = false): string {
+		const params: string[] = [];
+		if (series) params.push('serie=1');
+		if (data.view !== 'raster') params.push(`ansicht=${data.view}`);
+		if (remove) params.push('loeschen=1');
+		return (
+			resolve('/(app)/kalender/termin/[id]/bearbeiten', { id }) +
+			(params.length ? `?${params.join('&')}` : '')
+		);
+	}
+	const editLink = (id: string, series: boolean) => editHref(id, series);
+	const deleteHref = (id: string) => editHref(id, false, true);
 	// Tagesübersicht: Listenansicht des Monats mit Sprung zum Tag.
 	const dayHref = (date: string) =>
 		href({ monat: date.slice(0, 7), ansicht: 'liste' }, `#tag-${date}`);
@@ -215,8 +237,8 @@
 			</h2>
 		</div>
 
-		{#if created}
-			<p role="status" class="ui-alert-success">Termin angelegt.</p>
+		{#if notice}
+			<p role="status" class="ui-alert-success">{notice}</p>
 		{/if}
 
 		{#if data.status.lastError}
@@ -253,9 +275,9 @@
 		{/if}
 
 		<p class="ui-hint">
-			Neue Termine lassen sich hier mit „Termin“ anlegen oder direkt in Google Kalender – dort
-			ordnet ein Präfix im Titel sie Personen zu, z. B. „{prefixExample}“; ohne Präfix stehen sie
-			bei „Familie“. Ändern und löschen geht in Google Kalender (Link in der Termin-Ansicht).
+			Termine lassen sich hier anlegen („Termin“), ändern und löschen (Termin antippen) – oder
+			direkt in Google Kalender. Dort ordnet ein Präfix im Titel sie Personen zu, z. B. „{prefixExample}“;
+			ohne Präfix stehen sie bei „Familie“.
 			{#if data.status.lastSyncAt && !data.status.lastError}
 				Zuletzt abgeglichen: {formatTimestamp(data.status.lastSyncAt)} Uhr.
 			{/if}
@@ -276,6 +298,8 @@
 			event={selected}
 			persons={data.persons}
 			closeHref={href({ termin: undefined })}
+			editHref={editLink}
+			{deleteHref}
 		/>
 	{/if}
 {/if}
