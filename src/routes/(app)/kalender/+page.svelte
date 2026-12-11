@@ -1,9 +1,207 @@
+<!--
+	Familienkalender: Monatsplaner (Tage × Personen) oder Liste.
+	Termine kommen aus dem Google-Familienkalender; angelegt und bearbeitet wird dort.
+	Zustand steckt komplett in der URL (?monat, ?ansicht, ?termin), damit alles
+	auch ohne JavaScript funktioniert.
+-->
 <script lang="ts">
-	import ComingSoon from '#lib/components/ComingSoon.svelte';
+	import { resolve } from '$app/paths';
+	import { page } from '$app/state';
+	import { live } from '#lib/live.svelte.ts';
+	import CalendarEventDetails from '#lib/components/CalendarEventDetails.svelte';
+	import CalendarGrid from '#lib/components/CalendarGrid.svelte';
+	import CalendarList from '#lib/components/CalendarList.svelte';
+	import Icon from '#lib/components/Icon.svelte';
+	import { formatTimestamp, monthLabel } from '#lib/calendar/format.ts';
+	import { buildPlanner, shiftMonth } from '#lib/calendar/grid.ts';
+	import type { PageProps } from './$types';
+
+	let { data }: PageProps = $props();
+
+	live('calendar');
+
+	const currentMonth = $derived(data.today.slice(0, 7));
+	const planner = $derived(
+		buildPlanner(
+			data.month,
+			data.today,
+			data.persons.map((p) => p.id),
+			data.events
+		)
+	);
+
+	type Query = { monat?: string; ansicht?: string; termin?: string };
+	function href(q: Query, hash = ''): string {
+		const params: string[] = [];
+		const monat = q.monat ?? data.month;
+		if (monat !== currentMonth) params.push(`monat=${monat}`);
+		const ansicht = q.ansicht ?? data.view;
+		if (ansicht === 'liste') params.push('ansicht=liste');
+		if (q.termin) params.push(`termin=${encodeURIComponent(q.termin)}`);
+		const query = params.join('&');
+		return resolve('/(app)/kalender') + (query ? `?${query}` : '') + hash;
+	}
+	const eventHref = (id: string) => href({ termin: id });
+
+	const selectedId = $derived(page.url.searchParams.get('termin'));
+	const selected = $derived(
+		selectedId ? (data.events.find((e) => e.id === selectedId) ?? null) : null
+	);
+
+	// Präfix-Beispiel mit echten Kürzeln, z. B. „A+B: Zahnarzt“.
+	const prefixExample = $derived(
+		`${
+			data.persons
+				.slice(0, 2)
+				.map((p) => p.kuerzel)
+				.join('+') || 'A+B'
+		}: Zahnarzt`
+	);
+
+	// Bedienelemente auf dem Monatsbild: halbtransparent, damit das Bild durchscheint.
+	const onImage =
+		'inline-flex h-10 items-center justify-center rounded-lg bg-white/85 text-slate-800 shadow-sm backdrop-blur hover:bg-white dark:bg-slate-900/75 dark:text-slate-100 dark:hover:bg-slate-900';
+	const segment =
+		'flex min-h-9 min-w-10 items-center justify-center gap-1.5 rounded-md px-2.5 text-sm font-medium';
+	const segmentActive = 'bg-teal-700 text-white dark:bg-teal-600';
+	const segmentIdle =
+		'text-slate-700 hover:text-slate-950 dark:text-slate-300 dark:hover:text-white';
 </script>
 
-<ComingSoon
-	icon="calendar"
-	phase={2}
-	text="Monatsplan mit einer Spalte pro Person, abgeglichen mit dem Google-Kalender der Familie."
-/>
+<svelte:head>
+	<title>Kalender · {monthLabel(data.month)} · Familienplaner</title>
+</svelte:head>
+
+<!-- eslint-disable svelte/no-navigation-without-resolve -- Links aus href(), bereits mit resolve() gebaut -->
+
+{#if !data.status.configured}
+	<div class="mx-auto max-w-xl">
+		<div class="space-y-3 ui-card text-center">
+			<Icon name="calendar" class="mx-auto size-10 text-teal-700 dark:text-teal-300" />
+			<h2 class="text-lg font-semibold">Kalender ist noch nicht eingerichtet</h2>
+			<p class="text-sm text-slate-600 dark:text-slate-400">
+				Hier erscheinen die Termine aus dem Google-Familienkalender – ein Monatsplan mit einer
+				Spalte pro Person. Zum Einrichten den Google-Kalender anbinden, wie in der
+				Einrichtungsanleitung (<code>docs/setup.md</code>, Schritt 8 „Google Kalender anbinden“)
+				beschrieben.
+			</p>
+		</div>
+	</div>
+{:else}
+	<div class="space-y-3">
+		<!-- Monatsbild mit Monatsnavigation und Ansicht (feste Höhe, kein Layout-Sprung) -->
+		<div
+			class="relative h-28 overflow-hidden rounded-2xl bg-slate-200 shadow-sm sm:h-36 md:h-44 dark:bg-slate-800"
+		>
+			<img
+				src={data.image}
+				alt=""
+				aria-hidden="true"
+				class="absolute inset-0 size-full object-cover object-[50%_60%] md:object-[50%_66%] dark:brightness-[.72] dark:saturate-[.85]"
+			/>
+			<div
+				class="absolute inset-0 bg-gradient-to-t from-slate-950/55 via-transparent to-transparent"
+			></div>
+
+			<!-- Steuerung oben in den Ecken, Titel unten links – die Bildmitte bleibt frei -->
+			<div class="absolute top-2 left-2 flex items-center gap-1.5">
+				<a
+					href={href({ monat: shiftMonth(data.month, -1) })}
+					class="{onImage} w-10"
+					data-sveltekit-reset="false"
+				>
+					<Icon name="chevronLeft" class="size-5" label="Vorheriger Monat" />
+				</a>
+				<a
+					href={href({ monat: shiftMonth(data.month, 1) })}
+					class="{onImage} w-10"
+					data-sveltekit-reset="false"
+				>
+					<Icon name="chevronRight" class="size-5" label="Nächster Monat" />
+				</a>
+				{#if data.month !== currentMonth}
+					<a
+						href={href({ monat: currentMonth }, '#heute')}
+						class="{onImage} px-3 text-sm font-semibold"
+					>
+						Heute
+					</a>
+				{/if}
+			</div>
+			<div
+				class="absolute top-2 right-2 flex rounded-lg {onImage} p-0.5"
+				role="group"
+				aria-label="Ansicht"
+			>
+				<a
+					href={href({ ansicht: 'raster' })}
+					data-sveltekit-reset="false"
+					aria-current={data.view === 'raster' ? 'page' : undefined}
+					class={[segment, data.view === 'raster' ? segmentActive : segmentIdle]}
+				>
+					<Icon name="grid" class="size-4" />
+					<span class="max-sm:sr-only">Plan</span>
+				</a>
+				<a
+					href={href({ ansicht: 'liste' })}
+					data-sveltekit-reset="false"
+					aria-current={data.view === 'liste' ? 'page' : undefined}
+					class={[segment, data.view === 'liste' ? segmentActive : segmentIdle]}
+				>
+					<Icon name="list" class="size-4" />
+					<span class="max-sm:sr-only">Liste</span>
+				</a>
+			</div>
+			<h2
+				class="absolute bottom-2.5 left-3 max-w-[calc(100%-1.5rem)] truncate text-2xl font-bold text-white [text-shadow:0_1px_6px_rgb(0_0_0/0.5)] sm:bottom-3 sm:left-4 sm:text-3xl"
+			>
+				{monthLabel(data.month)}
+			</h2>
+		</div>
+
+		{#if data.status.lastError}
+			<p role="status" class="ui-alert-warning">
+				Abgleich mit Google Kalender fehlgeschlagen: {data.status.lastError}
+				{#if data.status.lastSyncAt}
+					Angezeigt wird der Stand vom {formatTimestamp(data.status.lastSyncAt)} Uhr.
+				{:else}
+					Es gab noch keinen erfolgreichen Abgleich.
+				{/if}
+			</p>
+		{/if}
+
+		{#if data.view === 'liste'}
+			<CalendarList
+				days={planner.days}
+				events={data.events}
+				persons={data.persons}
+				today={data.today}
+				{eventHref}
+			/>
+		{:else}
+			<CalendarGrid
+				{planner}
+				persons={data.persons}
+				{eventHref}
+				class="h-[calc(100dvh-15.5rem-env(safe-area-inset-top)-env(safe-area-inset-bottom))] min-h-96 md:h-[calc(100dvh-17.5rem)]"
+			/>
+		{/if}
+
+		<p class="ui-hint">
+			Termine werden in Google Kalender angelegt und bearbeitet. Ein Präfix im Titel ordnet sie
+			Personen zu, z. B. „{prefixExample}“; ohne Präfix stehen sie bei „Familie“.
+			{#if data.status.lastSyncAt && !data.status.lastError}
+				Zuletzt abgeglichen: {formatTimestamp(data.status.lastSyncAt)} Uhr.
+			{/if}
+		</p>
+	</div>
+
+	{#if selected}
+		<CalendarEventDetails
+			event={selected}
+			persons={data.persons}
+			closeHref={href({ termin: undefined })}
+		/>
+	{/if}
+{/if}
+<!-- eslint-enable svelte/no-navigation-without-resolve -->

@@ -40,7 +40,7 @@ export const navItems: NavItem[] = [
 		title: 'Kalender',
 		icon: 'calendar',
 		description: 'Termine der ganzen Familie',
-		phase: 2
+		phase: null
 	},
 	{
 		href: '/todos',

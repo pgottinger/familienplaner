@@ -1,6 +1,32 @@
 @import 'tailwindcss';
 @plugin '@tailwindcss/forms';
 
+/*
+ * Dunkelmodus nach Benutzereinstellung: hooks.server.ts setzt <html data-theme="system|light|dark">.
+ * „system“ folgt dem Gerät, „light“/„dark“ erzwingen die Darstellung.
+ */
+@custom-variant dark {
+	&:where([data-theme='dark'], [data-theme='dark'] *) {
+		@slot;
+	}
+	@media (prefers-color-scheme: dark) {
+		&:where([data-theme='system'], [data-theme='system'] *) {
+			@slot;
+		}
+	}
+}
+
+/* Formularelemente und Scrollbalken passend zur Darstellung. */
+:root {
+	color-scheme: light dark;
+}
+:root[data-theme='light'] {
+	color-scheme: light;
+}
+:root[data-theme='dark'] {
+	color-scheme: dark;
+}
+
 /* Systemschrift (San Francisco auf dem iPhone, Roboto auf Android). */
 @theme {
 	--font-sans:

@@ -6,6 +6,7 @@
 	import PageHeader from '#lib/components/PageHeader.svelte';
 	import UserMenu from '#lib/components/UserMenu.svelte';
 	import { isActive, navItems, titleFor } from '#lib/components/nav.ts';
+	import { THEME_COLOR_DARK, themeColorMedia } from '#lib/theme.ts';
 	import { prepareLogout } from '#lib/shopping/offline.svelte.ts';
 
 	// Typisiert über CurrentPerson statt über ./$types, damit die Hülle unabhängig
@@ -18,6 +19,17 @@
 	let { data, children }: Props = $props();
 
 	const title = $derived(titleFor(page.url.pathname));
+
+	// Darstellung ohne Neuladen übernehmen (z. B. nach dem Umschalten in den Einstellungen).
+	// Beim ersten Laden setzt hooks.server.ts das Attribut bereits serverseitig.
+	$effect(() => {
+		const theme = data.person?.theme ?? 'system';
+		document.documentElement.dataset.theme = theme;
+		const media = themeColorMedia(theme);
+		for (const meta of document.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]')) {
+			meta.media = meta.content === THEME_COLOR_DARK ? media.dark : media.light;
+		}
+	});
 
 	// Abmelden (alle Formulare mit action="/logout"): vorher offline gespeicherte
 	// Einkaufsdaten übertragen bzw. warnen und danach auf dem Gerät löschen.

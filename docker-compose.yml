@@ -10,6 +10,8 @@ services:
     env_file: .env
     volumes:
       - ./data:/data
+      # Schlüsseldatei des Google-Dienstkontos (Phase 2), nur lesend
+      - ./secrets:/secrets:ro
     healthcheck:
       test:
         - CMD

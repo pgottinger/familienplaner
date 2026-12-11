@@ -45,7 +45,8 @@ describe('Sitzungen', () => {
 			name: 'Ben',
 			kuerzel: 'B',
 			farbe: '#dc2626',
-			isAdmin: true
+			isAdmin: true,
+			theme: 'system'
 		});
 		expect(res.sessionId).toBe(hashSessionToken(token));
 	});

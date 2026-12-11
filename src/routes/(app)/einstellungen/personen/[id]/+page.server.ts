@@ -29,6 +29,7 @@ export const load: PageServerLoad = ({ params, locals }) => {
 			name: p.name,
 			kuerzel: p.kuerzel,
 			farbe: p.farbe,
+			googleEmail: p.googleEmail,
 			isAdmin: p.isAdmin,
 			locked: remainingLockMs(p.lockedUntil, new Date()) > 0
 		},
