@@ -24,9 +24,11 @@
 		eventHref: (id: string) => string;
 		/** Link zur Tagesübersicht (Listenansicht mit Sprung zum Tag). */
 		dayHref: (date: string) => string;
+		/** Link „Neuer Termin“ an diesem Tag (Tippen auf die leere Fläche); ohne = kein Link. */
+		newHref?: (date: string) => string;
 	}
 
-	let { month, today, events, persons, eventHref, dayHref }: Props = $props();
+	let { month, today, events, persons, eventHref, dayHref, newHref }: Props = $props();
 
 	const compact = $derived(buildMonthView(month, today, events, 3));
 	const wide = $derived(buildMonthView(month, today, events, 4));
@@ -91,13 +93,28 @@
 				style:grid-template-rows="auto repeat({view.maxRows}, {rowHeight}) 3px"
 			>
 				{#each week.days as day, i (day.date)}
+					{#if newHref}
+						<a
+							href={newHref(day.date)}
+							tabindex="-1"
+							aria-label="Neuer Termin am {day.day}."
+							class={[
+								dayTone(day),
+								'hover:brightness-[.97] dark:hover:brightness-110',
+								i > 0 && 'border-l border-slate-200 dark:border-slate-800'
+							]}
+							style:grid-column={i + 1}
+							style:grid-row="1 / -1"
+						></a>
+					{:else}
+						<div
+							class={[dayTone(day), i > 0 && 'border-l border-slate-200 dark:border-slate-800']}
+							style:grid-column={i + 1}
+							style:grid-row="1 / -1"
+						></div>
+					{/if}
 					<div
-						class={[dayTone(day), i > 0 && 'border-l border-slate-200 dark:border-slate-800']}
-						style:grid-column={i + 1}
-						style:grid-row="1 / -1"
-					></div>
-					<div
-						class="flex min-w-0 flex-col px-1 pt-0.5"
+						class="pointer-events-none flex min-w-0 flex-col px-1 pt-0.5 [&_a]:pointer-events-auto"
 						style:grid-column={i + 1}
 						style:grid-row="1"
 						title={day.holiday ?? undefined}

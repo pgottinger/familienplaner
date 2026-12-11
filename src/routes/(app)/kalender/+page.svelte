@@ -44,6 +44,18 @@
 		return resolve('/(app)/kalender') + (query ? `?${query}` : '') + hash;
 	}
 	const eventHref = (id: string) => href({ termin: id });
+
+	/** „Neuer Termin“, optional mit Tag und Person; die Ansicht kommt mit zurück. */
+	function newHref(date?: string, personId?: string | null): string {
+		const params: string[] = [];
+		if (date) params.push(`datum=${date}`);
+		if (personId) params.push(`person=${encodeURIComponent(personId)}`);
+		if (data.view !== 'raster') params.push(`ansicht=${data.view}`);
+		return resolve('/(app)/kalender/neu') + (params.length ? `?${params.join('&')}` : '');
+	}
+	// Schwebender Knopf: im aktuellen Monat heute, sonst der Monatserste.
+	const fabHref = $derived(newHref(data.month === currentMonth ? undefined : `${data.month}-01`));
+	const created = $derived(page.url.searchParams.has('angelegt'));
 	// Tagesübersicht: Listenansicht des Monats mit Sprung zum Tag.
 	const dayHref = (date: string) =>
 		href({ monat: date.slice(0, 7), ansicht: 'liste' }, `#tag-${date}`);
@@ -99,7 +111,7 @@
 		</div>
 	</div>
 {:else}
-	<div class="space-y-3">
+	<div class="space-y-3 pb-16 md:pb-12">
 		<!-- Monatsbild mit Monatsnavigation und Ansicht (feste Höhe, kein Layout-Sprung) -->
 		<div
 			class="relative h-28 overflow-hidden rounded-2xl bg-slate-200 shadow-sm sm:h-36 md:h-44 dark:bg-slate-800"
@@ -203,6 +215,10 @@
 			</h2>
 		</div>
 
+		{#if created}
+			<p role="status" class="ui-alert-success">Termin angelegt.</p>
+		{/if}
+
 		{#if data.status.lastError}
 			<p role="status" class="ui-alert-warning">
 				Abgleich mit Google Kalender fehlgeschlagen: {data.status.lastError}
@@ -230,19 +246,30 @@
 				persons={data.persons}
 				{eventHref}
 				{dayHref}
+				{newHref}
 			/>
 		{:else}
-			<CalendarGrid {planner} persons={data.persons} {eventHref} />
+			<CalendarGrid {planner} persons={data.persons} {eventHref} {newHref} />
 		{/if}
 
 		<p class="ui-hint">
-			Termine werden in Google Kalender angelegt und bearbeitet. Ein Präfix im Titel ordnet sie
-			Personen zu, z. B. „{prefixExample}“; ohne Präfix stehen sie bei „Familie“.
+			Neue Termine lassen sich hier mit „Termin“ anlegen oder direkt in Google Kalender – dort
+			ordnet ein Präfix im Titel sie Personen zu, z. B. „{prefixExample}“; ohne Präfix stehen sie
+			bei „Familie“. Ändern und löschen geht in Google Kalender (Link in der Termin-Ansicht).
 			{#if data.status.lastSyncAt && !data.status.lastError}
 				Zuletzt abgeglichen: {formatTimestamp(data.status.lastSyncAt)} Uhr.
 			{/if}
 		</p>
 	</div>
+
+	<!-- Schwebender Knopf über der Tab-Leiste: auf dem Handy ist im Banner kein Platz mehr. -->
+	<a
+		href={fabHref}
+		class="fixed right-4 bottom-[calc(5rem+env(safe-area-inset-bottom))] z-30 inline-flex h-14 items-center gap-2 rounded-full bg-teal-700 pr-5 pl-4 text-base font-semibold text-white shadow-lg shadow-slate-900/20 hover:bg-teal-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-600 md:right-8 md:bottom-8 dark:bg-teal-600 dark:hover:bg-teal-500"
+	>
+		<Icon name="plus" class="size-6" strokeWidth={2.5} />
+		Termin
+	</a>
 
 	{#if selected}
 		<CalendarEventDetails

@@ -37,3 +37,30 @@ export interface CalendarStatus {
 	/** Fehlermeldung des letzten Abgleichs (deutsch, für die Anzeige), null = ok. */
 	lastError: string | null;
 }
+
+/** Wiederholung eines neuen Termins (wird als RRULE an Google übergeben). */
+export type RecurrenceFrequency = 'none' | 'daily' | 'weekly' | 'biweekly' | 'monthly' | 'yearly';
+
+export interface NewEventRecurrence {
+	frequency: RecurrenceFrequency;
+	/** Ende der Wiederholung: nie, an einem Datum (inklusive) oder nach n Terminen. */
+	end: { type: 'never' } | { type: 'until'; date: string } | { type: 'count'; count: number };
+}
+
+/** Eingaben für einen neuen Termin aus der App (geprüft, Datum/Zeit in Europe/Berlin). */
+export interface NewCalendarEvent {
+	/** Titel ohne Personen-Präfix; das Präfix setzt das Backend aus `personIds`. */
+	title: string;
+	/** Zugeordnete Personen; leer = „Familie“ (kein Präfix). */
+	personIds: string[];
+	allDay: boolean;
+	startDate: string;
+	/** Letzter Tag (inklusive); bei Terminen mit Uhrzeit der Tag des Endes. */
+	endDate: string;
+	/** "HH:MM", null bei ganztägig. */
+	startTime: string | null;
+	endTime: string | null;
+	location: string | null;
+	description: string | null;
+	recurrence: NewEventRecurrence;
+}

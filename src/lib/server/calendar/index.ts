@@ -6,12 +6,13 @@
  */
 import { resolve } from 'node:path';
 import { GOOGLE_CALENDAR_ID, GOOGLE_SERVICE_ACCOUNT_FILE } from '$app/env/private';
-import type { CalendarEvent, CalendarStatus } from '../../calendar/types.ts';
+import type { CalendarEvent, CalendarStatus, NewCalendarEvent } from '../../calendar/types.ts';
 import type { Db } from '../auth/db-type.ts';
 import { publish } from '../events.ts';
-import { createGoogleClient, type ListEvents } from './google.ts';
-import { queryEvents, queryEventsForPerson } from './store.ts';
+import { CalendarApiError, createGoogleClient, type GoogleClient } from './google.ts';
+import { loadPersonRefs, queryEvents, queryEventsForPerson } from './store.ts';
 import { getSyncState, syncCalendar } from './sync.ts';
+import { buildInsertBody } from './write.ts';
 
 export type { CalendarEvent, CalendarStatus };
 
@@ -46,8 +47,16 @@ export function getCalendarStatus(db: Db): CalendarStatus {
 
 // --- Abgleich -----------------------------------------------------------------
 
-let client: { listEvents: ListEvents } | null = null;
+let client: GoogleClient | null = null;
 let running: Promise<void> | null = null;
+
+function getClient(): GoogleClient {
+	client ??= createGoogleClient({
+		calendarId: GOOGLE_CALENDAR_ID,
+		keyFile: resolve(process.cwd(), GOOGLE_SERVICE_ACCOUNT_FILE)
+	});
+	return client;
+}
 
 /** Ein Abgleich; läuft schon einer, wird auf diesen gewartet (Promise-Sperre). */
 function runSync(): Promise<void> {
@@ -55,11 +64,7 @@ function runSync(): Promise<void> {
 	running ??= (async () => {
 		try {
 			const { db } = await import('../db/index.ts');
-			client ??= createGoogleClient({
-				calendarId: GOOGLE_CALENDAR_ID,
-				keyFile: resolve(process.cwd(), GOOGLE_SERVICE_ACCOUNT_FILE)
-			});
-			const result = await syncCalendar(db, GOOGLE_CALENDAR_ID, client.listEvents);
+			const result = await syncCalendar(db, GOOGLE_CALENDAR_ID, getClient().listEvents);
 			if (result.changed) publish({ topic: 'calendar' });
 		} catch (err) {
 			// syncCalendar wirft nicht; das hier fängt nur Unvorhergesehenes (z. B. DB-Import).
@@ -114,4 +119,41 @@ export function startCalendarScheduler(): void {
 	g[SCHEDULER_KEY] = timer;
 	// Erster Abgleich kurz nach dem Start, ohne den Start zu verzögern.
 	setTimeout(() => void runSync(), 1000).unref();
+}
+
+/**
+ * Legt einen Termin im Google-Familienkalender an (Personen als Titel-Präfix, siehe
+ * write.ts), gleicht danach ab und meldet `calendar` live. Wirft nie.
+ */
+export async function createEvent(
+	input: NewCalendarEvent
+): Promise<{ ok: true; id: string } | { ok: false; error: string }> {
+	if (!configured) {
+		return {
+			ok: false,
+			error:
+				'Der Google Kalender ist nicht eingerichtet (GOOGLE_CALENDAR_ID und Schlüsseldatei fehlen).'
+		};
+	}
+	try {
+		const { db } = await import('../db/index.ts');
+		const body = buildInsertBody(input, loadPersonRefs(db));
+		if (!body) {
+			return {
+				ok: false,
+				error:
+					'Die ausgewählten Personen lassen sich nicht eindeutig im Titel kennzeichnen – bitte die Kürzel prüfen.'
+			};
+		}
+		const created = await getClient().insertEvent(body);
+		// Ein schon laufender Abgleich hat den neuen Termin evtl. noch nicht gesehen.
+		if (running) await running;
+		await runSync();
+		publish({ topic: 'calendar' });
+		return { ok: true, id: created.id };
+	} catch (err) {
+		if (err instanceof CalendarApiError) return { ok: false, error: err.message };
+		console.error('[kalender] Termin anlegen fehlgeschlagen', err);
+		return { ok: false, error: 'Unerwarteter Fehler beim Anlegen des Termins.' };
+	}
 }

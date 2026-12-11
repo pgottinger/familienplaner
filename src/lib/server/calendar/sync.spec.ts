@@ -347,7 +347,7 @@ describe('Google-Client (gemocktes fetch)', () => {
 				const claims = JSON.parse(Buffer.from(payload, 'base64url').toString()) as {
 					scope: string;
 				};
-				expect(claims.scope).toBe('https://www.googleapis.com/auth/calendar.readonly');
+				expect(claims.scope).toBe('https://www.googleapis.com/auth/calendar.events');
 				return Response.json({ access_token: 'AT', expires_in: 3600 });
 			}
 			return Response.json({ items: [], nextSyncToken: 's' });
@@ -385,6 +385,52 @@ describe('Google-Client (gemocktes fetch)', () => {
 			expect(err).toBeInstanceOf(CalendarApiError);
 			expect((err as CalendarApiError).status).toBe(status);
 			expect((err as CalendarApiError).message).toContain(text);
+		}
+	});
+
+	it('legt Termine per POST an', async () => {
+		const f = mockFetch((url) =>
+			url.includes('oauth2')
+				? Response.json({ access_token: 'AT', expires_in: 3600 })
+				: Response.json({ id: 'neu123', status: 'confirmed' })
+		);
+		const client = createGoogleClient({ calendarId: CAL, keyFile, fetch: f.fn });
+		const body = {
+			summary: 'PG: Test',
+			start: { date: '2026-12-15' },
+			end: { date: '2026-12-16' }
+		};
+		expect((await client.insertEvent(body)).id).toBe('neu123');
+		const call = f.calls[1];
+		expect(call.url).toBe(
+			`https://www.googleapis.com/calendar/v3/calendars/${encodeURIComponent(CAL)}/events`
+		);
+		expect(call.init?.method).toBe('POST');
+		expect(JSON.parse(call.init?.body as string)).toEqual(body);
+	});
+
+	it('Fehler beim Anlegen: deutsch, Schreibrechte vs. Ratenlimit', async () => {
+		const cases = [
+			[403, 'requiredAccessLevel', 'Keine Schreibrechte'],
+			[403, 'rateLimitExceeded', 'zu viele Anfragen'],
+			[404, 'notFound', 'Kein Zugriff auf den Kalender'],
+			[400, 'invalid', 'ungültige Angaben'],
+			[503, 'backendError', 'nicht verfügbar']
+		] as const;
+		for (const [status, reason, text] of cases) {
+			const f = mockFetch((url) =>
+				url.includes('oauth2')
+					? Response.json({ access_token: 'AT', expires_in: 3600 })
+					: Response.json({ error: { errors: [{ reason }] } }, { status })
+			);
+			const client = createGoogleClient({ calendarId: CAL, keyFile, fetch: f.fn });
+			await expect(
+				client.insertEvent({
+					summary: 'x',
+					start: { date: '2026-12-15' },
+					end: { date: '2026-12-16' }
+				})
+			).rejects.toThrow(text);
 		}
 	});
 
