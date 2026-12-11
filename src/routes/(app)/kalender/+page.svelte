@@ -5,6 +5,7 @@
 	auch ohne JavaScript funktioniert.
 -->
 <script lang="ts">
+	import { enhance } from '$app/forms';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 	import { live } from '#lib/live.svelte.ts';
@@ -42,6 +43,12 @@
 		return resolve('/(app)/kalender') + (query ? `?${query}` : '') + hash;
 	}
 	const eventHref = (id: string) => href({ termin: id });
+
+	// „Jetzt abgleichen“: Monat und Ansicht bleiben erhalten (auch ohne JavaScript).
+	const refreshAction = $derived(
+		'?/refresh' + href({}).slice(resolve('/(app)/kalender').length).replace(/^\?/, '&')
+	);
+	let refreshing = $state(false);
 
 	const selectedId = $derived(page.url.searchParams.get('termin'));
 	const selected = $derived(
@@ -127,6 +134,30 @@
 						Heute
 					</a>
 				{/if}
+				<form
+					method="POST"
+					action={refreshAction}
+					use:enhance={() => {
+						refreshing = true;
+						return async ({ update }) => {
+							await update({ reset: false });
+							refreshing = false;
+						};
+					}}
+				>
+					<button
+						type="submit"
+						class="{onImage} w-10 disabled:opacity-70"
+						disabled={refreshing}
+						title="Jetzt mit Google Kalender abgleichen"
+					>
+						<Icon
+							name="refresh"
+							class={['size-5', refreshing && 'animate-spin'].filter(Boolean).join(' ')}
+							label="Jetzt mit Google Kalender abgleichen"
+						/>
+					</button>
+				</form>
 			</div>
 			<div
 				class="absolute top-2 right-2 flex rounded-lg {onImage} p-0.5"

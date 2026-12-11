@@ -3,7 +3,7 @@ import { listPersons } from '#lib/server/auth/index.ts';
 import { getCalendarStatus, listEvents, syncIfStale } from '#lib/server/calendar/index.ts';
 import { todayInBerlin } from '#lib/server/todos/index.ts';
 import { monthRange, parseMonth } from '#lib/calendar/grid.ts';
-import type { PageServerLoad } from './$types';
+import type { Actions, PageServerLoad } from './$types';
 
 export const load: PageServerLoad = async ({ url, depends }) => {
 	depends('live:calendar');
@@ -38,4 +38,12 @@ export const load: PageServerLoad = async ({ url, depends }) => {
 		status: getCalendarStatus(db),
 		events: listEvents(db, from, to)
 	};
+};
+
+export const actions: Actions = {
+	/** „Jetzt abgleichen“: sofort mit Google Kalender abgleichen (höchstens alle 5 s). */
+	refresh: async () => {
+		await syncIfStale(5_000, 10_000);
+		return { refreshed: true };
+	}
 };
