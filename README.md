@@ -1,23 +1,87 @@
 # Familienplaner
 
-Eine Web-App, die den Alltag einer Familie an einem Ort bündelt: gemeinsamer Kalender, Todo- und Einkaufslisten, Wochen-Essensplan und die Verteilung der Hausaufgaben. Sie läuft auf einem Raspberry Pi zu Hause, ist im Heimnetz und über Tailscale (oder WireGuard) auch unterwegs erreichbar und lässt sich auf jedem Handy wie eine App installieren – die Einkaufsliste funktioniert auch ohne Empfang.
+**Der Familienalltag an einem Ort – auf jedem Handy, ohne Cloud-Abo.**
 
-## Funktionen
+Wer holt die Kinder vom Training? Ist noch Milch da? Wer bringt diese Woche den Müll raus? Der Familienplaner beantwortet solche Fragen auf einen Blick: gemeinsamer Kalender mit einer Spalte pro Person, Todo- und Einkaufslisten, die sich live auf allen Handys abgleichen, und eine Startseite, die jedem zeigt, was heute für ihn ansteht.
 
-| Modul | Was es kann | Stand |
+Die App läuft auf einem Raspberry Pi zu Hause, die Daten bleiben in Familienhand. Sie lässt sich auf iPhone und Android wie eine normale App installieren, funktioniert im Hoch- und Querformat und beim Einkaufen sogar ohne Empfang.
+
+## Highlights
+
+- 📅 **Ein Kalender für alle** – der bestehende Google-Familienkalender als Monatsplaner mit einer Spalte pro Person; Termine direkt in der App anlegen, ändern und löschen.
+- 🛒 **Einkaufen wie im Laden** – Listen in Ladenreihenfolge, Stammartikel melden sich von selbst, wenn sie wieder fällig sind, und im Funkloch geht nichts verloren.
+- ✅ **Todos mit Zuständigkeit** – wer was bis wann erledigt, inklusive „Meine Todos“ und Fälligkeiten.
+- ⚡ **Live auf allen Geräten** – was einer abhakt, sehen alle anderen sofort, ohne Neuladen.
+- 👨‍👩‍👧‍👦 **Für jedes Familienmitglied** – eigener Login mit PIN, eigene Farbe und Kürzel, eigene Darstellung (hell, dunkel oder wie das Gerät).
+- 🏠 **Privat und kostenlos im Betrieb** – läuft auf dem eigenen Raspberry Pi, erreichbar nur im Heimnetz und über Tailscale, keine laufenden Kosten.
+
+## Funktionen im Detail
+
+### Startseite „Mein Tag“
+
+Nach dem Öffnen sieht jede Person sofort, was für sie ansteht:
+
+- **Meine Termine** für heute und die nächsten 7 Tage, dazu die Termine der ganzen Familie für heute.
+- **Meine Todos**, die überfällig oder bald fällig sind – direkt auf der Startseite abhakbar.
+- **Einkaufslisten** mit der Zahl offener Artikel und fälliger Vorschläge.
+
+### Familienkalender
+
+Der bestehende Google-Familienkalender bleibt die gemeinsame Quelle – die App macht ihn für die ganze Familie übersichtlich.
+
+- **Drei Ansichten:**
+  - **Plan** – Tage als Zeilen, eine Spalte pro Person plus „Familie“. Mehrtägige Termine wie Urlaub oder Klassenfahrt laufen als Balken über die Tage, Termine für alle als durchgehendes Band über die Zeile.
+  - **Monat** – das klassische Wochenraster Mo–So mit Kalenderwochen, Termine farbig nach Person, mehrtägige Termine als durchgehende Balken.
+  - **Liste** – alle Termine Tag für Tag untereinander, ideal fürs Handy.
+- **Termine anlegen, bearbeiten und löschen** direkt in der App: Titel, Personen, ganztägig oder mit Uhrzeit, Ort, Notiz und Wiederholung (täglich, wöchentlich, alle 2 Wochen, monatlich, jährlich – endlos, bis zu einem Datum oder für n Termine). Bei Serien wahlweise nur dieser Termin oder die ganze Serie. Ein Tipp auf einen freien Tag oder eine Personenspalte füllt Datum und Person schon vor.
+- **Personen automatisch zuordnen:** Ein Kürzel vor dem Titel (`PG+CG: Zahnarzt` oder `[Anna, Ben] Kino`) oder eine Einladung per Google-E-Mail legt fest, in welcher Spalte ein Termin erscheint. So funktioniert es auch für Termine, die am Handy direkt in Google Kalender eingetragen werden.
+- **Immer aktuell:** Abgleich mit Google alle 5 Minuten und beim Öffnen, auf Knopfdruck sofort; neue Termine erscheinen ohne Neuladen auf allen Geräten.
+- **Schöne Details:** zu jedem Monat eine eigene saisonale Illustration – von der Schneelandschaft im Januar über den Badesee im Juli bis zum Lichterbaum im Dezember –, Wochenenden und Feiertage (Baden-Württemberg) markiert, heute hervorgehoben.
+
+### Todos
+
+- Beliebig viele Listen, z. B. „Haushalt“, „Schule“, „Urlaub planen“.
+- Zuständige Personen, Fälligkeitsdatum und Notiz pro Todo; „heute“ und „überfällig“ sind auf einen Blick erkennbar.
+- **Meine Todos** sammelt alles, wofür man selbst zuständig ist – über alle Listen hinweg.
+- Abhaken mit einem Tipp, Live-Abgleich zwischen allen Handys.
+
+### Einkauf
+
+- **Mehrere Listen**, z. B. eine pro Geschäft, sortiert in der Reihenfolge, in der man durch den Laden geht – ganz ohne Kategorien-Verwaltung.
+- **Mengen werden erkannt**: „2 l Milch“ wird zu Artikel „Milch“ mit Menge „2 l“.
+- **Stammartikel mit Kaufintervall**: Milch alle 5 Tage, Kaffee alle 3 Wochen – fällige Artikel erscheinen rechtzeitig als Vorschlag oben auf der Liste ihres Stammgeschäfts und sind mit einem Tipp übernommen.
+- **Gemeinsam einkaufen**: Was einer abhakt, verschwindet sofort bei allen anderen.
+- **Offline im Laden**: Listen öffnen, abhaken und ergänzen funktioniert auch ohne Empfang. Sobald das Handy wieder Netz hat, gleicht die App alles automatisch ab – auch wenn zwei Personen gleichzeitig unterwegs waren.
+- **Einkaufsstatistik**: die am häufigsten gekauften Artikel mit durchschnittlichem Kaufabstand, Einkäufe pro Woche und Monat, Aufteilung nach Geschäft und Person.
+
+### Für die ganze Familie
+
+- **Eigener Login pro Person** – auch für Kinder – mit Personenauswahl und PIN; nach mehreren Fehlversuchen wird kurz gesperrt.
+- **Personenverwaltung** für Admins: Name, Kürzel, Farbe und optional die Google-E-Mail für die Kalender-Zuordnung.
+- **Darstellung pro Person**: hell, dunkel oder wie das Gerät – gespeichert im Konto und damit auf allen Geräten gleich.
+
+### Als App auf dem Handy
+
+- **Installierbar** auf iPhone und Android (PWA) – mit eigenem Symbol auf dem Startbildschirm, ohne App Store.
+- **Für jedes Format gemacht**: Tab-Leiste auf dem Handy, Seitenleiste auf Tablet und Desktop, kompakte Ansicht im Querformat – praktisch für den Kalender.
+- **Schnell und sparsam**: kleine Seiten, Bilder und Daten werden zwischengespeichert, die Kernfunktionen laufen auch ohne JavaScript.
+
+### Privat und sicher
+
+- Läuft auf dem eigenen Raspberry Pi im Docker-Container – keine Cloud, kein Abo, keine Werbung.
+- Nicht öffentlich im Internet: erreichbar nur im Heimnetz und unterwegs über Tailscale oder WireGuard, immer per HTTPS.
+- PINs und Sitzungen werden nur gehasht gespeichert; beim Abmelden werden offline gespeicherte Daten vom Gerät gelöscht.
+
+## Was als Nächstes kommt
+
+| Modul | Was es können wird | Stand |
 | --- | --- | --- |
-| **Anmeldung & Personen** | Eigener Login pro Familienmitglied (PIN), Personenverwaltung für Admins, Farbe und Kürzel pro Person | ✅ Phase 0 |
-| **App & PWA** | Handy-Ansicht mit Tab-Leiste, Desktop mit Seitenleiste, Hell-/Dunkelmodus, installierbar auf iPhone und Android | ✅ Phase 0 |
-| **Startseite „Mein Tag“** | Eigene überfällige und bald fällige Todos (direkt abhakbar), Einkaufslisten mit offenen Artikeln und Vorschlägen | ✅ |
-| **Todos** | Mehrere Listen, Zuständige, Fälligkeit („heute“, „überfällig“), „Meine Todos“, Live-Abgleich zwischen Handys | ✅ Phase 1a |
-| **Einkauf** | Mehrere Listen (z. B. pro Geschäft), Reihenfolge wie im Laden, Mengen-Erkennung, Stammartikel mit Kaufintervall, Stammgeschäft und Vorschlägen mit Vorlauf, Live-Abgleich | ✅ Phase 1a |
-| **Einkauf offline** | Einkaufslisten starten ohne Netz, Abhaken und Hinzufügen im Funkloch, automatischer Abgleich bei Netzrückkehr | ✅ Phase 1b |
-| **Einkaufsstatistik** | Am meisten gekaufte Artikel mit durchschnittlichem Kaufabstand, Einkäufe pro Woche/Monat, Aufteilung nach Geschäft und Person; Grundlage ist die Kaufhistorie | ✅ |
-| **Familienkalender** | Monatsplaner mit Tagen als Zeilen und Personen als Spalten, Monats- und Listenansicht, liest den bestehenden Google-Familienkalender, Termine (mit Personen und Wiederholung) direkt in der App anlegen, bearbeiten und löschen, „Meine Termine“ auf der Startseite | ✅ Phase 2 |
-| **Wochen-Essensplan** | Mittag und Abend pro Tag, Gerichte mit Zutaten, Zutaten als Vorschlag für die Einkaufsliste | Phase 3 |
-| **Wochenaufgaben** | Hausaufgaben mit Rotation über die Personen, Wochenansicht, erledigt markieren | Phase 4 |
-| **E-Ink-Wanddisplay** | Stromsparende Anzeige von Kalender, Essensplan und Aufgaben | zurückgestellt |
-| **KI-Essensvorschläge** | Wochenplan aus bewährten Gerichten, Button für neue Vorschläge, lernt aus Bewertungen (Claude API) | Phase 6 |
+| **Wochen-Essensplan** | Mittag und Abend pro Tag, Gerichte mit Zutaten und Bewertung, Zutaten der Woche mit einem Klick als Einkaufsvorschlag | Phase 3 |
+| **Wochenaufgaben** | Hausaufgaben wie Müll, Bad, Spülmaschine mit automatischer Rotation über die Personen, Wochenansicht, erledigt markieren | Phase 4 |
+| **KI-Essensvorschläge** | Wochenplan aus bewährten Lieblingsgerichten, neue Ideen auf Knopfdruck, lernt aus den Bewertungen (Claude API) | Phase 6 |
+| **E-Ink-Wanddisplay** | Stromsparende Anzeige von Kalender, Essensplan und Aufgaben an der Wand | zurückgestellt |
+
+Fertig sind bisher Phase 0 (Grundlage, Logins, PWA), 1a (Todos und Einkauf), 1b (Offline-Einkauf) und 2 (Familienkalender) – Details im [Umsetzungsplan](docs/umsetzungsplan.md).
 
 ## Dokumentation
 
@@ -32,6 +96,7 @@ Eine Web-App, die den Alltag einer Familie an einem Ort bündelt: gemeinsamer Ka
 - Node.js 24 LTS, Docker-Image für `linux/arm64` (Raspberry Pi 5) und `linux/amd64`
 - Zugriff nur aus dem eigenen Netz: über [Tailscale](https://tailscale.com) (`tailscale serve`) oder im Heimnetz bzw. per WireGuard über einen optionalen Caddy-Proxy – beides unter derselben HTTPS-Adresse; die App selbst lauscht nur auf `127.0.0.1:3000`
 - Live-Abgleich per Server-Sent Events, Offline-Einkauf mit Service Worker und IndexedDB
+- Google Calendar API über einen Service-Account (JWT mit `node:crypto`, REST per `fetch` – ohne zusätzliche Bibliothek); Termine werden in SQLite zwischengespeichert und inkrementell abgeglichen
 
 ```mermaid
 flowchart LR
@@ -42,7 +107,7 @@ flowchart LR
         app["Familienplaner<br/>SvelteKit"] --> db[("SQLite")]
     end
     serve --> app
-    app -. "ab Phase 2" .-> google["Google Kalender"]
+    app <-- "Service-Account" --> google["Google Kalender"]
     app -. "ab Phase 6" .-> claude["Claude API"]
 ```
 
@@ -103,17 +168,19 @@ src/
 ├── env.ts                    Umgebungsvariablen (defineEnvVars)
 ├── hooks.server.ts           Sitzung prüfen, Person in locals setzen
 ├── lib/
+│   ├── calendar/             Kalender-Logik: Raster, Monatsansicht, Feiertage, Formate
 │   ├── components/           Gemeinsame UI-Komponenten
 │   ├── live.svelte.ts        Live-Aktualisierung (Server-Sent Events)
 │   ├── shopping/             Offline-Einkauf: IndexedDB, Warteschlange, Abgleich
 │   └── server/
 │       ├── auth/             PIN, Sitzungen, Sperre, Personen
 │       ├── db/               Drizzle-Schema und Datenbankanbindung
+│       ├── calendar/         Google-Kalender: Abgleich, Zuordnung, Anlegen/Bearbeiten
 │       ├── todos/            Todo-Listen
 │       ├── shopping/         Einkaufslisten, Stammartikel, Abgleich, Statistik
 │       └── events.ts         Ereignis-Bus für den Live-Abgleich
 ├── routes/
-│   ├── (app)/                Geschützte Seiten (Start, Todos, Einkauf, Einstellungen …)
+│   ├── (app)/                Geschützte Seiten (Start, Kalender, Todos, Einkauf, Einstellungen …)
 │   ├── api/                  Live-Ereignisse, Offline-Abgleich
 │   ├── einrichtung/          Ersteinrichtung
 │   ├── login/ logout/        Anmeldung
