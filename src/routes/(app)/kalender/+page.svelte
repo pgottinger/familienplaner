@@ -102,7 +102,7 @@
 	<div class="space-y-3">
 		<!-- Monatsbild mit Monatsnavigation und Ansicht (feste Höhe, kein Layout-Sprung) -->
 		<div
-			class="relative h-28 overflow-hidden rounded-2xl bg-slate-200 shadow-sm sm:h-36 md:h-44 dark:bg-slate-800"
+			class="relative h-28 overflow-hidden rounded-2xl bg-slate-200 shadow-sm sm:h-36 md:h-44 dark:bg-slate-800 short:h-24"
 		>
 			<img
 				src={data.image}
@@ -197,7 +197,7 @@
 				</a>
 			</div>
 			<h2
-				class="absolute bottom-2.5 left-3 max-w-[calc(100%-1.5rem)] truncate text-2xl font-bold text-white [text-shadow:0_1px_6px_rgb(0_0_0/0.5)] sm:bottom-3 sm:left-4 sm:text-3xl"
+				class="absolute bottom-2.5 left-3 max-w-[calc(100%-1.5rem)] truncate text-2xl font-bold text-white [text-shadow:0_1px_6px_rgb(0_0_0/0.5)] sm:bottom-3 sm:left-4 sm:text-3xl short:bottom-2 short:text-xl"
 			>
 				{monthLabel(data.month)}
 			</h2>
