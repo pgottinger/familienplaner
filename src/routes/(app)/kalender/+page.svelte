@@ -232,12 +232,7 @@
 				{dayHref}
 			/>
 		{:else}
-			<CalendarGrid
-				{planner}
-				persons={data.persons}
-				{eventHref}
-				class="h-[calc(100dvh-15.5rem-env(safe-area-inset-top)-env(safe-area-inset-bottom))] min-h-96 md:h-[calc(100dvh-17.5rem)]"
-			/>
+			<CalendarGrid {planner} persons={data.persons} {eventHref} />
 		{/if}
 
 		<p class="ui-hint">
