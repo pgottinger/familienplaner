@@ -1,6 +1,6 @@
 # Familienplaner – Umsetzungsplan
 
-Stand: 10.12.2026
+Stand: 11.12.2026
 
 Einrichtungsschritte (Tailscale, Google, Backups usw.): siehe [setup.md](setup.md).
 
@@ -268,7 +268,11 @@ Mit Claude Code verkürzt sich die Umsetzung von 3–4 Monaten auf etwa **3–6 
 
 ### Nächster Schritt
 
-- [ ] Phase 0 starten: Repository anlegen, Tailscale auf dem Pi 5 einrichten (Docker läuft bereits), Personen mit Login anlegen
+- [x] Phase 0, 1a, 1b und 2 umgesetzt
+- [ ] Phase 2 auf dem Pi abnehmen: Schlüsseldatei und `.env` nach setup.md Schritt 8, echten Familienkalender freigeben
+- [ ] Phase 3 starten: Wochen-Essensplan
+
+Umsetzung Phase 2: Google-Zugriff ohne `googleapis`-Paket (JWT mit `node:crypto`, REST per `fetch`). Abgleich alle 5 Minuten und beim Öffnen inkrementell per `syncToken`, einmal täglich voll (ab heute − 92 Tage, gespeichert bis heute + 550 Tage), weil Google Zeitgrenzen zusammen mit `syncToken` nicht erlaubt. Personenzuordnung beim Lesen, damit geänderte Kürzel und E-Mails sofort wirken. Feiertage: Baden-Württemberg.
 
 ## Quellen
 

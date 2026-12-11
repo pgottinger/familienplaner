@@ -30,3 +30,6 @@ vite.config.ts.timestamp-*
 
 # Tailscale-Zertifikat für den Heimnetz-Zugriff (scripts/lan-cert.sh)
 /caddy/certs/
+
+# Schlüsseldateien (z. B. Google-Service-Account)
+/secrets/

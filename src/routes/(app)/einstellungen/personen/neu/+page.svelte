@@ -26,7 +26,13 @@
 			({ update }) =>
 				update({ reset: false })}
 	>
-		<PersonFelder farben={data.farben} values={form?.values} errors={form?.errors} idPrefix="neu" />
+		<PersonFelder
+			farben={data.farben}
+			values={form?.values}
+			errors={form?.errors}
+			idPrefix="neu"
+			withGoogleEmail
+		/>
 		<label class="flex items-center gap-2 text-sm text-slate-700 dark:text-slate-300">
 			<input
 				type="checkbox"

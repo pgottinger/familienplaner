@@ -1,18 +1,46 @@
 <!--
 	Startseite „Mein Tag“: persönlicher Überblick der angemeldeten Person.
 	Abschnitte erscheinen in der Reihenfolge, in der man morgens draufschaut:
-	Termine (ab Phase 2), eigene Todos, Einkauf. Aktualisiert sich live.
+	Termine, eigene Todos, Einkauf. Aktualisiert sich live.
 -->
 <script lang="ts">
 	import { resolve } from '$app/paths';
 	import { live } from '#lib/live.svelte.ts';
 	import Icon from '#lib/components/Icon.svelte';
 	import TodoItemRow from '#lib/components/TodoItemRow.svelte';
+	import { FAMILY_COLOR, colorsFor, stripe } from '#lib/calendar/colors.ts';
+	import { chipTime, relativeDay, untilLabel } from '#lib/calendar/format.ts';
+	import type { CalendarEvent } from '#lib/calendar/types.ts';
+	import { groupUpcoming } from '#lib/calendar/upcoming.ts';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
 
-	live('todos', 'shopping');
+	live('todos', 'shopping', 'calendar');
+
+	const upcoming = $derived(
+		data.calendar ? groupUpcoming(data.calendar.mine, data.calendar.family, data.today) : []
+	);
+
+	function colorsOf(event: CalendarEvent): string[] {
+		const c = colorsFor(event.personIds, data.calendar?.persons ?? []);
+		return c.length ? c : [FAMILY_COLOR];
+	}
+
+	/** „mit Ben, Clara“ bei gemeinsamen Terminen. */
+	function withOthers(event: CalendarEvent): string {
+		const others = (data.calendar?.persons ?? []).filter(
+			(p) => p.id !== data.person?.id && event.personIds.includes(p.id)
+		);
+		return others.length ? `mit ${others.map((p) => p.name).join(', ')}` : '';
+	}
+
+	/** Detailansicht im Kalender (Monat des angezeigten Tags). */
+	function eventHref(event: CalendarEvent, date: string): string {
+		const month = date.slice(0, 7);
+		const query = month === data.today.slice(0, 7) ? '' : `monat=${month}&`;
+		return `${resolve('/(app)/kalender')}?${query}termin=${encodeURIComponent(event.id)}`;
+	}
 
 	const dateLabel = $derived(
 		new Intl.DateTimeFormat('de-DE', {
@@ -36,18 +64,71 @@
 		<p class="mt-1 text-slate-600 dark:text-slate-400">{dateLabel}</p>
 	</div>
 
-	<!-- Termine: Platzhalter bis Phase 2 -->
-	<section class="space-y-3" aria-labelledby="termine-heading">
-		<div class={sectionHead}>
-			<h3 id="termine-heading" class="text-lg font-bold">Termine</h3>
-		</div>
-		<p
-			class="flex items-center gap-3 rounded-2xl border border-dashed border-slate-300 px-4 py-3 text-sm text-slate-500 dark:border-slate-700 dark:text-slate-400"
-		>
-			<Icon name="calendar" class="size-5 shrink-0" />
-			Deine Termine aus dem Familienkalender erscheinen hier ab Phase 2.
-		</p>
-	</section>
+	<!-- Termine: eigene (heute + 7 Tage) und heutige Familientermine -->
+	{#if data.calendar}
+		<section class="space-y-3" aria-labelledby="termine-heading">
+			<div class={sectionHead}>
+				<h3 id="termine-heading" class="text-lg font-bold">Meine Termine</h3>
+				<a href={resolve('/(app)/kalender')} class="text-sm ui-link">Kalender</a>
+			</div>
+
+			{#if upcoming.length > 0}
+				<ul class={listClass}>
+					{#each upcoming as group (group.date)}
+						<li
+							class={[
+								'bg-slate-50 px-4 py-1.5 text-xs font-semibold tracking-wide uppercase dark:bg-slate-800/60',
+								group.date === data.today
+									? 'text-teal-800 dark:text-teal-200'
+									: 'text-slate-500 dark:text-slate-400'
+							]}
+						>
+							{relativeDay(group.date, data.today)}
+						</li>
+						{#each group.events as event (event.id)}
+							{@const colors = colorsOf(event)}
+							{@const time = chipTime(event, group.date)}
+							<li>
+								<!-- eslint-disable svelte/no-navigation-without-resolve -- Pfad aus resolve(), nur Query ergänzt -->
+								<a
+									href={eventHref(event, group.date)}
+									class="relative flex min-h-14 items-center gap-3 py-2.5 pr-4 pl-5 hover:bg-slate-50 dark:hover:bg-slate-800/60"
+								>
+									<span class="absolute inset-y-0 left-0 w-1.5" style:background={stripe(colors)}
+									></span>
+									<span
+										class="w-14 shrink-0 text-sm font-semibold text-slate-700 tabular-nums dark:text-slate-300"
+									>
+										{#if time}{time}{:else}<span class="text-xs font-normal">ganztägig</span>{/if}
+									</span>
+									<span class="min-w-0 flex-1">
+										<span class="block font-medium break-words">{event.title}</span>
+										{#if event.location || untilLabel(event) || event.personIds.length !== 1}
+											<span class="block truncate text-sm text-slate-600 dark:text-slate-400">
+												{[
+													event.personIds.length === 0 ? 'Familie' : withOthers(event),
+													untilLabel(event),
+													event.location
+												]
+													.filter(Boolean)
+													.join(' · ')}
+											</span>
+										{/if}
+									</span>
+									<Icon name="chevronRight" class="size-5 shrink-0 text-slate-400" />
+								</a>
+								<!-- eslint-enable svelte/no-navigation-without-resolve -->
+							</li>
+						{/each}
+					{/each}
+				</ul>
+			{:else}
+				<p class="ui-hint">
+					Heute und in den nächsten {data.calendar.horizonDays} Tagen hast du keine Termine.
+				</p>
+			{/if}
+		</section>
+	{/if}
 
 	<!-- Eigene Todos: überfällig und in den nächsten Tagen fällig -->
 	<section class="space-y-3" aria-labelledby="todos-heading">

@@ -1,12 +1,19 @@
-import type { Handle } from '@sveltejs/kit/hooks';
-import { dev } from '$app/env';
+import type { Handle, ServerInit } from '@sveltejs/kit/hooks';
+import { building, dev } from '$app/env';
 import { db } from '#lib/server/db/index.ts';
+import { startCalendarScheduler } from '#lib/server/calendar/index.ts';
 import {
 	SESSION_COOKIE,
 	deleteSessionCookie,
 	setSessionCookie,
 	validateSessionToken
 } from '#lib/server/auth/index.ts';
+
+// Läuft einmal beim Start des Servers (auch im Dev-Server), nicht in Tests.
+export const init: ServerInit = () => {
+	// Beim Build/Prerender keine Timer und keine Anfragen an Google.
+	if (!building) startCalendarScheduler();
+};
 
 export const handle: Handle = async ({ event, resolve }) => {
 	event.locals.person = null;

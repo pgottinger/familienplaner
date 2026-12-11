@@ -15,12 +15,30 @@ export const FARBEN = [
 	{ name: 'Braun', hex: '#92400e' }
 ] as const;
 
-export type PersonFields = { name: string; kuerzel: string; farbe: string };
+export type PersonFields = {
+	name: string;
+	kuerzel: string;
+	farbe: string;
+	/**
+	 * Google-Adresse für die Kalender-Zuordnung (getrimmt, klein; null = keine).
+	 * Nur vorhanden, wenn das Formular ein Feld `googleEmail` enthält – Formulare
+	 * ohne dieses Feld lassen den gespeicherten Wert so unangetastet.
+	 */
+	googleEmail?: string | null;
+};
 export type FieldErrors = Partial<
-	Record<'name' | 'kuerzel' | 'farbe' | 'pin' | 'pinRepeat', string>
+	Record<'name' | 'kuerzel' | 'farbe' | 'googleEmail' | 'pin' | 'pinRepeat', string>
 >;
 
 const HEX = /^#[0-9a-f]{6}$/;
+// Bewusst einfach: etwas@etwas.tld ohne Leerzeichen.
+const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+/** Normalisiert eine E-Mail-Adresse (getrimmt, klein); leer → null. */
+export function normalizeEmail(value: string): string | null {
+	const v = value.trim().toLowerCase();
+	return v || null;
+}
 
 /** Getrimmter Text-Wert eines Formularfelds ('' wenn fehlt). */
 export function formString(form: FormData, key: string): string {
@@ -34,7 +52,7 @@ export function parsePersonFields(
 	form: FormData,
 	excludeId?: string
 ): { values: PersonFields; errors: FieldErrors } {
-	const values = {
+	const values: PersonFields = {
 		name: formString(form, 'name'),
 		kuerzel: formString(form, 'kuerzel'),
 		farbe: formString(form, 'farbe').toLowerCase()
@@ -51,6 +69,17 @@ export function parsePersonFields(
 		errors.kuerzel = 'Dieses Kürzel ist schon vergeben.';
 
 	if (!HEX.test(values.farbe)) errors.farbe = 'Bitte eine Farbe wählen.';
+
+	if (form.has('googleEmail')) {
+		const email = normalizeEmail(formString(form, 'googleEmail'));
+		values.googleEmail = email;
+		if (email !== null) {
+			if (email.length > 254 || !EMAIL.test(email))
+				errors.googleEmail = 'Bitte eine gültige E-Mail-Adresse eingeben.';
+			else if (isGoogleEmailTaken(db, email, excludeId))
+				errors.googleEmail = 'Diese E-Mail-Adresse gehört schon zu einer anderen Person.';
+		}
+	}
 	return { values, errors };
 }
 
@@ -66,6 +95,16 @@ export function parseNewPin(form: FormData): { pin: string; errors: FieldErrors 
 
 export function isKuerzelTaken(db: Db, kuerzel: string, excludeId?: string): boolean {
 	const cond = sql`lower(${person.kuerzel}) = lower(${kuerzel})`;
+	const row = db
+		.select({ id: person.id })
+		.from(person)
+		.where(excludeId ? and(cond, ne(person.id, excludeId)) : cond)
+		.get();
+	return !!row;
+}
+
+export function isGoogleEmailTaken(db: Db, email: string, excludeId?: string): boolean {
+	const cond = eq(person.googleEmail, email);
 	const row = db
 		.select({ id: person.id })
 		.from(person)
@@ -91,6 +130,7 @@ export function listPersons(db: Db, now = new Date()) {
 			kuerzel: person.kuerzel,
 			farbe: person.farbe,
 			isAdmin: person.isAdmin,
+			googleEmail: person.googleEmail,
 			lockedUntil: person.lockedUntil
 		})
 		.from(person)

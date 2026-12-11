@@ -38,7 +38,13 @@
 				update({ reset: false })}
 	>
 		<h2 class="text-lg font-semibold">Daten</h2>
-		<PersonFelder farben={data.farben} {values} errors={form?.update?.errors} idPrefix="edit" />
+		<PersonFelder
+			farben={data.farben}
+			{values}
+			errors={form?.update?.errors}
+			idPrefix="edit"
+			withGoogleEmail
+		/>
 		<label class="flex items-center gap-2 text-sm text-slate-700 dark:text-slate-300">
 			<input type="checkbox" name="isAdmin" checked={values.isAdmin} class="ui-checkbox" />
 			Admin (darf Personen verwalten)

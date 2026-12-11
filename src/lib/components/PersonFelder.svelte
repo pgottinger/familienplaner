@@ -1,21 +1,25 @@
 <!--
-	Formularfelder Name, Kürzel und Farbe (auch von /einrichtung genutzt).
+	Formularfelder Name, Kürzel und Farbe (auch von /einrichtung genutzt),
+	optional die Google-E-Mail für die Kalender-Zuordnung (`withGoogleEmail`).
 	Die Farbauswahl sind Radio-Buttons, damit sie ohne JavaScript funktioniert.
 -->
 <script lang="ts">
 	type Farbe = { name: string; hex: string };
-	type Errors = Partial<Record<'name' | 'kuerzel' | 'farbe', string>>;
+	type Errors = Partial<Record<'name' | 'kuerzel' | 'farbe' | 'googleEmail', string>>;
 
 	let {
 		farben,
 		values = {},
 		errors = {},
-		idPrefix = 'person'
+		idPrefix = 'person',
+		withGoogleEmail = false
 	}: {
 		farben: readonly Farbe[];
-		values?: { name?: string; kuerzel?: string; farbe?: string };
+		values?: { name?: string; kuerzel?: string; farbe?: string; googleEmail?: string | null };
 		errors?: Errors;
 		idPrefix?: string;
+		/** Feld „Google-E-Mail“ anzeigen (Personenverwaltung, nicht bei der Ersteinrichtung). */
+		withGoogleEmail?: boolean;
 	} = $props();
 
 	// svelte-ignore state_referenced_locally
@@ -82,4 +86,29 @@
 		</div>
 		{#if errors.farbe}<p class="mt-1 ui-field-error">{errors.farbe}</p>{/if}
 	</fieldset>
+
+	{#if withGoogleEmail}
+		<div>
+			<label for="{idPrefix}-googleEmail" class="ui-label">
+				Google-E-Mail <span class="font-normal text-slate-500 dark:text-slate-400">(optional)</span>
+			</label>
+			<input
+				id="{idPrefix}-googleEmail"
+				name="googleEmail"
+				type="email"
+				maxlength="254"
+				autocomplete="off"
+				autocapitalize="none"
+				spellcheck="false"
+				value={values.googleEmail ?? ''}
+				aria-invalid={errors.googleEmail ? 'true' : undefined}
+				aria-describedby="{idPrefix}-googleEmail-hint"
+				class="ui-input"
+			/>
+			<p id="{idPrefix}-googleEmail-hint" class="mt-1 ui-hint">
+				Wird für Termine genutzt, zu denen die Person in Google Kalender eingeladen ist.
+			</p>
+			{#if errors.googleEmail}<p class="mt-1 ui-field-error">{errors.googleEmail}</p>{/if}
+		</div>
+	{/if}
 </div>

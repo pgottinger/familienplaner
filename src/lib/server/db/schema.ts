@@ -27,6 +27,11 @@ export const person = sqliteTable(
 		failedAttempts: integer('failed_attempts').notNull().default(0),
 		/** Gesperrt bis (null = nicht gesperrt). */
 		lockedUntil: integer('locked_until', { mode: 'timestamp_ms' }),
+		/**
+		 * Google-Adresse der Person (getrimmt, klein). Termine, zu denen sie als Gast
+		 * eingeladen ist, werden ihr im Kalender zugeordnet (Phase 2).
+		 */
+		googleEmail: text('google_email'),
 		createdAt: integer('created_at', { mode: 'timestamp_ms' })
 			.notNull()
 			.$defaultFn(() => new Date())
@@ -246,6 +251,65 @@ export const purchase = sqliteTable(
 	]
 );
 
+// ---------------------------------------------------------------------------
+// Phase 2: Familienkalender (Cache des Google-Kalenders)
+// ---------------------------------------------------------------------------
+
+/**
+ * Zwischenspeicher der Termine aus dem Google-Familienkalender (nur lesen, siehe
+ * src/lib/server/calendar/sync.ts). Eine Zeile pro Einzeltermin bzw. Serieninstanz.
+ * Die Personenzuordnung wird erst beim Lesen bestimmt, damit Änderungen an Kürzeln
+ * und E-Mail-Adressen sofort wirken.
+ */
+export const calendarEvent = sqliteTable(
+	'calendar_event',
+	{
+		/** Google-Event-ID (bei Serien die ID der Instanz). */
+		id: text('id').primaryKey(),
+		/** Titel wie in Google Kalender ('' wenn ohne Titel). */
+		summary: text('summary').notNull().default(''),
+		allDay: integer('all_day', { mode: 'boolean' }).notNull(),
+		/** Rohwert von Google: `start.date` bzw. `start.dateTime` (RFC 3339). */
+		startRaw: text('start_raw').notNull(),
+		/** Rohwert von Google: `end.date` (exklusiv) bzw. `end.dateTime`. */
+		endRaw: text('end_raw').notNull(),
+		/** Abgeleitet, Europe/Berlin: erster Tag "YYYY-MM-DD". */
+		startDate: text('start_date').notNull(),
+		/** Abgeleitet, Europe/Berlin: letzter Tag (inklusive). */
+		endDate: text('end_date').notNull(),
+		/** Abgeleitet, Europe/Berlin "HH:MM"; null bei ganztägigen Terminen. */
+		startTime: text('start_time'),
+		endTime: text('end_time'),
+		location: text('location'),
+		description: text('description'),
+		htmlLink: text('html_link'),
+		/** JSON-Array der Gäste-E-Mails (klein; ohne abgelehnte Gäste und Räume). */
+		attendees: text('attendees').notNull().default('[]'),
+		/** Google `status` ("confirmed", "tentative"; abgesagte werden gelöscht). */
+		status: text('status'),
+		/** Google `updated` (RFC 3339). */
+		updated: text('updated'),
+		recurringEventId: text('recurring_event_id')
+	},
+	(t) => [index('calendar_event_range_idx').on(t.startDate, t.endDate)]
+);
+
+/** Stand des Abgleichs (eine Zeile, id = 'google'). */
+export const calendarSyncState = sqliteTable('calendar_sync_state', {
+	id: text('id').primaryKey(),
+	/** Kalender, zu dem Cache und Token gehören (Wechsel → Voll-Abgleich). */
+	calendarId: text('calendar_id'),
+	/** `nextSyncToken` von Google für den inkrementellen Abgleich. */
+	syncToken: text('sync_token'),
+	/** Letzter erfolgreicher Abgleich (inkrementell oder voll). */
+	lastSyncAt: integer('last_sync_at', { mode: 'timestamp_ms' }),
+	/** Letzter erfolgreicher Voll-Abgleich. */
+	lastFullSyncAt: integer('last_full_sync_at', { mode: 'timestamp_ms' }),
+	/** Fehlermeldung des letzten Versuchs (deutsch), null = ok. */
+	lastError: text('last_error'),
+	lastErrorAt: integer('last_error_at', { mode: 'timestamp_ms' })
+});
+
 export type TodoList = typeof todoList.$inferSelect;
 export type TodoItem = typeof todoItem.$inferSelect;
 export type ShoppingList = typeof shoppingList.$inferSelect;
@@ -253,3 +317,5 @@ export type Article = typeof article.$inferSelect;
 export type ShoppingItem = typeof shoppingItem.$inferSelect;
 export type ShoppingSyncOp = typeof shoppingSyncOp.$inferSelect;
 export type Purchase = typeof purchase.$inferSelect;
+export type CalendarEventRow = typeof calendarEvent.$inferSelect;
+export type CalendarSyncState = typeof calendarSyncState.$inferSelect;

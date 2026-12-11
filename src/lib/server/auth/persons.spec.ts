@@ -37,6 +37,24 @@ describe('Personen-Validierung', () => {
 		expect(parsePersonFields(db, form, annaId).errors).toEqual({});
 	});
 
+	it('Google-E-Mail: getrimmt, klein, leer → null, geprüft und eindeutig', () => {
+		const base = { name: 'Ben', kuerzel: 'B', farbe: '#dc2626' };
+		expect(parsePersonFields(db, fd(base)).values).not.toHaveProperty('googleEmail');
+		expect(parsePersonFields(db, fd({ ...base, googleEmail: '  ' })).values.googleEmail).toBeNull();
+		const ok = parsePersonFields(db, fd({ ...base, googleEmail: ' Ben.X@Gmail.com ' }));
+		expect(ok.errors).toEqual({});
+		expect(ok.values.googleEmail).toBe('ben.x@gmail.com');
+		for (const bad of ['ben', 'ben@', 'ben@gmail', 'b en@gmail.com']) {
+			expect(parsePersonFields(db, fd({ ...base, googleEmail: bad })).errors.googleEmail).toBe(
+				'Bitte eine gültige E-Mail-Adresse eingeben.'
+			);
+		}
+		db.update(person).set({ googleEmail: 'anna@gmail.com' }).run();
+		const dup = fd({ ...base, googleEmail: 'ANNA@gmail.com' });
+		expect(parsePersonFields(db, dup).errors.googleEmail).toContain('anderen Person');
+		expect(parsePersonFields(db, dup, annaId).errors).toEqual({});
+	});
+
 	it('prüft neue PIN und Wiederholung', () => {
 		expect(parseNewPin(fd({ pin: '12', pinRepeat: '12' })).errors.pin).toBeDefined();
 		expect(parseNewPin(fd({ pin: '1234', pinRepeat: '1235' })).errors.pinRepeat).toBeDefined();

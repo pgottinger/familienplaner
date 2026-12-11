@@ -59,7 +59,30 @@ export const icons = {
 		'M10 11v6',
 		'M14 11v6'
 	],
-	chevronRight: ['m9 18 6-6-6-6']
+	chevronRight: ['m9 18 6-6-6-6'],
+	chevronLeft: ['m15 18-6-6 6-6'],
+	clock: ['M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18z', 'M12 7v5l3 2'],
+	mapPin: [
+		'M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21z',
+		'M12 12a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z'
+	],
+	users: [
+		'M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2',
+		'M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8z',
+		'M22 21v-2a4 4 0 0 0-3-3.87',
+		'M16 3.13a4 4 0 0 1 0 7.75'
+	],
+	externalLink: [
+		'M15 3h6v6',
+		'M10 14 21 3',
+		'M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6'
+	],
+	grid: [
+		'M3 5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z',
+		'M3 9h18',
+		'M9 9v12',
+		'M15 9v12'
+	]
 } satisfies Record<string, string[]>;
 
 export type IconName = keyof typeof icons;

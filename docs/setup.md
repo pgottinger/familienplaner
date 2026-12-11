@@ -462,18 +462,31 @@ Die JSON-Datei ist ein Passwort: nicht ins Git-Repository legen, nicht per Messe
 ### 8.3 Auf den Pi übertragen
 
 ```bash
-# vom Rechner aus, auf dem die JSON-Datei liegt
+# vom Rechner aus, auf dem die JSON-Datei liegt – Zielname genau so, wie in .env angegeben
+mkdir -p ~/apps/familienplaner/secrets   # (auf dem Pi, falls noch nicht vorhanden)
 scp ~/Downloads/familienplaner-*.json pi5:~/apps/familienplaner/secrets/google-service-account.json
 
-# auf dem Pi
+# auf dem Pi: Die App läuft im Container als Benutzer `node` (uid 1000) und muss die Datei lesen können
+sudo chown 1000:1000 ~/apps/familienplaner/secrets/google-service-account.json
 chmod 600 ~/apps/familienplaner/secrets/google-service-account.json
 ```
 
-In `.env` `GOOGLE_CALENDAR_ID` und `GOOGLE_SERVICE_ACCOUNT_FILE` setzen, dann `docker compose up -d`.
+Der Ordner `secrets/` wird nur lesend unter `/secrets` in den Container eingebunden. In `.env` setzen:
+
+```bash
+GOOGLE_CALENDAR_ID=…@group.calendar.google.com
+GOOGLE_SERVICE_ACCOUNT_FILE=/secrets/google-service-account.json
+```
+
+Dann `docker compose up -d`. Die App gleicht den Kalender beim Start, alle 5 Minuten und beim Öffnen der Kalenderseite ab. Klappt der Zugriff nicht, zeigt die Kalenderseite den Grund an (z. B. „Kein Zugriff auf den Kalender – ist er für das Dienstkonto freigegeben?“); Details mit `docker compose logs familienplaner`.
 
 ### 8.4 Termine den Personen zuordnen
 
-Termine, die am Handy direkt in Google Kalender angelegt werden, bekommen ein Präfix mit Kürzeln oder Namen, z. B. `A+B: Zahnarzt` oder `[Anna, Ben] Zahnarzt`. Termine ohne Präfix erscheinen in der Spalte „Familie“. Termine aus der App werden automatisch zugeordnet.
+Termine werden weiter in Google Kalender angelegt und bearbeitet; die App zeigt sie nur an. Die Spalte im Monatsplaner ergibt sich so:
+
+1. **Präfix im Titel** mit Kürzeln oder Namen: `A+B: Zahnarzt`, `A: Training`, `[Anna, Ben] Kino`. Das Präfix wird in der App ausgeblendet. Es zählt nur, wenn alle Teile bekannte Personen sind – „Info: Elternabend“ bleibt unverändert.
+2. **Eingeladene Gäste:** Ist eine Person mit ihrer Google-E-Mail als Gast eingetragen (Einstellungen → Personen → „Google-E-Mail“), erscheint der Termin bei ihr.
+3. Sonst steht der Termin in der Spalte **„Familie“**.
 
 ## 9. Claude-API-Schlüssel für Essensvorschläge (ab Phase 6)
 

@@ -1,0 +1,279 @@
+<!--
+	Monatsplaner als CSS-Grid: Zeilen = Tage, Spalten = Personen + „Familie“.
+	Layout (Spuren, Balken, Bänder) kommt aus `buildPlanner` in #lib/calendar/grid.ts.
+	Der Planer ist ein eigener Scrollbereich (horizontal und vertikal), damit
+	Kopfzeile und Datumsspalte per `position: sticky` stehen bleiben.
+-->
+<script lang="ts">
+	import Avatar from '#lib/components/Avatar.svelte';
+	import Icon from '#lib/components/Icon.svelte';
+	import {
+		FAMILY_COLOR,
+		colorsFor,
+		eventBackground,
+		stripe,
+		tint,
+		type CalendarPerson
+	} from '#lib/calendar/colors.ts';
+	import { chipTime, WEEKDAYS_SHORT } from '#lib/calendar/format.ts';
+	import { bandRow, contentRow, scrollAnchorIndex, type Planner } from '#lib/calendar/grid.ts';
+	import { shortHolidayName } from '#lib/calendar/holidays.ts';
+	import type { CalendarEvent } from '#lib/calendar/types.ts';
+
+	interface Props {
+		planner: Planner;
+		persons: CalendarPerson[];
+		/** Link zur Detailansicht eines Termins. */
+		eventHref: (id: string) => string;
+		class?: string;
+	}
+
+	let { planner, persons, eventHref, class: className = '' }: Props = $props();
+
+	const personById = $derived(new Map(persons.map((p) => [p.id, p])));
+
+	// Spurbreiten: Datum, je Spalte n Balkenspuren + Inhaltsspur.
+	const templateColumns = $derived(
+		[
+			'4rem',
+			...planner.columns.flatMap((c) => [
+				...Array.from({ length: c.laneCount }, () => '1.375rem'),
+				c.personId ? 'minmax(6.25rem, 1fr)' : 'minmax(5.75rem, 1fr)'
+			])
+		].join(' ')
+	);
+	const templateRows = $derived(
+		[
+			'auto',
+			// Tage mit Band brauchen keine Mindesthöhe in der Inhaltszeile.
+			...planner.bands.flatMap((b) => [
+				'auto',
+				b.length ? 'minmax(0.25rem, auto)' : 'minmax(2.5rem, auto)'
+			])
+		].join(' ')
+	);
+
+	const personColumns = $derived(planner.columns.filter((c) => c.personId));
+	const bandColumn = $derived(
+		personColumns.length
+			? `${personColumns[0].firstTrack} / ${personColumns[personColumns.length - 1].contentTrack + 1}`
+			: '2 / 3'
+	);
+	const allColors = $derived(persons.map((p) => p.farbe));
+
+	function colorsOf(event: CalendarEvent): string[] {
+		const c = colorsFor(event.personIds, persons);
+		return c.length ? c : [FAMILY_COLOR];
+	}
+
+	function dayTone(i: number): string {
+		const d = planner.days[i];
+		if (d.today) return 'bg-teal-50 dark:bg-teal-950';
+		if (d.holiday || d.weekend) return 'bg-slate-100 dark:bg-slate-800/70';
+		return 'bg-white dark:bg-slate-900';
+	}
+
+	let scroller: HTMLElement | undefined = $state();
+	let header: HTMLElement | undefined = $state();
+	const anchorIndex = $derived(scrollAnchorIndex(planner));
+	const monthKey = $derived(planner.days[0]?.date);
+
+	// Beim Öffnen (und Monatswechsel) den heutigen Tag in Sicht scrollen – etwas früher,
+	// wenn dort ein Balken beginnt, der heute noch läuft (damit sein Titel sichtbar ist).
+	$effect(() => {
+		void monthKey;
+		if (!scroller || anchorIndex < 0) return;
+		const el = scroller.querySelector<HTMLElement>(`[data-day="${anchorIndex}"]`);
+		if (!el) return;
+		const offset = (header?.offsetHeight ?? 0) + 8;
+		scroller.scrollTop = Math.max(0, el.offsetTop - offset);
+	});
+</script>
+
+<!-- eslint-disable svelte/no-navigation-without-resolve -- eventHref liefert bereits aufgelöste Links -->
+<div
+	bind:this={scroller}
+	class="overflow-auto overscroll-contain rounded-2xl border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900 {className}"
+>
+	<div
+		class="relative grid min-w-full text-sm"
+		style:grid-template-columns={templateColumns}
+		style:grid-template-rows={templateRows}
+	>
+		<!-- Kopfzeile -->
+		<div
+			bind:this={header}
+			class="sticky top-0 left-0 z-30 border-r border-b border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-900"
+			style:grid-row="1"
+			style:grid-column="1"
+		></div>
+		{#each planner.columns as col (col.key)}
+			{@const p = col.personId ? personById.get(col.personId) : undefined}
+			<div
+				class="sticky top-0 z-20 flex min-w-0 items-center gap-1.5 border-b border-l border-slate-200 bg-white px-2 py-2 dark:border-slate-700 dark:bg-slate-900"
+				style:grid-row="1"
+				style:grid-column="{col.firstTrack} / {col.contentTrack + 1}"
+				style:box-shadow="inset 0 -3px 0 {p ? p.farbe : FAMILY_COLOR}"
+			>
+				{#if p}
+					<Avatar person={p} size="sm" />
+					<span class="truncate font-semibold">{p.name}</span>
+				{:else}
+					<span
+						class="inline-flex size-7 shrink-0 items-center justify-center rounded-full bg-teal-600 text-white"
+					>
+						<Icon name="users" class="size-4" />
+					</span>
+					<span class="truncate font-semibold">Familie</span>
+				{/if}
+			</div>
+		{/each}
+
+		<!-- Tageszeilen: Hintergrund, Datum -->
+		{#each planner.days as day, i (day.date)}
+			<div
+				id={day.today ? 'heute' : undefined}
+				data-day={i}
+				class="scroll-mt-14 border-b border-slate-200 dark:border-slate-800 {dayTone(i)}"
+				style:grid-row="{bandRow(i)} / span 2"
+				style:grid-column="1 / -1"
+			></div>
+			<div
+				class="sticky left-0 z-10 flex flex-col border-r border-b border-slate-200 px-1.5 py-1 leading-tight dark:border-slate-700 {dayTone(
+					i
+				)}"
+				style:grid-row="{bandRow(i)} / span 2"
+				style:grid-column="1"
+			>
+				<span
+					class={[
+						'flex items-baseline gap-1',
+						(day.weekend || day.holiday) && 'text-red-700 dark:text-red-400',
+						day.today && 'font-bold text-teal-800 dark:text-teal-200'
+					]}
+				>
+					<span class="w-5 text-xs">{WEEKDAYS_SHORT[day.weekday]}</span>
+					<span
+						class={[
+							'text-base font-semibold tabular-nums',
+							day.today &&
+								'-mx-0.5 rounded-full bg-teal-700 px-1 text-white dark:bg-teal-500 dark:text-slate-950'
+						]}
+					>
+						{day.day}
+					</span>
+				</span>
+				{#if day.holiday}
+					<!-- Kurzform in einer Zeile; voller Name als Tooltip und in der Listenansicht -->
+					<abbr
+						title={day.holiday}
+						class="mt-0.5 truncate text-[0.625rem] leading-tight text-red-700 no-underline dark:text-red-400"
+					>
+						{shortHolidayName(day.holiday)}
+					</abbr>
+				{/if}
+			</div>
+		{/each}
+
+		<!-- Spaltentrenner -->
+		{#each planner.columns as col (col.key)}
+			<div
+				class="pointer-events-none border-l border-slate-200 dark:border-slate-800"
+				style:grid-row="2 / -1"
+				style:grid-column="{col.firstTrack} / {col.contentTrack + 1}"
+			></div>
+		{/each}
+
+		<!-- Eintägige Termine je Zelle -->
+		{#each planner.columns as col (col.key)}
+			{#each planner.cells[col.key] as events, i (i)}
+				{#if events.length > 0}
+					<div
+						class="flex min-w-0 flex-col gap-1 p-1"
+						style:grid-row={contentRow(i)}
+						style:grid-column={col.contentTrack}
+					>
+						{#each events as event (event.id)}
+							{@const colors = colorsOf(event)}
+							{@const time = chipTime(event, planner.days[i].date)}
+							<a
+								href={eventHref(event.id)}
+								data-sveltekit-reset="false"
+								class="relative block overflow-hidden rounded-md py-1 pr-1.5 pl-2.5 text-xs leading-snug text-slate-900 hover:brightness-95 dark:text-slate-100 dark:hover:brightness-125"
+								style:background={eventBackground(colors, 22)}
+								title={event.title}
+							>
+								<span class="absolute inset-y-0 left-0 w-1" style:background={stripe(colors)}
+								></span>
+								{#if time}<span class="font-semibold tabular-nums">{time}</span>{/if}
+								<span class="line-clamp-3 break-words">{event.title}</span>
+							</a>
+						{/each}
+					</div>
+				{/if}
+			{/each}
+		{/each}
+
+		<!-- Mehrtägige Termine als senkrechte Balken -->
+		{#each planner.bars as bar (bar.columnKey + bar.event.id)}
+			{@const colors = colorsOf(bar.event)}
+			<a
+				href={eventHref(bar.event.id)}
+				data-sveltekit-reset="false"
+				class={[
+					'relative z-[5] mx-px my-1 flex items-start justify-center overflow-hidden border-2 py-1.5 text-xs font-medium text-slate-900 hover:brightness-95 dark:text-slate-100 dark:hover:brightness-125',
+					bar.clippedStart ? 'mt-0 rounded-t-none border-t-0' : 'rounded-t-full',
+					bar.clippedEnd ? 'mb-0 rounded-b-none border-b-0' : 'rounded-b-full'
+				]}
+				style:grid-row="{contentRow(bar.startIndex)} / {contentRow(bar.endIndex) + 1}"
+				style:grid-column={bar.track}
+				style:background={eventBackground(colors, 30, 'to bottom')}
+				style:border-color={tint(colors[0], 70)}
+				title={bar.event.title}
+			>
+				<!-- absolut, damit lange Titel die Zeilenhöhe nicht vergrößern -->
+				<span class="absolute inset-0 flex justify-center overflow-hidden py-1.5">
+					<span
+						class="max-h-full overflow-hidden text-ellipsis whitespace-nowrap [writing-mode:vertical-rl]"
+					>
+						{bar.event.title}
+					</span>
+				</span>
+			</a>
+		{/each}
+
+		<!-- Termine aller Personen als durchgehender Balken über die Zeile -->
+		{#each planner.bands as bands, i (i)}
+			{#if bands.length > 0}
+				<div
+					class="relative z-[6] flex flex-col gap-1 px-1 pt-1"
+					style:grid-row={bandRow(i)}
+					style:grid-column={bandColumn}
+				>
+					{#each bands as band (band.event.id)}
+						{@const time = chipTime(band.event, planner.days[i].date)}
+						<a
+							href={eventHref(band.event.id)}
+							data-sveltekit-reset="false"
+							class={[
+								'flex items-baseline gap-1.5 border-y border-slate-300/70 bg-white px-2 py-1 text-xs leading-snug text-slate-900 shadow-sm hover:brightness-95 dark:border-slate-600 dark:bg-slate-900 dark:text-slate-100 dark:hover:brightness-125',
+								band.continuesBefore ? 'rounded-l-none border-l-0' : 'rounded-l-md border-l',
+								band.continuesAfter ? 'rounded-r-none border-r-0' : 'rounded-r-md border-r'
+							]}
+							style:background-image={eventBackground(allColors, 30)}
+							title={band.event.title}
+						>
+							{#if band.continuesBefore}<span aria-hidden="true">…</span>{/if}
+							{#if time}<span class="font-semibold tabular-nums">{time}</span>{/if}
+							<span class="truncate font-medium">{band.event.title}</span>
+							<span class="ml-auto shrink-0 text-[0.625rem] text-slate-600 dark:text-slate-300">
+								alle
+							</span>
+						</a>
+					{/each}
+				</div>
+			{/if}
+		{/each}
+	</div>
+</div>
+<!-- eslint-enable svelte/no-navigation-without-resolve -->
