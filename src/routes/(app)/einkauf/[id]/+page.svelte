@@ -241,291 +241,315 @@
 	{/each}
 </datalist>
 
-<div class="mx-auto max-w-xl space-y-4">
-	<BackLink href={resolve('/(app)/einkauf')}>Alle Listen</BackLink>
-	<div class="flex items-center justify-between gap-3">
-		<h2 class="min-w-0 truncate text-2xl font-bold">{base.list.name}</h2>
-		{#if !canEdit}
-			<span
-				class="shrink-0 cursor-not-allowed px-3 py-2 text-sm font-semibold text-slate-400 dark:text-slate-600"
-				title="Offline nicht möglich"
-			>
-				Bearbeiten
-			</span>
-		{:else}
-			<a
-				href={data.editing
-					? resolve('/(app)/einkauf/[id]', { id: data.list.id })
-					: resolve('/(app)/einkauf/[id]?bearbeiten', { id: data.list.id })}
-				class={[
-					'shrink-0 rounded-lg px-3 py-2 text-sm font-semibold',
-					data.editing
-						? 'bg-teal-700 text-white dark:bg-teal-600'
-						: 'text-teal-700 hover:bg-teal-50 dark:text-teal-300 dark:hover:bg-teal-950'
-				]}
-			>
-				{data.editing ? 'Fertig' : 'Bearbeiten'}
-			</a>
-		{/if}
+<!--
+	Am Handy eine Spalte: Kopf, Vorschläge, Liste, Hinzufügen, Wagen (Reihenfolge per `order`,
+	die Gruppen-Wrapper sind dort `contents`). Ab lg: Liste und Wagen links, Hinzufügen und
+	Vorschläge rechts in einer Seitenleiste.
+-->
+<div
+	class="mx-auto flex max-w-xl flex-col gap-4 lg:grid lg:max-w-6xl lg:grid-cols-[minmax(0,1fr)_24rem] lg:items-start lg:gap-8"
+>
+	<div class="contents lg:block lg:space-y-4">
+		<div class="order-1 space-y-4">
+			<BackLink href={resolve('/(app)/einkauf')}>Alle Listen</BackLink>
+			<div class="flex items-center justify-between gap-3">
+				<h2 class="min-w-0 truncate text-2xl font-bold">{base.list.name}</h2>
+				{#if !canEdit}
+					<span
+						class="shrink-0 cursor-not-allowed px-3 py-2 text-sm font-semibold text-slate-400 dark:text-slate-600"
+						title="Offline nicht möglich"
+					>
+						Bearbeiten
+					</span>
+				{:else}
+					<a
+						href={data.editing
+							? resolve('/(app)/einkauf/[id]', { id: data.list.id })
+							: resolve('/(app)/einkauf/[id]?bearbeiten', { id: data.list.id })}
+						class={[
+							'shrink-0 rounded-lg px-3 py-2 text-sm font-semibold',
+							data.editing
+								? 'bg-teal-700 text-white dark:bg-teal-600'
+								: 'text-teal-700 hover:bg-teal-50 dark:text-teal-300 dark:hover:bg-teal-950'
+						]}
+					>
+						{data.editing ? 'Fertig' : 'Bearbeiten'}
+					</a>
+				{/if}
+			</div>
+
+			<ShoppingListChips
+				lists={base.lists}
+				activeId={data.list.id}
+				creating={data.creatingList && canEdit}
+				offline={!canEdit}
+			/>
+
+			<ShoppingSyncStatus pending={listOps.length} />
+			{#if onlineOnlyHint}
+				<p role="alert" class="ui-alert-warning">{onlineOnlyHint}</p>
+			{/if}
+
+			{#if data.creatingList && canEdit}
+				<form
+					method="POST"
+					action="?neu&/createList"
+					class="space-y-2 ui-card"
+					use:enhance={() =>
+						({ update }) =>
+							update({ reset: false })}
+				>
+					<label for="new-list" class="ui-label">Neue Liste</label>
+					<input
+						{@attach (el: HTMLInputElement) => el.focus()}
+						id="new-list"
+						name="name"
+						placeholder="z. B. Rewe, dm, Wochenmarkt"
+						value={form?.createList?.values.name ?? ''}
+						required
+						maxlength="50"
+						autocomplete="off"
+						enterkeyhint="done"
+						class="ui-input"
+					/>
+					{#if form?.createList?.errors.name}
+						<p class="ui-field-error">{form.createList.errors.name}</p>
+					{/if}
+					<div class="flex gap-2 pt-1">
+						<a
+							href={resolve('/(app)/einkauf/[id]', { id: data.list.id })}
+							class="ui-btn-secondary flex-1"
+						>
+							Abbrechen
+						</a>
+						<button type="submit" class="ui-btn-primary flex-1">Anlegen</button>
+					</div>
+				</form>
+			{/if}
+		</div>
+
+		<section aria-label="Noch zu kaufen" class="order-3">
+			{#if openItems.length > 0}
+				<ul
+					class="divide-y divide-slate-200 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm dark:divide-slate-800 dark:border-slate-800 dark:bg-slate-900"
+				>
+					{#each openItems as item, i (item.id)}
+						<li>
+							{#if data.editing && canEdit}
+								<div class="flex min-h-14 items-center gap-1 pr-1">
+									<a
+										href={resolve('/(app)/einkauf/[id]/eintrag/[itemId]', {
+											id: data.list.id,
+											itemId: item.id
+										})}
+										class="flex min-w-0 flex-1 items-center gap-2 self-stretch py-2 pl-4"
+									>
+										<Icon name="pencil" class="size-4 shrink-0 text-slate-400" />
+										<span class="min-w-0 flex-1 truncate">{item.name}</span>
+										{#if item.quantity}
+											<span class="shrink-0 text-sm text-slate-500 dark:text-slate-400">
+												{item.quantity}
+											</span>
+										{/if}
+									</a>
+									<form method="POST" action="?bearbeiten&/move" use:enhance={onlineOnly}>
+										<input type="hidden" name="id" value={item.id} />
+										<input type="hidden" name="dir" value="up" />
+										<button
+											type="submit"
+											disabled={i === 0}
+											class="flex size-11 items-center justify-center rounded-lg text-slate-600 hover:bg-slate-100 disabled:opacity-30 dark:text-slate-300 dark:hover:bg-slate-800"
+											aria-label="{item.name} nach oben"
+										>
+											<Icon name="chevronUp" class="size-6" />
+										</button>
+									</form>
+									<form method="POST" action="?bearbeiten&/move" use:enhance={onlineOnly}>
+										<input type="hidden" name="id" value={item.id} />
+										<input type="hidden" name="dir" value="down" />
+										<button
+											type="submit"
+											disabled={i === openItems.length - 1}
+											class="flex size-11 items-center justify-center rounded-lg text-slate-600 hover:bg-slate-100 disabled:opacity-30 dark:text-slate-300 dark:hover:bg-slate-800"
+											aria-label="{item.name} nach unten"
+										>
+											<Icon name="chevronDown" class="size-6" />
+										</button>
+									</form>
+									<form method="POST" action="?bearbeiten&/delete" use:enhance={onlineOnly}>
+										<input type="hidden" name="id" value={item.id} />
+										<button
+											type="submit"
+											class="flex size-11 items-center justify-center rounded-lg text-red-600 hover:bg-red-50 dark:text-red-400 dark:hover:bg-red-950"
+											aria-label="{item.name} löschen"
+										>
+											<Icon name="trash" class="size-5" />
+										</button>
+									</form>
+								</div>
+							{:else}
+								<form method="POST" action="?/check" use:enhance={toggle(item)}>
+									<input type="hidden" name="id" value={item.id} />
+									<input type="hidden" name="checked" value="1" />
+									<ShoppingCheckRow
+										name={item.name}
+										quantity={item.quantity}
+										checked={false}
+										pending={item.pending && !offline.online}
+									/>
+								</form>
+							{/if}
+						</li>
+					{/each}
+				</ul>
+			{:else}
+				<p
+					class="rounded-2xl border border-dashed border-slate-300 p-6 text-center text-slate-500 dark:border-slate-700 dark:text-slate-400"
+				>
+					{cartItems.length > 0 ? 'Alles im Wagen.' : 'Die Liste ist leer.'}
+				</p>
+			{/if}
+		</section>
+
+		<div class="order-5 space-y-4">
+			{#if cartItems.length > 0}
+				<section aria-labelledby="cart-heading" class="space-y-2 pt-2">
+					<h3
+						id="cart-heading"
+						class="px-1 text-sm font-semibold tracking-wide text-slate-500 uppercase dark:text-slate-400"
+					>
+						Im Wagen ({cartItems.length})
+					</h3>
+					<ul
+						class="divide-y divide-slate-200 overflow-hidden rounded-2xl border border-slate-200 bg-slate-100/60 dark:divide-slate-800 dark:border-slate-800 dark:bg-slate-900/50"
+					>
+						{#each cartItems as item (item.id)}
+							<li>
+								<form method="POST" action="?/check" use:enhance={toggle(item)}>
+									<input type="hidden" name="id" value={item.id} />
+									<input type="hidden" name="checked" value="0" />
+									<ShoppingCheckRow
+										name={item.name}
+										quantity={item.quantity}
+										checked={true}
+										pending={item.pending && !offline.online}
+									/>
+								</form>
+							</li>
+						{/each}
+					</ul>
+					<form method="POST" action="?/finish" use:enhance={finishSubmit}>
+						<button type="submit" disabled={!canEdit} class="ui-btn-secondary w-full">
+							<Icon name="check" class="size-5" />
+							Einkauf abschließen
+						</button>
+					</form>
+					<p class="px-1 ui-hint">
+						{canEdit
+							? 'Nimmt alles im Wagen von der Liste.'
+							: 'Offline nicht möglich – geht wieder, sobald Verbindung besteht.'}
+					</p>
+				</section>
+			{/if}
+		</div>
 	</div>
 
-	<ShoppingListChips
-		lists={base.lists}
-		activeId={data.list.id}
-		creating={data.creatingList && canEdit}
-		offline={!canEdit}
-	/>
-
-	<ShoppingSyncStatus pending={listOps.length} />
-	{#if onlineOnlyHint}
-		<p role="alert" class="ui-alert-warning">{onlineOnlyHint}</p>
-	{/if}
-
-	{#if data.creatingList && canEdit}
-		<form
-			method="POST"
-			action="?neu&/createList"
-			class="space-y-2 ui-card"
-			use:enhance={() =>
-				({ update }) =>
-					update({ reset: false })}
-		>
-			<label for="new-list" class="ui-label">Neue Liste</label>
-			<input
-				{@attach (el: HTMLInputElement) => el.focus()}
-				id="new-list"
-				name="name"
-				placeholder="z. B. Rewe, dm, Wochenmarkt"
-				value={form?.createList?.values.name ?? ''}
-				required
-				maxlength="50"
-				autocomplete="off"
-				enterkeyhint="done"
-				class="ui-input"
-			/>
-			{#if form?.createList?.errors.name}
-				<p class="ui-field-error">{form.createList.errors.name}</p>
-			{/if}
-			<div class="flex gap-2 pt-1">
-				<a
-					href={resolve('/(app)/einkauf/[id]', { id: data.list.id })}
-					class="ui-btn-secondary flex-1"
-				>
-					Abbrechen
-				</a>
-				<button type="submit" class="ui-btn-primary flex-1">Anlegen</button>
-			</div>
-		</form>
-	{/if}
-
-	{#if !data.editing && suggestions.length > 0}
-		<ShoppingSuggestions
-			id="vorschlaege"
-			title="Vorschläge"
-			items={suggestions}
-			submit={suggestSubmit}
-		>
-			{#snippet footer()}
-				Bald fällige <a href={resolve('/(app)/einkauf/stammartikel')} class="ui-link">
-					Stammartikel
-				</a>. Antippen setzt sie ans Ende der Liste.
-			{/snippet}
-		</ShoppingSuggestions>
-	{/if}
-	{#if !data.editing && otherRecurring.length > 0}
-		<ShoppingSuggestions
-			id="weitere-stammartikel"
-			title="Weitere Stammartikel"
-			items={otherRecurring}
-			submit={suggestSubmit}
-		/>
-	{/if}
-
-	<section aria-label="Noch zu kaufen">
-		{#if openItems.length > 0}
-			<ul
-				class="divide-y divide-slate-200 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm dark:divide-slate-800 dark:border-slate-800 dark:bg-slate-900"
-			>
-				{#each openItems as item, i (item.id)}
-					<li>
-						{#if data.editing && canEdit}
-							<div class="flex min-h-14 items-center gap-1 pr-1">
-								<a
-									href={resolve('/(app)/einkauf/[id]/eintrag/[itemId]', {
-										id: data.list.id,
-										itemId: item.id
-									})}
-									class="flex min-w-0 flex-1 items-center gap-2 self-stretch py-2 pl-4"
-								>
-									<Icon name="pencil" class="size-4 shrink-0 text-slate-400" />
-									<span class="min-w-0 flex-1 truncate">{item.name}</span>
-									{#if item.quantity}
-										<span class="shrink-0 text-sm text-slate-500 dark:text-slate-400">
-											{item.quantity}
-										</span>
-									{/if}
-								</a>
-								<form method="POST" action="?bearbeiten&/move" use:enhance={onlineOnly}>
-									<input type="hidden" name="id" value={item.id} />
-									<input type="hidden" name="dir" value="up" />
-									<button
-										type="submit"
-										disabled={i === 0}
-										class="flex size-11 items-center justify-center rounded-lg text-slate-600 hover:bg-slate-100 disabled:opacity-30 dark:text-slate-300 dark:hover:bg-slate-800"
-										aria-label="{item.name} nach oben"
-									>
-										<Icon name="chevronUp" class="size-6" />
-									</button>
-								</form>
-								<form method="POST" action="?bearbeiten&/move" use:enhance={onlineOnly}>
-									<input type="hidden" name="id" value={item.id} />
-									<input type="hidden" name="dir" value="down" />
-									<button
-										type="submit"
-										disabled={i === openItems.length - 1}
-										class="flex size-11 items-center justify-center rounded-lg text-slate-600 hover:bg-slate-100 disabled:opacity-30 dark:text-slate-300 dark:hover:bg-slate-800"
-										aria-label="{item.name} nach unten"
-									>
-										<Icon name="chevronDown" class="size-6" />
-									</button>
-								</form>
-								<form method="POST" action="?bearbeiten&/delete" use:enhance={onlineOnly}>
-									<input type="hidden" name="id" value={item.id} />
-									<button
-										type="submit"
-										class="flex size-11 items-center justify-center rounded-lg text-red-600 hover:bg-red-50 dark:text-red-400 dark:hover:bg-red-950"
-										aria-label="{item.name} löschen"
-									>
-										<Icon name="trash" class="size-5" />
-									</button>
-								</form>
-							</div>
-						{:else}
-							<form method="POST" action="?/check" use:enhance={toggle(item)}>
-								<input type="hidden" name="id" value={item.id} />
-								<input type="hidden" name="checked" value="1" />
-								<ShoppingCheckRow
-									name={item.name}
-									quantity={item.quantity}
-									checked={false}
-									pending={item.pending && !offline.online}
-								/>
-							</form>
-						{/if}
-					</li>
-				{/each}
-			</ul>
-		{:else}
-			<p
-				class="rounded-2xl border border-dashed border-slate-300 p-6 text-center text-slate-500 dark:border-slate-700 dark:text-slate-400"
-			>
-				{cartItems.length > 0 ? 'Alles im Wagen.' : 'Die Liste ist leer.'}
-			</p>
-		{/if}
-	</section>
-
-	<form
-		id="neu"
-		method="POST"
-		action={data.editing ? '?bearbeiten&/add' : '?/add'}
-		class="flex items-start gap-2"
-		use:enhance={addSubmit}
+	<aside
+		class="contents lg:sticky lg:top-[calc(4.5rem+env(safe-area-inset-top))] lg:flex lg:max-h-[calc(100dvh-6rem)] lg:flex-col lg:gap-4 lg:overflow-y-auto lg:p-px"
 	>
-		<div class="min-w-0 flex-1">
-			<label for="add-name" class="sr-only">Artikel</label>
-			<input
-				bind:this={nameInput}
-				id="add-name"
-				name="name"
-				list="article-names"
-				placeholder="Artikel hinzufügen"
-				value={form?.add?.values.name ?? ''}
-				required
-				maxlength="100"
-				autocomplete="off"
-				autocapitalize="sentences"
-				enterkeyhint="done"
-				class="ui-input mt-0"
-			/>
+		<div class="order-2 space-y-4 empty:hidden lg:order-2">
+			{#if !data.editing && suggestions.length > 0}
+				<ShoppingSuggestions
+					id="vorschlaege"
+					title="Vorschläge"
+					items={suggestions}
+					submit={suggestSubmit}
+				>
+					{#snippet footer()}
+						Bald fällige <a href={resolve('/(app)/einkauf/stammartikel')} class="ui-link">
+							Stammartikel
+						</a>. Antippen setzt sie ans Ende der Liste.
+					{/snippet}
+				</ShoppingSuggestions>
+			{/if}
+			{#if !data.editing && otherRecurring.length > 0}
+				<ShoppingSuggestions
+					id="weitere-stammartikel"
+					title="Weitere Stammartikel"
+					items={otherRecurring}
+					submit={suggestSubmit}
+				/>
+			{/if}
 		</div>
-		<div class="w-20 shrink-0">
-			<label for="add-quantity" class="sr-only">Menge (optional)</label>
-			<input
-				id="add-quantity"
-				name="quantity"
-				placeholder="Menge"
-				value={form?.add?.values.quantity ?? ''}
-				maxlength="30"
-				autocomplete="off"
-				enterkeyhint="done"
-				class="ui-input mt-0"
-			/>
-		</div>
-		<button
-			type="submit"
-			class="ui-btn-primary size-[2.875rem] shrink-0 p-0"
-			aria-label="Hinzufügen"
-		>
-			<Icon name="plus" class="size-6" strokeWidth={2.5} />
-		</button>
-	</form>
-	{#if addError}<p class="ui-field-error">{addError}</p>{/if}
-	{#if addNotice}<p role="status" class="ui-hint">{addNotice}</p>{/if}
-	{#if form?.add?.errors}
-		{#each Object.values(form.add.errors) as message (message)}
-			<p class="ui-field-error">{message}</p>
-		{/each}
-	{/if}
-	{#if form?.added?.duplicate}
-		<p role="status" class="ui-hint">„{form.added.name}“ steht schon auf der Liste.</p>
-	{/if}
 
-	{#if cartItems.length > 0}
-		<section aria-labelledby="cart-heading" class="space-y-2 pt-2">
-			<h3
-				id="cart-heading"
-				class="px-1 text-sm font-semibold tracking-wide text-slate-500 uppercase dark:text-slate-400"
+		<div class="order-4 space-y-2 lg:order-1 lg:ui-card">
+			<h3 class="hidden font-semibold lg:block">Artikel hinzufügen</h3>
+			<form
+				id="neu"
+				method="POST"
+				action={data.editing ? '?bearbeiten&/add' : '?/add'}
+				class="flex items-start gap-2"
+				use:enhance={addSubmit}
 			>
-				Im Wagen ({cartItems.length})
-			</h3>
-			<ul
-				class="divide-y divide-slate-200 overflow-hidden rounded-2xl border border-slate-200 bg-slate-100/60 dark:divide-slate-800 dark:border-slate-800 dark:bg-slate-900/50"
-			>
-				{#each cartItems as item (item.id)}
-					<li>
-						<form method="POST" action="?/check" use:enhance={toggle(item)}>
-							<input type="hidden" name="id" value={item.id} />
-							<input type="hidden" name="checked" value="0" />
-							<ShoppingCheckRow
-								name={item.name}
-								quantity={item.quantity}
-								checked={true}
-								pending={item.pending && !offline.online}
-							/>
-						</form>
-					</li>
-				{/each}
-			</ul>
-			<form method="POST" action="?/finish" use:enhance={finishSubmit}>
-				<button type="submit" disabled={!canEdit} class="ui-btn-secondary w-full">
-					<Icon name="check" class="size-5" />
-					Einkauf abschließen
+				<div class="min-w-0 flex-1">
+					<label for="add-name" class="sr-only">Artikel</label>
+					<input
+						bind:this={nameInput}
+						id="add-name"
+						name="name"
+						list="article-names"
+						placeholder="Artikel hinzufügen"
+						value={form?.add?.values.name ?? ''}
+						required
+						maxlength="100"
+						autocomplete="off"
+						autocapitalize="sentences"
+						enterkeyhint="done"
+						class="ui-input mt-0"
+					/>
+				</div>
+				<div class="w-20 shrink-0">
+					<label for="add-quantity" class="sr-only">Menge (optional)</label>
+					<input
+						id="add-quantity"
+						name="quantity"
+						placeholder="Menge"
+						value={form?.add?.values.quantity ?? ''}
+						maxlength="30"
+						autocomplete="off"
+						enterkeyhint="done"
+						class="ui-input mt-0"
+					/>
+				</div>
+				<button
+					type="submit"
+					class="ui-btn-primary size-[2.875rem] shrink-0 p-0"
+					aria-label="Hinzufügen"
+				>
+					<Icon name="plus" class="size-6" strokeWidth={2.5} />
 				</button>
 			</form>
-			<p class="px-1 ui-hint">
-				{canEdit
-					? 'Nimmt alles im Wagen von der Liste.'
-					: 'Offline nicht möglich – geht wieder, sobald Verbindung besteht.'}
-			</p>
-		</section>
-	{/if}
+			{#if addError}<p class="ui-field-error">{addError}</p>{/if}
+			{#if addNotice}<p role="status" class="ui-hint">{addNotice}</p>{/if}
+			{#if form?.add?.errors}
+				{#each Object.values(form.add.errors) as message (message)}
+					<p class="ui-field-error">{message}</p>
+				{/each}
+			{/if}
+			{#if form?.added?.duplicate}
+				<p role="status" class="ui-hint">„{form.added.name}“ steht schon auf der Liste.</p>
+			{/if}
+		</div>
+	</aside>
 
-	{#if data.editing}
-		<p class="ui-hint">Name oder Menge ändern: Eintrag antippen.</p>
-	{/if}
+	<div class="order-6 space-y-4 lg:col-start-1">
+		{#if data.editing}
+			<p class="ui-hint">Name oder Menge ändern: Eintrag antippen.</p>
+		{/if}
 
-	<p class="flex flex-wrap gap-x-4 gap-y-2 pt-2 text-sm">
-		<a href={resolve('/(app)/einkauf/stammartikel')} class="ui-link">Stammartikel</a>
-		<a href={resolve('/(app)/einkauf?bearbeiten')} class="ui-link">Listen verwalten</a>
-	</p>
+		<p class="flex flex-wrap gap-x-4 gap-y-2 pt-2 text-sm">
+			<a href={resolve('/(app)/einkauf/stammartikel')} class="ui-link">Stammartikel</a>
+			<a href={resolve('/(app)/einkauf?bearbeiten')} class="ui-link">Listen verwalten</a>
+		</p>
+	</div>
 </div>

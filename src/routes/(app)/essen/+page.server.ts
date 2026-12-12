@@ -12,8 +12,9 @@ import {
 	planRandom,
 	setRating
 } from '#lib/server/meals/index.ts';
-import { todayInBerlin } from '#lib/server/todos/index.ts';
+import { daysBetween, todayInBerlin } from '#lib/server/todos/index.ts';
 import { addDays } from '#lib/meals/format.ts';
+import { weekdayMon } from '#lib/calendar/month-view.ts';
 import { parseRating } from '#lib/meals/ratings.ts';
 import { formText } from '#lib/server/shopping/index.ts';
 import { count } from 'drizzle-orm';
@@ -35,9 +36,14 @@ function unratedYesterday(personId: string | undefined, today: string) {
 export const load: PageServerLoad = ({ locals, depends }) => {
 	depends('live:meals');
 	const today = todayInBerlin();
+	// Wochenraster (breite Bildschirme): volle Wochen Mo–So rund um die 14 Tage.
+	const weekStart = addDays(today, -weekdayMon(today));
+	const lastDay = addDays(today, PLAN_DAYS - 1);
+	const weekEnd = addDays(lastDay, 6 - weekdayMon(lastDay));
 	return {
 		today,
 		days: listPlan(db, today, PLAN_DAYS),
+		weekDays: listPlan(db, weekStart, daysBetween(weekStart, weekEnd) + 1),
 		tags: listTags(db),
 		recipeCount: db.select({ n: count() }).from(recipe).get()?.n ?? 0,
 		yesterday: unratedYesterday(locals.person?.id, today)

@@ -29,16 +29,113 @@
 	<title>{data.list.name} · Todos · Familienplaner</title>
 </svelte:head>
 
-<div class="mx-auto max-w-xl space-y-6">
-	<div>
-		<BackLink href={resolve('/(app)/todos')}>Todos</BackLink>
-		<h2 class="mt-1 text-2xl font-bold break-words">{data.list.name}</h2>
-	</div>
+<!-- Am Handy eine Spalte (Hinzufügen oben); ab lg Liste links, Hinzufügen rechts. -->
+<div
+	class="mx-auto flex max-w-xl flex-col gap-6 lg:grid lg:max-w-6xl lg:grid-cols-[minmax(0,1fr)_24rem] lg:items-start lg:gap-8"
+>
+	<div class="contents lg:col-start-1 lg:row-start-1 lg:block lg:space-y-6">
+		<div class="order-1">
+			<BackLink href={resolve('/(app)/todos')}>Todos</BackLink>
+			<h2 class="mt-1 text-2xl font-bold break-words">{data.list.name}</h2>
+		</div>
 
+		<div class="order-3 space-y-6">
+			{#if data.open.length > 0}
+				<ul class={listClass} aria-label="Offen">
+					{#each data.open as item (item.id)}
+						<TodoItemRow {item} href={editHref(item.id)} />
+					{/each}
+				</ul>
+			{:else}
+				<p class="py-4 text-center ui-hint">
+					{data.done.length > 0 ? 'Alles erledigt!' : 'Noch keine Todos in dieser Liste.'}
+				</p>
+			{/if}
+
+			{#if data.done.length > 0}
+				<details class="group space-y-3">
+					<summary
+						class="flex cursor-pointer list-none items-center gap-2 py-2 font-semibold text-slate-600 dark:text-slate-300 [&::-webkit-details-marker]:hidden"
+					>
+						<Icon name="chevronRight" class="size-4 transition-transform group-open:rotate-90" />
+						Erledigt ({data.done.length})
+					</summary>
+					<ul class={listClass} aria-label="Erledigt">
+						{#each data.done as item (item.id)}
+							<TodoItemRow {item} href={editHref(item.id)} />
+						{/each}
+					</ul>
+					<form
+						method="POST"
+						action="?/clearDone"
+						use:enhance={({ cancel }) => {
+							if (!confirm(`${data.done.length} erledigte Einträge löschen?`)) cancel();
+						}}
+					>
+						<button type="submit" class="ui-btn-secondary w-full">Erledigte löschen</button>
+					</form>
+				</details>
+			{/if}
+
+			<details class="group border-t border-slate-200 pt-4 dark:border-slate-800">
+				<summary
+					class="inline-flex cursor-pointer list-none items-center gap-1 py-1 text-sm ui-link [&::-webkit-details-marker]:hidden"
+				>
+					<Icon name="chevronRight" class="size-4 transition-transform group-open:rotate-90" />
+					Liste umbenennen oder löschen
+				</summary>
+				<div class="mt-3 space-y-4">
+					<form
+						method="POST"
+						action="?/rename"
+						class="space-y-3 ui-card"
+						use:enhance={() =>
+							({ update }) =>
+								update({ reset: false })}
+					>
+						<div>
+							<label for="list-name" class="ui-label">Name der Liste</label>
+							<input
+								id="list-name"
+								name="name"
+								type="text"
+								required
+								maxlength="60"
+								autocomplete="off"
+								value={form?.rename?.name ?? data.list.name}
+								aria-invalid={form?.rename?.error ? 'true' : undefined}
+								class="ui-input"
+							/>
+							{#if form?.rename?.error}<p class="mt-1 ui-field-error">{form.rename.error}</p>{/if}
+						</div>
+						{#if form?.renamed}<p role="status" class="ui-alert-success">Umbenannt.</p>{/if}
+						<button type="submit" class="ui-btn-primary w-full">Umbenennen</button>
+					</form>
+
+					<form
+						method="POST"
+						action="?/deleteList"
+						class="space-y-3 ui-card"
+						use:enhance={({ cancel }) => {
+							if (!confirm(`Liste „${data.list.name}“ mit allen Einträgen löschen?`)) cancel();
+						}}
+					>
+						<p class="text-sm text-slate-600 dark:text-slate-400">
+							Löscht die Liste mit allen offenen und erledigten Einträgen. Das kann nicht rückgängig
+							gemacht werden.
+						</p>
+						<button type="submit" class="ui-btn-danger w-full">
+							<Icon name="trash" class="size-5" /> Liste löschen
+						</button>
+					</form>
+				</div>
+			</details>
+		</div>
+	</div>
 	<form
 		method="POST"
 		action="?/add"
-		class="space-y-4 ui-card"
+		class="order-2 space-y-4 ui-card lg:sticky lg:top-[calc(4.5rem+env(safe-area-inset-top))] lg:col-start-2 lg:row-start-1"
 		use:enhance={() =>
 			async ({ result, update }) => {
 				await update({ reset: result.type === 'success' });
@@ -110,95 +207,4 @@
 			</div>
 		</details>
 	</form>
-
-	{#if data.open.length > 0}
-		<ul class={listClass} aria-label="Offen">
-			{#each data.open as item (item.id)}
-				<TodoItemRow {item} href={editHref(item.id)} />
-			{/each}
-		</ul>
-	{:else}
-		<p class="py-4 text-center ui-hint">
-			{data.done.length > 0 ? 'Alles erledigt!' : 'Noch keine Todos in dieser Liste.'}
-		</p>
-	{/if}
-
-	{#if data.done.length > 0}
-		<details class="group space-y-3">
-			<summary
-				class="flex cursor-pointer list-none items-center gap-2 py-2 font-semibold text-slate-600 dark:text-slate-300 [&::-webkit-details-marker]:hidden"
-			>
-				<Icon name="chevronRight" class="size-4 transition-transform group-open:rotate-90" />
-				Erledigt ({data.done.length})
-			</summary>
-			<ul class={listClass} aria-label="Erledigt">
-				{#each data.done as item (item.id)}
-					<TodoItemRow {item} href={editHref(item.id)} />
-				{/each}
-			</ul>
-			<form
-				method="POST"
-				action="?/clearDone"
-				use:enhance={({ cancel }) => {
-					if (!confirm(`${data.done.length} erledigte Einträge löschen?`)) cancel();
-				}}
-			>
-				<button type="submit" class="ui-btn-secondary w-full">Erledigte löschen</button>
-			</form>
-		</details>
-	{/if}
-
-	<details class="group border-t border-slate-200 pt-4 dark:border-slate-800">
-		<summary
-			class="inline-flex cursor-pointer list-none items-center gap-1 py-1 text-sm ui-link [&::-webkit-details-marker]:hidden"
-		>
-			<Icon name="chevronRight" class="size-4 transition-transform group-open:rotate-90" />
-			Liste umbenennen oder löschen
-		</summary>
-		<div class="mt-3 space-y-4">
-			<form
-				method="POST"
-				action="?/rename"
-				class="space-y-3 ui-card"
-				use:enhance={() =>
-					({ update }) =>
-						update({ reset: false })}
-			>
-				<div>
-					<label for="list-name" class="ui-label">Name der Liste</label>
-					<input
-						id="list-name"
-						name="name"
-						type="text"
-						required
-						maxlength="60"
-						autocomplete="off"
-						value={form?.rename?.name ?? data.list.name}
-						aria-invalid={form?.rename?.error ? 'true' : undefined}
-						class="ui-input"
-					/>
-					{#if form?.rename?.error}<p class="mt-1 ui-field-error">{form.rename.error}</p>{/if}
-				</div>
-				{#if form?.renamed}<p role="status" class="ui-alert-success">Umbenannt.</p>{/if}
-				<button type="submit" class="ui-btn-primary w-full">Umbenennen</button>
-			</form>
-
-			<form
-				method="POST"
-				action="?/deleteList"
-				class="space-y-3 ui-card"
-				use:enhance={({ cancel }) => {
-					if (!confirm(`Liste „${data.list.name}“ mit allen Einträgen löschen?`)) cancel();
-				}}
-			>
-				<p class="text-sm text-slate-600 dark:text-slate-400">
-					Löscht die Liste mit allen offenen und erledigten Einträgen. Das kann nicht rückgängig
-					gemacht werden.
-				</p>
-				<button type="submit" class="ui-btn-danger w-full">
-					<Icon name="trash" class="size-5" /> Liste löschen
-				</button>
-			</form>
-		</div>
-	</details>
 </div>
