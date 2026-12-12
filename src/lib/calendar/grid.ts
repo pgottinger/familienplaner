@@ -152,10 +152,64 @@ export interface Planner {
 	trackCount: number;
 	/** Eintägige Termine: cells[columnKey][dayIndex]. */
 	cells: Record<string, CalendarEvent[][]>;
+	/**
+	 * Zeile (0-basiert) jedes Termins aus `cells` innerhalb seines Tages, gleiche Reihenfolge
+	 * wie `cells`. Termine mit gleicher Uhrzeit stehen in allen Spalten in derselben Zeile.
+	 */
+	cellRows: Record<string, number[][]>;
+	/** Anzahl der Termin-Zeilen je Tag (über alle Spalten). */
+	slotCounts: number[];
 	/** Mehrtägige Termine als senkrechte Balken. */
 	bars: PlannerBar[];
 	/** Termine aller Personen je Tag (durchgehender Balken über die Zeile). */
 	bands: PlannerBand[][];
+}
+
+/**
+ * Zeitschlüssel eines Eintrags an einem Tag: ganztägige zuerst (''), sonst die angezeigte
+ * Beginnzeit; Termine, die vom Vortag hereinlaufen, stehen am Anfang des Tages.
+ */
+export function slotKey(event: CalendarEvent, date: string): string {
+	if (event.allDay || !event.startTime) return '';
+	return date === event.startDate ? event.startTime : '00:00';
+}
+
+/**
+ * Ordnet die eintägigen Termine eines Tages Zeilen zu, sodass gleiche Uhrzeiten in allen
+ * Spalten auf derselben Höhe stehen. Jede Uhrzeit bekommt so viele Zeilen, wie die Spalte
+ * mit den meisten Terminen zu dieser Uhrzeit braucht.
+ * @param dayCells Termine je Spalte, sortiert (compareEvents).
+ */
+export function alignSlots(
+	dayCells: Record<string, readonly CalendarEvent[]>,
+	date: string
+): { rows: Record<string, number[]>; count: number } {
+	const needed = new Map<string, number>();
+	for (const events of Object.values(dayCells)) {
+		const perKey = new Map<string, number>();
+		for (const e of events) {
+			const k = slotKey(e, date);
+			perKey.set(k, (perKey.get(k) ?? 0) + 1);
+		}
+		for (const [k, n] of perKey) needed.set(k, Math.max(needed.get(k) ?? 0, n));
+	}
+	const offsets = new Map<string, number>();
+	let count = 0;
+	for (const k of [...needed.keys()].sort()) {
+		offsets.set(k, count);
+		count += needed.get(k) ?? 0;
+	}
+	const rows: Record<string, number[]> = {};
+	for (const [col, events] of Object.entries(dayCells)) {
+		const used = new Map<string, number>();
+		rows[col] = events.map((e) => {
+			const k = slotKey(e, date);
+			const n = used.get(k) ?? 0;
+			used.set(k, n + 1);
+			return (offsets.get(k) ?? 0) + n;
+		});
+	}
+	return { rows, count };
 }
 
 /** Grid-Zeile der Band-Zeile von Tag `dayIndex`. */
@@ -229,6 +283,16 @@ export function buildPlanner(
 	}
 
 	for (const list of Object.values(cells)) for (const day of list) day.sort(compareEvents);
+
+	// Gleiche Uhrzeiten über alle Spalten auf gleiche Höhe bringen.
+	const cellRows: Record<string, number[][]> = {};
+	for (const key of keys) cellRows[key] = days.map(() => []);
+	const slotCounts = days.map((day, i) => {
+		const dayCells = Object.fromEntries(keys.map((key) => [key, cells[key][i]]));
+		const { rows, count } = alignSlots(dayCells, day.date);
+		for (const key of keys) cellRows[key][i] = rows[key];
+		return count;
+	});
 	for (const day of bands) day.sort((a, b) => compareEvents(a.event, b.event));
 
 	// Spuren vergeben (Intervall-Färbung, gierig nach Beginn) und Spalten anordnen.
@@ -261,7 +325,7 @@ export function buildPlanner(
 		track = firstTrack + laneEnds.length + 1;
 	}
 
-	return { days, columns, trackCount: track - 1, cells, bars, bands };
+	return { days, columns, trackCount: track - 1, cells, cellRows, slotCounts, bars, bands };
 }
 
 /**

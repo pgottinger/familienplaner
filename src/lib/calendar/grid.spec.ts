@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
 	FAMILY_KEY,
+	alignSlots,
 	bandRow,
 	buildPlanner,
 	compareEvents,
@@ -12,7 +13,8 @@ import {
 	monthRange,
 	parseMonth,
 	scrollAnchorIndex,
-	shiftMonth
+	shiftMonth,
+	slotKey
 } from './grid.ts';
 import type { CalendarEvent } from './types.ts';
 
@@ -269,5 +271,62 @@ describe('scrollAnchorIndex', () => {
 		expect(scrollAnchorIndex(buildPlanner('2026-12', '2026-12-11', P, [reise, vorbei]))).toBe(8);
 		expect(scrollAnchorIndex(buildPlanner('2026-12', '2026-12-11', P, [lang]))).toBe(7);
 		expect(scrollAnchorIndex(buildPlanner('2027-01', '2026-12-11', P, [lang]))).toBe(-1);
+	});
+});
+
+describe('Gleiche Uhrzeit auf gleicher Höhe (Issue #8)', () => {
+	const D = '2026-12-15';
+	const at = (time: string | null, personIds: string[], title = time ?? 'ganztägig') =>
+		ev({ startDate: D, startTime: time, endTime: time, personIds, title });
+
+	it('slotKey: ganztägig zuerst, sonst Beginn; vom Vortag hereinlaufend an den Anfang', () => {
+		expect(slotKey(at(null, ['a']), D)).toBe('');
+		expect(slotKey(at('16:00', ['a']), D)).toBe('16:00');
+		const nacht = ev({
+			startDate: '2026-12-14',
+			endDate: D,
+			startTime: '22:00',
+			endTime: '06:00',
+			personIds: ['a']
+		});
+		expect(slotKey(nacht, D)).toBe('00:00');
+	});
+
+	it('richtet gleiche Uhrzeiten über Spalten aus und lässt Lücken frei', () => {
+		const a10 = at('10:00', ['a']);
+		const a16 = at('16:00', ['a']);
+		const b16 = at('16:00', ['b']);
+		const { rows, count } = alignSlots({ a: [a10, a16], b: [b16], c: [] }, D);
+		expect(count).toBe(2);
+		expect(rows.a).toEqual([0, 1]);
+		// Bens 16:00-Termin steht neben Annas 16:00-Termin, nicht oben.
+		expect(rows.b).toEqual([1]);
+		expect(rows.c).toEqual([]);
+	});
+
+	it('mehrere Termine zur gleichen Uhrzeit in einer Spalte bekommen eigene Zeilen', () => {
+		const a1 = at('16:00', ['a'], 'Eins');
+		const a2 = at('16:00', ['a'], 'Zwei');
+		const b17 = at('17:00', ['b']);
+		const cAllDay = at(null, ['c']);
+		const { rows, count } = alignSlots({ a: [a1, a2], b: [b17], c: [cAllDay] }, D);
+		// Zeilen: ganztägig (1), 16:00 (2), 17:00 (1)
+		expect(count).toBe(4);
+		expect(rows.c).toEqual([0]);
+		expect(rows.a).toEqual([1, 2]);
+		expect(rows.b).toEqual([3]);
+	});
+
+	it('buildPlanner: gemeinsamer Termin steht bei beiden Personen in derselben Zeile', () => {
+		const yogaA = at('10:30', ['a'], 'Yoga');
+		const zahnarztAB = at('14:00', ['a', 'b'], 'Zahnarzt');
+		const p = buildPlanner('2026-12', '2026-12-11', P, [yogaA, zahnarztAB]);
+		const i = 14;
+		expect(p.cells.a[i].map((e) => e.title)).toEqual(['Yoga', 'Zahnarzt']);
+		expect(p.cells.b[i].map((e) => e.title)).toEqual(['Zahnarzt']);
+		expect(p.cellRows.a[i]).toEqual([0, 1]);
+		expect(p.cellRows.b[i]).toEqual([1]);
+		expect(p.slotCounts[i]).toBe(2);
+		expect(p.slotCounts[13]).toBe(0);
 	});
 });
