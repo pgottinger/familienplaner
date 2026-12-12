@@ -137,17 +137,20 @@
 				? `${shown.length} ${shown.length === 1 ? 'Rezept' : 'Rezepte'}`
 				: `${shown.length} von ${data.recipes.length} Rezepten`}
 		</p>
-		<!-- Am Handy eine Liste, ab lg ein Kartenraster -->
+		<!--
+			Am Handy eine Liste, ab lg Karten in Spalten. CSS-Spalten statt Grid, damit die
+			alphabetische Reihenfolge von oben nach unten läuft (Issue #15).
+		-->
 		<ul
-			class="divide-y divide-slate-200 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm lg:grid lg:grid-cols-2 lg:gap-3 lg:divide-y-0 lg:overflow-visible lg:rounded-none lg:border-0 lg:bg-transparent lg:shadow-none 2xl:grid-cols-3 dark:divide-slate-800 dark:border-slate-800 dark:bg-slate-900 lg:dark:bg-transparent"
+			class="divide-y divide-slate-200 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm lg:columns-2 lg:gap-3 lg:divide-y-0 lg:overflow-visible lg:rounded-none lg:border-0 lg:bg-transparent lg:shadow-none 2xl:columns-3 dark:divide-slate-800 dark:border-slate-800 dark:bg-slate-900 lg:dark:bg-transparent"
 		>
 			{#each shown as r (r.id)}
 				<li
-					class="lg:overflow-hidden lg:rounded-2xl lg:border lg:border-slate-200 lg:bg-white lg:shadow-sm lg:dark:border-slate-800 lg:dark:bg-slate-900"
+					class="lg:mb-3 lg:break-inside-avoid lg:overflow-hidden lg:rounded-2xl lg:border lg:border-slate-200 lg:bg-white lg:shadow-sm lg:dark:border-slate-800 lg:dark:bg-slate-900"
 				>
 					<a
 						href={resolve('/(app)/essen/rezepte/[id]', { id: r.id })}
-						class="flex min-h-14 items-center gap-3 px-4 py-3 hover:bg-slate-50 lg:h-full dark:hover:bg-slate-800"
+						class="flex min-h-14 items-center gap-3 px-4 py-3 hover:bg-slate-50 dark:hover:bg-slate-800"
 					>
 						<span class="min-w-0 flex-1">
 							<span class="block truncate font-medium">{r.title}</span>

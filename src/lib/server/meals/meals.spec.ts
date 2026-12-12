@@ -123,6 +123,27 @@ describe('Rezepte', () => {
 		expect(getEntry(db, '2026-12-01')).toMatchObject({ recipeId: null, text: 'Chili' });
 	});
 
+	it('listet Rezepte alphabetisch (deutsch, ohne Groß-/Kleinschreibung)', () => {
+		for (const t of [
+			'Zucchini-Pfanne',
+			'apfelstrudel',
+			'Öko-Bowl',
+			'Chili',
+			'Ähren-Brot',
+			'Nudeln'
+		]) {
+			create(t);
+		}
+		expect(listRecipes(db, anna, TODAY).map((r) => r.title)).toEqual([
+			'Ähren-Brot',
+			'apfelstrudel',
+			'Chili',
+			'Nudeln',
+			'Öko-Bowl',
+			'Zucchini-Pfanne'
+		]);
+	});
+
 	it('Suche über Titel, Zutaten und Tags; Tag-Filter verlangt alle Tags', () => {
 		create('Lasagne', '500 g Hackfleisch', ['Ofen']);
 		create('Gemüsecurry', '1 Dose Kokosmilch', ['vegetarisch', 'schnell']);
