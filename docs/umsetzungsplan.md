@@ -110,7 +110,7 @@ Handys und Display sprechen nur mit der App auf dem Pi; nur die Kalender-Anbindu
 | `person` | id, name, kürzel, farbe, google_email?, pin_hash | Spalten im Monatsplaner, Zuständige überall, Login |
 | `todo_list` / `todo_item` / `todo_item_assignee` | titel, notiz, fällig_am, position, erledigt_am/-von; Zuständige als eigene Tabelle | Todo-Listen |
 | `shopping_list` / `shopping_item` | liste, artikel_id, name, menge (Freitext), position (Reihenfolge im Laden), abgehakt_am/-von, quelle (manuell / Essensplan / Stammartikel) | Aktuelle Einkaufslisten |
-| `article` (Stammartikel) | name, name_key (normalisiert, eindeutig), standard_menge, wiederkehrend, intervall_tage, zuletzt_gekauft | Artikelkatalog, wiederkehrende Einkäufe, Autovervollständigung |
+| `article` (Stammartikel) | name, name_key (normalisiert, eindeutig), standard_menge, wiederkehrend, intervall_tage, zuletzt_gekauft, liste (Geschäft: Stammgeschäft bzw. zuletzt benutzte Liste) | Artikelkatalog, wiederkehrende Einkäufe, Autovervollständigung |
 | `purchase` (Kaufhistorie) | artikel_id, name, menge, liste_id, listen_name, person_id, gekauft_am, quelle – eine Zeile pro Kauf, geschrieben bei „Einkauf abschließen“; Kopien der Namen bleiben nach Löschen lesbar | Statistiken, später gelernte Kaufintervalle |
 | `recipe` / `recipe_ingredient` | titel, quell-link, zubereitung (Freitext); Zutaten: artikel_id, name, menge (Zahl), einheit, zusatz, position | Gerichte mit Zutaten, verknüpft mit dem Artikelkatalog |
 | `tag` / `recipe_tag` | name, name_key (eindeutig) | Tags zum Einteilen der Rezepte (Issue #9) |
@@ -126,8 +126,9 @@ Handys und Display sprechen nur mit der App auf dem Pi; nur die Kalender-Anbindu
 
 1. Jeder Kauf setzt `zuletzt_gekauft` am Stammartikel.
 2. Ist `zuletzt_gekauft + intervall_tage` erreicht, erscheint der Artikel als Vorschlag oben in der Einkaufsliste („Milch – zuletzt vor 6 Tagen“), ein Tipp übernimmt ihn.
-3. „Zutaten einkaufen“ im Essensplan sammelt alle Zutaten eines wählbaren Zeitraums (Standard: heute + 6 Tage), summiert gleiche Artikel (g/kg und ml/l werden umgerechnet, andere Einheiten mit „+“ angehängt) und zeigt sie als Vorschlagsliste mit Haken. Nicht vorausgewählt ist, was schon offen auf einer Liste steht oder meist im Vorrat ist (ohne Menge oder in EL/TL/Prise). Ein Klick setzt die Auswahl auf die gewählte Liste (Herkunft „essensplan“) – nichts wird ohne Bestätigung übernommen.
-4. Das Intervall kann später automatisch aus der Kaufhistorie gelernt werden (Median der Abstände).
+3. „Zutaten einkaufen“ im Essensplan sammelt alle Zutaten eines wählbaren Zeitraums (Standard: heute + 6 Tage), summiert gleiche Artikel (g/kg und ml/l werden umgerechnet, andere Einheiten mit „+“ angehängt) und zeigt sie als Vorschlagsliste mit Haken. Nicht vorausgewählt ist, was schon offen auf einer Liste steht oder meist im Vorrat ist (ohne Menge oder in EL/TL/Prise). Jede Zutat hat ihr eigenes Ziel-Geschäft, die Vorschlagsliste ist danach gruppiert: vorbelegt mit dem Geschäft des Artikels (Stammgeschäft bzw. zuletzt benutzte Liste), sonst der Liste des letzten Kaufs, sonst der zuletzt benutzten Liste („Geschäft noch unbekannt“). Ein Klick verteilt die Auswahl auf die Listen (Herkunft „essensplan“) – nichts wird ohne Bestätigung übernommen. Was schon offen auf einer Liste steht, erscheint darunter unter „Schon auf den Listen“ und lässt sich dort per Auswahl auf eine andere Liste verschieben.
+4. Normale Artikel merken sich bei jedem Eintragen (Einkaufsliste oder Essensplan) die Liste als ihr Geschäft; Stammartikel behalten ihr von Hand gesetztes Stammgeschäft.
+5. Das Intervall kann später automatisch aus der Kaufhistorie gelernt werden (Median der Abstände).
 
 ## Google-Kalender-Integration & Monatsplaner
 

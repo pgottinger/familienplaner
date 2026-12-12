@@ -1,7 +1,8 @@
-import { eq, isNull } from 'drizzle-orm';
+import { asc, eq, isNull } from 'drizzle-orm';
 import { shoppingItem, shoppingList } from '../db/schema.ts';
 import type { Db } from '../auth/db-type.ts';
 import { addItem } from '../shopping/items.ts';
+import { preferredLists } from '../shopping/articles.ts';
 import { nameKey } from '../shopping/text.ts';
 import { aggregateIngredients, ingredientKey, type ShoppingNeed } from '../../meals/ingredients.ts';
 import { plannedIngredients } from './plan.ts';
@@ -9,57 +10,95 @@ import { plannedIngredients } from './plan.ts';
 export interface ShoppingNeedView extends ShoppingNeed {
 	/** Steht schon offen auf einer Einkaufsliste (Name der Liste), sonst null. */
 	onList: string | null;
+	/** Der offene Eintrag dazu (zum Verschieben auf eine andere Liste), sonst null. */
+	openItem: OpenItem | null;
+	/**
+	 * Vorgeschlagene Einkaufsliste: Stammgeschäft bzw. zuletzt benutzte Liste des
+	 * Artikels, sonst die Liste des letzten Kaufs; null = noch unbekannt.
+	 */
+	listId: string | null;
 }
 
-/** Offene Listeneinträge: Schlüssel (Artikel-ID bzw. Name) → Listenname. */
-function openItems(db: Db): Map<string, string> {
-	const result = new Map<string, string>();
+export interface OpenItem {
+	itemId: string;
+	listId: string;
+	listName: string;
+}
+
+/** Offene Listeneinträge: Schlüssel (Artikel-ID bzw. Name) → Eintrag (der erste gewinnt). */
+function openItems(db: Db): Map<string, OpenItem> {
+	const result = new Map<string, OpenItem>();
 	for (const i of db
-		.select({ articleId: shoppingItem.articleId, name: shoppingItem.name, list: shoppingList.name })
+		.select({
+			itemId: shoppingItem.id,
+			articleId: shoppingItem.articleId,
+			name: shoppingItem.name,
+			listId: shoppingList.id,
+			listName: shoppingList.name
+		})
 		.from(shoppingItem)
 		.innerJoin(shoppingList, eq(shoppingList.id, shoppingItem.listId))
 		.where(isNull(shoppingItem.checkedAt))
+		.orderBy(asc(shoppingList.position), asc(shoppingItem.position))
 		.all()) {
-		result.set(ingredientKey(i.articleId, i.name), i.list);
-		result.set(`name:${nameKey(i.name)}`, i.list);
+		const entry = { itemId: i.itemId, listId: i.listId, listName: i.listName };
+		for (const key of [ingredientKey(i.articleId, i.name), `name:${nameKey(i.name)}`]) {
+			if (!result.has(key)) result.set(key, entry);
+		}
 	}
 	return result;
 }
 
+const onList = (item: OpenItem | null) => ({ onList: item?.listName ?? null, openItem: item });
+
 /** Zusammengefasste Zutaten der geplanten Gerichte von `from` bis `to`. */
 export function shoppingNeeds(db: Db, from: string, to: string): ShoppingNeedView[] {
 	const open = openItems(db);
-	return aggregateIngredients(plannedIngredients(db, from, to)).map((n) => ({
+	const needs = aggregateIngredients(plannedIngredients(db, from, to));
+	const lists = preferredLists(
+		db,
+		needs.map((n) => n.articleId).filter((id): id is string => !!id)
+	);
+	return needs.map((n) => ({
 		...n,
-		onList: open.get(n.key) ?? open.get(`name:${nameKey(n.name)}`) ?? null
+		...onList(open.get(n.key) ?? open.get(`name:${nameKey(n.name)}`) ?? null),
+		listId: (n.articleId && lists.get(n.articleId)) || null
 	}));
 }
 
+export interface ListResult {
+	listId: string;
+	added: number;
+	duplicates: number;
+}
+
 /**
- * Trägt die ausgewählten Zutaten auf eine Einkaufsliste ein (Herkunft
- * „essensplan“). Steht ein Artikel dort schon offen, wird er nicht doppelt
- * eingetragen. Gibt die Anzahl neu eingetragener Artikel zurück.
+ * Trägt die ausgewählten Zutaten auf ihre Einkauflisten ein (Herkunft
+ * „essensplan“) – jede Zutat auf die ihr zugeordnete Liste. Steht ein Artikel
+ * dort schon offen, wird er nicht doppelt eingetragen. Das Geschäft normaler
+ * Artikel wird dabei gemerkt (über `addItem`). Ergebnis je Liste, in der
+ * Reihenfolge des ersten Vorkommens.
  */
-export function addNeedsToList(
+export function addNeedsToLists(
 	db: Db,
-	listId: string,
-	needs: ShoppingNeed[],
+	items: { need: ShoppingNeed; listId: string }[],
 	personId: string | null
-): { added: number; duplicates: number } {
+): ListResult[] {
 	return db.transaction((tx) => {
-		let added = 0;
-		let duplicates = 0;
-		for (const n of needs) {
+		const results = new Map<string, ListResult>();
+		for (const { need, listId } of items) {
+			const r = results.get(listId) ?? { listId, added: 0, duplicates: 0 };
+			results.set(listId, r);
 			const { duplicate } = addItem(tx, {
 				listId,
-				name: n.name,
-				quantity: n.quantity,
+				name: need.name,
+				quantity: need.quantity,
 				personId,
 				source: 'essensplan'
 			});
-			if (duplicate) duplicates++;
-			else added++;
+			if (duplicate) r.duplicates++;
+			else r.added++;
 		}
-		return { added, duplicates };
+		return [...results.values()];
 	});
 }
