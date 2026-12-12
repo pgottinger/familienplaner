@@ -1,7 +1,7 @@
 <!--
 	Startseite „Mein Tag“: persönlicher Überblick der angemeldeten Person.
 	Abschnitte erscheinen in der Reihenfolge, in der man morgens draufschaut:
-	Termine, eigene Todos, Einkauf. Aktualisiert sich live.
+	Termine, eigene Todos, Essen, Einkauf. Aktualisiert sich live.
 -->
 <script lang="ts">
 	import { resolve } from '$app/paths';
@@ -16,7 +16,7 @@
 
 	let { data }: PageProps = $props();
 
-	live('todos', 'shopping', 'calendar');
+	live('todos', 'shopping', 'calendar', 'meals');
 
 	const upcoming = $derived(
 		data.calendar ? groupUpcoming(data.calendar.mine, data.calendar.family, data.today) : []
@@ -170,6 +170,41 @@
 		{/if}
 	</section>
 
+	<!-- Essen heute und morgen -->
+	<section class="space-y-3" aria-labelledby="essen-heading">
+		<div class={sectionHead}>
+			<h3 id="essen-heading" class="text-lg font-bold">Essen</h3>
+			<a href={resolve('/(app)/essen')} class="text-sm ui-link">Essensplan</a>
+		</div>
+		<ul class={listClass}>
+			{#each data.meals as meal, i (meal.date)}
+				<li>
+					<a
+						href={meal.recipeId
+							? resolve('/(app)/essen/rezepte/[id]', { id: meal.recipeId })
+							: resolve('/(app)/essen/tag/[date]', { date: meal.date })}
+						class="flex min-h-14 items-center gap-3 px-4 py-3 hover:bg-slate-50 dark:hover:bg-slate-800/60"
+					>
+						<Icon name="meal" class="size-5 shrink-0 text-teal-700 dark:text-teal-300" />
+						<span class="w-16 shrink-0 text-sm text-slate-600 dark:text-slate-400">
+							{i === 0 ? 'Heute' : 'Morgen'}
+						</span>
+						<span
+							class={[
+								'min-w-0 flex-1 truncate',
+								meal.title ? 'font-medium' : 'text-slate-500 dark:text-slate-400',
+								meal.isText && 'italic'
+							]}
+						>
+							{meal.title ?? 'noch nichts geplant'}
+						</span>
+						<Icon name="chevronRight" class="size-5 shrink-0 text-slate-400" />
+					</a>
+				</li>
+			{/each}
+		</ul>
+	</section>
+
 	<!-- Einkauf: offene Artikel und Vorschläge je Liste -->
 	<section class="space-y-3" aria-labelledby="einkauf-heading">
 		<div class={sectionHead}>
@@ -218,6 +253,6 @@
 	</section>
 
 	<p class="text-center text-xs text-slate-500 dark:text-slate-500">
-		Essensplan und Wochenaufgaben erscheinen hier, sobald sie fertig sind (Phase 3 und 4).
+		Wochenaufgaben erscheinen hier, sobald sie fertig sind (Phase 4).
 	</p>
 </div>

@@ -9,7 +9,7 @@ import {
 } from './articles.ts';
 import { cleanText, splitQuantity } from './text.ts';
 
-export type ItemSource = 'manuell' | 'stammartikel';
+export type ItemSource = 'manuell' | 'stammartikel' | 'essensplan';
 
 const order = [asc(shoppingItem.position), asc(shoppingItem.createdAt), asc(shoppingItem.id)];
 

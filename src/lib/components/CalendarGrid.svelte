@@ -1,5 +1,6 @@
 <!--
-	Monatsplaner als CSS-Grid: Zeilen = Tage, Spalten = Personen + „Familie“.
+	Monatsplaner als CSS-Grid: Zeilen = Tage, Spalten = Personen + „Familie“
+	(+ optional „Essen“ aus dem Essensplan ganz rechts).
 	Layout (Spuren, Balken, Bänder) kommt aus `buildPlanner` in #lib/calendar/grid.ts.
 	Vertikal scrollt die normale Seite. Die Personen-Kopfzeile ist ein eigenes
 	Element (sticky unter der App-Kopfzeile) außerhalb des horizontalen
@@ -30,9 +31,16 @@
 		eventHref: (id: string) => string;
 		/** Link „Neuer Termin“ für Tag und Person (null = Familie); ohne = keine Links. */
 		newHref?: (date: string, personId: string | null) => string;
+		/** Essen je Tag ("YYYY-MM-DD" → Gericht); ohne = keine Spalte „Essen“. */
+		meals?: Record<string, { title: string; isText: boolean }>;
+		/** Link für die Essen-Zelle eines Tages. */
+		mealHref?: (date: string) => string;
 	}
 
-	let { planner, persons, eventHref, newHref }: Props = $props();
+	let { planner, persons, eventHref, newHref, meals, mealHref }: Props = $props();
+
+	// Spur der Essen-Spalte (nach allen Personen- und Familienspuren).
+	const mealTrack = $derived(planner.trackCount + 1);
 
 	const personById = $derived(new Map(persons.map((p) => [p.id, p])));
 
@@ -43,7 +51,8 @@
 			...planner.columns.flatMap((c) => [
 				...Array.from({ length: c.laneCount }, () => '1.375rem'),
 				c.personId ? 'minmax(6.25rem, 1fr)' : 'minmax(5.75rem, 1fr)'
-			])
+			]),
+			...(meals ? ['minmax(6.25rem, 1fr)'] : [])
 		].join(' ')
 	);
 	const templateRows = $derived(
@@ -144,6 +153,21 @@
 					{/if}
 				</div>
 			{/each}
+			{#if meals}
+				<div
+					class="flex min-w-0 items-center gap-1.5 border-b border-l border-slate-200 bg-white px-2 py-2 dark:border-slate-700 dark:bg-slate-900"
+					style:grid-row="1"
+					style:grid-column={mealTrack}
+					style:box-shadow="inset 0 -3px 0 #94a3b8"
+				>
+					<span
+						class="inline-flex size-7 shrink-0 items-center justify-center rounded-full bg-slate-200 text-slate-700 dark:bg-slate-700 dark:text-slate-200"
+					>
+						<Icon name="meal" class="size-4" />
+					</span>
+					<span class="truncate font-semibold">Essen</span>
+				</div>
+			{/if}
 		</div>
 	</div>
 
@@ -213,6 +237,39 @@
 					style:grid-column="{col.firstTrack} / {col.contentTrack + 1}"
 				></div>
 			{/each}
+
+			<!-- Spalte „Essen“: Gericht des Tages (Rezept oder Freitext) -->
+			{#if meals}
+				<div
+					class="pointer-events-none border-l border-slate-200 dark:border-slate-800"
+					style:grid-row="2 / -1"
+					style:grid-column={mealTrack}
+				></div>
+				{#each planner.days as day, i (day.date)}
+					{@const meal = meals[day.date]}
+					<a
+						href={mealHref?.(day.date)}
+						aria-label={meal
+							? `Essen am ${day.day}.: ${meal.title}`
+							: `Essen am ${day.day}. planen`}
+						class="relative z-[7] flex min-w-0 items-start px-2 py-1.5 text-xs leading-snug hover:bg-teal-500/5 dark:hover:bg-teal-400/5"
+						style:grid-row="{bandRow(i)} / span 2"
+						style:grid-column={mealTrack}
+						title={meal?.title}
+					>
+						{#if meal}
+							<span
+								class={[
+									'line-clamp-3 break-words text-slate-700 dark:text-slate-200',
+									meal.isText && 'italic'
+								]}
+							>
+								{meal.title}
+							</span>
+						{/if}
+					</a>
+				{/each}
+			{/if}
 
 			<!-- Leere Fläche einer Zelle: neuer Termin für Tag und Person -->
 			{#if newHref}

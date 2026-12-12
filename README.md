@@ -2,7 +2,7 @@
 
 **Der Familienalltag an einem Ort – auf jedem Handy, ohne Cloud-Abo.**
 
-Wer holt die Kinder vom Training? Ist noch Milch da? Wer bringt diese Woche den Müll raus? Der Familienplaner beantwortet solche Fragen auf einen Blick: gemeinsamer Kalender mit einer Spalte pro Person, Todo- und Einkaufslisten, die sich live auf allen Handys abgleichen, und eine Startseite, die jedem zeigt, was heute für ihn ansteht.
+Wer holt die Kinder vom Training? Ist noch Milch da? Was gibt es heute zu essen? Der Familienplaner beantwortet solche Fragen auf einen Blick: gemeinsamer Kalender mit einer Spalte pro Person, Todo- und Einkaufslisten, die sich live auf allen Handys abgleichen, ein Essensplan mit Rezeptsammlung und eine Startseite, die jedem zeigt, was heute für ihn ansteht.
 
 Die App läuft auf einem Raspberry Pi zu Hause, die Daten bleiben in Familienhand. Sie lässt sich auf iPhone und Android wie eine normale App installieren, funktioniert im Hoch- und Querformat und beim Einkaufen sogar ohne Empfang.
 
@@ -10,6 +10,7 @@ Die App läuft auf einem Raspberry Pi zu Hause, die Daten bleiben in Familienhan
 
 - 📅 **Ein Kalender für alle** – der bestehende Google-Familienkalender als Monatsplaner mit einer Spalte pro Person; Termine direkt in der App anlegen, ändern und löschen.
 - 🛒 **Einkaufen wie im Laden** – Listen in Ladenreihenfolge, Stammartikel melden sich von selbst, wenn sie wieder fällig sind, und im Funkloch geht nichts verloren.
+- 🍝 **Essensplan mit Rezepten** – die nächsten 14 Tage planen, per Zufall füllen oder Gerichte per Finger verschieben; die Zutaten landen mit einem Klick auf der Einkaufsliste.
 - ✅ **Todos mit Zuständigkeit** – wer was bis wann erledigt, inklusive „Meine Todos“ und Fälligkeiten.
 - ⚡ **Live auf allen Geräten** – was einer abhakt, sehen alle anderen sofort, ohne Neuladen.
 - 👨‍👩‍👧‍👦 **Für jedes Familienmitglied** – eigener Login mit PIN, eigene Farbe und Kürzel, eigene Darstellung (hell, dunkel oder wie das Gerät).
@@ -44,6 +45,7 @@ Nach dem Öffnen sieht jede Person sofort, was für sie ansteht:
 
 - **Meine Termine** für heute und die nächsten 7 Tage, dazu die Termine der ganzen Familie für heute.
 - **Meine Todos**, die überfällig oder bald fällig sind – direkt auf der Startseite abhakbar.
+- **Essen** heute und morgen.
 - **Einkaufslisten** mit der Zahl offener Artikel und fälliger Vorschläge.
 
 ### Familienkalender
@@ -51,7 +53,7 @@ Nach dem Öffnen sieht jede Person sofort, was für sie ansteht:
 Der bestehende Google-Familienkalender bleibt die gemeinsame Quelle – die App macht ihn für die ganze Familie übersichtlich.
 
 - **Drei Ansichten:**
-  - **Plan** – Tage als Zeilen, eine Spalte pro Person plus „Familie“. Mehrtägige Termine wie Urlaub oder Klassenfahrt laufen als Balken über die Tage, Termine für alle als durchgehendes Band über die Zeile.
+  - **Plan** – Tage als Zeilen, eine Spalte pro Person plus „Familie“. Mehrtägige Termine wie Urlaub oder Klassenfahrt laufen als Balken über die Tage, Termine für alle als durchgehendes Band über die Zeile. Ganz rechts steht, was es an dem Tag zu essen gibt.
   - **Monat** – das klassische Wochenraster Mo–So mit Kalenderwochen, Termine farbig nach Person, mehrtägige Termine als durchgehende Balken.
   - **Liste** – alle Termine Tag für Tag untereinander, ideal fürs Handy.
 - **Termine anlegen, bearbeiten und löschen** direkt in der App: Titel, Personen, ganztägig oder mit Uhrzeit, Ort, Notiz und Wiederholung (täglich, wöchentlich, alle 2 Wochen, monatlich, jährlich – endlos, bis zu einem Datum oder für n Termine). Bei Serien wahlweise nur dieser Termin oder die ganze Serie. Ein Tipp auf einen freien Tag oder eine Personenspalte füllt Datum und Person schon vor.
@@ -75,6 +77,16 @@ Der bestehende Google-Familienkalender bleibt die gemeinsame Quelle – die App 
 - **Offline im Laden**: Listen öffnen, abhaken und ergänzen funktioniert auch ohne Empfang. Sobald das Handy wieder Netz hat, gleicht die App alles automatisch ab – auch wenn zwei Personen gleichzeitig unterwegs waren.
 - **Einkaufsstatistik**: die am häufigsten gekauften Artikel mit durchschnittlichem Kaufabstand, Einkäufe pro Woche und Monat, Aufteilung nach Geschäft und Person.
 
+### Essensplan und Rezepte
+
+- **Rezeptsammlung** mit Titel, Link zur Website, Zutaten und Zubereitung. Zutaten werden einfach Zeile für Zeile eingetippt oder eingefügt („500 g Hackfleisch“, „2 Zwiebeln, gewürfelt“) – Menge und Einheit erkennt die App selbst.
+- **Tags** wie „vegetarisch“ oder „schnell“: beim Tippen werden vorhandene Tags vorgeschlagen, neue entstehen einfach durch Eingeben.
+- **Suche** über Titel, Zutaten und Tags, dazu ein Filter nach Tags.
+- **14-Tage-Plan** mit einem Gericht pro Tag – ein Rezept oder einfach „Reste“ oder „Essen gehen“. Gerichte lassen sich mit Maus oder Finger auf einen anderen Tag ziehen; ist der belegt, tauschen die beiden.
+- **Zufall**: ein Würfel pro Tag oder „Freie Tage füllen“, auf Wunsch nur mit bestimmten Tags. Gerichte, die gerade erst dran waren oder „nicht wieder“ bekommen haben, bleiben außen vor.
+- **Bewertung** je Person: gern wieder, geht so oder nicht wieder – am Tag danach fragt der Plan nach.
+- **Zutaten mit einem Klick auf die Einkaufsliste**: alle Zutaten eines wählbaren Zeitraums, gleiche Artikel zusammengezählt („Hackfleisch 900 g“); was schon auf der Liste steht oder meist im Vorrat ist, ist nicht vorausgewählt.
+
 ### Für die ganze Familie
 
 - **Eigener Login pro Person** – auch für Kinder – mit Personenauswahl und PIN; nach mehreren Fehlversuchen wird kurz gesperrt.
@@ -97,12 +109,11 @@ Der bestehende Google-Familienkalender bleibt die gemeinsame Quelle – die App 
 
 | Modul | Was es können wird | Stand |
 | --- | --- | --- |
-| **Wochen-Essensplan** | Mittag und Abend pro Tag, Gerichte mit Zutaten und Bewertung, Zutaten der Woche mit einem Klick als Einkaufsvorschlag | Phase 3 |
 | **Wochenaufgaben** | Hausaufgaben wie Müll, Bad, Spülmaschine mit automatischer Rotation über die Personen, Wochenansicht, erledigt markieren | Phase 4 |
 | **KI-Essensvorschläge** | Wochenplan aus bewährten Lieblingsgerichten, neue Ideen auf Knopfdruck, lernt aus den Bewertungen (Claude API) | Phase 6 |
 | **E-Ink-Wanddisplay** | Stromsparende Anzeige von Kalender, Essensplan und Aufgaben an der Wand | zurückgestellt |
 
-Fertig sind bisher Phase 0 (Grundlage, Logins, PWA), 1a (Todos und Einkauf), 1b (Offline-Einkauf) und 2 (Familienkalender) – Details im [Umsetzungsplan](docs/umsetzungsplan.md).
+Fertig sind bisher Phase 0 (Grundlage, Logins, PWA), 1a (Todos und Einkauf), 1b (Offline-Einkauf), 2 (Familienkalender) und 3 (Essensplan) – Details im [Umsetzungsplan](docs/umsetzungsplan.md).
 
 ## Dokumentation
 

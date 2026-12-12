@@ -2,7 +2,7 @@ import { error } from '@sveltejs/kit';
 import { subscribe, type LiveEvent, type LiveTopic } from '#lib/server/events.ts';
 import type { RequestHandler } from './$types';
 
-const TOPICS: readonly LiveTopic[] = ['todos', 'shopping', 'calendar'];
+const TOPICS: readonly LiveTopic[] = ['todos', 'shopping', 'calendar', 'meals'];
 
 /**
  * Server-Sent Events: meldet Änderungen an Listen live an alle offenen Geräte.
