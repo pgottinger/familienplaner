@@ -57,8 +57,8 @@
 
 <!-- eslint-disable svelte/no-navigation-without-resolve -- Links aus tagHref(), bereits mit resolve() gebaut -->
 
-<div class="mx-auto max-w-xl space-y-4">
-	<EssenTabs active="rezepte" />
+<div class="mx-auto max-w-xl space-y-4 lg:max-w-none">
+	<div class="lg:max-w-md"><EssenTabs active="rezepte" /></div>
 
 	<div class="flex items-center justify-between gap-3">
 		<h2 class="text-2xl font-bold">Rezepte</h2>
@@ -68,7 +68,7 @@
 		</a>
 	</div>
 
-	<form method="GET" role="search" class="flex gap-2">
+	<form method="GET" role="search" class="flex gap-2 lg:max-w-xl">
 		{#each data.selectedTags as t (t)}<input type="hidden" name="tag" value={t} />{/each}
 		<label for="recipe-search" class="sr-only">Rezepte durchsuchen</label>
 		<div class="relative min-w-0 flex-1">
@@ -137,14 +137,17 @@
 				? `${shown.length} ${shown.length === 1 ? 'Rezept' : 'Rezepte'}`
 				: `${shown.length} von ${data.recipes.length} Rezepten`}
 		</p>
+		<!-- Am Handy eine Liste, ab lg ein Kartenraster -->
 		<ul
-			class="divide-y divide-slate-200 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm dark:divide-slate-800 dark:border-slate-800 dark:bg-slate-900"
+			class="divide-y divide-slate-200 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm lg:grid lg:grid-cols-2 lg:gap-3 lg:divide-y-0 lg:overflow-visible lg:rounded-none lg:border-0 lg:bg-transparent lg:shadow-none 2xl:grid-cols-3 dark:divide-slate-800 dark:border-slate-800 dark:bg-slate-900 lg:dark:bg-transparent"
 		>
 			{#each shown as r (r.id)}
-				<li>
+				<li
+					class="lg:overflow-hidden lg:rounded-2xl lg:border lg:border-slate-200 lg:bg-white lg:shadow-sm lg:dark:border-slate-800 lg:dark:bg-slate-900"
+				>
 					<a
 						href={resolve('/(app)/essen/rezepte/[id]', { id: r.id })}
-						class="flex min-h-14 items-center gap-3 px-4 py-3 hover:bg-slate-50 dark:hover:bg-slate-800"
+						class="flex min-h-14 items-center gap-3 px-4 py-3 hover:bg-slate-50 lg:h-full dark:hover:bg-slate-800"
 					>
 						<span class="min-w-0 flex-1">
 							<span class="block truncate font-medium">{r.title}</span>

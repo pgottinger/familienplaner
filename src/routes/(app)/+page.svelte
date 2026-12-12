@@ -58,199 +58,206 @@
 	const sectionHead = 'flex items-baseline justify-between gap-3';
 </script>
 
-<div class="mx-auto max-w-xl space-y-8">
+<div class="mx-auto max-w-xl space-y-8 lg:max-w-none">
 	<div>
 		<h2 class="text-2xl font-bold">Hallo {data.person?.name ?? ''}!</h2>
 		<p class="mt-1 text-slate-600 dark:text-slate-400">{dateLabel}</p>
 	</div>
 
-	<!-- Termine: eigene (heute + 7 Tage) und heutige Familientermine -->
-	{#if data.calendar}
-		<section class="space-y-3" aria-labelledby="termine-heading">
+	<!-- Abschnitte: am Handy untereinander, auf breiten Bildschirmen in 2 bzw. 3 Spalten -->
+	<div
+		class="space-y-8 lg:columns-2 lg:gap-8 lg:space-y-0 2xl:columns-3 [&>section]:break-inside-avoid lg:[&>section]:mb-8"
+	>
+		<!-- Termine: eigene (heute + 7 Tage) und heutige Familientermine -->
+		{#if data.calendar}
+			<section class="space-y-3" aria-labelledby="termine-heading">
+				<div class={sectionHead}>
+					<h3 id="termine-heading" class="text-lg font-bold">Meine Termine</h3>
+					<a href={resolve('/(app)/kalender')} class="text-sm ui-link">Kalender</a>
+				</div>
+
+				{#if upcoming.length > 0}
+					<ul class={listClass}>
+						{#each upcoming as group (group.date)}
+							<li
+								class={[
+									'bg-slate-50 px-4 py-1.5 text-xs font-semibold tracking-wide uppercase dark:bg-slate-800/60',
+									group.date === data.today
+										? 'text-teal-800 dark:text-teal-200'
+										: 'text-slate-500 dark:text-slate-400'
+								]}
+							>
+								{relativeDay(group.date, data.today)}
+							</li>
+							{#each group.events as event (event.id)}
+								{@const colors = colorsOf(event)}
+								{@const time = chipTime(event, group.date)}
+								<li>
+									<!-- eslint-disable svelte/no-navigation-without-resolve -- Pfad aus resolve(), nur Query ergänzt -->
+									<a
+										href={eventHref(event, group.date)}
+										class="relative flex min-h-14 items-center gap-3 py-2.5 pr-4 pl-5 hover:bg-slate-50 dark:hover:bg-slate-800/60"
+									>
+										<span class="absolute inset-y-0 left-0 w-1.5" style:background={stripe(colors)}
+										></span>
+										<span
+											class="w-14 shrink-0 text-sm font-semibold text-slate-700 tabular-nums dark:text-slate-300"
+										>
+											{#if time}{time}{:else}<span class="text-xs font-normal">ganztägig</span>{/if}
+										</span>
+										<span class="min-w-0 flex-1">
+											<span class="block font-medium break-words">{event.title}</span>
+											{#if event.location || untilLabel(event) || event.personIds.length !== 1}
+												<span class="block truncate text-sm text-slate-600 dark:text-slate-400">
+													{[
+														event.personIds.length === 0 ? 'Familie' : withOthers(event),
+														untilLabel(event),
+														event.location
+													]
+														.filter(Boolean)
+														.join(' · ')}
+												</span>
+											{/if}
+										</span>
+										<Icon name="chevronRight" class="size-5 shrink-0 text-slate-400" />
+									</a>
+									<!-- eslint-enable svelte/no-navigation-without-resolve -->
+								</li>
+							{/each}
+						{/each}
+					</ul>
+				{:else}
+					<p class="ui-hint">
+						Heute und in den nächsten {data.calendar.horizonDays} Tagen hast du keine Termine.
+					</p>
+				{/if}
+			</section>
+		{/if}
+
+		<!-- Eigene Todos: überfällig und in den nächsten Tagen fällig -->
+		<section class="space-y-3" aria-labelledby="todos-heading">
 			<div class={sectionHead}>
-				<h3 id="termine-heading" class="text-lg font-bold">Meine Termine</h3>
-				<a href={resolve('/(app)/kalender')} class="text-sm ui-link">Kalender</a>
+				<h3 id="todos-heading" class="text-lg font-bold">
+					Meine Todos
+					{#if data.todos.length > 0}
+						<span class="font-normal text-slate-500 dark:text-slate-400">
+							({data.todos.length})
+						</span>
+					{/if}
+				</h3>
+				<a href={resolve('/(app)/todos')} class="text-sm ui-link">Alle Todos</a>
 			</div>
 
-			{#if upcoming.length > 0}
+			{#if data.todos.length > 0}
 				<ul class={listClass}>
-					{#each upcoming as group (group.date)}
-						<li
-							class={[
-								'bg-slate-50 px-4 py-1.5 text-xs font-semibold tracking-wide uppercase dark:bg-slate-800/60',
-								group.date === data.today
-									? 'text-teal-800 dark:text-teal-200'
-									: 'text-slate-500 dark:text-slate-400'
-							]}
-						>
-							{relativeDay(group.date, data.today)}
-						</li>
-						{#each group.events as event (event.id)}
-							{@const colors = colorsOf(event)}
-							{@const time = chipTime(event, group.date)}
-							<li>
-								<!-- eslint-disable svelte/no-navigation-without-resolve -- Pfad aus resolve(), nur Query ergänzt -->
-								<a
-									href={eventHref(event, group.date)}
-									class="relative flex min-h-14 items-center gap-3 py-2.5 pr-4 pl-5 hover:bg-slate-50 dark:hover:bg-slate-800/60"
-								>
-									<span class="absolute inset-y-0 left-0 w-1.5" style:background={stripe(colors)}
-									></span>
-									<span
-										class="w-14 shrink-0 text-sm font-semibold text-slate-700 tabular-nums dark:text-slate-300"
-									>
-										{#if time}{time}{:else}<span class="text-xs font-normal">ganztägig</span>{/if}
-									</span>
-									<span class="min-w-0 flex-1">
-										<span class="block font-medium break-words">{event.title}</span>
-										{#if event.location || untilLabel(event) || event.personIds.length !== 1}
-											<span class="block truncate text-sm text-slate-600 dark:text-slate-400">
-												{[
-													event.personIds.length === 0 ? 'Familie' : withOthers(event),
-													untilLabel(event),
-													event.location
-												]
-													.filter(Boolean)
-													.join(' · ')}
-											</span>
-										{/if}
-									</span>
-									<Icon name="chevronRight" class="size-5 shrink-0 text-slate-400" />
-								</a>
-								<!-- eslint-enable svelte/no-navigation-without-resolve -->
-							</li>
-						{/each}
+					{#each data.todos as item (item.id)}
+						<TodoItemRow
+							{item}
+							href={resolve('/(app)/todos/[id]/[itemId]', { id: item.listId, itemId: item.id })}
+							context={item.listName}
+							highlightOverdue
+						/>
 					{/each}
 				</ul>
 			{:else}
 				<p class="ui-hint">
-					Heute und in den nächsten {data.calendar.horizonDays} Tagen hast du keine Termine.
+					In den nächsten {data.todoHorizonDays} Tagen ist für dich nichts fällig.
+				</p>
+			{/if}
+
+			{#if data.todosLaterCount > 0}
+				<p class="text-sm text-slate-600 dark:text-slate-400">
+					<a href={resolve('/(app)/todos')} class="ui-link">
+						{data.todosLaterCount}
+						{data.todosLaterCount === 1 ? 'weiteres Todo' : 'weitere Todos'}
+					</a>
+					später oder ohne Datum.
 				</p>
 			{/if}
 		</section>
-	{/if}
 
-	<!-- Eigene Todos: überfällig und in den nächsten Tagen fällig -->
-	<section class="space-y-3" aria-labelledby="todos-heading">
-		<div class={sectionHead}>
-			<h3 id="todos-heading" class="text-lg font-bold">
-				Meine Todos
-				{#if data.todos.length > 0}
-					<span class="font-normal text-slate-500 dark:text-slate-400">({data.todos.length})</span>
-				{/if}
-			</h3>
-			<a href={resolve('/(app)/todos')} class="text-sm ui-link">Alle Todos</a>
-		</div>
-
-		{#if data.todos.length > 0}
+		<!-- Essen heute und morgen -->
+		<section class="space-y-3" aria-labelledby="essen-heading">
+			<div class={sectionHead}>
+				<h3 id="essen-heading" class="text-lg font-bold">Essen</h3>
+				<a href={resolve('/(app)/essen')} class="text-sm ui-link">Essensplan</a>
+			</div>
 			<ul class={listClass}>
-				{#each data.todos as item (item.id)}
-					<TodoItemRow
-						{item}
-						href={resolve('/(app)/todos/[id]/[itemId]', { id: item.listId, itemId: item.id })}
-						context={item.listName}
-						highlightOverdue
-					/>
-				{/each}
-			</ul>
-		{:else}
-			<p class="ui-hint">
-				In den nächsten {data.todoHorizonDays} Tagen ist für dich nichts fällig.
-			</p>
-		{/if}
-
-		{#if data.todosLaterCount > 0}
-			<p class="text-sm text-slate-600 dark:text-slate-400">
-				<a href={resolve('/(app)/todos')} class="ui-link">
-					{data.todosLaterCount}
-					{data.todosLaterCount === 1 ? 'weiteres Todo' : 'weitere Todos'}
-				</a>
-				später oder ohne Datum.
-			</p>
-		{/if}
-	</section>
-
-	<!-- Essen heute und morgen -->
-	<section class="space-y-3" aria-labelledby="essen-heading">
-		<div class={sectionHead}>
-			<h3 id="essen-heading" class="text-lg font-bold">Essen</h3>
-			<a href={resolve('/(app)/essen')} class="text-sm ui-link">Essensplan</a>
-		</div>
-		<ul class={listClass}>
-			{#each data.meals as meal, i (meal.date)}
-				<li>
-					<a
-						href={meal.recipeId
-							? resolve('/(app)/essen/rezepte/[id]', { id: meal.recipeId })
-							: resolve('/(app)/essen/tag/[date]', { date: meal.date })}
-						class="flex min-h-14 items-center gap-3 px-4 py-3 hover:bg-slate-50 dark:hover:bg-slate-800/60"
-					>
-						<Icon name="meal" class="size-5 shrink-0 text-teal-700 dark:text-teal-300" />
-						<span class="w-16 shrink-0 text-sm text-slate-600 dark:text-slate-400">
-							{i === 0 ? 'Heute' : 'Morgen'}
-						</span>
-						<span
-							class={[
-								'min-w-0 flex-1 truncate',
-								meal.title ? 'font-medium' : 'text-slate-500 dark:text-slate-400',
-								meal.isText && 'italic'
-							]}
-						>
-							{meal.title ?? 'noch nichts geplant'}
-						</span>
-						<Icon name="chevronRight" class="size-5 shrink-0 text-slate-400" />
-					</a>
-				</li>
-			{/each}
-		</ul>
-	</section>
-
-	<!-- Einkauf: offene Artikel und Vorschläge je Liste -->
-	<section class="space-y-3" aria-labelledby="einkauf-heading">
-		<div class={sectionHead}>
-			<h3 id="einkauf-heading" class="text-lg font-bold">
-				Einkauf
-				{#if shoppingOpen > 0}
-					<span class="font-normal text-slate-500 dark:text-slate-400">({shoppingOpen})</span>
-				{/if}
-			</h3>
-			<a href={resolve('/(app)/einkauf')} class="text-sm ui-link">Alle Listen</a>
-		</div>
-
-		{#if data.shopping.length > 0}
-			<ul class={listClass}>
-				{#each data.shopping as list (list.id)}
+				{#each data.meals as meal, i (meal.date)}
 					<li>
 						<a
-							href={resolve('/(app)/einkauf/[id]', { id: list.id })}
+							href={meal.recipeId
+								? resolve('/(app)/essen/rezepte/[id]', { id: meal.recipeId })
+								: resolve('/(app)/essen/tag/[date]', { date: meal.date })}
 							class="flex min-h-14 items-center gap-3 px-4 py-3 hover:bg-slate-50 dark:hover:bg-slate-800/60"
 						>
-							<Icon name="cart" class="size-5 shrink-0 text-teal-700 dark:text-teal-300" />
-							<span class="min-w-0 flex-1">
-								<span class="block truncate font-medium">{list.name}</span>
-								<span class="block text-sm text-slate-600 dark:text-slate-400">
-									{#if list.openCount === 0}
-										nichts offen
-									{:else}
-										{list.openCount} Artikel offen
-									{/if}
-									{#if list.suggestionCount > 0}
-										<span class="text-amber-700 dark:text-amber-400">
-											· {list.suggestionCount}
-											{list.suggestionCount === 1 ? 'Vorschlag' : 'Vorschläge'}
-										</span>
-									{/if}
-								</span>
+							<Icon name="meal" class="size-5 shrink-0 text-teal-700 dark:text-teal-300" />
+							<span class="w-16 shrink-0 text-sm text-slate-600 dark:text-slate-400">
+								{i === 0 ? 'Heute' : 'Morgen'}
+							</span>
+							<span
+								class={[
+									'min-w-0 flex-1 truncate',
+									meal.title ? 'font-medium' : 'text-slate-500 dark:text-slate-400',
+									meal.isText && 'italic'
+								]}
+							>
+								{meal.title ?? 'noch nichts geplant'}
 							</span>
 							<Icon name="chevronRight" class="size-5 shrink-0 text-slate-400" />
 						</a>
 					</li>
 				{/each}
 			</ul>
-		{:else}
-			<p class="ui-hint">Noch keine Einkaufsliste angelegt.</p>
-		{/if}
-	</section>
+		</section>
+
+		<!-- Einkauf: offene Artikel und Vorschläge je Liste -->
+		<section class="space-y-3" aria-labelledby="einkauf-heading">
+			<div class={sectionHead}>
+				<h3 id="einkauf-heading" class="text-lg font-bold">
+					Einkauf
+					{#if shoppingOpen > 0}
+						<span class="font-normal text-slate-500 dark:text-slate-400">({shoppingOpen})</span>
+					{/if}
+				</h3>
+				<a href={resolve('/(app)/einkauf')} class="text-sm ui-link">Alle Listen</a>
+			</div>
+
+			{#if data.shopping.length > 0}
+				<ul class={listClass}>
+					{#each data.shopping as list (list.id)}
+						<li>
+							<a
+								href={resolve('/(app)/einkauf/[id]', { id: list.id })}
+								class="flex min-h-14 items-center gap-3 px-4 py-3 hover:bg-slate-50 dark:hover:bg-slate-800/60"
+							>
+								<Icon name="cart" class="size-5 shrink-0 text-teal-700 dark:text-teal-300" />
+								<span class="min-w-0 flex-1">
+									<span class="block truncate font-medium">{list.name}</span>
+									<span class="block text-sm text-slate-600 dark:text-slate-400">
+										{#if list.openCount === 0}
+											nichts offen
+										{:else}
+											{list.openCount} Artikel offen
+										{/if}
+										{#if list.suggestionCount > 0}
+											<span class="text-amber-700 dark:text-amber-400">
+												· {list.suggestionCount}
+												{list.suggestionCount === 1 ? 'Vorschlag' : 'Vorschläge'}
+											</span>
+										{/if}
+									</span>
+								</span>
+								<Icon name="chevronRight" class="size-5 shrink-0 text-slate-400" />
+							</a>
+						</li>
+					{/each}
+				</ul>
+			{:else}
+				<p class="ui-hint">Noch keine Einkaufsliste angelegt.</p>
+			{/if}
+		</section>
+	</div>
 
 	<p class="text-center text-xs text-slate-500 dark:text-slate-500">
 		Wochenaufgaben erscheinen hier, sobald sie fertig sind (Phase 4).

@@ -18,7 +18,9 @@
 	<title>Todos · Familienplaner</title>
 </svelte:head>
 
-<div class="mx-auto max-w-xl space-y-8">
+<div
+	class="mx-auto max-w-xl space-y-8 lg:grid lg:max-w-6xl lg:grid-cols-2 lg:items-start lg:gap-8 lg:space-y-0"
+>
 	<section class="space-y-3" aria-labelledby="mine-heading">
 		<h2 id="mine-heading" class="text-xl font-bold">
 			Meine Todos

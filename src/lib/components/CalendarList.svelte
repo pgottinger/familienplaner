@@ -50,10 +50,11 @@
 {#if rows.length === 0}
 	<p class="ui-hint">In diesem Monat stehen keine Termine im Kalender.</p>
 {:else}
-	<ol class="space-y-4">
+	<!-- Auf sehr breiten Bildschirmen fließen die Tage in zwei Spalten. -->
+	<ol class="space-y-4 2xl:columns-2 2xl:gap-6 2xl:space-y-0">
 		{#each rows as { day, events: dayEvents } (day.date)}
 			{@const relative = relativeDay(day.date, today)}
-			<li id={day.today ? 'heute' : undefined} class="scroll-mt-20">
+			<li id={day.today ? 'heute' : undefined} class="scroll-mt-20 break-inside-avoid 2xl:pb-4">
 				<h3
 					id="tag-{day.date}"
 					class={[

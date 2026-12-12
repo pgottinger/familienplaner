@@ -104,7 +104,7 @@
 
 		<!-- Unten Platz für die Tab-Leiste (4rem + Home-Indikator) -->
 		<main
-			class="mx-auto max-w-5xl pt-4 px-safe pb-[calc(5rem+env(safe-area-inset-bottom))] md:pb-8"
+			class="mx-auto max-w-[100rem] pt-4 px-safe pb-[calc(5rem+env(safe-area-inset-bottom))] md:pb-8"
 		>
 			{@render children()}
 		</main>

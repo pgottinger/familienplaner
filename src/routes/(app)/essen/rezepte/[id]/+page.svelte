@@ -49,114 +49,127 @@
 
 <!-- eslint-disable svelte/no-navigation-without-resolve -- Tag-Links mit resolve() plus Parameter; Quelle ist ein externer Link -->
 
-<div class="mx-auto max-w-xl space-y-5">
-	<div>
-		<BackLink href={resolve('/(app)/essen/rezepte')}>Rezepte</BackLink>
-		<div class="mt-1 flex items-start justify-between gap-3">
-			<h2 class="min-w-0 text-2xl font-bold break-words">{r.title}</h2>
-			<a
-				href={resolve('/(app)/essen/rezepte/[id]/bearbeiten', { id: r.id })}
-				class="ui-btn-secondary shrink-0 px-3 py-2 text-sm"
-			>
-				<Icon name="pencil" class="size-4" />
-				Bearbeiten
-			</a>
-		</div>
-		{#if r.tags.length > 0 || host}
-			<div class="mt-2 flex flex-wrap items-center gap-1.5">
-				{#each r.tags as t (t)}
-					<a
-						href="{resolve('/(app)/essen/rezepte')}?tag={encodeURIComponent(t)}"
-						class="rounded-full bg-teal-50 px-2.5 py-1 text-sm font-medium text-teal-800 hover:bg-teal-100 dark:bg-teal-950 dark:text-teal-200 dark:hover:bg-teal-900"
-					>
-						{t}
-					</a>
-				{/each}
-				{#if host && r.sourceUrl}
-					<a
-						href={r.sourceUrl}
-						target="_blank"
-						rel="noopener noreferrer"
-						class="inline-flex items-center gap-1 px-1 text-sm ui-link"
-					>
-						<Icon name="externalLink" class="size-4" />
-						{host}
-					</a>
-				{/if}
+<!--
+	Am Handy eine Spalte (Kopf, Planen, Bewertung, Zutaten, Zubereitung). Ab lg zwei Spalten:
+	links Zutaten, Planen und Bewertung, rechts die Zubereitung.
+-->
+<div
+	class="mx-auto flex max-w-xl flex-col gap-5 lg:grid lg:max-w-6xl lg:grid-cols-[22rem_minmax(0,1fr)] lg:items-start lg:gap-6"
+>
+	<div class="order-1 space-y-5 lg:col-span-2 lg:row-start-1">
+		<div>
+			<BackLink href={resolve('/(app)/essen/rezepte')}>Rezepte</BackLink>
+			<div class="mt-1 flex items-start justify-between gap-3">
+				<h2 class="min-w-0 text-2xl font-bold break-words">{r.title}</h2>
+				<a
+					href={resolve('/(app)/essen/rezepte/[id]/bearbeiten', { id: r.id })}
+					class="ui-btn-secondary shrink-0 px-3 py-2 text-sm"
+				>
+					<Icon name="pencil" class="size-4" />
+					Bearbeiten
+				</a>
 			</div>
-		{/if}
+			{#if r.tags.length > 0 || host}
+				<div class="mt-2 flex flex-wrap items-center gap-1.5">
+					{#each r.tags as t (t)}
+						<a
+							href="{resolve('/(app)/essen/rezepte')}?tag={encodeURIComponent(t)}"
+							class="rounded-full bg-teal-50 px-2.5 py-1 text-sm font-medium text-teal-800 hover:bg-teal-100 dark:bg-teal-950 dark:text-teal-200 dark:hover:bg-teal-900"
+						>
+							{t}
+						</a>
+					{/each}
+					{#if host && r.sourceUrl}
+						<a
+							href={r.sourceUrl}
+							target="_blank"
+							rel="noopener noreferrer"
+							class="inline-flex items-center gap-1 px-1 text-sm ui-link"
+						>
+							<Icon name="externalLink" class="size-4" />
+							{host}
+						</a>
+					{/if}
+				</div>
+			{/if}
+		</div>
+
+		{#if notice}<p role="status" class="ui-alert-success">{notice}</p>{/if}
 	</div>
 
-	{#if notice}<p role="status" class="ui-alert-success">{notice}</p>{/if}
-
-	<!-- Auf den Plan setzen -->
-	<form method="POST" action="?/plan" class="space-y-2 ui-card">
-		<label for="plan-date" class={sectionTitle}>Auf den Plan</label>
-		{#if data.upcoming.length > 0}
-			<p class="ui-hint">
-				Geplant: {data.upcoming.map((d) => relativeDay(d, data.today)).join(', ')}
-			</p>
-		{:else if data.lastCooked}
-			<p class="ui-hint">Zuletzt gekocht: {shortDate(data.lastCooked)}</p>
-		{/if}
-		<div class="flex gap-2">
-			<select id="plan-date" name="date" class="ui-input mt-0 min-w-0 flex-1">
-				{#each data.days as d (d.date)}
-					<option value={d.date} selected={d.date === firstFree}>
-						{planDayLabel(d.date, data.today)}{d.title ? ` – statt ${d.title}` : ''}
-					</option>
-				{/each}
-			</select>
-			<button type="submit" class="ui-btn-primary shrink-0">Planen</button>
-		</div>
-		{#if form?.planError}<p class="ui-field-error">{form.planError}</p>{/if}
-	</form>
-
-	<section class="space-y-3 ui-card" aria-labelledby="rating-heading">
-		<h3 id="rating-heading" class={sectionTitle}>Wie fandest du es?</h3>
-		<RatingButtons action="?/rate" current={data.myRating} recipeId={r.id} />
-		{#if data.others.length > 0}
-			<ul class="space-y-1.5">
-				{#each data.others as o (o.personId)}
-					<li class="flex items-center gap-2 text-sm">
-						<Avatar person={o} size="sm" />
-						<span class="min-w-0 flex-1 truncate">{o.name}</span>
-						<span class={['font-medium', ratingTone[o.rating]]}>{RATING_LABELS[o.rating]}</span>
-					</li>
-				{/each}
-			</ul>
-		{/if}
-	</section>
-
-	<section class="space-y-2 ui-card" aria-labelledby="ingredients-heading">
-		<h3 id="ingredients-heading" class={sectionTitle}>Zutaten</h3>
-		{#if r.ingredients.length > 0}
-			<table class="w-full">
-				<tbody>
-					{#each r.ingredients as i (i.id)}
-						<tr class="border-t border-slate-100 first:border-0 dark:border-slate-800">
-							<td
-								class="w-24 py-2 pr-3 text-right align-top whitespace-nowrap text-slate-600 tabular-nums dark:text-slate-300"
-							>
-								{formatQuantity(i.amount, i.unit)}
-							</td>
-							<td class="py-2 align-top">
-								<span class="font-medium">{i.name}</span>{#if i.note}<span
-										class="text-slate-500 dark:text-slate-400"
-									>
-										, {i.note}
-									</span>{/if}
-							</td>
-						</tr>
+	<div class="contents lg:col-start-1 lg:row-start-2 lg:flex lg:flex-col lg:gap-5">
+		<!-- Auf den Plan setzen -->
+		<form method="POST" action="?/plan" class="order-2 space-y-2 ui-card">
+			<label for="plan-date" class={sectionTitle}>Auf den Plan</label>
+			{#if data.upcoming.length > 0}
+				<p class="ui-hint">
+					Geplant: {data.upcoming.map((d) => relativeDay(d, data.today)).join(', ')}
+				</p>
+			{:else if data.lastCooked}
+				<p class="ui-hint">Zuletzt gekocht: {shortDate(data.lastCooked)}</p>
+			{/if}
+			<div class="flex gap-2">
+				<select id="plan-date" name="date" class="ui-input mt-0 min-w-0 flex-1">
+					{#each data.days as d (d.date)}
+						<option value={d.date} selected={d.date === firstFree}>
+							{planDayLabel(d.date, data.today)}{d.title ? ` – statt ${d.title}` : ''}
+						</option>
 					{/each}
-				</tbody>
-			</table>
-		{:else}
-			<p class="ui-hint">Noch keine Zutaten eingetragen.</p>
-		{/if}
-	</section>
+				</select>
+				<button type="submit" class="ui-btn-primary shrink-0">Planen</button>
+			</div>
+			{#if form?.planError}<p class="ui-field-error">{form.planError}</p>{/if}
+		</form>
 
-	<section class="space-y-2 ui-card" aria-labelledby="steps-heading">
+		<section class="order-3 space-y-3 ui-card" aria-labelledby="rating-heading">
+			<h3 id="rating-heading" class={sectionTitle}>Wie fandest du es?</h3>
+			<RatingButtons action="?/rate" current={data.myRating} recipeId={r.id} />
+			{#if data.others.length > 0}
+				<ul class="space-y-1.5">
+					{#each data.others as o (o.personId)}
+						<li class="flex items-center gap-2 text-sm">
+							<Avatar person={o} size="sm" />
+							<span class="min-w-0 flex-1 truncate">{o.name}</span>
+							<span class={['font-medium', ratingTone[o.rating]]}>{RATING_LABELS[o.rating]}</span>
+						</li>
+					{/each}
+				</ul>
+			{/if}
+		</section>
+
+		<section class="order-4 space-y-2 ui-card lg:order-first" aria-labelledby="ingredients-heading">
+			<h3 id="ingredients-heading" class={sectionTitle}>Zutaten</h3>
+			{#if r.ingredients.length > 0}
+				<table class="w-full">
+					<tbody>
+						{#each r.ingredients as i (i.id)}
+							<tr class="border-t border-slate-100 first:border-0 dark:border-slate-800">
+								<td
+									class="w-24 py-2 pr-3 text-right align-top whitespace-nowrap text-slate-600 tabular-nums dark:text-slate-300"
+								>
+									{formatQuantity(i.amount, i.unit)}
+								</td>
+								<td class="py-2 align-top">
+									<span class="font-medium">{i.name}</span>{#if i.note}<span
+											class="text-slate-500 dark:text-slate-400"
+										>
+											, {i.note}
+										</span>{/if}
+								</td>
+							</tr>
+						{/each}
+					</tbody>
+				</table>
+			{:else}
+				<p class="ui-hint">Noch keine Zutaten eingetragen.</p>
+			{/if}
+		</section>
+	</div>
+
+	<section
+		class="order-5 space-y-2 ui-card lg:col-start-2 lg:row-start-2"
+		aria-labelledby="steps-heading"
+	>
 		<h3 id="steps-heading" class={sectionTitle}>Zubereitung</h3>
 		{#if steps.length > 1}
 			<ol class="space-y-3">

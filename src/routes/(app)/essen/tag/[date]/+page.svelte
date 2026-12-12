@@ -31,65 +31,92 @@
 
 <!-- eslint-disable svelte/no-navigation-without-resolve -- planHref ist mit resolve() gebaut -->
 
-<div class="mx-auto max-w-xl space-y-4">
-	<div>
+<!-- Am Handy eine Spalte; ab lg links Geplant, Verschieben und Freitext, rechts die Rezeptauswahl. -->
+<div
+	class="mx-auto flex max-w-xl flex-col gap-4 lg:grid lg:max-w-6xl lg:grid-cols-2 lg:items-start lg:gap-6"
+>
+	<div class="order-1 lg:col-span-2 lg:row-start-1">
 		<BackLink href={planHref}>Essensplan</BackLink>
 		<h2 class="mt-1 text-2xl font-bold">{label}</h2>
 	</div>
 
-	<section class="space-y-3 ui-card" aria-label="Geplant">
-		{#if data.entry}
-			<p class="text-sm text-slate-500 dark:text-slate-400">Geplant:</p>
-			{#if data.entry.recipeId}
-				<a
-					href={resolve('/(app)/essen/rezepte/[id]', { id: data.entry.recipeId })}
-					class="block text-xl ui-link font-semibold"
-				>
-					{data.entry.title}
-				</a>
-			{:else}
-				<p class="text-xl font-semibold italic">{data.entry.title}</p>
-			{/if}
-		{:else}
-			<p class="text-slate-500 dark:text-slate-400">Für diesen Tag ist noch nichts geplant.</p>
-		{/if}
-		<div class="flex flex-wrap gap-2">
-			<form method="POST" action="?/random" use:enhance>
-				<button type="submit" class="ui-btn-secondary py-2 text-sm">
-					<Icon name="dice" class="size-5" />
-					Würfeln
-				</button>
-			</form>
+	<div class="contents lg:col-start-1 lg:row-start-2 lg:flex lg:flex-col lg:gap-4">
+		<section class="order-2 space-y-3 ui-card" aria-label="Geplant">
 			{#if data.entry}
-				<form method="POST" action="?/clear">
-					<button type="submit" class="ui-btn-danger py-2 text-sm">
-						<Icon name="trash" class="size-5" />
-						Leeren
+				<p class="text-sm text-slate-500 dark:text-slate-400">Geplant:</p>
+				{#if data.entry.recipeId}
+					<a
+						href={resolve('/(app)/essen/rezepte/[id]', { id: data.entry.recipeId })}
+						class="block text-xl ui-link font-semibold"
+					>
+						{data.entry.title}
+					</a>
+				{:else}
+					<p class="text-xl font-semibold italic">{data.entry.title}</p>
+				{/if}
+			{:else}
+				<p class="text-slate-500 dark:text-slate-400">Für diesen Tag ist noch nichts geplant.</p>
+			{/if}
+			<div class="flex flex-wrap gap-2">
+				<form method="POST" action="?/random" use:enhance>
+					<button type="submit" class="ui-btn-secondary py-2 text-sm">
+						<Icon name="dice" class="size-5" />
+						Würfeln
 					</button>
 				</form>
-			{/if}
-		</div>
-		{#if form?.randomError}<p class="ui-field-error">{form.randomError}</p>{/if}
-	</section>
-
-	{#if data.entry}
-		<form method="POST" action="?/move" class="space-y-2 ui-card">
-			<label for="move-to" class={sectionTitle}>Verschieben auf</label>
-			<div class="flex gap-2">
-				<select id="move-to" name="to" class="ui-input mt-0 min-w-0 flex-1">
-					{#each data.days.filter((d) => d.date !== data.date) as d (d.date)}
-						<option value={d.date}>
-							{planDayLabel(d.date, data.today)}{d.title ? ` – tauschen mit ${d.title}` : ''}
-						</option>
-					{/each}
-				</select>
-				<button type="submit" class="ui-btn-secondary shrink-0">Verschieben</button>
+				{#if data.entry}
+					<form method="POST" action="?/clear">
+						<button type="submit" class="ui-btn-danger py-2 text-sm">
+							<Icon name="trash" class="size-5" />
+							Leeren
+						</button>
+					</form>
+				{/if}
 			</div>
-			{#if form?.moveError}<p class="ui-field-error">{form.moveError}</p>{/if}
-		</form>
-	{/if}
+			{#if form?.randomError}<p class="ui-field-error">{form.randomError}</p>{/if}
+		</section>
 
-	<section class="space-y-3" aria-labelledby="pick-heading">
+		{#if data.entry}
+			<form method="POST" action="?/move" class="order-3 space-y-2 ui-card">
+				<label for="move-to" class={sectionTitle}>Verschieben auf</label>
+				<div class="flex gap-2">
+					<select id="move-to" name="to" class="ui-input mt-0 min-w-0 flex-1">
+						{#each data.days.filter((d) => d.date !== data.date) as d (d.date)}
+							<option value={d.date}>
+								{planDayLabel(d.date, data.today)}{d.title ? ` – tauschen mit ${d.title}` : ''}
+							</option>
+						{/each}
+					</select>
+					<button type="submit" class="ui-btn-secondary shrink-0">Verschieben</button>
+				</div>
+				{#if form?.moveError}<p class="ui-field-error">{form.moveError}</p>{/if}
+			</form>
+		{/if}
+
+		<form method="POST" action="?/setText" class="order-5 space-y-2 ui-card">
+			<label for="plan-text" class={sectionTitle}>Ohne Rezept</label>
+			<p class="ui-hint">Zum Beispiel „Reste“ oder „Essen gehen“ – ohne Zutaten.</p>
+			<div class="flex gap-2">
+				<input
+					id="plan-text"
+					name="text"
+					list="plan-text-list"
+					value={form?.text ?? (data.entry?.isText ? data.entry.title : '')}
+					required
+					maxlength="60"
+					autocomplete="off"
+					class="ui-input mt-0 min-w-0 flex-1"
+				/>
+				<button type="submit" class="ui-btn-secondary shrink-0">Eintragen</button>
+			</div>
+			<datalist id="plan-text-list">
+				{#each textSuggestions as s (s)}<option value={s}></option>{/each}
+			</datalist>
+			{#if form?.textError}<p class="ui-field-error">{form.textError}</p>{/if}
+		</form>
+	</div>
+
+	<section class="order-4 space-y-3 lg:col-start-2 lg:row-start-2" aria-labelledby="pick-heading">
 		<h3 id="pick-heading" class="px-1 {sectionTitle}">Rezept wählen</h3>
 		<form method="GET" role="search" class="flex gap-2">
 			<label for="pick-search" class="sr-only">Rezepte durchsuchen</label>
@@ -157,26 +184,4 @@
 			</ul>
 		{/if}
 	</section>
-
-	<form method="POST" action="?/setText" class="space-y-2 ui-card">
-		<label for="plan-text" class={sectionTitle}>Ohne Rezept</label>
-		<p class="ui-hint">Zum Beispiel „Reste“ oder „Essen gehen“ – ohne Zutaten.</p>
-		<div class="flex gap-2">
-			<input
-				id="plan-text"
-				name="text"
-				list="plan-text-list"
-				value={form?.text ?? (data.entry?.isText ? data.entry.title : '')}
-				required
-				maxlength="60"
-				autocomplete="off"
-				class="ui-input mt-0 min-w-0 flex-1"
-			/>
-			<button type="submit" class="ui-btn-secondary shrink-0">Eintragen</button>
-		</div>
-		<datalist id="plan-text-list">
-			{#each textSuggestions as s (s)}<option value={s}></option>{/each}
-		</datalist>
-		{#if form?.textError}<p class="ui-field-error">{form.textError}</p>{/if}
-	</form>
 </div>
