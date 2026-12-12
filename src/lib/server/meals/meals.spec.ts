@@ -1,12 +1,20 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { article, mealPlanEntry, person, shoppingItem, tag } from '../db/schema.ts';
+import { article, mealPlanEntry, person, purchase, shoppingItem, tag } from '../db/schema.ts';
 import { createTestDb } from '../auth/test-db.ts';
 import type { Db } from '../auth/db-type.ts';
-import { addItem, createList, listItems } from '../shopping/index.ts';
+import {
+	addItem,
+	createList,
+	findArticleByName,
+	listItems,
+	moveItemToList,
+	saveRecurringArticle,
+	setChecked
+} from '../shopping/index.ts';
 import { parseIngredients } from '../../meals/ingredients.ts';
 import { splitTags, suggestTags } from '../../meals/tags.ts';
 import {
-	addNeedsToList,
+	addNeedsToLists,
 	clearEntry,
 	createRecipe,
 	deleteRecipe,
@@ -113,6 +121,27 @@ describe('Rezepte', () => {
 		setEntry(db, '2026-12-01', { recipeId: id }, anna);
 		deleteRecipe(db, id);
 		expect(getEntry(db, '2026-12-01')).toMatchObject({ recipeId: null, text: 'Chili' });
+	});
+
+	it('listet Rezepte alphabetisch (deutsch, ohne Groß-/Kleinschreibung)', () => {
+		for (const t of [
+			'Zucchini-Pfanne',
+			'apfelstrudel',
+			'Öko-Bowl',
+			'Chili',
+			'Ähren-Brot',
+			'Nudeln'
+		]) {
+			create(t);
+		}
+		expect(listRecipes(db, anna, TODAY).map((r) => r.title)).toEqual([
+			'Ähren-Brot',
+			'apfelstrudel',
+			'Chili',
+			'Nudeln',
+			'Öko-Bowl',
+			'Zucchini-Pfanne'
+		]);
 	});
 
 	it('Suche über Titel, Zutaten und Tags; Tag-Filter verlangt alle Tags', () => {
@@ -238,8 +267,12 @@ describe('Zutaten in die Einkaufsliste', () => {
 			['Kidneybohnen', '1 Dose', null]
 		]);
 
-		const result = addNeedsToList(db, list.id, needs, anna);
-		expect(result).toEqual({ added: 3, duplicates: 1 });
+		const result = addNeedsToLists(
+			db,
+			needs.map((need) => ({ need, listId: list.id })),
+			anna
+		);
+		expect(result).toEqual([{ listId: list.id, added: 3, duplicates: 1 }]);
 		const items = listItems(db, list.id);
 		expect(items.map((i) => [i.name, i.quantity, i.source])).toEqual([
 			['Salz', null, 'manuell'],
@@ -249,6 +282,116 @@ describe('Zutaten in die Einkaufsliste', () => {
 		]);
 		expect(db.select().from(shoppingItem).all()).toHaveLength(4);
 		expect(db.select().from(mealPlanEntry).all()).toHaveLength(4);
+	});
+});
+
+describe('Geschäft je Zutat', () => {
+	it('schlägt Stammgeschäft, zuletzt benutzte Liste oder letzten Kauf vor', () => {
+		const aldi = createList(db, 'Aldi');
+		const rewe = createList(db, 'Rewe');
+		const dm = createList(db, 'DM');
+		const id = create('Test', '200 g Feta\n1 Gurke\n1 Zahnpasta\n1 Brot\nSalz');
+		setEntry(db, '2026-12-14', { recipeId: id }, anna);
+		// Feta: zuletzt auf Rewe eingetragen (gelernt beim Eintragen)
+		addItem(db, { listId: rewe.id, name: 'Feta', quantity: null, personId: anna });
+		// Zahnpasta: Stammartikel mit Stammgeschäft DM
+		saveRecurringArticle(db, {
+			name: 'Zahnpasta',
+			defaultQuantity: null,
+			intervalDays: 30,
+			listId: dm.id
+		});
+		// Brot: nur aus der Kaufhistorie bekannt (Aldi)
+		const brot = findArticleByName(db, 'Brot')!;
+		db.insert(purchase)
+			.values({
+				articleId: brot.id,
+				name: 'Brot',
+				listId: aldi.id,
+				listName: 'Aldi',
+				boughtAt: new Date()
+			})
+			.run();
+
+		const byName = Object.fromEntries(
+			shoppingNeeds(db, '2026-12-14', '2026-12-14').map((n) => [n.name, n.listId])
+		);
+		expect(byName).toEqual({
+			Feta: rewe.id,
+			Gurke: null,
+			Zahnpasta: dm.id,
+			Brot: aldi.id,
+			Salz: null
+		});
+	});
+
+	it('trägt auf mehrere Listen ein und lernt nur bei normalen Artikeln', () => {
+		const aldi = createList(db, 'Aldi');
+		const rewe = createList(db, 'Rewe');
+		const id = create('Test', '200 g Feta\n1 Gurke\n1 Zahnpasta');
+		setEntry(db, '2026-12-14', { recipeId: id }, anna);
+		saveRecurringArticle(db, {
+			name: 'Zahnpasta',
+			defaultQuantity: null,
+			intervalDays: 30,
+			listId: null
+		});
+		const needs = shoppingNeeds(db, '2026-12-14', '2026-12-14');
+		const target: Record<string, string> = { Feta: rewe.id, Gurke: aldi.id, Zahnpasta: rewe.id };
+		const result = addNeedsToLists(
+			db,
+			needs.map((need) => ({ need, listId: target[need.name] })),
+			anna
+		);
+		expect(result).toEqual([
+			{ listId: rewe.id, added: 2, duplicates: 0 },
+			{ listId: aldi.id, added: 1, duplicates: 0 }
+		]);
+		expect(listItems(db, rewe.id).map((i) => i.name)).toEqual(['Feta', 'Zahnpasta']);
+		expect(listItems(db, aldi.id).map((i) => i.name)).toEqual(['Gurke']);
+		expect(findArticleByName(db, 'Feta')!.listId).toBe(rewe.id);
+		expect(findArticleByName(db, 'Gurke')!.listId).toBe(aldi.id);
+		// Stammartikel behält „alle Listen“.
+		expect(findArticleByName(db, 'Zahnpasta')!.listId).toBeNull();
+	});
+});
+
+describe('Schon eingetragene Zutaten verschieben', () => {
+	it('kennt den offenen Eintrag und verschiebt ihn samt gemerktem Geschäft', () => {
+		const aldi = createList(db, 'Aldi');
+		const rewe = createList(db, 'Rewe');
+		const id = create('Test', '200 g Feta\n1 Gurke');
+		setEntry(db, '2026-12-14', { recipeId: id }, anna);
+		addNeedsToLists(
+			db,
+			shoppingNeeds(db, '2026-12-14', '2026-12-14').map((need) => ({ need, listId: aldi.id })),
+			anna
+		);
+		const feta = shoppingNeeds(db, '2026-12-14', '2026-12-14').find((n) => n.name === 'Feta')!;
+		expect(feta.openItem).toMatchObject({ listId: aldi.id, listName: 'Aldi' });
+
+		expect(moveItemToList(db, aldi.id, feta.openItem!.itemId, rewe.id)).toBe(true);
+		expect(listItems(db, aldi.id).map((i) => i.name)).toEqual(['Gurke']);
+		expect(listItems(db, rewe.id).map((i) => [i.name, i.quantity])).toEqual([['Feta', '200 g']]);
+		expect(findArticleByName(db, 'Feta')!.listId).toBe(rewe.id);
+		expect(
+			shoppingNeeds(db, '2026-12-14', '2026-12-14').find((n) => n.name === 'Feta')!.onList
+		).toBe('Rewe');
+	});
+
+	it('verschiebt nichts Abgehaktes und legt nichts doppelt an', () => {
+		const aldi = createList(db, 'Aldi');
+		const rewe = createList(db, 'Rewe');
+		const a = addItem(db, { listId: aldi.id, name: 'Feta', quantity: null, personId: anna }).item;
+		addItem(db, { listId: rewe.id, name: 'Feta', quantity: null, personId: anna });
+		expect(moveItemToList(db, aldi.id, a.id, rewe.id)).toBe(true);
+		expect(listItems(db, aldi.id)).toEqual([]);
+		expect(listItems(db, rewe.id)).toHaveLength(1);
+
+		const b = addItem(db, { listId: aldi.id, name: 'Gurke', quantity: null, personId: anna }).item;
+		setChecked(db, aldi.id, b.id, true, anna);
+		expect(moveItemToList(db, aldi.id, b.id, rewe.id)).toBe(false);
+		expect(listItems(db, aldi.id).map((i) => i.name)).toEqual(['Gurke']);
 	});
 });
 

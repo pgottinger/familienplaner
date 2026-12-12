@@ -150,8 +150,10 @@ export const article = sqliteTable(
 		intervalDays: integer('interval_days'),
 		lastBoughtAt: integer('last_bought_at', { mode: 'timestamp_ms' }),
 		/**
-		 * Stammgeschäft: Liste, auf die der Artikel zuletzt eingetragen wurde.
-		 * Vorschläge erscheinen nur dort; null = auf allen Listen.
+		 * Geschäft des Artikels. Normale Artikel: Liste, auf die er zuletzt
+		 * eingetragen wurde (Vorauswahl bei „Zutaten einkaufen“). Stammartikel:
+		 * von Hand gesetztes Stammgeschäft, Vorschläge erscheinen nur dort;
+		 * null = auf allen Listen.
 		 */
 		listId: text('list_id').references(() => shoppingList.id, { onDelete: 'set null' }),
 		createdAt: integer('created_at', { mode: 'timestamp_ms' })

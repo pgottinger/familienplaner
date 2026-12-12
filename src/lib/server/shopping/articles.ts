@@ -1,4 +1,4 @@
-import { and, asc, eq, isNotNull, isNull, ne } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, isNotNull, isNull, ne } from 'drizzle-orm';
 import {
 	article,
 	purchase,
@@ -311,4 +311,46 @@ export function saveRecurringArticle(
 /** Löscht einen Artikel aus dem Katalog; Listeneinträge bleiben als Text erhalten. */
 export function deleteArticle(db: Db, id: string): void {
 	db.delete(article).where(eq(article.id, id)).run();
+}
+
+/**
+ * Merkt sich das Geschäft eines normalen Artikels: die Liste, auf die er zuletzt
+ * eingetragen wurde. Stammartikel behalten ihr von Hand gesetztes Stammgeschäft
+ * (oder „alle Listen“), damit ihre Vorschläge nicht wandern.
+ */
+export function rememberArticleList(db: Db, articleId: string, listId: string): void {
+	db.update(article)
+		.set({ listId })
+		.where(and(eq(article.id, articleId), eq(article.recurring, false)))
+		.run();
+}
+
+/**
+ * Bevorzugte Einkaufsliste je Artikel: Stammgeschäft bzw. zuletzt benutzte Liste
+ * (`article.listId`), sonst die Liste des letzten Kaufs aus der Kaufhistorie.
+ * Artikel ohne beides fehlen in der Map.
+ */
+export function preferredLists(db: Db, articleIds: string[]): Map<string, string> {
+	const result = new Map<string, string>();
+	if (!articleIds.length) return result;
+	for (const a of db
+		.select({ id: article.id, listId: article.listId })
+		.from(article)
+		.where(and(inArray(article.id, articleIds), isNotNull(article.listId)))
+		.all()) {
+		result.set(a.id, a.listId!);
+	}
+	const missing = articleIds.filter((id) => !result.has(id));
+	if (!missing.length) return result;
+	// Neueste Käufe zuerst; der erste Treffer je Artikel gewinnt.
+	for (const p of db
+		.select({ articleId: purchase.articleId, listId: purchase.listId })
+		.from(purchase)
+		.innerJoin(shoppingList, eq(shoppingList.id, purchase.listId))
+		.where(inArray(purchase.articleId, missing))
+		.orderBy(desc(purchase.boughtAt))
+		.all()) {
+		if (!result.has(p.articleId!)) result.set(p.articleId!, p.listId!);
+	}
+	return result;
 }

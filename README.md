@@ -85,7 +85,7 @@ Der bestehende Google-Familienkalender bleibt die gemeinsame Quelle – die App 
 - **14-Tage-Plan** mit einem Gericht pro Tag – ein Rezept oder einfach „Reste“ oder „Essen gehen“. Gerichte lassen sich mit Maus oder Finger auf einen anderen Tag ziehen; ist der belegt, tauschen die beiden.
 - **Zufall**: ein Würfel pro Tag oder „Freie Tage füllen“, auf Wunsch nur mit bestimmten Tags. Gerichte, die gerade erst dran waren oder „nicht wieder“ bekommen haben, bleiben außen vor.
 - **Bewertung** je Person: gern wieder, geht so oder nicht wieder – am Tag danach fragt der Plan nach.
-- **Zutaten mit einem Klick auf die Einkaufsliste**: alle Zutaten eines wählbaren Zeitraums, gleiche Artikel zusammengezählt („Hackfleisch 900 g“); was schon auf der Liste steht oder meist im Vorrat ist, ist nicht vorausgewählt.
+- **Zutaten mit einem Klick auf die Einkaufslisten**: alle Zutaten eines wählbaren Zeitraums, gleiche Artikel zusammengezählt („Hackfleisch 900 g“) und jede gleich auf die Liste ihres Geschäfts – die App merkt sich, wo was gekauft wird. Was schon auf der Liste steht oder meist im Vorrat ist, ist nicht vorausgewählt.
 
 ### Für die ganze Familie
 
