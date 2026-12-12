@@ -15,6 +15,27 @@ Die App läuft auf einem Raspberry Pi zu Hause, die Daten bleiben in Familienhan
 - 👨‍👩‍👧‍👦 **Für jedes Familienmitglied** – eigener Login mit PIN, eigene Farbe und Kürzel, eigene Darstellung (hell, dunkel oder wie das Gerät).
 - 🏠 **Privat und kostenlos im Betrieb** – läuft auf dem eigenen Raspberry Pi, erreichbar nur im Heimnetz und über Tailscale, keine laufenden Kosten.
 
+## So sieht es aus
+
+<table>
+  <tr>
+    <td align="center"><img src="docs/screenshots/start.jpg" width="210" alt="Startseite „Mein Tag“ mit Terminen und Todos"><br><sub>Mein Tag</sub></td>
+    <td align="center"><img src="docs/screenshots/kalender-monat.jpg" width="210" alt="Kalender in der Monatsansicht"><br><sub>Kalender – Monat</sub></td>
+    <td align="center"><img src="docs/screenshots/einkauf.jpg" width="210" alt="Einkaufsliste mit Vorschlägen"><br><sub>Einkauf</sub></td>
+    <td align="center"><img src="docs/screenshots/todos.jpg" width="210" alt="Todos mit Zuständigen und Fälligkeiten"><br><sub>Todos</sub></td>
+  </tr>
+  <tr>
+    <td align="center"><img src="docs/screenshots/termin-neu.jpg" width="210" alt="Formular „Neuer Termin“"><br><sub>Termin anlegen</sub></td>
+    <td align="center"><img src="docs/screenshots/einkauf-statistik.jpg" width="210" alt="Einkaufsstatistik"><br><sub>Einkaufsstatistik</sub></td>
+    <td align="center"><img src="docs/screenshots/dunkel.jpg" width="210" alt="Kalender im Dunkelmodus"><br><sub>Dunkelmodus</sub></td>
+    <td align="center"><img src="docs/screenshots/querformat.jpg" width="210" alt="Kalender im Querformat auf dem Handy"><br><sub>Querformat</sub></td>
+  </tr>
+</table>
+
+<p align="center"><img src="docs/screenshots/kalender-plan.jpg" width="900" alt="Familienkalender als Plan mit einer Spalte pro Person"><br><sub>Der Familienkalender als Plan: eine Spalte pro Person, Termine für alle als durchgehendes Band, mehrtägige Termine als Balken</sub></p>
+
+<sub>Alle Bilder zeigen eine erfundene Demo-Familie.</sub>
+
 ## Funktionen im Detail
 
 ### Startseite „Mein Tag“
@@ -188,7 +209,7 @@ src/
 └── service-worker/           PWA-Service-Worker
 drizzle/                      Migrationen (eingecheckt)
 caddy/ scripts/               Optionaler Heimnetz-Zugang (Caddyfile, Zertifikat-Skript)
-docs/                         Umsetzungsplan und Einrichtung
+docs/                         Umsetzungsplan, Einrichtung und Screenshots
 ```
 
 ## Sicherheit
