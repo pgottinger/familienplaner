@@ -268,7 +268,7 @@ Mit Claude Code verkürzt sich die Umsetzung von 3–4 Monaten auf etwa **3–6 
 | Rezepte | Titel, optionaler Link, Zutaten, Zubereitung als Freitext, Tags (12.12.2026) | Mengen als Zahl + Einheit, keine Portionen-Hochrechnung (kann später kommen) |
 | Neue Gerichte | Auf Knopfdruck | Button „Neues Gericht vorschlagen“ im Essensplan; der Wochenvorschlag nutzt bewährte Gerichte |
 | Todos und Einkauf | Getrennte Bereiche | Eigene Tabs „Todos“ und „Einkauf“ (Tab-Leiste mit 6 Einträgen) |
-| Kategorien im Einkauf | Keine; Liste wird in der Reihenfolge im Laden geschrieben | Reihenfolge per `position`, im Bearbeitungsmodus verschiebbar |
+| Kategorien im Einkauf | Keine; Liste wird in der Reihenfolge im Laden geschrieben | Reihenfolge per `position`; Artikel direkt in der Liste per Ziehen sortieren, ändern und löschen (nur online; ohne JavaScript über den Bearbeitungsmodus) |
 | Offline-Nutzung | Später | Eigene Phase 1b nach den ersten Erfahrungen im Alltag |
 
 ### Nächster Schritt

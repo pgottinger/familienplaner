@@ -8,9 +8,11 @@
 		checked: boolean;
 		/** Lokale Änderung, noch nicht übertragen (offline). */
 		pending?: boolean;
+		/** Schmale Ränder, wenn links ein Griff und rechts Knöpfe stehen. */
+		tight?: boolean;
 	}
 
-	let { name, quantity, checked, pending = false }: Props = $props();
+	let { name, quantity, checked, pending = false, tight = false }: Props = $props();
 </script>
 
 <!--
@@ -21,7 +23,8 @@
 	type="submit"
 	aria-pressed={checked}
 	class={[
-		'flex min-h-14 w-full items-center gap-3 px-4 py-3 text-left transition-colors select-none',
+		'flex min-h-14 w-full items-center gap-3 py-3 text-left transition-colors select-none',
+		tight ? 'px-1.5' : 'px-4',
 		checked
 			? 'active:bg-slate-200 dark:active:bg-slate-800'
 			: 'hover:bg-slate-50 active:bg-teal-50 dark:hover:bg-slate-800/60 dark:active:bg-teal-950'

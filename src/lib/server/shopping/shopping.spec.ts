@@ -21,9 +21,12 @@ import {
 	addItem,
 	addSuggestion,
 	deleteItem,
+	deleteItemWithUndo,
 	finishShopping,
 	listItems,
 	moveItem,
+	reorderItem,
+	restoreItem,
 	setChecked,
 	updateItem
 } from './items.ts';
@@ -136,6 +139,71 @@ describe('Reihenfolge', () => {
 		setChecked(db, listId, kaese.id, true, personId, NOW);
 		moveItem(db, listId, milch.id, 'up');
 		expect(openNames()).toEqual(['Milch', 'Brot']);
+	});
+
+	it('setzt per Ziehen und Ablegen an jede Stelle (Mittelwert der Nachbarn)', () => {
+		const a = add('A');
+		const b = add('B');
+		const c = add('C');
+		const d = add('D');
+		expect(reorderItem(db, listId, d.id, b.id)).toBe(true);
+		expect(names()).toEqual(['A', 'D', 'B', 'C']);
+		const dPos = listItems(db, listId)[1].position;
+		expect(dPos).toBeGreaterThan(a.position);
+		expect(dPos).toBeLessThan(b.position);
+		expect(reorderItem(db, listId, a.id, null)).toBe(true);
+		expect(names()).toEqual(['D', 'B', 'C', 'A']);
+		expect(reorderItem(db, listId, c.id, d.id)).toBe(true);
+		expect(names()).toEqual(['C', 'D', 'B', 'A']);
+		// Steht schon dort / ungültig
+		expect(reorderItem(db, listId, c.id, d.id)).toBe(true);
+		expect(reorderItem(db, listId, c.id, c.id)).toBe(false);
+		expect(reorderItem(db, listId, c.id, 'gibt-es-nicht')).toBe(false);
+		expect(names()).toEqual(['C', 'D', 'B', 'A']);
+	});
+
+	it('Ziehen: nur offene Einträge, abgehakte zählen nicht als Nachbarn', () => {
+		const a = add('A');
+		const b = add('B');
+		const c = add('C');
+		setChecked(db, listId, b.id, true, personId, NOW);
+		expect(reorderItem(db, listId, b.id, a.id)).toBe(false);
+		expect(reorderItem(db, listId, a.id, b.id)).toBe(false);
+		expect(reorderItem(db, listId, c.id, a.id)).toBe(true);
+		expect(openNames()).toEqual(['C', 'A']);
+	});
+
+	it('Ziehen: kommt mit gleichen Positionen zurecht und nummeriert neu', () => {
+		for (const n of ['A', 'B', 'C']) {
+			db.insert(shoppingItem).values({ listId, name: n, position: 0 }).run();
+		}
+		const [x, y, z] = listItems(db, listId);
+		expect(reorderItem(db, listId, z.id, y.id)).toBe(true);
+		expect(names()).toEqual([x.name, z.name, y.name]);
+		expect(listItems(db, listId).map((i) => i.position)).toEqual([1, 2, 3]);
+	});
+
+	it('Löschen lässt sich an derselben Stelle rückgängig machen', () => {
+		add('A');
+		const b = add('B', '2 l');
+		add('C');
+		const deleted = deleteItemWithUndo(db, listId, b.id)!;
+		expect(deleted).toEqual({ name: 'B', quantity: '2 l', beforeId: listItems(db, listId)[1].id });
+		expect(names()).toEqual(['A', 'C']);
+		restoreItem(db, listId, deleted, personId);
+		expect(listItems(db, listId).map((i) => [i.name, i.quantity])).toEqual([
+			['A', null],
+			['B', '2 l'],
+			['C', null]
+		]);
+		// Letzter Eintrag: wieder ans Ende; schon wieder vorhanden: nichts doppelt.
+		const c = listItems(db, listId)[2];
+		const last = deleteItemWithUndo(db, listId, c.id)!;
+		expect(last.beforeId).toBeNull();
+		add('C');
+		restoreItem(db, listId, last, personId);
+		expect(names()).toEqual(['A', 'B', 'C']);
+		expect(deleteItemWithUndo(db, listId, 'gibt-es-nicht')).toBeUndefined();
 	});
 
 	it('kommt mit gleichen Positionen (Altdaten) zurecht', () => {
