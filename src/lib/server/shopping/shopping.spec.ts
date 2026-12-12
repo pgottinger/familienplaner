@@ -364,7 +364,7 @@ describe('Vorschläge aus Stammartikeln', () => {
 describe('Stammgeschäft', () => {
 	const shopOf = (articleId: string) => getArticle(db, articleId)!.listId;
 
-	it('wird nur ausdrücklich gesetzt – Eintragen, Vorschlag und Umbenennen ändern es nicht', () => {
+	it('bleibt bei Stammartikeln beim Eintragen und Übernehmen eines Vorschlags erhalten', () => {
 		const dm = createList(db, 'dm').id;
 		const duschgel = saveRecurringArticle(db, {
 			name: 'Duschgel',
@@ -382,11 +382,16 @@ describe('Stammgeschäft', () => {
 		addSuggestion(db, listId, batterien.id, personId);
 		expect(shopOf(duschgel.id)).toBe(dm);
 		expect(shopOf(batterien.id)).toBeNull();
+	});
 
+	it('merkt sich bei normalen Artikeln die zuletzt benutzte Liste', () => {
+		const rewe = createList(db, 'Rewe').id;
 		const item = add('Shampo');
-		expect(shopOf(item.articleId!)).toBeNull();
+		expect(shopOf(item.articleId!)).toBe(listId);
 		updateItem(db, listId, item.id, { name: 'Shampoo', quantity: null });
-		expect(shopOf(findArticleByName(db, 'Shampoo')!.id)).toBeNull();
+		expect(shopOf(findArticleByName(db, 'Shampoo')!.id)).toBe(listId);
+		addItem(db, { listId: rewe, name: 'Shampoo', quantity: null, personId });
+		expect(shopOf(findArticleByName(db, 'Shampoo')!.id)).toBe(rewe);
 	});
 
 	it('wird beim Anlegen/Umwandeln eines Stammartikels und beim Bearbeiten gesetzt', () => {

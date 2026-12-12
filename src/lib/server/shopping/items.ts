@@ -5,7 +5,8 @@ import {
 	findArticleByName,
 	findOrCreateArticle,
 	getArticle,
-	recordItemPurchase
+	recordItemPurchase,
+	rememberArticleList
 } from './articles.ts';
 import { cleanText, splitQuantity } from './text.ts';
 
@@ -67,7 +68,8 @@ export interface AddItemInput {
 
 /**
  * Hängt einen Eintrag am Ende der Liste an und verknüpft ihn mit einem Artikel
- * (per `nameKey` gefunden oder neu angelegt). Steht derselbe Artikel schon offen
+ * (per `nameKey` gefunden oder neu angelegt). Bei normalen Artikeln wird die
+ * Liste als ihr Geschäft gemerkt (`rememberArticleList`). Steht derselbe Artikel schon offen
  * auf der Liste, wird nichts doppelt eingetragen (`duplicate: true`).
  */
 export function addItem(db: Db, input: AddItemInput): { item: ShoppingItem; duplicate: boolean } {
@@ -79,6 +81,7 @@ export function addItem(db: Db, input: AddItemInput): { item: ShoppingItem; dupl
 		if (!quantity && !findArticleByName(tx, name)) ({ name, quantity } = splitQuantity(name));
 
 		const art = findOrCreateArticle(tx, name);
+		rememberArticleList(tx, art.id, input.listId);
 		const existing = openItemForArticle(tx, input.listId, art.id);
 		if (existing) {
 			if (quantity && !existing.quantity) {
@@ -212,6 +215,7 @@ export function updateItem(
 		const item = getItem(tx, listId, itemId);
 		if (!item) return false;
 		const art = findOrCreateArticle(tx, fields.name);
+		rememberArticleList(tx, art.id, listId);
 		tx.update(shoppingItem)
 			.set({ name: art.name, articleId: art.id, quantity: fields.quantity })
 			.where(eq(shoppingItem.id, itemId))
@@ -249,5 +253,36 @@ export function finishShopping(db: Db, listId: string): number {
 			.where(and(eq(shoppingItem.listId, listId), isNotNull(shoppingItem.checkedAt)))
 			.run();
 		return checked.length;
+	});
+}
+
+/**
+ * Verschiebt einen offenen Eintrag ans Ende einer anderen Liste und merkt sich
+ * die Liste als Geschäft des Artikels. Steht der Artikel dort schon offen, wird
+ * der Eintrag stattdessen entfernt (nichts doppelt). Abgehakte Einträge (schon
+ * im Wagen) bleiben, wo sie sind. Gibt false zurück, wenn nichts zu tun war.
+ */
+export function moveItemToList(
+	db: Db,
+	fromListId: string,
+	itemId: string,
+	toListId: string
+): boolean {
+	if (fromListId === toListId) return false;
+	return db.transaction((tx) => {
+		const item = getItem(tx, fromListId, itemId);
+		if (!item || item.checkedAt) return false;
+		if (item.articleId) {
+			rememberArticleList(tx, item.articleId, toListId);
+			if (openItemForArticle(tx, toListId, item.articleId)) {
+				tx.delete(shoppingItem).where(eq(shoppingItem.id, itemId)).run();
+				return true;
+			}
+		}
+		tx.update(shoppingItem)
+			.set({ listId: toListId, position: nextPosition(tx, toListId) })
+			.where(eq(shoppingItem.id, itemId))
+			.run();
+		return true;
 	});
 }
