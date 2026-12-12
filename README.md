@@ -70,7 +70,7 @@ Der bestehende Google-Familienkalender bleibt die gemeinsame Quelle – die App 
 
 ### Einkauf
 
-- **Mehrere Listen**, z. B. eine pro Geschäft, sortiert in der Reihenfolge, in der man durch den Laden geht – ganz ohne Kategorien-Verwaltung.
+- **Mehrere Listen**, z. B. eine pro Geschäft, sortiert in der Reihenfolge, in der man durch den Laden geht – ganz ohne Kategorien-Verwaltung. Artikel lassen sich direkt in der Liste an die richtige Stelle ziehen, umbenennen, in der Menge ändern und löschen.
 - **Mengen werden erkannt**: „2 l Milch“ wird zu Artikel „Milch“ mit Menge „2 l“.
 - **Stammartikel mit Kaufintervall**: Milch alle 5 Tage, Kaffee alle 3 Wochen – fällige Artikel erscheinen rechtzeitig als Vorschlag oben auf der Liste ihres Stammgeschäfts und sind mit einem Tipp übernommen.
 - **Gemeinsam einkaufen**: Was einer abhakt, verschwindet sofort bei allen anderen.

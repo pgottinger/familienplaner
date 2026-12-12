@@ -7,7 +7,7 @@
 
 	let { data, form }: PageProps = $props();
 	const values = $derived(form?.values ?? data.item);
-	const backHref = $derived(resolve('/(app)/einkauf/[id]?bearbeiten', { id: data.list.id }));
+	const backHref = $derived(resolve('/(app)/einkauf/[id]', { id: data.list.id }));
 </script>
 
 <svelte:head>

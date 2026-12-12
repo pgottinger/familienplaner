@@ -4,7 +4,7 @@ import {
 	addItem,
 	addSuggestion,
 	createList,
-	deleteItem,
+	deleteItemWithUndo,
 	finishShopping,
 	formFlag,
 	formText,
@@ -16,7 +16,10 @@ import {
 	moveItem,
 	parseItemFields,
 	parseListName,
+	reorderItem,
+	restoreItem,
 	setChecked,
+	updateItem,
 	type CatalogEntry
 } from '#lib/server/shopping/index.ts';
 import { notify, rememberList, requireList, requirePerson } from '../shared.server.ts';
@@ -95,11 +98,47 @@ export const actions: Actions = {
 		if (moveItem(db, list.id, formText(form, 'id'), dir)) notify(me, list.id);
 	},
 
+	/** Ziehen und Ablegen: Eintrag vor `beforeId` setzen (leer = ans Ende der offenen). */
+	reorder: async ({ request, params, locals }) => {
+		const me = requirePerson(locals);
+		const list = requireList(params.id);
+		const form = await request.formData();
+		const beforeId = formText(form, 'beforeId') || null;
+		if (reorderItem(db, list.id, formText(form, 'id'), beforeId)) notify(me, list.id);
+	},
+
+	/** Name und Menge direkt in der Liste ändern. */
+	update: async ({ request, params, locals }) => {
+		const me = requirePerson(locals);
+		const list = requireList(params.id);
+		const form = await request.formData();
+		const id = formText(form, 'id');
+		const { values, errors } = parseItemFields(form);
+		if (Object.keys(errors).length > 0) return fail(400, { update: { id, values, errors } });
+		if (updateItem(db, list.id, id, values)) notify(me, list.id);
+		return { updated: id };
+	},
+
 	delete: async ({ request, params, locals }) => {
 		const me = requirePerson(locals);
 		const list = requireList(params.id);
 		const form = await request.formData();
-		if (deleteItem(db, list.id, formText(form, 'id'))) notify(me, list.id);
+		const deleted = deleteItemWithUndo(db, list.id, formText(form, 'id'));
+		if (deleted !== undefined) notify(me, list.id);
+		// Für „Rückgängig“: Name, Menge und Nachbar (nur bei offenen Einträgen).
+		if (deleted) return { deleted };
+	},
+
+	/** „Rückgängig“ nach dem Löschen: Artikel wieder an seiner alten Stelle eintragen. */
+	restore: async ({ request, params, locals }) => {
+		const me = requirePerson(locals);
+		const list = requireList(params.id);
+		const form = await request.formData();
+		const { values, errors } = parseItemFields(form);
+		if (Object.keys(errors).length > 0) return fail(400, { add: { values, errors } });
+		restoreItem(db, list.id, { ...values, beforeId: formText(form, 'beforeId') || null }, me.id);
+		notify(me, list.id);
+		return { restored: values.name };
 	},
 
 	finish: ({ params, locals }) => {

@@ -1,5 +1,6 @@
 <script lang="ts">
-	import { tick } from 'svelte';
+	import { onMount, tick } from 'svelte';
+	import { flip } from 'svelte/animate';
 	import { enhance, type SubmitFunction } from '$app/forms';
 	import { resolve } from '$app/paths';
 	import Icon from '#lib/components/Icon.svelte';
@@ -222,6 +223,181 @@
 		if (await ensureSynced(cancel)) return keepForm;
 	};
 
+	// --- Artikel ändern, löschen, sortieren (nur online) ----------------------
+
+	let mounted = $state(false);
+	onMount(() => {
+		mounted = true;
+	});
+
+	/** Ändern, Löschen und Ziehen gehen nur online und nicht für noch nicht übertragene Einträge. */
+	const editable = (item: ViewItem) => canEdit && !item.pending;
+
+	/** Eintrag, der gerade direkt in der Liste bearbeitet wird. */
+	let editingId = $state<string | null>(null);
+	let editError = $state<string | null>(null);
+
+	function cancelOnEscape(event: KeyboardEvent) {
+		if (event.key === 'Escape') editingId = null;
+	}
+
+	function startEdit(item: ViewItem) {
+		editingId = item.id;
+		editError = null;
+	}
+
+	const updateSubmit: SubmitFunction = async ({ cancel }) => {
+		if (!(await ensureSynced(cancel))) return;
+		return async ({ result, update }) => {
+			await update({ reset: false });
+			if (result.type === 'success') {
+				editingId = null;
+				editError = null;
+			} else if (result.type === 'failure') {
+				const errors = (result.data?.update as { errors?: Record<string, string> } | undefined)
+					?.errors;
+				editError = errors ? Object.values(errors).join(' ') : 'Speichern fehlgeschlagen.';
+			}
+		};
+	};
+
+	// Ziehen und Ablegen: Während des Ziehens wird die Reihenfolge lokal umgestellt
+	// (die anderen Einträge rücken animiert nach), beim Loslassen gespeichert.
+	let drag = $state<{
+		id: string;
+		order: string[];
+		x: number;
+		y: number;
+		startY: number;
+		from: number;
+	} | null>(null);
+	/** Gespeicherte, aber noch nicht vom Server bestätigte Reihenfolge. */
+	let pendingOrder = $state<string[] | null>(null);
+	let reorderForm: HTMLFormElement | undefined = $state();
+	let reorderId = $state('');
+	let reorderBefore = $state('');
+	let scrollFrame = 0;
+
+	const shownOpen = $derived.by(() => {
+		const order = drag?.order ?? pendingOrder;
+		if (!order) return openItems;
+		const byId = new Map(openItems.map((i) => [i.id, i]));
+		const sorted = order.map((id) => byId.get(id)).filter((i): i is ViewItem => !!i);
+		// Neu hinzugekommene (z. B. live von anderen) hinten anhängen.
+		return [...sorted, ...openItems.filter((i) => !order.includes(i.id))];
+	});
+
+	function startDrag(event: PointerEvent, item: ViewItem) {
+		if (event.button !== 0 || !editable(item)) return;
+		event.preventDefault();
+		(event.currentTarget as HTMLElement).setPointerCapture(event.pointerId);
+		const order = shownOpen.map((i) => i.id);
+		drag = {
+			id: item.id,
+			order,
+			x: event.clientX,
+			y: event.clientY,
+			startY: event.clientY,
+			from: order.indexOf(item.id)
+		};
+		navigator.vibrate?.(10);
+		autoScroll();
+	}
+
+	/** Zeile unter dem Zeiger; bei Überqueren ihrer Mitte rückt der gezogene Eintrag dorthin. */
+	function updateDragTarget() {
+		if (!drag) return;
+		const el = document.elementFromPoint(drag.x, drag.y);
+		const row = el instanceof HTMLElement ? el.closest<HTMLElement>('[data-item-id]') : null;
+		const targetId = row?.dataset.itemId;
+		if (!row || !targetId || targetId === drag.id) return;
+		const from = drag.order.indexOf(drag.id);
+		const to = drag.order.indexOf(targetId);
+		if (to < 0) return;
+		const rect = row.getBoundingClientRect();
+		const mid = rect.top + rect.height / 2;
+		if ((to > from && drag.y > mid) || (to < from && drag.y < mid)) {
+			const order = [...drag.order];
+			order.splice(from, 1);
+			order.splice(to, 0, drag.id);
+			drag.order = order;
+		}
+	}
+
+	function moveDrag(event: PointerEvent) {
+		if (!drag) return;
+		drag.x = event.clientX;
+		drag.y = event.clientY;
+		updateDragTarget();
+	}
+
+	// Am oberen/unteren Rand automatisch scrollen (lange Listen).
+	function autoScroll() {
+		cancelAnimationFrame(scrollFrame);
+		scrollFrame = requestAnimationFrame(() => {
+			if (!drag) return;
+			// Erst nach einer echten Bewegung scrollen – nicht schon beim Anfassen am Rand.
+			const moved = Math.abs(drag.y - drag.startY) > 12;
+			const top = 90;
+			const bottom = window.innerHeight - (window.innerWidth < 768 ? 150 : 90);
+			const dy = !moved ? 0 : drag.y < top ? -10 : drag.y > bottom ? 10 : 0;
+			if (dy) {
+				window.scrollBy(0, dy);
+				updateDragTarget();
+			}
+			autoScroll();
+		});
+	}
+
+	function endDrag(cancelled = false) {
+		if (!drag) return;
+		cancelAnimationFrame(scrollFrame);
+		const { id, order, from } = drag;
+		drag = null;
+		const to = order.indexOf(id);
+		if (cancelled || to === from) return;
+		pendingOrder = order;
+		reorderId = id;
+		reorderBefore = order[to + 1] ?? '';
+		// Erst nach dem Aktualisieren der versteckten Felder abschicken.
+		void tick().then(() => reorderForm?.requestSubmit());
+	}
+
+	const reorderSubmit: SubmitFunction = async ({ cancel }) => {
+		if (!(await ensureSynced(cancel))) {
+			pendingOrder = null;
+			return;
+		}
+		return async ({ update }) => {
+			await update({ reset: false });
+			pendingOrder = null;
+		};
+	};
+
+	// „Gelöscht – Rückgängig“: Mit JavaScript blendet sich die Meldung nach 8 s aus,
+	// ohne JavaScript steht sie bis zur nächsten Aktion (aus dem Ergebnis der Action).
+	type Deleted = { name: string; quantity: string | null; beforeId: string | null };
+	let undo = $state<Deleted | null>(null);
+	let undoTimer: ReturnType<typeof setTimeout> | undefined;
+	$effect(() => {
+		const deleted = form && 'deleted' in form ? form.deleted : undefined;
+		if (!deleted) return;
+		undo = deleted;
+		clearTimeout(undoTimer);
+		undoTimer = setTimeout(() => (undo = null), 8000);
+		return () => clearTimeout(undoTimer);
+	});
+	const shownUndo = $derived(
+		mounted ? undo : form && 'deleted' in form ? (form.deleted ?? null) : null
+	);
+
+	const restoreSubmit: SubmitFunction = async ({ cancel }) => {
+		if (!(await ensureSynced(cancel))) return;
+		clearTimeout(undoTimer);
+		undo = null;
+		return keepForm;
+	};
+
 	const finishSubmit: SubmitFunction = async ({ cancel }) => {
 		if (!confirm(`${cartItems.length} Artikel aus dem Wagen von der Liste nehmen?`)) {
 			cancel();
@@ -230,6 +406,12 @@
 		if (await ensureSynced(cancel)) return keepForm;
 	};
 </script>
+
+<svelte:window
+	onpointermove={moveDrag}
+	onpointerup={() => endDrag()}
+	onpointercancel={() => endDrag(true)}
+/>
 
 <svelte:head>
 	<title>{base.list.name} · Familienplaner</title>
@@ -254,7 +436,9 @@
 			<BackLink href={resolve('/(app)/einkauf')}>Alle Listen</BackLink>
 			<div class="flex items-center justify-between gap-3">
 				<h2 class="min-w-0 truncate text-2xl font-bold">{base.list.name}</h2>
-				{#if !canEdit}
+				{#if mounted && !data.editing}
+					<!-- Mit JavaScript: Ziehen, Bearbeiten und Löschen direkt in der Liste. -->
+				{:else if !canEdit}
 					<span
 						class="shrink-0 cursor-not-allowed px-3 py-2 text-sm font-semibold text-slate-400 dark:text-slate-600"
 						title="Offline nicht möglich"
@@ -329,12 +513,30 @@
 		</div>
 
 		<section aria-label="Noch zu kaufen" class="order-3">
+			<form
+				bind:this={reorderForm}
+				method="POST"
+				action="?/reorder"
+				class="hidden"
+				use:enhance={reorderSubmit}
+			>
+				<input type="hidden" name="id" value={reorderId} />
+				<input type="hidden" name="beforeId" value={reorderBefore} />
+			</form>
 			{#if openItems.length > 0}
 				<ul
 					class="divide-y divide-slate-200 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm dark:divide-slate-800 dark:border-slate-800 dark:bg-slate-900"
 				>
-					{#each openItems as item, i (item.id)}
-						<li>
+					{#each data.editing ? openItems : shownOpen as item, i (item.id)}
+						<li
+							data-item-id={item.id}
+							animate:flip={{ duration: drag ? 150 : 0 }}
+							class={[
+								'relative',
+								drag?.id === item.id &&
+									'z-10 bg-teal-50 shadow-lg ring-2 ring-teal-600 dark:bg-teal-950 dark:ring-teal-400'
+							]}
+						>
 							{#if data.editing && canEdit}
 								<div class="flex min-h-14 items-center gap-1 pr-1">
 									<a
@@ -387,17 +589,122 @@
 										</button>
 									</form>
 								</div>
-							{:else}
-								<form method="POST" action="?/check" use:enhance={toggle(item)}>
+							{:else if editingId === item.id}
+								<!-- Direkt in der Zeile bearbeiten: Enter speichert, Esc bricht ab. -->
+								<form
+									method="POST"
+									action="?/update"
+									class="flex min-h-14 items-center gap-1.5 py-2 pr-2 pl-3"
+									use:enhance={updateSubmit}
+								>
 									<input type="hidden" name="id" value={item.id} />
-									<input type="hidden" name="checked" value="1" />
-									<ShoppingCheckRow
-										name={item.name}
-										quantity={item.quantity}
-										checked={false}
-										pending={item.pending && !offline.online}
+									<input
+										{@attach (el: HTMLInputElement) => el.select()}
+										name="name"
+										value={item.name}
+										list="article-names"
+										required
+										maxlength="100"
+										autocomplete="off"
+										enterkeyhint="done"
+										aria-label="Artikel"
+										onkeydown={cancelOnEscape}
+										class="ui-input mt-0 min-w-0 flex-1 py-2"
 									/>
+									<input
+										name="quantity"
+										value={item.quantity ?? ''}
+										maxlength="30"
+										autocomplete="off"
+										enterkeyhint="done"
+										placeholder="Menge"
+										aria-label="Menge"
+										onkeydown={cancelOnEscape}
+										class="ui-input mt-0 w-20 shrink-0 py-2"
+									/>
+									<button
+										type="submit"
+										aria-label="Speichern"
+										class="flex size-10 shrink-0 items-center justify-center rounded-lg bg-teal-700 text-white hover:bg-teal-800 dark:bg-teal-600 dark:hover:bg-teal-500"
+									>
+										<Icon name="check" class="size-5" strokeWidth={2.5} />
+									</button>
+									<button
+										type="button"
+										aria-label="Abbrechen"
+										onclick={() => (editingId = null)}
+										class="flex size-10 shrink-0 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-800"
+									>
+										<Icon name="x" class="size-5" />
+									</button>
 								</form>
+								{#if editError}<p class="px-4 pb-2 ui-field-error">{editError}</p>{/if}
+							{:else}
+								<div class="flex items-stretch">
+									{#if mounted}
+										<button
+											type="button"
+											onpointerdown={(e) => startDrag(e, item)}
+											disabled={!editable(item)}
+											aria-label="„{item.name}“ verschieben"
+											title={canEdit ? 'Ziehen zum Sortieren' : 'Offline nicht möglich'}
+											class="flex w-8 shrink-0 cursor-grab touch-none items-center justify-center pl-1 text-slate-400 select-none active:cursor-grabbing disabled:cursor-not-allowed disabled:opacity-30 dark:text-slate-500"
+										>
+											<Icon name="grip" class="size-5" strokeWidth={3} />
+										</button>
+									{/if}
+									<form
+										method="POST"
+										action="?/check"
+										class="min-w-0 flex-1"
+										use:enhance={toggle(item)}
+									>
+										<input type="hidden" name="id" value={item.id} />
+										<input type="hidden" name="checked" value="1" />
+										<ShoppingCheckRow
+											name={item.name}
+											quantity={item.quantity}
+											checked={false}
+											pending={item.pending && !offline.online}
+											tight={mounted}
+										/>
+									</form>
+									{#if mounted}
+										<button
+											type="button"
+											onclick={() => startEdit(item)}
+											disabled={!editable(item)}
+											aria-label="„{item.name}“ bearbeiten"
+											title={canEdit ? 'Bearbeiten' : 'Offline nicht möglich'}
+											class="flex w-10 shrink-0 items-center justify-center text-slate-500 hover:bg-slate-100 hover:text-teal-700 disabled:opacity-30 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-teal-300"
+										>
+											<Icon name="pencil" class="size-5" />
+										</button>
+									{:else}
+										<a
+											href={resolve('/(app)/einkauf/[id]/eintrag/[itemId]', {
+												id: data.list.id,
+												itemId: item.id
+											})}
+											aria-label="„{item.name}“ bearbeiten"
+											class="flex w-10 shrink-0 items-center justify-center text-slate-500 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-800"
+										>
+											<Icon name="pencil" class="size-5" />
+										</a>
+									{/if}
+									<form method="POST" action="?/delete" class="flex" use:enhance={onlineOnly}>
+										<input type="hidden" name="id" value={item.id} />
+										<button
+											type="submit"
+											disabled={mounted && !editable(item)}
+											aria-label="„{item.name}“ löschen"
+											title={canEdit ? 'Von der Liste nehmen' : 'Offline nicht möglich'}
+											class="flex w-11 shrink-0 items-center justify-center pr-1 text-slate-500 hover:bg-red-50 hover:text-red-700 disabled:opacity-30 dark:text-slate-400 dark:hover:bg-red-950 dark:hover:text-red-400"
+										>
+											<Icon name="trash" class="size-5" />
+										</button>
+									</form>
+								</div>
 							{/if}
 						</li>
 					{/each}
@@ -553,3 +860,28 @@
 		</p>
 	</div>
 </div>
+
+{#if shownUndo}
+	<!-- Über der Tab-Leiste (Handy) bzw. unten neben der Seitenleiste (Desktop). -->
+	<div
+		class="fixed inset-x-0 bottom-[calc(4.75rem+env(safe-area-inset-bottom))] z-30 flex justify-center px-4 md:bottom-6 md:left-60"
+	>
+		<div
+			role="status"
+			class="flex w-full max-w-md items-center gap-3 rounded-xl bg-slate-900 py-2 pr-2 pl-4 text-white shadow-lg dark:bg-slate-100 dark:text-slate-900"
+		>
+			<span class="min-w-0 flex-1 truncate">„{shownUndo.name}“ gelöscht</span>
+			<form method="POST" action="?/restore" use:enhance={restoreSubmit}>
+				<input type="hidden" name="name" value={shownUndo.name} />
+				<input type="hidden" name="quantity" value={shownUndo.quantity ?? ''} />
+				<input type="hidden" name="beforeId" value={shownUndo.beforeId ?? ''} />
+				<button
+					type="submit"
+					class="rounded-lg px-3 py-2 font-semibold text-teal-300 hover:bg-white/10 dark:text-teal-700 dark:hover:bg-slate-900/10"
+				>
+					Rückgängig
+				</button>
+			</form>
+		</div>
+	</div>
+{/if}

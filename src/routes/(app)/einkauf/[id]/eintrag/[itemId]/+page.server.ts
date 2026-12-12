@@ -38,7 +38,7 @@ export const actions: Actions = {
 		if (Object.keys(errors).length > 0) return fail(400, { values, errors });
 		updateItem(db, list.id, params.itemId, values);
 		notify(me, list.id);
-		redirect(303, `/einkauf/${list.id}?bearbeiten`);
+		redirect(303, `/einkauf/${list.id}`);
 	},
 
 	delete: ({ params, locals }) => {
@@ -47,6 +47,6 @@ export const actions: Actions = {
 		requireItem(list.id, params.itemId);
 		deleteItem(db, list.id, params.itemId);
 		notify(me, list.id);
-		redirect(303, `/einkauf/${list.id}?bearbeiten`);
+		redirect(303, `/einkauf/${list.id}`);
 	}
 };

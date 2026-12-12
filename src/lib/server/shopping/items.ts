@@ -204,6 +204,55 @@ export function moveItem(db: Db, listId: string, itemId: string, dir: 'up' | 'do
 	});
 }
 
+/**
+ * Setzt einen offenen Eintrag vor `beforeId` (null = ans Ende der offenen
+ * Einträge), z. B. nach Ziehen und Ablegen. Neue Position = Mittelwert der
+ * Nachbarn unter den offenen Einträgen; bei gleichen Positionen (Altdaten)
+ * wird neu durchnummeriert. Gibt false zurück, wenn es den Eintrag nicht gibt,
+ * er abgehakt ist oder `beforeId` kein anderer offener Eintrag der Liste ist.
+ */
+export function reorderItem(
+	db: Db,
+	listId: string,
+	itemId: string,
+	beforeId: string | null
+): boolean {
+	return db.transaction((tx) => {
+		const all = listItems(tx, listId);
+		const open = all.filter((i) => !i.checkedAt);
+		const item = open.find((i) => i.id === itemId);
+		if (!item || beforeId === itemId) return false;
+		const rest = open.filter((i) => i.id !== itemId);
+		const index = beforeId === null ? rest.length : rest.findIndex((i) => i.id === beforeId);
+		if (index < 0) return false;
+		const prev = rest[index - 1];
+		const next = rest[index];
+		// Herausnehmen und an derselben Stelle einsetzen: nichts zu tun.
+		if (index === open.indexOf(item)) return true;
+		let position: number;
+		if (prev && next) position = (prev.position + next.position) / 2;
+		else if (prev) position = prev.position + 1;
+		else if (next) position = next.position - 1;
+		else return true;
+		const collides = (prev && position <= prev.position) || (next && position >= next.position);
+		if (!collides) {
+			tx.update(shoppingItem).set({ position }).where(eq(shoppingItem.id, itemId)).run();
+			return true;
+		}
+		// Gleiche Positionen: alle Einträge in neuer Reihenfolge durchnummerieren.
+		const order = [...rest];
+		order.splice(index, 0, item);
+		const checked = all.filter((i) => i.checkedAt);
+		[...order, ...checked].forEach((entry, i) => {
+			tx.update(shoppingItem)
+				.set({ position: i + 1 })
+				.where(eq(shoppingItem.id, entry.id))
+				.run();
+		});
+		return true;
+	});
+}
+
 /** Ändert Name und Menge; der Artikel wird anhand des neuen Namens neu zugeordnet. */
 export function updateItem(
 	db: Db,
@@ -232,6 +281,60 @@ export function deleteItem(db: Db, listId: string, itemId: string): boolean {
 		recordItemPurchase(tx, item);
 		tx.delete(shoppingItem).where(eq(shoppingItem.id, itemId)).run();
 		return true;
+	});
+}
+
+export interface DeletedItem {
+	name: string;
+	quantity: string | null;
+	/** Offener Eintrag, der direkt darunter stand (null = es war der letzte). */
+	beforeId: string | null;
+}
+
+/**
+ * Entfernt einen offenen Eintrag und liefert, was zum Rückgängigmachen nötig
+ * ist (`restoreItem`). Abgehakte Einträge: wie `deleteItem` (zählen als gekauft,
+ * kein Rückgängig). Undefined, wenn es den Eintrag nicht gibt.
+ */
+export function deleteItemWithUndo(
+	db: Db,
+	listId: string,
+	itemId: string
+): DeletedItem | null | undefined {
+	return db.transaction((tx) => {
+		const item = getItem(tx, listId, itemId);
+		if (!item) return undefined;
+		if (item.checkedAt) {
+			deleteItem(tx, listId, itemId);
+			return null;
+		}
+		const open = listItems(tx, listId).filter((i) => !i.checkedAt);
+		const next = open[open.findIndex((i) => i.id === itemId) + 1];
+		tx.delete(shoppingItem).where(eq(shoppingItem.id, itemId)).run();
+		return { name: item.name, quantity: item.quantity, beforeId: next?.id ?? null };
+	});
+}
+
+/**
+ * Macht das Löschen rückgängig: trägt den Artikel wieder ein und setzt ihn vor
+ * `beforeId` (wenn es den noch offen gibt). Steht der Artikel inzwischen wieder
+ * offen auf der Liste, bleibt es bei diesem Eintrag.
+ */
+export function restoreItem(
+	db: Db,
+	listId: string,
+	deleted: DeletedItem,
+	personId: string | null
+): ShoppingItem {
+	return db.transaction((tx) => {
+		const { item, duplicate } = addItem(tx, {
+			listId,
+			name: deleted.name,
+			quantity: deleted.quantity,
+			personId
+		});
+		if (!duplicate && deleted.beforeId) reorderItem(tx, listId, item.id, deleted.beforeId);
+		return item;
 	});
 }
 
