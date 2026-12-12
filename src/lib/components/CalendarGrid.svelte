@@ -231,22 +231,29 @@
 				{/each}
 			{/if}
 
-			<!-- Eintägige Termine je Zelle -->
-			{#each planner.columns as col (col.key)}
-				{#each planner.cells[col.key] as events, i (i)}
-					{#if events.length > 0}
-						<div
-							class="pointer-events-none flex min-w-0 flex-col gap-1 p-1 *:pointer-events-auto"
-							style:grid-row={contentRow(i)}
-							style:grid-column={col.contentTrack}
-						>
-							{#each events as event (event.id)}
+			<!--
+				Eintägige Termine: ein Zeilenraster je Tag über alle Spalten (Subgrid), damit
+				Termine zur gleichen Uhrzeit in allen Spalten auf derselben Höhe stehen.
+			-->
+			{#each planner.days as day, i (day.date)}
+				{#if planner.slotCounts[i] > 0}
+					<div
+						class="pointer-events-none grid items-start gap-y-1 py-1"
+						style:grid-row={contentRow(i)}
+						style:grid-column="2 / -1"
+						style:grid-template-columns="subgrid"
+						style:grid-template-rows="repeat({planner.slotCounts[i]}, auto)"
+					>
+						{#each planner.columns as col (col.key)}
+							{#each planner.cells[col.key][i] as event, j (event.id)}
 								{@const colors = colorsOf(event)}
-								{@const time = chipTime(event, planner.days[i].date)}
+								{@const time = chipTime(event, day.date)}
 								<a
 									href={eventHref(event.id)}
 									data-sveltekit-reset="false"
-									class="relative block overflow-hidden rounded-md py-1 pr-1.5 pl-2.5 text-xs leading-snug text-slate-900 hover:brightness-95 dark:text-slate-100 dark:hover:brightness-125"
+									class="pointer-events-auto relative mx-1 block min-w-0 overflow-hidden rounded-md py-1 pr-1.5 pl-2.5 text-xs leading-snug text-slate-900 hover:brightness-95 dark:text-slate-100 dark:hover:brightness-125"
+									style:grid-column={col.contentTrack - 1}
+									style:grid-row={planner.cellRows[col.key][i][j] + 1}
 									style:background={eventBackground(colors, 22)}
 									title={event.title}
 								>
@@ -256,9 +263,9 @@
 									<span class="line-clamp-3 break-words">{event.title}</span>
 								</a>
 							{/each}
-						</div>
-					{/if}
-				{/each}
+						{/each}
+					</div>
+				{/if}
 			{/each}
 
 			<!-- Mehrtägige Termine als senkrechte Balken -->
