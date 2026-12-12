@@ -312,6 +312,128 @@ export const calendarSyncState = sqliteTable('calendar_sync_state', {
 	lastErrorAt: integer('last_error_at', { mode: 'timestamp_ms' })
 });
 
+// ---------------------------------------------------------------------------
+// Phase 3: Rezepte und Essensplan
+// ---------------------------------------------------------------------------
+
+export const recipe = sqliteTable('recipe', {
+	id: text('id')
+		.primaryKey()
+		.$defaultFn(() => crypto.randomUUID()),
+	title: text('title').notNull(),
+	/** Normalisierter Titel (klein, getrimmt) für Sortierung und Suche. */
+	titleKey: text('title_key').notNull(),
+	/** Optionaler Link auf die Website, von der das Rezept stammt (http/https). */
+	sourceUrl: text('source_url'),
+	/** Zubereitung als Freitext; Leerzeilen trennen die Schritte. */
+	instructions: text('instructions'),
+	createdBy: text('created_by').references(() => person.id, { onDelete: 'set null' }),
+	createdAt: integer('created_at', { mode: 'timestamp_ms' })
+		.notNull()
+		.$defaultFn(() => new Date()),
+	updatedAt: integer('updated_at', { mode: 'timestamp_ms' })
+		.notNull()
+		.$defaultFn(() => new Date())
+});
+
+/**
+ * Zutat eines Rezepts. Verknüpft mit dem Artikelkatalog aus dem Einkauf, damit
+ * gleiche Zutaten mehrerer Gerichte zusammengezählt werden können. Der Name ist
+ * eine Kopie und bleibt erhalten, wenn der Artikel gelöscht wird.
+ */
+export const recipeIngredient = sqliteTable(
+	'recipe_ingredient',
+	{
+		id: text('id')
+			.primaryKey()
+			.$defaultFn(() => crypto.randomUUID()),
+		recipeId: text('recipe_id')
+			.notNull()
+			.references(() => recipe.id, { onDelete: 'cascade' }),
+		articleId: text('article_id').references(() => article.id, { onDelete: 'set null' }),
+		name: text('name').notNull(),
+		/** Menge als Zahl (z. B. 500 oder 0.5); null = ohne Mengenangabe („Salz“). */
+		amount: real('amount'),
+		/** Einheit in Normalform (siehe src/lib/meals/ingredients.ts); null = Stück. */
+		unit: text('unit'),
+		/** Zusatz, z. B. „gewürfelt“. */
+		note: text('note'),
+		position: real('position').notNull().default(0)
+	},
+	(t) => [
+		index('recipe_ingredient_recipe_idx').on(t.recipeId),
+		index('recipe_ingredient_article_idx').on(t.articleId)
+	]
+);
+
+export const tag = sqliteTable(
+	'tag',
+	{
+		id: text('id')
+			.primaryKey()
+			.$defaultFn(() => crypto.randomUUID()),
+		name: text('name').notNull(),
+		/** Normalisierter Name (klein, getrimmt), eindeutig. */
+		nameKey: text('name_key').notNull()
+	},
+	(t) => [uniqueIndex('tag_name_key_unique').on(t.nameKey)]
+);
+
+export const recipeTag = sqliteTable(
+	'recipe_tag',
+	{
+		recipeId: text('recipe_id')
+			.notNull()
+			.references(() => recipe.id, { onDelete: 'cascade' }),
+		tagId: text('tag_id')
+			.notNull()
+			.references(() => tag.id, { onDelete: 'cascade' })
+	},
+	(t) => [primaryKey({ columns: [t.recipeId, t.tagId] }), index('recipe_tag_tag_idx').on(t.tagId)]
+);
+
+/**
+ * Bewertung eines Gerichts durch eine Person: "gern" (gern wieder), "geht"
+ * (geht so) oder "nicht" (nicht wieder). Grundlage für Zufallsauswahl und die
+ * späteren KI-Vorschläge (Phase 6).
+ */
+export const recipeRating = sqliteTable(
+	'recipe_rating',
+	{
+		recipeId: text('recipe_id')
+			.notNull()
+			.references(() => recipe.id, { onDelete: 'cascade' }),
+		personId: text('person_id')
+			.notNull()
+			.references(() => person.id, { onDelete: 'cascade' }),
+		rating: text('rating').notNull(),
+		ratedAt: integer('rated_at', { mode: 'timestamp_ms' })
+			.notNull()
+			.$defaultFn(() => new Date())
+	},
+	(t) => [primaryKey({ columns: [t.recipeId, t.personId] })]
+);
+
+/**
+ * Essensplan: eine Mahlzeit pro Tag – ein Rezept oder ein kurzer Freitext
+ * („Reste“, „Essen gehen“). Vergangene Tage bleiben als Historie erhalten.
+ */
+export const mealPlanEntry = sqliteTable(
+	'meal_plan_entry',
+	{
+		/** Tag "YYYY-MM-DD" (Europe/Berlin). */
+		date: text('date').primaryKey(),
+		recipeId: text('recipe_id').references(() => recipe.id, { onDelete: 'set null' }),
+		/** Freitext statt Rezept; beim Löschen eines Rezepts steht hier sein Titel. */
+		text: text('text'),
+		updatedBy: text('updated_by').references(() => person.id, { onDelete: 'set null' }),
+		updatedAt: integer('updated_at', { mode: 'timestamp_ms' })
+			.notNull()
+			.$defaultFn(() => new Date())
+	},
+	(t) => [index('meal_plan_entry_recipe_idx').on(t.recipeId, t.date)]
+);
+
 export type TodoList = typeof todoList.$inferSelect;
 export type TodoItem = typeof todoItem.$inferSelect;
 export type ShoppingList = typeof shoppingList.$inferSelect;
@@ -321,3 +443,7 @@ export type ShoppingSyncOp = typeof shoppingSyncOp.$inferSelect;
 export type Purchase = typeof purchase.$inferSelect;
 export type CalendarEventRow = typeof calendarEvent.$inferSelect;
 export type CalendarSyncState = typeof calendarSyncState.$inferSelect;
+export type Recipe = typeof recipe.$inferSelect;
+export type RecipeIngredient = typeof recipeIngredient.$inferSelect;
+export type Tag = typeof tag.$inferSelect;
+export type MealPlanEntry = typeof mealPlanEntry.$inferSelect;

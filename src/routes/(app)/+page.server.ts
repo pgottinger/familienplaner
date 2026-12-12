@@ -8,6 +8,7 @@ import {
 	listEventsForPerson,
 	syncIfStale
 } from '#lib/server/calendar/index.ts';
+import { listPlan } from '#lib/server/meals/index.ts';
 import { requirePerson, toggleAction } from './todos/shared';
 import type { Actions, PageServerLoad } from './$types';
 
@@ -36,6 +37,7 @@ export const load: PageServerLoad = async ({ locals, depends }) => {
 	depends('live:todos');
 	depends('live:shopping');
 	depends('live:calendar');
+	depends('live:meals');
 	const me = requirePerson(locals);
 	const today = todayInBerlin();
 
@@ -56,7 +58,9 @@ export const load: PageServerLoad = async ({ locals, depends }) => {
 		todos: upcoming,
 		todosLaterCount: mine.length - upcoming.length,
 		todoHorizonDays: TODO_HORIZON_DAYS,
-		shopping
+		shopping,
+		// Essen heute und morgen
+		meals: listPlan(db, today, 2)
 	};
 };
 

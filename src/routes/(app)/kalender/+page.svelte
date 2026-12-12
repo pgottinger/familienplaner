@@ -20,7 +20,7 @@
 
 	let { data }: PageProps = $props();
 
-	live('calendar');
+	live('calendar', 'meals');
 
 	const currentMonth = $derived(data.today.slice(0, 7));
 	const planner = $derived(
@@ -44,6 +44,7 @@
 		return resolve('/(app)/kalender') + (query ? `?${query}` : '') + hash;
 	}
 	const eventHref = (id: string) => href({ termin: id });
+	const mealHref = (date: string) => resolve('/(app)/essen/tag/[date]', { date });
 
 	/** „Neuer Termin“, optional mit Tag und Person; die Ansicht kommt mit zurück. */
 	function newHref(date?: string, personId?: string | null): string {
@@ -271,7 +272,14 @@
 				{newHref}
 			/>
 		{:else}
-			<CalendarGrid {planner} persons={data.persons} {eventHref} {newHref} />
+			<CalendarGrid
+				{planner}
+				persons={data.persons}
+				{eventHref}
+				{newHref}
+				meals={data.meals}
+				{mealHref}
+			/>
 		{/if}
 
 		<p class="ui-hint">

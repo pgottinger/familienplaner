@@ -1,6 +1,6 @@
 # Familienplaner – Umsetzungsplan
 
-Stand: 11.12.2026
+Stand: 12.12.2026
 
 Einrichtungsschritte (Tailscale, Google, Backups usw.): siehe [setup.md](setup.md).
 
@@ -13,7 +13,7 @@ Empfehlung in einem Satz: eine TypeScript-Web-App (SvelteKit + SQLite) im Docker
 | Familienkalender | Monatsplaner: Zeilen = Tage, Spalten = Personen (3, später 4) + Familie; Termine für eine oder mehrere Personen; Monats- und Listenansicht; **Termine in der App anlegen, bearbeiten und löschen** | Bestehender Google Kalender (API, Service-Account mit Schreibrecht für Termine) |
 | Todos | Eigener Bereich: mehrere Listen, Zuständige, Fälligkeitsdatum, abhaken, „Meine Todos“ | Eigene Datenbank |
 | Einkauf | Eigener Bereich: mehrere Listen (z. B. Supermarkt, Drogerie), Reihenfolge wie im Laden (keine Kategorien), Stammartikel mit einem Tipp hinzufügen, Echtzeit-Abgleich beim Einkaufen | Eigene Datenbank |
-| Wochen-Essensplan | Mittag/Abend pro Tag manuell eintragen; Gerichte mit Zutaten; Zutaten als Vorschlag in die Einkaufsliste; später KI-Vorschläge, die aus Gewohnheiten lernen und Neues einstreuen | Eigene Datenbank |
+| Essen | Rezeptverwaltung (Titel, Link, Zutaten, Zubereitung, Tags, Suche); Essensplan für die nächsten 14 Tage mit einem Gericht pro Tag, Zufallsauswahl und Verschieben per Ziehen; Zutaten als Vorschlag in die Einkaufsliste; später KI-Vorschläge, die aus Gewohnheiten lernen und Neues einstreuen | Eigene Datenbank |
 | Wochenaufgaben | Aufgaben (Müll, Bad, Spülmaschine …) mit Rotation über Personen, Wochenansicht, erledigt markieren | Eigene Datenbank |
 | Wanddisplay | Stromsparende Nur-Lese-Ansicht von Kalender, Essensplan und Aufgaben | Render-Endpunkt der App |
 
@@ -112,9 +112,11 @@ Handys und Display sprechen nur mit der App auf dem Pi; nur die Kalender-Anbindu
 | `shopping_list` / `shopping_item` | liste, artikel_id, name, menge (Freitext), position (Reihenfolge im Laden), abgehakt_am/-von, quelle (manuell / Essensplan / Stammartikel) | Aktuelle Einkaufslisten |
 | `article` (Stammartikel) | name, name_key (normalisiert, eindeutig), standard_menge, wiederkehrend, intervall_tage, zuletzt_gekauft | Artikelkatalog, wiederkehrende Einkäufe, Autovervollständigung |
 | `purchase` (Kaufhistorie) | artikel_id, name, menge, liste_id, listen_name, person_id, gekauft_am, quelle – eine Zeile pro Kauf, geschrieben bei „Einkauf abschließen“; Kopien der Namen bleiben nach Löschen lesbar | Statistiken, später gelernte Kaufintervalle |
-| `recipe` / `recipe_ingredient` | name, portionen, tags, artikel_id, menge, einheit | Gerichte mit Zutaten |
-| `meal_plan_entry` | datum, mahlzeit (Mittag/Abend), recipe_id oder freier Text, notiz | Wochen-Essensplan |
-| `meal_feedback` | recipe_id, datum, bewertung, angenommen/abgelehnt | Lerngrundlage für KI-Vorschläge |
+| `recipe` / `recipe_ingredient` | titel, quell-link, zubereitung (Freitext); Zutaten: artikel_id, name, menge (Zahl), einheit, zusatz, position | Gerichte mit Zutaten, verknüpft mit dem Artikelkatalog |
+| `tag` / `recipe_tag` | name, name_key (eindeutig) | Tags zum Einteilen der Rezepte (Issue #9) |
+| `recipe_rating` | recipe_id, person_id, bewertung (gern / geht / nicht), bewertet_am | Bewertung je Person; Grundlage für Zufallsauswahl und KI-Vorschläge |
+| `meal_plan_entry` | datum (Primärschlüssel: ein Gericht pro Tag), recipe_id oder freier Text | Essensplan; vergangene Tage bleiben als Historie |
+| `meal_feedback` (Phase 6) | recipe_id, datum, angenommen/getauscht/abgelehnt | Reaktion auf KI-Vorschläge |
 | `preference` | person_id, art (mag / mag nicht / Unverträglichkeit), begriff | Vorlieben für KI-Vorschläge |
 | `chore` | name, häufigkeit (wöchentlich / n× pro Woche), rotation (person_ids, Reihenfolge), punkte? | Hausaufgaben-Vorlagen |
 | `chore_assignment` | chore_id, kalenderwoche, person_id, erledigt_am | Wer macht was in Woche X |
@@ -124,7 +126,7 @@ Handys und Display sprechen nur mit der App auf dem Pi; nur die Kalender-Anbindu
 
 1. Jeder Kauf setzt `zuletzt_gekauft` am Stammartikel.
 2. Ist `zuletzt_gekauft + intervall_tage` erreicht, erscheint der Artikel als Vorschlag oben in der Einkaufsliste („Milch – zuletzt vor 6 Tagen“), ein Tipp übernimmt ihn.
-3. Ein Button „Zutaten für diese Woche“ sammelt alle Zutaten aus dem Essensplan, summiert gleiche Artikel und zeigt sie als Vorschlagsliste – nichts wird ohne Bestätigung übernommen.
+3. „Zutaten einkaufen“ im Essensplan sammelt alle Zutaten eines wählbaren Zeitraums (Standard: heute + 6 Tage), summiert gleiche Artikel (g/kg und ml/l werden umgerechnet, andere Einheiten mit „+“ angehängt) und zeigt sie als Vorschlagsliste mit Haken. Nicht vorausgewählt ist, was schon offen auf einer Liste steht oder meist im Vorrat ist (ohne Menge oder in EL/TL/Prise). Ein Klick setzt die Auswahl auf die gewählte Liste (Herkunft „essensplan“) – nichts wird ohne Bestätigung übernommen.
 4. Das Intervall kann später automatisch aus der Kaufhistorie gelernt werden (Median der Abstände).
 
 ## Google-Kalender-Integration & Monatsplaner
@@ -212,7 +214,7 @@ Sieben Phasen (Phase 1 aufgeteilt in 1a und 1b), zusammen etwa 3–4 Monate bei 
 | **1a · Todos und Einkauf** | Getrennte Bereiche „Todos“ und „Einkauf“; mehrere Listen, Einkauf in Ladenreihenfolge ohne Kategorien, Stammartikel mit Kaufintervall und Vorschlägen, Live-Abgleich | 1–2 Wochen | eine Woche lang nur mit der App eingekauft wird |
 | 1b · Offline | Einkaufsliste im Funkloch nutzbar: Änderungen zwischenspeichern und beim Wiederverbinden abgleichen | ca. 1 Woche | im Laden ohne Empfang abgehakt, danach korrekt auf allen Geräten |
 | 2 · Familienkalender | Service-Account (nur lesend), inkrementeller Sync, Monatsplaner Tage × Personen, „Meine Termine“ auf der Startseite; Anlegen/Bearbeiten bleibt in Google Kalender | 1–2 Wochen | am Handy angelegte Termine in der richtigen Personen-Spalte erscheinen |
-| 3 · Wochen-Essensplan | Gerichte mit Zutaten, Mittag und Abend pro Tag, Bewertung je Gericht, Zutaten als Einkaufsvorschlag | 2 Wochen | der Plan der Woche die Einkaufsliste mit einem Klick befüllt |
+| 3 · Essensplan | Rezeptverwaltung mit Tags und Suche, ein Gericht pro Tag für 14 Tage, Zufallsauswahl, Verschieben per Ziehen, Bewertung je Gericht, Zutaten als Einkaufsvorschlag | 2 Wochen | der Plan der Woche die Einkaufsliste mit einem Klick befüllt |
 | 4 · Wochenaufgaben | Aufgaben-Vorlagen, Rotation über Personen, Wochenansicht, erledigt markieren | 1–2 Wochen | die Zuteilung jeden Montag automatisch weiterrotiert |
 | 5 · E-Ink-Wanddisplay | *zurückgestellt* – Render-Endpunkt `/display` als PNG, Wochenansicht für 7,5 Zoll, Gerät per BYOS oder ESPHome anbinden | 1–2 Wochen | das Display tagsüber alle 30 Minuten aktualisiert und der Akku Wochen hält |
 | 6 · Vorschläge | KI-Essensvorschläge über die Claude API: Wochenplan aus Bewährtem, Button für neue Gerichte | laufend | die Familie die Vorschläge regelmäßig übernimmt |
@@ -261,6 +263,8 @@ Mit Claude Code verkürzt sich die Umsetzung von 3–4 Monaten auf etwa **3–6 
 | Hardware | Raspberry Pi 5 mit SD-Karte, Docker läuft bereits, weitere Anwendungen laufen schon | Eigener Docker-Container im vorhandenen Docker; WAL-Modus, `log2ram`, tägliches Backup; NVMe-SSD mittelfristig |
 | Wanddisplay | Später | Phase 5 zurückgestellt; Geräteauswahl bleibt als Vorauswahl im Dokument |
 | Essensvorschläge | KI-basiert, lernt aus Gewohnheiten | Bewertungen ab Phase 3 erfassen; Umsetzung siehe KI-Essensvorschläge |
+| Essensplan | Ein Gericht pro Tag statt Mittag und Abend; Plan zeigt die nächsten 14 Tage (12.12.2026) | Rezepte als eigener Unterpunkt unter „Essen“; Auswahl per Suche oder Zufall (mit Tag-Filter), Verschieben per Ziehen; Freitext-Einträge („Reste“) erlaubt |
+| Rezepte | Titel, optionaler Link, Zutaten, Zubereitung als Freitext, Tags (12.12.2026) | Mengen als Zahl + Einheit, keine Portionen-Hochrechnung (kann später kommen) |
 | Neue Gerichte | Auf Knopfdruck | Button „Neues Gericht vorschlagen“ im Essensplan; der Wochenvorschlag nutzt bewährte Gerichte |
 | Todos und Einkauf | Getrennte Bereiche | Eigene Tabs „Todos“ und „Einkauf“ (Tab-Leiste mit 6 Einträgen) |
 | Kategorien im Einkauf | Keine; Liste wird in der Reihenfolge im Laden geschrieben | Reihenfolge per `position`, im Bearbeitungsmodus verschiebbar |
@@ -268,11 +272,14 @@ Mit Claude Code verkürzt sich die Umsetzung von 3–4 Monaten auf etwa **3–6 
 
 ### Nächster Schritt
 
-- [x] Phase 0, 1a, 1b und 2 umgesetzt
+- [x] Phase 0, 1a, 1b, 2 und 3 umgesetzt
 - [ ] Phase 2 auf dem Pi abnehmen: Schlüsseldatei und `.env` nach setup.md Schritt 8, echten Familienkalender freigeben
-- [ ] Phase 3 starten: Wochen-Essensplan
+- [ ] Phase 3 abnehmen: Lieblingsrezepte eingeben, eine Woche planen und die Einkaufsliste daraus füllen
+- [ ] Phase 4 starten: Wochenaufgaben
 
 Umsetzung Phase 2: Google-Zugriff ohne `googleapis`-Paket (JWT mit `node:crypto`, REST per `fetch`). Abgleich alle 5 Minuten und beim Öffnen inkrementell per `syncToken`, einmal täglich voll (ab heute − 92 Tage, gespeichert bis heute + 550 Tage), weil Google Zeitgrenzen zusammen mit `syncToken` nicht erlaubt. Personenzuordnung beim Lesen, damit geänderte Kürzel und E-Mails sofort wirken. Feiertage: Baden-Württemberg.
+
+Umsetzung Phase 3: Zutaten werden als Text eingegeben (eine pro Zeile, `src/lib/meals/ingredients.ts` zerlegt in Menge, Einheit, Name und Zusatz) und beim Speichern einem Katalogartikel zugeordnet – auch über einfache Singular-/Pluralformen („1 Zwiebel“ → „Zwiebeln“). Zufallsauswahl: alle gewählten Tags müssen passen, Rezepte mit Bewertungssumme unter 0 (gern +1, nicht −1) fallen raus, „gern wieder“ zählt doppelt; gemieden wird, was ±14 Tage geplant ist, sonst das am weitesten entfernte. Live-Topic `meals`. Im Kalender-Plan zeigt eine Spalte „Essen“ das Gericht des Tages.
 
 ## Quellen
 

@@ -1,13 +1,15 @@
 import { db } from '#lib/server/db/index.ts';
 import { listPersons } from '#lib/server/auth/index.ts';
 import { getCalendarStatus, listEvents, syncIfStale } from '#lib/server/calendar/index.ts';
-import { todayInBerlin } from '#lib/server/todos/index.ts';
+import { daysBetween, todayInBerlin } from '#lib/server/todos/index.ts';
+import { listPlan } from '#lib/server/meals/index.ts';
 import { monthRange, parseMonth } from '#lib/calendar/grid.ts';
 import { monthViewRange } from '#lib/calendar/month-view.ts';
 import type { Actions, PageServerLoad } from './$types';
 
 export const load: PageServerLoad = async ({ url, depends }) => {
 	depends('live:calendar');
+	depends('live:meals');
 	const today = todayInBerlin();
 	const month = parseMonth(url.searchParams.get('monat'), today);
 	const param = url.searchParams.get('ansicht');
@@ -24,9 +26,17 @@ export const load: PageServerLoad = async ({ url, depends }) => {
 	// Saisonale Illustration zum angezeigten Monat (static/monatsbilder/MM.svg).
 	const image = `/monatsbilder/${month.slice(5, 7)}.svg`;
 
+	// Spalte „Essen“ im Plan: Gerichte des Monats aus dem Essensplan.
+	const range = monthRange(month);
+	const meals = Object.fromEntries(
+		listPlan(db, range.from, daysBetween(range.from, range.to) + 1)
+			.filter((d) => d.title)
+			.map((d) => [d.date, { title: d.title!, isText: d.isText }])
+	);
+
 	const status = getCalendarStatus(db);
 	if (!status.configured) {
-		return { today, month, view, persons, status, image, events: [] };
+		return { today, month, view, persons, status, image, meals, events: [] };
 	}
 
 	// Beim Öffnen frische Daten holen, aber höchstens kurz warten.
@@ -39,6 +49,7 @@ export const load: PageServerLoad = async ({ url, depends }) => {
 		view,
 		persons,
 		image,
+		meals,
 		status: getCalendarStatus(db),
 		events: listEvents(db, from, to)
 	};

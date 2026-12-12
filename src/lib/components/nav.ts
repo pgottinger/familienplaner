@@ -64,10 +64,10 @@ export const navItems: NavItem[] = [
 		href: '/essen',
 		route: '/(app)/essen',
 		label: 'Essen',
-		title: 'Essensplan',
+		title: 'Essen',
 		icon: 'meal',
-		description: 'Mittag und Abend für die Woche',
-		phase: 3
+		description: 'Essensplan und Rezepte',
+		phase: null
 	},
 	{
 		href: '/aufgaben',
