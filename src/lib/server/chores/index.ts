@@ -6,6 +6,7 @@ import { and, asc, eq, gte, inArray, lte, max } from 'drizzle-orm';
 import { chore, choreOccurrence, chorePerson, type Chore } from '../db/schema.ts';
 import type { Db } from '../auth/db-type.ts';
 import { formString } from '../auth/persons.ts';
+import { logChoreDone, unlogChoreDone } from '../score/log.ts';
 import { listPersonRefs, type PersonRef } from '../todos/items.ts';
 import {
 	addDays,
@@ -126,7 +127,7 @@ export function parseChoreForm(
 	return { values, errors };
 }
 
-function choreFrequency(c: Chore): Period {
+export function choreFrequency(c: Chore): Period {
 	return parsePeriod(`${c.frequencyUnit}:${c.frequencyCount}`) ?? { unit: 'week', count: 1 };
 }
 
@@ -586,15 +587,22 @@ export function setOccurrenceDone(
 	db.transaction((tx) => {
 		if (!done) {
 			upsert(tx, choreId, start, { doneAt: null, doneBy: null });
+			unlogChoreDone(tx, choreId, start);
 			return;
 		}
 		// Schon erledigt? Dann bleibt, wer es zuerst abgehakt hat.
 		const already = tx
-			.select({ doneAt: choreOccurrence.doneAt })
+			.select({ doneAt: choreOccurrence.doneAt, takenBy: choreOccurrence.takenBy })
 			.from(choreOccurrence)
 			.where(and(eq(choreOccurrence.choreId, choreId), eq(choreOccurrence.periodStart, start)))
 			.get();
-		if (!already?.doneAt) upsert(tx, choreId, start, { doneAt: now, doneBy: personId });
+		if (already?.doneAt) return;
+		upsert(tx, choreId, start, { doneAt: now, doneBy: personId });
+		logChoreDone(
+			tx,
+			{ choreId, period: start, title: c.name, personId, at: now },
+			already?.takenBy === personId
+		);
 	});
 	return true;
 }

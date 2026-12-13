@@ -1,50 +1,28 @@
 import { asc, gte } from 'drizzle-orm';
 import { person, purchase, type Purchase } from '../db/schema.ts';
 import type { Db } from '../auth/db-type.ts';
-import { TIME_ZONE } from './dates.ts';
+import {
+	berlinDay,
+	bucketOf,
+	bucketStarts,
+	DAY_MS,
+	dayNumber,
+	granularityFor,
+	periodDays as daysOf,
+	spanDays as spanOf,
+	spanStart,
+	type StatsPeriodKey
+} from '../stats/common.ts';
 import { nameKey } from './text.ts';
 
-/** Auswählbare Zeiträume der Statistik (Tage; `null` = gesamter Verlauf). */
-export const STATS_PERIODS = [
-	{ key: '30', label: '30 Tage', days: 30 },
-	{ key: '90', label: '3 Monate', days: 90 },
-	{ key: '365', label: '1 Jahr', days: 365 },
-	{ key: 'alle', label: 'Gesamt', days: null }
-] as const;
-export type StatsPeriodKey = (typeof STATS_PERIODS)[number]['key'];
-export const DEFAULT_PERIOD: StatsPeriodKey = '90';
-
-export function parsePeriod(value: string | null): StatsPeriodKey {
-	return STATS_PERIODS.some((p) => p.key === value) ? (value as StatsPeriodKey) : DEFAULT_PERIOD;
-}
-
-const DAY_MS = 864e5;
-const dayFormat = new Intl.DateTimeFormat('en-CA', {
-	timeZone: TIME_ZONE,
-	year: 'numeric',
-	month: '2-digit',
-	day: '2-digit'
-});
-
-/** Lokales Kalenderdatum (Berlin) als "YYYY-MM-DD". */
-export function berlinDay(date: Date): string {
-	return dayFormat.format(date);
-}
-
-/** Tagesnummer eines "YYYY-MM-DD" (für Abstände in ganzen Tagen). */
-function dayNumber(day: string): number {
-	return (
-		Date.UTC(Number(day.slice(0, 4)), Number(day.slice(5, 7)) - 1, Number(day.slice(8, 10))) /
-		DAY_MS
-	);
-}
-
-/** Montag der Woche eines "YYYY-MM-DD" (ISO-Woche, als "YYYY-MM-DD"). */
-export function weekStart(day: string): string {
-	const n = dayNumber(day);
-	const weekday = (new Date(n * DAY_MS).getUTCDay() + 6) % 7; // 0 = Montag
-	return new Date((n - weekday) * DAY_MS).toISOString().slice(0, 10);
-}
+export {
+	berlinDay,
+	DEFAULT_PERIOD,
+	parsePeriod,
+	STATS_PERIODS,
+	weekStart,
+	type StatsPeriodKey
+} from '../stats/common.ts';
 
 export interface TopArticle {
 	name: string;
@@ -109,16 +87,10 @@ export function computeStats(
 	topLimit = 10
 ): ShoppingStats {
 	const today = berlinDay(now);
-	const granularity: 'week' | 'month' = periodDays !== null && periodDays <= 90 ? 'week' : 'month';
-
-	// Betrachteter Zeitraum in Tagen: gewählter Zeitraum, bei „Gesamt“ ab dem ersten Kauf,
-	// aber nie vor dem ersten Kauf (sonst wäre der Wochenschnitt künstlich niedrig).
+	const granularity = granularityFor(periodDays);
 	const firstDay = firstPurchaseAt ? berlinDay(firstPurchaseAt) : today;
 	const spanFromFirst = dayNumber(today) - dayNumber(firstDay) + 1;
-	const spanDays = Math.max(
-		1,
-		periodDays === null ? spanFromFirst : Math.min(periodDays, spanFromFirst)
-	);
+	const spanDays = spanOf(periodDays, firstDay, today);
 
 	// Einkäufe: Liste (bzw. Listenname, falls gelöscht) × Tag
 	const trips = new Map<string, { day: string; listKey: string; personIds: Set<string> }>();
@@ -189,28 +161,18 @@ export function computeStats(
 		.slice(0, topLimit);
 
 	// Verlauf: lückenlose Abschnitte vom Beginn des Zeitraums bis heute
-	const startDay = new Date((dayNumber(today) - spanDays + 1) * DAY_MS).toISOString().slice(0, 10);
-	const bucketOf = (day: string) =>
-		granularity === 'week' ? weekStart(day) : `${day.slice(0, 7)}-01`;
-	const bucketMap = new Map<string, Bucket>();
-	let cursor = bucketOf(startDay);
-	const lastBucket = bucketOf(today);
-	while (cursor <= lastBucket) {
-		bucketMap.set(cursor, { start: cursor, trips: 0, items: 0 });
-		if (granularity === 'week') {
-			cursor = new Date((dayNumber(cursor) + 7) * DAY_MS).toISOString().slice(0, 10);
-		} else {
-			const y = Number(cursor.slice(0, 4));
-			const m = Number(cursor.slice(5, 7));
-			cursor = m === 12 ? `${y + 1}-01-01` : `${y}-${String(m + 1).padStart(2, '0')}-01`;
-		}
-	}
+	const bucketMap = new Map<string, Bucket>(
+		bucketStarts(spanStart(spanDays, today), today, granularity).map((start) => [
+			start,
+			{ start, trips: 0, items: 0 }
+		])
+	);
 	for (const t of trips.values()) {
-		const b = bucketMap.get(bucketOf(t.day));
+		const b = bucketMap.get(bucketOf(t.day, granularity));
 		if (b) b.trips++;
 	}
 	for (const r of rows) {
-		const b = bucketMap.get(bucketOf(berlinDay(r.boughtAt)));
+		const b = bucketMap.get(bucketOf(berlinDay(r.boughtAt), granularity));
 		if (b) b.items++;
 	}
 
@@ -235,7 +197,7 @@ export function computeStats(
 
 /** Statistik aus der Datenbank für den gewählten Zeitraum. */
 export function shoppingStats(db: Db, period: StatsPeriodKey, now = new Date()): ShoppingStats {
-	const days = STATS_PERIODS.find((p) => p.key === period)!.days;
+	const days = daysOf(period);
 	const since = days === null ? null : new Date(now.getTime() - days * DAY_MS);
 	const rows = db
 		.select()

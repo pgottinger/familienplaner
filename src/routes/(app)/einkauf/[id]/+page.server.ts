@@ -144,7 +144,7 @@ export const actions: Actions = {
 	finish: ({ params, locals }) => {
 		const me = requirePerson(locals);
 		const list = requireList(params.id);
-		const removed = finishShopping(db, list.id);
+		const removed = finishShopping(db, list.id, me.id);
 		if (removed > 0) notify(me, list.id);
 		return { finished: removed };
 	}

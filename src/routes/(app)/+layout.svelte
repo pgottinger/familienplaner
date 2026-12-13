@@ -136,7 +136,7 @@
 			aria-label="Hauptnavigation"
 			class="fixed inset-x-0 bottom-0 z-20 border-t border-slate-200 bg-white/95 pb-safe backdrop-blur md:hidden dark:border-slate-800 dark:bg-slate-900/95"
 		>
-			<ul class="grid h-16 grid-cols-6 short:h-12">
+			<ul class="grid h-16 grid-cols-7 short:h-12">
 				{#each navItems as item (item.href)}
 					{@const active = isActive(item.href, page.url.pathname)}
 					{@const off = !connection.reachable && !item.offline}

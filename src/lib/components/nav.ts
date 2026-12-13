@@ -10,7 +10,8 @@ export interface NavItem {
 		| '/(app)/todos'
 		| '/(app)/einkauf'
 		| '/(app)/essen'
-		| '/(app)/aufgaben';
+		| '/(app)/aufgaben'
+		| '/(app)/statistik';
 	/** Kurzer Name für Tab-Leiste und Seitenleiste. */
 	label: string;
 	/** Seitentitel in der Kopfzeile. */
@@ -83,6 +84,16 @@ export const navItems: NavItem[] = [
 		title: 'Wochenaufgaben',
 		icon: 'tasks',
 		description: 'Wer ist diese Woche dran?',
+		phase: null,
+		offline: false
+	},
+	{
+		href: '/statistik',
+		route: '/(app)/statistik',
+		label: 'Statistik',
+		title: 'Statistik',
+		icon: 'chart',
+		description: 'Familienwertung und Statistiken',
 		phase: null,
 		offline: false
 	}

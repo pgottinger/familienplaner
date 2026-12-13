@@ -548,3 +548,47 @@ export type Recipe = typeof recipe.$inferSelect;
 export type RecipeIngredient = typeof recipeIngredient.$inferSelect;
 export type Tag = typeof tag.$inferSelect;
 export type MealPlanEntry = typeof mealPlanEntry.$inferSelect;
+
+// ---------------------------------------------------------------------------
+// Issue #28: Familienwertung und Statistiken
+// ---------------------------------------------------------------------------
+
+/**
+ * Protokoll erledigter Dinge – Grundlage für Punkte, Wochenwertung und Statistiken.
+ * Eine Zeile pro Erledigung; wird sie zurückgenommen (Haken weg), verschwindet die
+ * Zeile wieder. Titel sind Kopien, damit der Verlauf auch nach dem Löschen von Todo,
+ * Aufgabe, Liste oder Rezept lesbar bleibt (deshalb keine Fremdschlüssel auf diese).
+ * Punkte werden nicht gespeichert, sondern beim Lesen aus `kind` berechnet
+ * (src/lib/server/score), damit geänderte Regeln auch für alte Wochen gelten.
+ *
+ * `kind`:
+ * - "chore": Wochenaufgabe erledigt; `refId` = Aufgabe, `period` = Beginn des Zeitraums,
+ *   `takenOver` = die Person hatte das Mal vorher übernommen;
+ * - "todo": Todo erledigt; `refId` = Todo, dazu Liste und Fälligkeit;
+ * - "shopping": Einkauf abgeschlossen; `refId` = Liste, `count` = Artikel im Wagen;
+ * - "rating": Gericht bewertet (erste Bewertung der Person); `refId` = Rezept.
+ */
+export const activity = sqliteTable(
+	'activity',
+	{
+		id: text('id')
+			.primaryKey()
+			.$defaultFn(() => crypto.randomUUID()),
+		kind: text('kind').notNull(),
+		personId: text('person_id').references(() => person.id, { onDelete: 'set null' }),
+		at: integer('at', { mode: 'timestamp_ms' }).notNull(),
+		refId: text('ref_id').notNull(),
+		period: text('period'),
+		title: text('title').notNull(),
+		takenOver: integer('taken_over', { mode: 'boolean' }).notNull().default(false),
+		count: integer('count'),
+		/** Todo: Liste (Kopie des Namens, bleibt nach dem Löschen lesbar). */
+		listId: text('list_id'),
+		listName: text('list_name'),
+		/** Todo: Fälligkeit beim Abhaken ("YYYY-MM-DD"), für „pünktlich erledigt“. */
+		dueDate: text('due_date')
+	},
+	(t) => [index('activity_at_idx').on(t.at), index('activity_ref_idx').on(t.kind, t.refId)]
+);
+
+export type Activity = typeof activity.$inferSelect;
