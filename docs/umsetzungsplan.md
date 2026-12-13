@@ -276,15 +276,16 @@ Mit Claude Code verkürzt sich die Umsetzung von 3–4 Monaten auf etwa **3–6 
 ### Nächster Schritt
 
 - [x] Phase 0, 1a, 1b, 2, 3 und 4 umgesetzt
-- [ ] Phase 2 auf dem Pi abnehmen: Schlüsseldatei und `.env` nach setup.md Schritt 8, echten Familienkalender freigeben
-- [ ] Phase 3 abnehmen: Lieblingsrezepte eingeben, eine Woche planen und die Einkaufsliste daraus füllen
-- [ ] Phase 4 abnehmen: Aufgaben der Familie anlegen, eine Woche lang verteilen und abhaken
+- [x] Phase 2 auf dem Pi abgenommen (13.12.2026)
+- [x] Phase 3 abgenommen (13.12.2026)
+- [x] Phase 4 abgeschlossen (13.12.2026)
+- [ ] Phase 6 starten: KI-Essensvorschläge (Phase 5 Wanddisplay bleibt zurückgestellt)
 
 Umsetzung Phase 2: Google-Zugriff ohne `googleapis`-Paket (JWT mit `node:crypto`, REST per `fetch`). Abgleich alle 5 Minuten und beim Öffnen inkrementell per `syncToken`, einmal täglich voll (ab heute − 92 Tage, gespeichert bis heute + 550 Tage), weil Google Zeitgrenzen zusammen mit `syncToken` nicht erlaubt. Personenzuordnung beim Lesen, damit geänderte Kürzel und E-Mails sofort wirken. Feiertage: Baden-Württemberg.
 
 Umsetzung Phase 3: Zutaten werden als Text eingegeben (eine pro Zeile, `src/lib/meals/ingredients.ts` zerlegt in Menge, Einheit, Name und Zusatz) und beim Speichern einem Katalogartikel zugeordnet – auch über einfache Singular-/Pluralformen („1 Zwiebel“ → „Zwiebeln“). Zufallsauswahl: alle gewählten Tags müssen passen, Rezepte mit Bewertungssumme unter 0 (gern +1, nicht −1) fallen raus, „gern wieder“ zählt doppelt; gemieden wird, was ±14 Tage geplant ist, sonst das am weitesten entfernte. Live-Topic `meals`. Im Kalender-Plan zeigt eine Spalte „Essen“ das Gericht des Tages.
 
-Umsetzung Phase 4: Wer dran ist, wird aus dem Datum berechnet (`src/lib/chores/periods.ts`), es läuft kein Job im Hintergrund. Zeiträume beginnen bei Wochen am Montag, bei Monaten am 1. und werden ab einem Anker gezählt, damit „alle 2 Wochen“ eindeutig ist. Bei „reihum“ ist im Zeitraum ab `rotation_anchor` die Person an Stelle `rotation_anchor_index` dran, danach je Wechsel die nächste. Der Wechsel darf nicht öfter sein als die Aufgabe anfällt. Beim Speichern beginnen Zählung und Rotation nur neu, wenn sich Häufigkeit bzw. Personen, Reihenfolge, Wechsel oder „jetzt dran“ ändern; Umbenennen verschiebt nichts. Übernehmen gilt nur für ein Mal (`chore_occurrence.taken_by`). Live-Topic `chores`.
+Umsetzung Phase 4: Wer dran ist, wird aus dem Datum berechnet (`src/lib/chores/periods.ts`), es läuft kein Job im Hintergrund. Zeiträume beginnen bei Wochen am Montag, bei Monaten am 1. und werden ab einem Anker gezählt, damit „alle 2 Wochen“ eindeutig ist. Bei „reihum“ ist im Zeitraum ab `rotation_anchor` die Person an Stelle `rotation_anchor_index` dran, danach je Wechsel die nächste. Der Wechsel darf nicht öfter sein als die Aufgabe anfällt. Beim Speichern beginnen Zählung und Rotation nur neu, wenn sich Häufigkeit bzw. Personen, Reihenfolge, Wechsel oder „jetzt dran“ ändern; Umbenennen verschiebt nichts. Übernehmen gilt nur für ein Mal (`chore_occurrence.taken_by`). Live-Topic `chores`. Ein Tipp auf eine Aufgabe öffnet die Übersicht (Notiz zeilenweise als Aufzählung, aktuelles Mal, Einteilung, die nächsten Male); Bearbeiten unter `/aufgaben/[id]/bearbeiten`. Reihenfolge per Ziehen innerhalb der Gruppen Täglich / Wöchentlich / Monatlich (`chore.position`).
 
 ## Quellen
 
