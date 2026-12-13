@@ -150,6 +150,7 @@ describe('Wertung', () => {
 		listId: null,
 		listName: null,
 		dueDate: null,
+		amountCents: null,
 		...extra
 	});
 

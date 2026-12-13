@@ -565,7 +565,8 @@ export type MealPlanEntry = typeof mealPlanEntry.$inferSelect;
  * - "chore": Wochenaufgabe erledigt; `refId` = Aufgabe, `period` = Beginn des Zeitraums,
  *   `takenOver` = die Person hatte das Mal vorher übernommen;
  * - "todo": Todo erledigt; `refId` = Todo, dazu Liste und Fälligkeit;
- * - "shopping": Einkauf abgeschlossen; `refId` = Liste, `count` = Artikel im Wagen;
+ * - "shopping": Einkauf abgeschlossen; `refId` = Liste, `count` = Artikel im Wagen,
+ *   `amountCents` = ausgegebener Betrag (optional, auch nachträglich);
  * - "rating": Gericht bewertet (erste Bewertung der Person); `refId` = Rezept.
  */
 export const activity = sqliteTable(
@@ -586,7 +587,9 @@ export const activity = sqliteTable(
 		listId: text('list_id'),
 		listName: text('list_name'),
 		/** Todo: Fälligkeit beim Abhaken ("YYYY-MM-DD"), für „pünktlich erledigt“. */
-		dueDate: text('due_date')
+		dueDate: text('due_date'),
+		/** Einkauf: ausgegebener Betrag in Cent (optional, Issue #30). */
+		amountCents: integer('amount_cents')
 	},
 	(t) => [index('activity_at_idx').on(t.at), index('activity_ref_idx').on(t.kind, t.refId)]
 );

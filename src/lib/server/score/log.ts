@@ -71,17 +71,18 @@ export function unlogChoreDone(db: Db, choreId: string, period: string) {
 		.run();
 }
 
-/** Einkauf abgeschlossen (`count` Artikel im Wagen). */
+/** Einkauf abgeschlossen (`count` Artikel im Wagen, optional mit Betrag in Cent). */
 export function logShoppingFinished(
 	db: Db,
 	listId: string,
 	listName: string,
 	count: number,
 	personId: string | null,
-	at: Date
+	at: Date,
+	amountCents: number | null = null
 ) {
 	db.insert(activity)
-		.values({ kind: 'shopping', personId, at, refId: listId, title: listName, count })
+		.values({ kind: 'shopping', personId, at, refId: listId, title: listName, count, amountCents })
 		.run();
 }
 

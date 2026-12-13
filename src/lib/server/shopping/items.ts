@@ -343,13 +343,14 @@ export function restoreItem(
  * „Einkauf abschließen“: übernimmt die Kaufzeit aller abgehakten Einträge in
  * `article.lastBoughtAt` und entfernt sie von der Liste. Gibt die Anzahl zurück.
  * Mit Wageninhalt zählt das als ein Einkauf der Person (`personId`) für die
- * Familienwertung.
+ * Familienwertung; `amountCents` ist der optional angegebene Betrag (Issue #30).
  */
 export function finishShopping(
 	db: Db,
 	listId: string,
 	personId: string | null = null,
-	now = new Date()
+	now = new Date(),
+	amountCents: number | null = null
 ): number {
 	return db.transaction((tx) => {
 		const checked = tx
@@ -369,7 +370,7 @@ export function finishShopping(
 				.from(shoppingList)
 				.where(eq(shoppingList.id, listId))
 				.get();
-			logShoppingFinished(tx, listId, list?.name ?? '', checked.length, personId, now);
+			logShoppingFinished(tx, listId, list?.name ?? '', checked.length, personId, now, amountCents);
 		}
 		return checked.length;
 	});

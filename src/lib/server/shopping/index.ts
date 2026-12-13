@@ -6,3 +6,4 @@ export * from './items.ts';
 export * from './validate.ts';
 export * from './sync.ts';
 export * from './stats.ts';
+export * from './spending.ts';
