@@ -35,7 +35,7 @@ Entstanden aus Issue #22. Abschnitt [Abweichungen im Bestand](#abweichungen-im-b
 - **Nicht sortierbar** sind Listen mit fachlicher Ordnung: Rezepte (alphabetisch), Stammartikel, Termine (Zeit), Erledigtes (Zeitpunkt), Todos (Fälligkeit – auch innerhalb einer Liste).
 - Ziehen nur am Griff (sonst Konflikt mit Scrollen), Auto-Scroll am Rand, Speichern beim Loslassen.
 - **Tastatur:** Griff ist fokussierbar, Pfeil hoch/runter verschiebt um eine Stelle.
-- **Ohne JavaScript:** Bearbeiten-Modus (`?bearbeiten`) mit Pfeil-Knöpfen hoch/runter.
+- **Ohne JavaScript:** Pfeil-Knöpfe hoch/runter – im Bearbeiten-Modus (`?bearbeiten`) oder an Stelle des Griffs. Essensplan: „Verschieben auf“ auf der Tagesseite. Ausnahme: die Reihum-Reihenfolge im Aufgabenformular lässt sich nur mit JavaScript ändern (das Formular wird erst mit „Speichern“ übertragen).
 - Technik: immer `Sortable` aus `#lib/sortable.svelte.ts` mit dem Griff `DragHandle.svelte` – nie eine eigene Implementierung. Der gezogene Eintrag bekommt `DRAGGING_CLASS`.
 
 ### Leerer Zustand
@@ -106,7 +106,6 @@ Stand 13.12.2026. Abarbeiten in eigenen PRs, danach Zeile streichen.
 
 | # | Bereich | Heute | Ziel laut Richtlinie |
 | --- | --- | --- | --- |
-| 1 | Sortieren | Wochenaufgaben und Reihum-Reihenfolge ohne No-JS-Weg mit ↑↓ (Essensplan: „Verschieben auf“ auf der Tagesseite) | Bearbeiten-Modus mit ↑↓ wie Einkauf |
 | 10 | Navigation | `/einkauf` heißt im BackLink mal „Einkauf“, mal „Alle Listen“ | ein Name |
 | 11 | Erledigtes | Todos: aufklappbar mit Pfeil; Einkauf: „Im Wagen“ immer offen mit Großbuchstaben-Überschrift | gleiche Darstellung (Einkauf darf offen starten) |
 | 12 | Stil | Leere Listen mal gestrichelte Box, mal nur Text; Abschnittsüberschriften in drei Größen; Listen-Klassen in jeder Datei kopiert | `ui-list`, `ui-empty`, `ui-section-title` in `layout.css` |

@@ -92,6 +92,14 @@
 		month: new Sortable({ onSave: (id, order) => save('month', id, order) })
 	};
 
+	/** `ids` mit dem Eintrag von Stelle `from` an Stelle `to` (für die ↑↓-Knöpfe ohne JavaScript). */
+	function moved(ids: string[], from: number, to: number): string[] {
+		const order = [...ids];
+		if (to < 0 || to >= order.length) return order;
+		order.splice(to, 0, ...order.splice(from, 1));
+		return order;
+	}
+
 	/** Aufgaben einer Gruppe in der (beim Ziehen lokal umgestellten) Reihenfolge. */
 	const shown = (unit: Unit, chores: ChoreView[]) => sorters[unit].order(chores, (c) => c.id);
 
@@ -113,6 +121,27 @@
 {#snippet grip(unit: Unit, ids: string[], chore: ChoreView)}
 	{#if mounted}
 		<DragHandle sorter={sorters[unit]} id={chore.id} {ids} label={chore.name} class="pl-1" />
+	{:else}
+		<!-- Ohne JavaScript: eine Stelle nach oben bzw. unten (Nachbarn wie beim Ziehen). -->
+		{@const i = ids.indexOf(chore.id)}
+		<div class="flex w-8 shrink-0 flex-col justify-center pl-1">
+			{#each [{ to: i - 1, icon: 'chevronUp', label: 'nach oben' }, { to: i + 1, icon: 'chevronDown', label: 'nach unten' }] as const as m (m.icon)}
+				{@const order = moved(ids, i, m.to)}
+				<form method="POST" action={act('reorder')}>
+					<input type="hidden" name="id" value={chore.id} />
+					<input type="hidden" name="beforeId" value={order[m.to + 1] ?? ''} />
+					<input type="hidden" name="afterId" value={order[m.to - 1] ?? ''} />
+					<button
+						type="submit"
+						disabled={m.to < 0 || m.to >= ids.length}
+						aria-label="„{chore.name}“ {m.label}"
+						class="flex h-9 w-7 items-center justify-center text-slate-500 disabled:opacity-30"
+					>
+						<Icon name={m.icon} class="size-5" />
+					</button>
+				</form>
+			{/each}
+		</div>
 	{/if}
 {/snippet}
 
@@ -226,7 +255,7 @@
 							{@render grip(group.unit, ids, chore)}
 							{#if group.unit === 'day'}
 								<!-- Täglich: Name oben, darunter sieben Tage zum Abhaken -->
-								<div class={['min-w-0 flex-1 space-y-2 py-3 pr-2', mounted ? 'pl-1' : 'pl-4']}>
+								<div class="min-w-0 flex-1 space-y-2 py-3 pr-2 pl-1">
 									<a href={detailHref(chore.id)} class="group block min-w-0">
 										<span class="block font-medium break-words group-hover:underline">
 											{chore.name}
