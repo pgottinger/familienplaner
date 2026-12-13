@@ -5,7 +5,7 @@
 	import Icon from '#lib/components/Icon.svelte';
 	import TodoItemRow from '#lib/components/TodoItemRow.svelte';
 	import TodoPersonPicker from '#lib/components/TodoPersonPicker.svelte';
-	import UndoToast from '#lib/components/UndoToast.svelte';
+	import Toast from '#lib/components/Toast.svelte';
 	import { live } from '#lib/live.svelte.ts';
 	import type { PageProps } from './$types';
 
@@ -21,8 +21,7 @@
 	const addValues = $derived(form?.add?.values);
 	const deleted = $derived(form && 'deleted' in form ? (form.deleted ?? null) : null);
 
-	const listClass =
-		'divide-y divide-slate-200 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm dark:divide-slate-800 dark:border-slate-800 dark:bg-slate-900';
+	const listClass = 'ui-list';
 	const editHref = (itemId: string) =>
 		resolve('/(app)/todos/[id]/[itemId]', { id: data.list.id, itemId });
 </script>
@@ -49,7 +48,7 @@
 					{/each}
 				</ul>
 			{:else}
-				<p class="py-4 text-center ui-hint">
+				<p class="ui-empty">
 					{data.done.length > 0 ? 'Alles erledigt!' : 'Noch keine Todos in dieser Liste.'}
 				</p>
 			{/if}
@@ -57,7 +56,7 @@
 			{#if data.done.length > 0}
 				<details class="group space-y-3">
 					<summary
-						class="flex cursor-pointer list-none items-center gap-2 py-2 font-semibold text-slate-600 dark:text-slate-300 [&::-webkit-details-marker]:hidden"
+						class="flex cursor-pointer list-none items-center gap-1 px-1 py-2 ui-section-title [&::-webkit-details-marker]:hidden"
 					>
 						<Icon name="chevronRight" class="size-4 transition-transform group-open:rotate-90" />
 						Erledigt ({data.done.length})
@@ -157,15 +156,17 @@
 	</form>
 </div>
 
-<UndoToast
+<Toast
 	message={deleted ? `„${deleted.title}“ gelöscht` : null}
-	action="?/restore"
-	fields={{
-		title: deleted?.title,
-		note: deleted?.note,
-		dueDate: deleted?.dueDate,
-		assignee: deleted?.assigneeIds ?? [],
-		position: deleted?.position,
-		done: deleted?.done ? '1' : '0'
+	undo={{
+		action: '?/restore',
+		fields: {
+			title: deleted?.title,
+			note: deleted?.note,
+			dueDate: deleted?.dueDate,
+			assignee: deleted?.assigneeIds ?? [],
+			position: deleted?.position,
+			done: deleted?.done ? '1' : '0'
+		}
 	}}
 />

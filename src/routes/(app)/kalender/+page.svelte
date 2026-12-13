@@ -14,6 +14,7 @@
 	import CalendarList from '#lib/components/CalendarList.svelte';
 	import CalendarMonth from '#lib/components/CalendarMonth.svelte';
 	import Icon from '#lib/components/Icon.svelte';
+	import Toast from '#lib/components/Toast.svelte';
 	import { formatTimestamp, monthLabel } from '#lib/calendar/format.ts';
 	import { buildPlanner, shiftMonth } from '#lib/calendar/grid.ts';
 	import type { PageProps } from './$types';
@@ -240,10 +241,6 @@
 			</h2>
 		</div>
 
-		{#if notice}
-			<p role="status" class="ui-alert-success">{notice}</p>
-		{/if}
-
 		{#if data.status.lastError}
 			<p role="status" class="ui-alert-warning">
 				Abgleich mit Google Kalender fehlgeschlagen: {data.status.lastError}
@@ -311,3 +308,5 @@
 	{/if}
 {/if}
 <!-- eslint-enable svelte/no-navigation-without-resolve -->
+
+<Toast message={notice} />

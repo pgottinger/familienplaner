@@ -69,7 +69,7 @@
 
 <div class="mx-auto max-w-xl space-y-6">
 	<div>
-		<BackLink href={resolve('/(app)/einkauf')}>Alle Listen</BackLink>
+		<BackLink href={resolve('/(app)/einkauf')}>Einkauf</BackLink>
 		<h2 class="mt-1 text-2xl font-bold">Einkaufsstatistik</h2>
 	</div>
 

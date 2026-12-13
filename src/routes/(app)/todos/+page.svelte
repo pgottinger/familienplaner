@@ -36,8 +36,7 @@
 	}
 	const listIds = $derived(lists.map((l) => l.id));
 
-	const listClass =
-		'divide-y divide-slate-200 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm dark:divide-slate-800 dark:border-slate-800 dark:bg-slate-900';
+	const listClass = 'ui-list';
 </script>
 
 <svelte:head>

@@ -26,9 +26,7 @@
 		</div>
 	</div>
 
-	<ul
-		class="divide-y divide-slate-200 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm dark:divide-slate-800 dark:border-slate-800 dark:bg-slate-900"
-	>
+	<ul class="ui-list">
 		{#each data.persons as p (p.id)}
 			<li>
 				<svelte:element

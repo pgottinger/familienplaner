@@ -4,6 +4,7 @@
 	import Avatar from '#lib/components/Avatar.svelte';
 	import BackLink from '#lib/components/BackLink.svelte';
 	import Icon from '#lib/components/Icon.svelte';
+	import Toast from '#lib/components/Toast.svelte';
 	import RatingButtons from '#lib/components/RatingButtons.svelte';
 	import { relativeDay, shortDate } from '#lib/calendar/format.ts';
 	import { live } from '#lib/live.svelte.ts';
@@ -93,8 +94,6 @@
 				</div>
 			{/if}
 		</div>
-
-		{#if notice}<p role="status" class="ui-alert-success">{notice}</p>{/if}
 	</div>
 
 	<div class="contents lg:col-start-1 lg:row-start-2 lg:flex lg:flex-col lg:gap-5">
@@ -193,3 +192,5 @@
 		{/if}
 	</section>
 </div>
+
+<Toast message={notice} />

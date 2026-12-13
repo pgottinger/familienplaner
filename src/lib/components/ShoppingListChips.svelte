@@ -24,8 +24,7 @@
 		active?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
 	});
 
-	const chip =
-		'flex h-10 shrink-0 items-center gap-1.5 rounded-full border px-4 text-sm font-medium whitespace-nowrap transition-colors';
+	const chip = 'ui-chip h-10 shrink-0 gap-1.5 font-medium whitespace-nowrap';
 </script>
 
 <!-- Horizontal scrollbar; negativer Rand, damit Chips bis an den Bildschirmrand laufen. -->
@@ -39,7 +38,7 @@
 						bind:this={active}
 						href={resolve('/(app)/einkauf/[id]', { id: list.id })}
 						aria-current="page"
-						class="{chip} border-teal-700 bg-teal-700 text-white dark:border-teal-500 dark:bg-teal-600"
+						class="{chip} ui-chip-on"
 					>
 						{list.name}
 						{#if list.openCount > 0}
@@ -52,7 +51,7 @@
 					<a
 						href={resolve('/(app)/einkauf/[id]', { id: list.id })}
 						data-sveltekit-reload={offline ? '' : undefined}
-						class="{chip} border-slate-300 bg-white text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
+						class="{chip} ui-chip-off"
 					>
 						{list.name}
 						{#if list.openCount > 0}

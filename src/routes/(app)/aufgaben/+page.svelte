@@ -103,14 +103,7 @@
 	/** Aufgaben einer Gruppe in der (beim Ziehen lokal umgestellten) Reihenfolge. */
 	const shown = (unit: Unit, chores: ChoreView[]) => sorters[unit].order(chores, (c) => c.id);
 
-	const listClass =
-		'divide-y divide-slate-200 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm dark:divide-slate-800 dark:border-slate-800 dark:bg-slate-900';
-	const chip =
-		'inline-flex min-h-10 items-center rounded-full border px-4 text-sm font-medium transition-colors';
-	const chipOn =
-		'border-teal-600 bg-teal-50 text-teal-900 dark:border-teal-400 dark:bg-teal-950 dark:text-teal-100';
-	const chipOff =
-		'border-slate-300 bg-white text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800';
+	const listClass = 'ui-list';
 	/** Symbol-Knopf „Übernehmen“ (teal) bzw. „Abgeben“ (grau). */
 	const takeBtn = (mine: boolean) => [
 		'flex size-10 shrink-0 items-center justify-center rounded-lg border border-slate-300 hover:bg-slate-100 dark:border-slate-700 dark:hover:bg-slate-800',
@@ -179,16 +172,18 @@
 		{#if !data.device}
 			<a
 				href={weekHref(data.monday, false)}
-				class={[chip, data.onlyMine ? chipOff : chipOn]}
+				class={['ui-chip', data.onlyMine ? 'ui-chip-off' : 'ui-chip-on']}
 				aria-current={!data.onlyMine ? 'page' : undefined}
 			>
+				{#if !data.onlyMine}<Icon name="check" class="size-4" strokeWidth={2.5} />{/if}
 				Alle
 			</a>
 			<a
 				href={weekHref(data.monday, true)}
-				class={[chip, data.onlyMine ? chipOn : chipOff]}
+				class={['ui-chip', data.onlyMine ? 'ui-chip-on' : 'ui-chip-off']}
 				aria-current={data.onlyMine ? 'page' : undefined}
 			>
+				{#if data.onlyMine}<Icon name="check" class="size-4" strokeWidth={2.5} />{/if}
 				Meine
 			</a>
 		{/if}
@@ -207,7 +202,7 @@
 	{/if}
 
 	{#if data.chores.length === 0}
-		<div class="space-y-2 py-6 text-center">
+		<div class="space-y-2 ui-empty">
 			{#if data.onlyMine}
 				<p class="ui-hint">Diese Woche ist dir keine Aufgabe zugeteilt.</p>
 			{:else}
@@ -244,7 +239,7 @@
 			{@const list = shown(group.unit, group.chores)}
 			{@const ids = list.map((c) => c.id)}
 			<section class="space-y-3" aria-labelledby="gruppe-{group.unit}">
-				<h3 id="gruppe-{group.unit}" class="text-lg font-bold">{group.title}</h3>
+				<h3 id="gruppe-{group.unit}" class="px-1 ui-section-title">{group.title}</h3>
 				<ul class={listClass}>
 					{#each list as chore (chore.id)}
 						<li

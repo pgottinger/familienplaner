@@ -2,7 +2,7 @@
 
 Verbindliche Bedienmuster für alle Seiten des Familienplaners. Neue Features und Seiten folgen diesen Regeln; wer bewusst abweicht, begründet es im Code-Kommentar. Technische Konventionen (Form Actions, Live-Abgleich, Stilklassen) stehen in `CLAUDE.md`.
 
-Entstanden aus Issue #22. Abschnitt [Abweichungen im Bestand](#abweichungen-im-bestand) listet, was heute noch nicht passt.
+Entstanden aus Issue #22; der Bestand wurde im Dezember 2026 an diese Regeln angepasst. Neue Abweichungen, die bewusst bleiben, stehen als Ausnahme direkt bei der Regel.
 
 ## Grundsätze
 
@@ -40,11 +40,11 @@ Entstanden aus Issue #22. Abschnitt [Abweichungen im Bestand](#abweichungen-im-b
 
 ### Leerer Zustand
 
-Gestrichelter Rahmen, zentriert: eine Zeile, *was* fehlt, optional eine Zeile, *wie* man anfängt (mit Link). Gleich für alle Listen.
+Klasse `ui-empty` (gestrichelter Rahmen, zentriert): eine Zeile, *was* fehlt, optional eine Zeile, *wie* man anfängt (mit Link). Gleich für alle Listen.
 
 ### Erledigtes
 
-Erledigte Einträge stehen **unter** den offenen in einem aufklappbaren Abschnitt „Erledigt (n)“ mit einer Sammelaktion darunter („Erledigte löschen“, „Einkauf abschließen“).
+Erledigte Einträge stehen **unter** den offenen in einem aufklappbaren Abschnitt (`<details>` mit Pfeil und `ui-section-title`, z. B. „Erledigt (n)“, „Im Wagen (n)“) mit einer Sammelaktion darunter („Erledigte löschen“, „Einkauf abschließen“). Er startet zugeklappt – außer „Im Wagen“, den man im Laden braucht.
 
 ## Bearbeiten
 
@@ -57,7 +57,7 @@ Erledigte Einträge stehen **unter** den offenen in einem aufklappbaren Abschnit
 - Bearbeiten-Seiten: Kopf `BackLink` (zurück zur Herkunft) + Überschrift „*X* bearbeiten“, darunter **ein** Formular, Primärknopf „Speichern“ in voller Breite.
 - Nach dem Speichern zurück zur Herkunft (Liste/Detail), nicht auf der Seite bleiben.
 - Kein separater „Abbrechen“-Knopf – der `BackLink` ist der Abbrechen-Weg.
-- Listen-Einstellungen (umbenennen, löschen, sortieren) an **einem** Ort: Übersicht → „Listen verwalten“ (Bearbeiten-Modus).
+- Listen-Einstellungen (umbenennen, löschen, sortieren per ↑↓) an **einem** Ort: Übersicht → „Bearbeiten“ neben der Überschrift „Listen“ (`?bearbeiten`).
 
 ## Anlegen
 
@@ -81,33 +81,22 @@ Erledigte Einträge stehen **unter** den offenen in einem aufklappbaren Abschnit
 
 - Symbol: Mülleimer für Löschen, ✕ nur für „aus Auswahl/Plan entfernen“ ohne dass etwas verloren geht.
 - Löschknöpfe: `ui-btn-danger`, auf Bearbeiten-Seiten ganz unten, mit einer Zeile, was verloren geht.
-- Rückgängig-Leiste: immer `UndoToast.svelte` (blendet sich nach 8 s aus). Wird auf einer Bearbeiten-Seite gelöscht, sendet das Formular an die Action der Liste (ohne `use:enhance`), damit die Leiste dort erscheint.
+- Rückgängig-Leiste: immer `Toast.svelte` mit `undo` (blendet sich nach 8 s aus). Wird auf einer Bearbeiten-Seite gelöscht, sendet das Formular an die Action der Liste (ohne `use:enhance`), damit die Leiste dort erscheint.
 
 ## Seitenkopf und Navigation
 
 - **Bereichsseite** (Tab-Ziel): Überschrift `h2` + optional ein Primärknopf rechts; Unterbereiche als Tabs (`EssenTabs`-Muster).
 - **Unterseite:** `BackLink` mit dem **Namen der Zielseite** (gleiches Ziel = gleicher Text), darunter `h2`.
-- Abschnittsüberschriften in Listen: klein, Großbuchstaben, grau (`text-sm font-semibold uppercase tracking-wide text-slate-500`).
+- Abschnittsüberschriften in Listen: klein, Großbuchstaben, grau – Klasse `ui-section-title`.
 
 ## Rückmeldungen
 
 - Fehler zu einem Feld: `ui-field-error` direkt unter dem Feld.
 - Fehler zur ganzen Aktion: `ui-alert-error` oben im Inhalt.
-- Erfolg: kein Hinweis, wenn das Ergebnis sichtbar ist (Eintrag steht in der Liste, Seite gewechselt). Sonst kurze Hinweisleiste unten (dieselbe wie „Rückgängig“).
+- Erfolg: kein Hinweis, wenn das Ergebnis an Ort und Stelle sichtbar ist (Eintrag steht in der Liste, Gerät ist weg). Sonst kurze Hinweisleiste unten: `Toast.svelte` ohne `undo` („Gespeichert.“, „Termin angelegt.“).
 - Offline nicht mögliche Aktionen: ausgegraut, `title="Offline nicht möglich"`.
 
 ## Filter und Chips
 
-- Umschalter (Alle/Meine), Tag-Filter und Listenwahl nutzen **ein** Chip-Aussehen: gewählt = teal gefüllt mit Häkchen, sonst weiß mit Rand. Mindesthöhe 36 px.
-
-## Abweichungen im Bestand
-
-Stand 13.12.2026. Abarbeiten in eigenen PRs, danach Zeile streichen.
-
-| # | Bereich | Heute | Ziel laut Richtlinie |
-| --- | --- | --- | --- |
-| 10 | Navigation | `/einkauf` heißt im BackLink mal „Einkauf“, mal „Alle Listen“ | ein Name |
-| 11 | Erledigtes | Todos: aufklappbar mit Pfeil; Einkauf: „Im Wagen“ immer offen mit Großbuchstaben-Überschrift | gleiche Darstellung (Einkauf darf offen starten) |
-| 12 | Stil | Leere Listen mal gestrichelte Box, mal nur Text; Abschnittsüberschriften in drei Größen; Listen-Klassen in jeder Datei kopiert | `ui-list`, `ui-empty`, `ui-section-title` in `layout.css` |
-| 13 | Chips | Aufgaben-Filter hell hinterlegt, Rezept-/Essens-Tags teal gefüllt | ein Chip-Stil (gemeinsame Komponente) |
-| 14 | Rückmeldungen | „Umbenannt.“ als grüner Kasten, „Gespeichert.“ als grauer Text, sonst nichts | nach Abschnitt „Rückmeldungen“ |
+- Umschalter (Alle/Meine), Tag-Filter und Listenwahl nutzen **ein** Chip-Aussehen: Klasse `ui-chip` plus `ui-chip-on` (teal gefüllt; bei Filtern mit Häkchen) oder `ui-chip-off` (weiß mit Rand). Mindesthöhe 36 px.
+- Reine Schlagwörter ohne Auswahl (Tags auf der Rezeptseite) bleiben hell hinterlegte Etiketten, keine Chips.

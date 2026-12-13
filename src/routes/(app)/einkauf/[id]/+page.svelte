@@ -11,7 +11,7 @@
 	import ShoppingListChips from '#lib/components/ShoppingListChips.svelte';
 	import ShoppingSuggestions from '#lib/components/ShoppingSuggestions.svelte';
 	import ShoppingSyncStatus from '#lib/components/ShoppingSyncStatus.svelte';
-	import UndoToast from '#lib/components/UndoToast.svelte';
+	import Toast from '#lib/components/Toast.svelte';
 	import { live } from '#lib/live.svelte.ts';
 	import {
 		metaSet,
@@ -330,7 +330,7 @@
 >
 	<div class="contents lg:block lg:space-y-4">
 		<div class="order-1 space-y-4">
-			<BackLink href={resolve('/(app)/einkauf')}>Alle Listen</BackLink>
+			<BackLink href={resolve('/(app)/einkauf')}>Einkauf</BackLink>
 			<div class="flex items-center justify-between gap-3">
 				<h2 class="min-w-0 truncate text-2xl font-bold">{base.list.name}</h2>
 				{#if mounted && !data.editing}
@@ -421,9 +421,7 @@
 				<input type="hidden" name="beforeId" value={reorderBefore} />
 			</form>
 			{#if openItems.length > 0}
-				<ul
-					class="divide-y divide-slate-200 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm dark:divide-slate-800 dark:border-slate-800 dark:bg-slate-900"
-				>
+				<ul class="ui-list">
 					{#each data.editing ? openItems : shownOpen as item, i (item.id)}
 						<li
 							{...sorter.item(item.id)}
@@ -601,9 +599,7 @@
 					{/each}
 				</ul>
 			{:else}
-				<p
-					class="rounded-2xl border border-dashed border-slate-300 p-6 text-center text-slate-500 dark:border-slate-700 dark:text-slate-400"
-				>
+				<p class="ui-empty">
 					{cartItems.length > 0 ? 'Alles im Wagen.' : 'Die Liste ist leer.'}
 				</p>
 			{/if}
@@ -611,13 +607,14 @@
 
 		<div class="order-5 space-y-4">
 			{#if cartItems.length > 0}
-				<section aria-labelledby="cart-heading" class="space-y-2 pt-2">
-					<h3
-						id="cart-heading"
-						class="px-1 text-sm font-semibold tracking-wide text-slate-500 uppercase dark:text-slate-400"
+				<!-- Wie „Erledigt“ bei Todos, startet aber offen (im Laden braucht man den Wagen). -->
+				<details open class="group space-y-2 pt-2">
+					<summary
+						class="flex cursor-pointer list-none items-center gap-1 px-1 py-2 ui-section-title [&::-webkit-details-marker]:hidden"
 					>
+						<Icon name="chevronRight" class="size-4 transition-transform group-open:rotate-90" />
 						Im Wagen ({cartItems.length})
-					</h3>
+					</summary>
 					<ul
 						class="divide-y divide-slate-200 overflow-hidden rounded-2xl border border-slate-200 bg-slate-100/60 dark:divide-slate-800 dark:border-slate-800 dark:bg-slate-900/50"
 					>
@@ -647,7 +644,7 @@
 							? 'Nimmt alles im Wagen von der Liste.'
 							: 'Offline nicht möglich – geht wieder, sobald Verbindung besteht.'}
 					</p>
-				</section>
+				</details>
 			{/if}
 		</div>
 	</div>
@@ -752,13 +749,15 @@
 	</div>
 </div>
 
-<UndoToast
+<Toast
 	message={deleted ? `„${deleted.name}“ gelöscht` : null}
-	action="?/restore"
-	fields={{
-		name: deleted?.name,
-		quantity: deleted?.quantity,
-		beforeId: deleted?.beforeId
+	undo={{
+		action: '?/restore',
+		fields: {
+			name: deleted?.name,
+			quantity: deleted?.quantity,
+			beforeId: deleted?.beforeId
+		},
+		submit: restoreSubmit
 	}}
-	submit={restoreSubmit}
 />

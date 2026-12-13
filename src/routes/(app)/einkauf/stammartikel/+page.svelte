@@ -31,8 +31,7 @@
 
 	const articleHref = (id: string) =>
 		resolve('/(app)/einkauf/artikel/[articleId]', { articleId: id });
-	const listClass =
-		'divide-y divide-slate-200 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm dark:divide-slate-800 dark:border-slate-800 dark:bg-slate-900';
+	const listClass = 'ui-list';
 </script>
 
 <svelte:head>
@@ -109,9 +108,6 @@
 			value={values ? values.listId : data.defaultListId}
 			error={errors?.listId}
 		/>
-		{#if form?.created}
-			<p role="status" class="ui-alert-success">„{form.created}“ ist jetzt Stammartikel.</p>
-		{/if}
 		<button type="submit" class="ui-btn-primary w-full">Hinzufügen</button>
 	</form>
 
@@ -162,18 +158,12 @@
 			{/each}
 		</ul>
 	{:else}
-		<p
-			class="rounded-2xl border border-dashed border-slate-300 p-6 text-center text-slate-500 dark:border-slate-700 dark:text-slate-400"
-		>
-			Noch keine Stammartikel.
-		</p>
+		<p class="ui-empty">Noch keine Stammartikel.</p>
 	{/if}
 
 	{#if data.others.length > 0}
 		<section class="space-y-2">
-			<h3
-				class="px-1 text-sm font-semibold tracking-wide text-slate-500 uppercase dark:text-slate-400"
-			>
+			<h3 class="px-1 ui-section-title">
 				Weitere Artikel im Katalog ({data.others.length})
 			</h3>
 			<p class="px-1 ui-hint">
