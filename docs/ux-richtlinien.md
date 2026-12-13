@@ -108,7 +108,6 @@ Stand 13.12.2026. Abarbeiten in eigenen PRs, danach Zeile streichen.
 | --- | --- | --- | --- |
 | 1 | Sortieren | Wochenaufgaben, Todo-Listen und Reihum-Reihenfolge ohne No-JS-Weg mit ↑↓ (Essensplan: „Verschieben auf“ auf der Tagesseite) | Bearbeiten-Modus mit ↑↓ wie Einkauf |
 | 5 | Bearbeiten | Einkauf: Stift → inline; Todos: Zeile → Seite; Aufgaben: Name → Detail, Stift → Bearbeiten | nach Tabelle „Bearbeiten“; Aufgaben-Stift entfällt (Detail hat „Bearbeiten“) |
-| 6 | Bearbeiten | Kalender: „Abbrechen“-Knopf im Terminformular | entfällt, `BackLink` genügt |
 | 7 | Listen verwalten | Einkauf: Bearbeiten-Modus der Übersicht; Todos: aufklappbarer Bereich unten in jeder Liste | Bearbeiten-Modus auf der Übersicht für beide |
 | 9 | Anlegen | Eingabezeile beim Einkauf unter der Liste (Handy); Stammartikel-Formular unter der Liste; „Person hinzufügen“ am Seitenende | einheitlich nach Abschnitt „Anlegen“ |
 | 10 | Navigation | `/einkauf` heißt im BackLink mal „Einkauf“, mal „Alle Listen“ | ein Name |
@@ -116,4 +115,3 @@ Stand 13.12.2026. Abarbeiten in eigenen PRs, danach Zeile streichen.
 | 12 | Stil | Leere Listen mal gestrichelte Box, mal nur Text; Abschnittsüberschriften in drei Größen; Listen-Klassen in jeder Datei kopiert | `ui-list`, `ui-empty`, `ui-section-title` in `layout.css` |
 | 13 | Chips | Aufgaben-Filter hell hinterlegt, Rezept-/Essens-Tags teal gefüllt | ein Chip-Stil (gemeinsame Komponente) |
 | 14 | Rückmeldungen | „Umbenannt.“ als grüner Kasten, „Gespeichert.“ als grauer Text, sonst nichts | nach Abschnitt „Rückmeldungen“ |
-| 15 | Anlegen | Kalender: schwebender Knopf „Termin“ | entfällt; Raster und Monat legen per Tipp an, die Listenansicht braucht dafür einen Knopf „Neuer Termin“ im Kopf |

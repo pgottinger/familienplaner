@@ -40,7 +40,6 @@
 		{errors}
 		submitLabel="Termin anlegen"
 		savingLabel="Wird angelegt …"
-		cancelHref={backHref}
 	>
 		{#snippet hint()}
 			Der Termin wird im Google-Familienkalender angelegt. Ändern und löschen geht danach hier in

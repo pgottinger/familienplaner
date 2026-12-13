@@ -26,7 +26,6 @@
 		action?: string;
 		submitLabel: string;
 		savingLabel: string;
-		cancelHref: string;
 		/** Wiederholung bearbeitbar (sonst verstecktes frequency=none und `recurrenceNote`). */
 		showRecurrence?: boolean;
 		recurrenceNote?: string;
@@ -41,7 +40,6 @@
 		action,
 		submitLabel,
 		savingLabel,
-		cancelHref,
 		showRecurrence = true,
 		recurrenceNote,
 		hint
@@ -323,12 +321,9 @@
 		{#if errors.description}<p class="mt-1 ui-field-error">{errors.description}</p>{/if}
 	</div>
 
-	<div class="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
-		<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- cancelHref ist bereits aufgelöst -->
-		<a href={cancelHref} class="ui-btn-secondary">Abbrechen</a>
-		<button type="submit" class="ui-btn-primary" disabled={saving}>
-			{saving ? savingLabel : submitLabel}
-		</button>
-	</div>
+	<!-- Kein „Abbrechen“: der Zurück-Link oben führt zurück (docs/ux-richtlinien.md). -->
+	<button type="submit" class="ui-btn-primary w-full" disabled={saving}>
+		{saving ? savingLabel : submitLabel}
+	</button>
 	{#if hint}<div class="ui-hint">{@render hint()}</div>{/if}
 </form>
