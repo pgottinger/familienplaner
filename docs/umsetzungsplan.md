@@ -276,8 +276,8 @@ Mit Claude Code verkürzt sich die Umsetzung von 3–4 Monaten auf etwa **3–6 
 ### Nächster Schritt
 
 - [x] Phase 0, 1a, 1b, 2, 3 und 4 umgesetzt
-- [ ] Phase 2 auf dem Pi abnehmen: Schlüsseldatei und `.env` nach setup.md Schritt 8, echten Familienkalender freigeben
-- [ ] Phase 3 abnehmen: Lieblingsrezepte eingeben, eine Woche planen und die Einkaufsliste daraus füllen
+- [x] Phase 2 auf dem Pi abgenommen (13.12.2026)
+- [x] Phase 3 abgenommen (13.12.2026)
 - [x] Phase 4 abgeschlossen (13.12.2026)
 - [ ] Phase 6 starten: KI-Essensvorschläge (Phase 5 Wanddisplay bleibt zurückgestellt)
 
