@@ -9,6 +9,7 @@
 	import { isActive, navItems, titleFor } from '#lib/components/nav.ts';
 	import { THEME_COLOR_DARK, themeColorMedia } from '#lib/theme.ts';
 	import { prepareLogout } from '#lib/shopping/offline.svelte.ts';
+	import { OFFLINE_OFF, connection, watchConnection } from '#lib/connection.svelte.ts';
 
 	// Typisiert über CurrentPerson statt über ./$types, damit die Hülle unabhängig
 	// vom genauen Rückgabetyp von +layout.server.ts bleibt.
@@ -36,6 +37,10 @@
 			meta.media = meta.content === THEME_COLOR_DARK ? media.dark : media.light;
 		}
 	});
+
+	// Verbindung beobachten: offline werden Menüpunkte ausgegraut, die nur mit
+	// Verbindung gehen (Issue #32). Gilt auch für die Kiosk-Hülle.
+	$effect(() => watchConnection());
 
 	// Abmelden (alle Formulare mit action="/logout"): vorher offline gespeicherte
 	// Einkaufsdaten übertragen bzw. warnen und danach auf dem Gerät löschen.
@@ -85,7 +90,12 @@
 			<ul class="flex flex-col gap-1 p-3 short:gap-0.5 short:p-2">
 				{#each navItems as item (item.href)}
 					{@const active = isActive(item.href, page.url.pathname)}
-					<li>
+					{@const off = !connection.reachable && !item.offline}
+					<li
+						class={[off && OFFLINE_OFF]}
+						inert={off}
+						title={off ? 'Offline nicht verfügbar' : undefined}
+					>
 						<a
 							href={resolve(item.route)}
 							aria-current={active ? 'page' : undefined}
@@ -129,7 +139,12 @@
 			<ul class="grid h-16 grid-cols-6 short:h-12">
 				{#each navItems as item (item.href)}
 					{@const active = isActive(item.href, page.url.pathname)}
-					<li>
+					{@const off = !connection.reachable && !item.offline}
+					<li
+						class={[off && OFFLINE_OFF]}
+						inert={off}
+						title={off ? 'Offline nicht verfügbar' : undefined}
+					>
 						<a
 							href={resolve(item.route)}
 							aria-current={active ? 'page' : undefined}

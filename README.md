@@ -75,7 +75,7 @@ Der bestehende Google-Familienkalender bleibt die gemeinsame Quelle – die App 
 - **Stammartikel mit Kaufintervall**: Milch alle 5 Tage, Kaffee alle 3 Wochen – fällige Artikel erscheinen rechtzeitig als Vorschlag oben auf der Liste ihres Stammgeschäfts und sind mit einem Tipp übernommen.
 - **Gemeinsam einkaufen**: Was einer abhakt, verschwindet sofort bei allen anderen.
 - **Offline im Laden**: Listen öffnen, abhaken und ergänzen funktioniert auch ohne Empfang. Sobald das Handy wieder Netz hat, gleicht die App alles automatisch ab – auch wenn zwei Personen gleichzeitig unterwegs waren.
-- **Startseite auch offline**: Ohne Verbindung zeigt die Startseite den zuletzt geladenen Stand („Offline – Stand von …“), von dort geht es in jede Einkaufsliste. Bereiche, die nur online gehen, sagen das und führen zurück zur Startseite.
+- **Startseite auch offline**: Ohne Verbindung zeigt die Startseite den zuletzt geladenen Stand („Offline – Stand von …“), von dort geht es in jede Einkaufsliste. Was nur online geht, ist auf der Startseite und im Menü ausgegraut; Seiten, die nur online gehen, sagen das und führen zurück zur Startseite.
 - **Einkaufsstatistik**: die am häufigsten gekauften Artikel mit durchschnittlichem Kaufabstand, Einkäufe pro Woche und Monat, Aufteilung nach Geschäft und Person.
 
 ### Essensplan und Rezepte

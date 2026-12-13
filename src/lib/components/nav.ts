@@ -20,6 +20,8 @@ export interface NavItem {
 	description: string;
 	/** Umsetzungsphase laut Plan; `null` = bereits verfügbar. */
 	phase: number | null;
+	/** Auch ohne Verbindung nutzbar (Startseite, Einkauf); sonst offline ausgegraut. */
+	offline: boolean;
 }
 
 /** Hauptnavigation – Reihenfolge = Reihenfolge in Tab-Leiste und Seitenleiste. */
@@ -31,7 +33,8 @@ export const navItems: NavItem[] = [
 		title: 'Familienplaner',
 		icon: 'home',
 		description: 'Überblick über den Tag',
-		phase: null
+		phase: null,
+		offline: true
 	},
 	{
 		href: '/kalender',
@@ -40,7 +43,8 @@ export const navItems: NavItem[] = [
 		title: 'Kalender',
 		icon: 'calendar',
 		description: 'Termine der ganzen Familie',
-		phase: null
+		phase: null,
+		offline: false
 	},
 	{
 		href: '/todos',
@@ -49,7 +53,8 @@ export const navItems: NavItem[] = [
 		title: 'Todos',
 		icon: 'list',
 		description: 'Was zu erledigen ist',
-		phase: null
+		phase: null,
+		offline: false
 	},
 	{
 		href: '/einkauf',
@@ -58,7 +63,8 @@ export const navItems: NavItem[] = [
 		title: 'Einkauf',
 		icon: 'cart',
 		description: 'Einkaufslisten und Stammartikel',
-		phase: null
+		phase: null,
+		offline: true
 	},
 	{
 		href: '/essen',
@@ -67,7 +73,8 @@ export const navItems: NavItem[] = [
 		title: 'Essen',
 		icon: 'meal',
 		description: 'Essensplan und Rezepte',
-		phase: null
+		phase: null,
+		offline: false
 	},
 	{
 		href: '/aufgaben',
@@ -76,7 +83,8 @@ export const navItems: NavItem[] = [
 		title: 'Wochenaufgaben',
 		icon: 'tasks',
 		description: 'Wer ist diese Woche dran?',
-		phase: null
+		phase: null,
+		offline: false
 	}
 ];
 

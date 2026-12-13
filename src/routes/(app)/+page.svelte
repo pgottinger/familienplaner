@@ -8,11 +8,8 @@
 	import { resolve } from '$app/paths';
 	import { untrack } from 'svelte';
 	import { live } from '#lib/live.svelte.ts';
-	import {
-		cacheOfflinePages,
-		checkConnection,
-		startOfflineSync
-	} from '#lib/shopping/offline.svelte.ts';
+	import { cacheOfflinePages, startOfflineSync } from '#lib/shopping/offline.svelte.ts';
+	import { OFFLINE_OFF, checkReachable, connection } from '#lib/connection.svelte.ts';
 	import Icon from '#lib/components/Icon.svelte';
 	import KioskHome from '#lib/components/KioskHome.svelte';
 	import TodoCheck from '#lib/components/TodoCheck.svelte';
@@ -28,21 +25,12 @@
 
 	live('todos', 'shopping', 'calendar', 'meals', 'chores');
 
-	// Offline (Issue #32): Startseite und Einkaufslisten für offline speichern lassen,
-	// Verbindung prüfen (auch wenn nur der Pi nicht antwortet) und wartende
-	// Einkaufsänderungen übertragen.
-	/** Server erreichbar? Eigener Zustand: der Einkaufs-Abgleich meldet bei leerer
-	 * Warteschlange „fertig“, ohne den Server gefragt zu haben. */
-	let reachable = $state(true);
-	const check = () =>
-		checkConnection().then((online) => {
-			reachable = online;
-			return online;
-		});
-
+	// Offline (Issue #32): Startseite und Einkaufslisten für offline speichern lassen
+	// (nur mit Verbindung) und wartende Einkaufsänderungen übertragen. Die Verbindung
+	// beobachtet das Layout (`connection.reachable`).
 	$effect(() => {
 		const stop = startOfflineSync();
-		void check().then((online) => {
+		void checkReachable().then((online) => {
 			if (online) {
 				cacheOfflinePages([
 					'/',
@@ -51,24 +39,9 @@
 				]);
 			}
 		});
-		const onVisible = () => {
-			if (document.visibilityState === 'visible') void check();
-		};
-		const onOnline = () => void check();
-		const onOffline = () => (reachable = false);
-		document.addEventListener('visibilitychange', onVisible);
-		window.addEventListener('online', onOnline);
-		window.addEventListener('offline', onOffline);
-		return () => {
-			stop();
-			document.removeEventListener('visibilitychange', onVisible);
-			window.removeEventListener('online', onOnline);
-			window.removeEventListener('offline', onOffline);
-		};
+		return stop;
 	});
-
-	/** Offline gesperrte Bereiche: sichtbar zum Nachsehen, aber ausgegraut und nicht bedienbar. */
-	const OFFLINE_OFF = 'opacity-50 grayscale select-none';
+	const reachable = $derived(connection.reachable);
 
 	const loadedTime = $derived(
 		new Intl.DateTimeFormat('de-DE', {
