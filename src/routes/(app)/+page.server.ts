@@ -84,6 +84,8 @@ export const load: PageServerLoad = async ({ locals, depends }) => {
 
 	return {
 		today,
+		/** Zeitpunkt dieses Stands – offline zeigt die Startseite „Stand von …“. */
+		loadedAt: now.toISOString(),
 		calendar,
 		kiosk: locals.device ? loadKiosk(today, me.id, calendar !== null) : null,
 		todos: upcoming,

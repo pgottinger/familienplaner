@@ -1,5 +1,7 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
+	import Icon from '#lib/components/Icon.svelte';
+	import { browser } from '$app/env';
 	import { page } from '$app/state';
 
 	const messages: Record<number, { title: string; text: string }> = {
@@ -11,11 +13,20 @@
 		}
 	};
 
+	// Ohne Verbindung (der Service Worker antwortet mit 503, Issue #32): offline gehen
+	// nur Startseite und Einkaufslisten.
+	const isOffline = $derived(page.status === 503 || (browser && !navigator.onLine));
+
 	const info = $derived(
-		messages[page.status] ?? {
-			title: 'Fehler',
-			text: page.error?.message ?? 'Ein unbekannter Fehler ist aufgetreten.'
-		}
+		isOffline
+			? {
+					title: 'Offline nicht verfügbar',
+					text: 'Diese Funktion geht nur mit Verbindung. Die Startseite und die Einkaufslisten kannst du auch offline öffnen.'
+				}
+			: (messages[page.status] ?? {
+					title: 'Fehler',
+					text: page.error?.message ?? 'Ein unbekannter Fehler ist aufgetreten.'
+				})
 	);
 </script>
 
@@ -24,7 +35,13 @@
 </svelte:head>
 
 <main class="flex min-h-dvh flex-col items-center justify-center gap-4 pt-safe px-safe text-center">
-	<p class="text-5xl font-bold text-teal-700 dark:text-teal-300">{page.status}</p>
+	{#if isOffline}
+		<p class="text-teal-700 dark:text-teal-300" aria-hidden="true">
+			<Icon name="offline" class="size-14" />
+		</p>
+	{:else}
+		<p class="text-5xl font-bold text-teal-700 dark:text-teal-300">{page.status}</p>
+	{/if}
 	<h1 class="text-xl font-semibold">{info.title}</h1>
 	<p class="max-w-sm text-slate-600 dark:text-slate-400">{info.text}</p>
 	<a

@@ -4,13 +4,15 @@
 // - Build-Dateien (`immutable`, mit Hash im Namen) und Dateien aus `static/` werden beim
 //   Installieren vorab gecacht und danach direkt aus dem Cache geliefert (cache-first).
 // - Seitenaufrufe gehen zuerst ans Netz. Ohne Netz:
-//   - Einkaufslisten (`/einkauf/<id>`), die auf diesem Gerät schon online offen waren,
-//     kommen aus dem Seiten-Cache (letzter Stand; die Seite legt darüber den neueren
-//     Stand aus IndexedDB und die noch nicht übertragenen Änderungen).
-//   - `/einkauf` leitet auf die zuletzt benutzte Liste um, falls sie offline verfügbar ist.
-//   - Alles andere zeigt die Offline-Seite (mit Links zu den offline verfügbaren Listen).
-//   Gecacht werden NUR Einkaufslisten – andere Bereiche bleiben offline „Keine Verbindung“.
-// - Daten-Requests der Einkaufslisten (`__data.json`) ebenso network-first mit Fallback.
+//   - Offline-Seiten kommen aus dem Seiten-Cache (letzter Stand): die Startseite `/`,
+//     die Listenübersicht `/einkauf` und die Einkaufslisten `/einkauf/<id>` (die Liste
+//     legt darüber den neueren Stand aus IndexedDB und die nicht übertragenen Änderungen).
+//     Die Startseite lässt beim Öffnen alle Einkaufslisten vorab speichern (Issue #32).
+//   - `/einkauf` ohne gespeicherten Stand leitet auf die zuletzt benutzte Liste um.
+//   - Alles andere zeigt die Offline-Seite („offline nicht verfügbar“, Zur Startseite).
+// - Daten-Requests (`__data.json`) der Offline-Seiten ebenso network-first mit Fallback;
+//   für alle anderen Seiten ohne Netz 503, die Fehlerseite zeigt dann „offline nicht
+//   verfügbar“.
 // - Background Sync (`einkauf-sync`) überträgt die Offline-Warteschlange.
 // - Formulare/POST, API und fremde Origins laufen unverändert vorbei.
 import { self } from '$app/service-worker';
@@ -29,7 +31,24 @@ const toPathname = (path: string) => new URL(path, self.location.href).pathname;
 
 const OFFLINE_URL = toPathname('offline.html');
 const LIST_PAGE = /^\/einkauf\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const LIST_DATA = /^(\/einkauf\/[0-9a-f-]{36})\/__data\.json$/i;
+/** Seiten, deren letzter Stand offline verfügbar ist. */
+const isOfflinePage = (path: string) => path === '/' || path === '/einkauf' || LIST_PAGE.test(path);
+/** `__data.json` einer Seite → Pfad der Seite (`/__data.json` gehört zu `/`). */
+function dataPagePath(pathname: string): string | null {
+	if (!pathname.endsWith('/__data.json')) return null;
+	return pathname.slice(0, -'/__data.json'.length) || '/';
+}
+/**
+ * Enthält die Antwort die Daten aller Knoten (Layout und Seite)? SvelteKit lässt
+ * bereits geladene Knoten weg (`x-sveltekit-invalidated` mit `0`); so ein Teilstand
+ * taugt offline nicht für einen späteren Seitenwechsel (dann fehlt das Layout).
+ */
+function isCompleteData(url: URL): boolean {
+	const invalidated = url.searchParams.get('x-sveltekit-invalidated');
+	return invalidated === null || /^1*$/.test(invalidated);
+}
+/** Cache-Schlüssel der Daten einer Seite. */
+const dataKey = (page: string) => (page === '/' ? '/__data.json' : `${page}/__data.json`);
 /** Bei schlechtem Empfang nicht ewig warten, wenn ein gecachter Stand da ist. */
 const SLOW_NETWORK_MS = 4000;
 
@@ -72,7 +91,7 @@ async function fromNetwork(request: Request, fallbackAfter?: number): Promise<Re
 	return Promise.race([network, timeout]);
 }
 
-/** Speichert erfolgreiche Antworten (nur Einkaufslisten) im Seiten-Cache. */
+/** Speichert erfolgreiche Antworten (nur Offline-Seiten) im Seiten-Cache. */
 async function remember(key: string, response: Response, expectedPath: string) {
 	if (!response.ok || response.type !== 'basic') return;
 	// Weiterleitung (z. B. auf /login) nicht unter der Listenadresse speichern.
@@ -94,7 +113,7 @@ function offlinePage(): Promise<Response> {
 }
 
 async function handleNavigation(request: Request, url: URL): Promise<Response> {
-	const isList = LIST_PAGE.test(url.pathname) && url.search === '';
+	const isList = isOfflinePage(url.pathname) && url.search === '';
 	const cached = isList ? await caches.match(url.pathname, { cacheName: PAGES_CACHE }) : undefined;
 
 	const networkPromise = fetch(request);
@@ -126,20 +145,27 @@ async function handleNavigation(request: Request, url: URL): Promise<Response> {
 }
 
 /**
- * Daten einer Einkaufsliste (`__data.json`). Ohne Netz:
- * - Neuladen der gerade offenen Liste (z. B. Live-Abgleich): „nichts geändert“
- *   melden, damit SvelteKit den aktuellen Stand behält statt eine Fehlerseite zu zeigen.
- * - Wechsel zu einer anderen Liste: zuletzt gespeicherte Daten, sonst Fehler.
+ * Daten einer Offline-Seite (`__data.json`). Ohne Netz:
+ * - zuletzt gespeicherter (vollständiger) Stand, falls vorhanden;
+ * - sonst beim Neuladen der gerade offenen Seite (z. B. Live-Abgleich) „nichts
+ *   geändert“, damit SvelteKit den aktuellen Stand behält statt eine Fehlerseite zu
+ *   zeigen; bei einem Seitenwechsel 503.
+ * Der gespeicherte Stand hat Vorrang, weil `client.url` nach Seitenwechseln innerhalb
+ * der App (pushState) nicht verlässlich die angezeigte Seite nennt – „nichts geändert“
+ * für eine noch nicht geladene Seite ließe sie ohne Daten abstürzen. Einkaufslisten
+ * legen ohnehin den neueren Stand aus IndexedDB darüber.
  */
-async function handleListData(event: FetchEvent, pagePath: string): Promise<Response> {
+async function handleOfflineData(event: FetchEvent, pagePath: string): Promise<Response> {
 	const { request } = event;
-	const key = `${pagePath}/__data.json`;
+	const key = dataKey(pagePath);
 	const cached = await caches.match(key, { cacheName: PAGES_CACHE });
 	const network = await fromNetwork(request, cached ? SLOW_NETWORK_MS : undefined);
 	if (network) {
-		if (network.ok) void remember(key, network.clone(), new URL(request.url).pathname);
+		const url = new URL(request.url);
+		if (network.ok && isCompleteData(url)) void remember(key, network.clone(), url.pathname);
 		return network;
 	}
+	if (cached) return cached;
 	const client = event.clientId ? await self.clients.get(event.clientId) : undefined;
 	if (client && new URL(client.url).pathname === pagePath) {
 		// Leere Knotenliste = alle Knoten „skip“ → SvelteKit behält die vorhandenen Daten.
@@ -147,7 +173,20 @@ async function handleListData(event: FetchEvent, pagePath: string): Promise<Resp
 			headers: { 'content-type': 'application/json' }
 		});
 	}
-	return cached ?? Response.error();
+	return offlineData();
+}
+
+/** Daten einer Seite, die es offline nicht gibt: 503 → Fehlerseite „offline nicht verfügbar“. */
+function offlineData(): Response {
+	return new Response('Offline nicht verfügbar', {
+		status: 503,
+		headers: { 'content-type': 'text/plain; charset=utf-8' }
+	});
+}
+
+/** Daten aller anderen Seiten: unverändert übers Netz, ohne Netz 503 statt Netzwerkfehler. */
+async function handleOtherData(request: Request): Promise<Response> {
+	return (await fromNetwork(request)) ?? offlineData();
 }
 
 self.addEventListener('fetch', (event) => {
@@ -162,9 +201,11 @@ self.addEventListener('fetch', (event) => {
 		return;
 	}
 
-	const data = LIST_DATA.exec(url.pathname);
-	if (data) {
-		event.respondWith(handleListData(event, data[1]));
+	const page = dataPagePath(url.pathname);
+	if (page !== null) {
+		event.respondWith(
+			isOfflinePage(page) ? handleOfflineData(event, page) : handleOtherData(request)
+		);
 		return;
 	}
 
@@ -181,18 +222,29 @@ self.addEventListener('fetch', (event) => {
 	// Alles andere: nicht abfangen, Browser lädt normal übers Netz.
 });
 
-// Seite bittet darum, die gerade (online) geöffnete Liste für offline zu speichern –
-// z. B. beim allerersten Besuch, bevor dieser Service Worker die Seite kontrollierte.
+/** Seite und Daten einer Offline-Seite übers Netz holen und speichern. */
+async function cachePage(path: string): Promise<void> {
+	const key = dataKey(path);
+	await Promise.all([
+		fetch(path, { credentials: 'same-origin' }).then((r) => remember(path, r, path)),
+		fetch(key, { credentials: 'same-origin' }).then((r) => remember(key, r, key))
+	]).catch(() => {});
+}
+
+// Seiten bitten darum, Offline-Seiten zu speichern:
+// - `cache-list-page`: die gerade (online) geöffnete Liste – z. B. beim allerersten
+//   Besuch, bevor dieser Service Worker die Seite kontrollierte;
+// - `cache-pages`: mehrere auf einmal (die Startseite: sich selbst und alle Listen).
 self.addEventListener('message', (event) => {
-	const data = event.data as { type?: string; path?: string } | null;
-	if (data?.type === 'cache-list-page' && data.path && LIST_PAGE.test(data.path)) {
-		const path = data.path;
-		event.waitUntil(
-			fetch(path, { credentials: 'same-origin' })
-				.then((r) => remember(path, r, path))
-				.catch(() => {})
-		);
-	}
+	const data = event.data as { type?: string; path?: string; paths?: string[] } | null;
+	const paths =
+		data?.type === 'cache-list-page' && data.path
+			? [data.path]
+			: data?.type === 'cache-pages' && Array.isArray(data.paths)
+				? data.paths
+				: [];
+	const allowed = paths.filter((p) => typeof p === 'string' && isOfflinePage(p)).slice(0, 50);
+	if (allowed.length > 0) event.waitUntil(Promise.all(allowed.map(cachePage)));
 });
 
 // Background Sync: Warteschlange übertragen, sobald der Browser wieder Netz meldet.

@@ -6,7 +6,13 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
 	import { resolve } from '$app/paths';
+	import { untrack } from 'svelte';
 	import { live } from '#lib/live.svelte.ts';
+	import {
+		cacheOfflinePages,
+		checkConnection,
+		startOfflineSync
+	} from '#lib/shopping/offline.svelte.ts';
 	import Icon from '#lib/components/Icon.svelte';
 	import KioskHome from '#lib/components/KioskHome.svelte';
 	import TodoCheck from '#lib/components/TodoCheck.svelte';
@@ -21,6 +27,54 @@
 	let { data }: PageProps = $props();
 
 	live('todos', 'shopping', 'calendar', 'meals', 'chores');
+
+	// Offline (Issue #32): Startseite und Einkaufslisten für offline speichern lassen,
+	// Verbindung prüfen (auch wenn nur der Pi nicht antwortet) und wartende
+	// Einkaufsänderungen übertragen.
+	/** Server erreichbar? Eigener Zustand: der Einkaufs-Abgleich meldet bei leerer
+	 * Warteschlange „fertig“, ohne den Server gefragt zu haben. */
+	let reachable = $state(true);
+	const check = () =>
+		checkConnection().then((online) => {
+			reachable = online;
+			return online;
+		});
+
+	$effect(() => {
+		const stop = startOfflineSync();
+		void check().then((online) => {
+			if (online) {
+				cacheOfflinePages([
+					'/',
+					'/einkauf',
+					...untrack(() => data.shopping).map((l) => `/einkauf/${l.id}`)
+				]);
+			}
+		});
+		const onVisible = () => {
+			if (document.visibilityState === 'visible') void check();
+		};
+		const onOnline = () => void check();
+		const onOffline = () => (reachable = false);
+		document.addEventListener('visibilitychange', onVisible);
+		window.addEventListener('online', onOnline);
+		window.addEventListener('offline', onOffline);
+		return () => {
+			stop();
+			document.removeEventListener('visibilitychange', onVisible);
+			window.removeEventListener('online', onOnline);
+			window.removeEventListener('offline', onOffline);
+		};
+	});
+
+	const loadedTime = $derived(
+		new Intl.DateTimeFormat('de-DE', {
+			weekday: 'short',
+			hour: '2-digit',
+			minute: '2-digit',
+			timeZone: 'Europe/Berlin'
+		}).format(new Date(data.loadedAt))
+	);
 
 	const upcoming = $derived(
 		data.calendar ? groupUpcoming(data.calendar.mine, data.calendar.family, data.today) : []
@@ -61,6 +115,19 @@
 		'divide-y divide-slate-200 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm dark:divide-slate-800 dark:border-slate-800 dark:bg-slate-900';
 	const sectionHead = 'flex items-baseline justify-between gap-3';
 </script>
+
+{#if !reachable}
+	<p
+		role="status"
+		class="mx-auto mb-4 flex max-w-xl items-center gap-2 rounded-lg bg-slate-200 px-3 py-2 text-sm font-medium text-slate-800 lg:max-w-none dark:bg-slate-800 dark:text-slate-200"
+	>
+		<Icon name="offline" class="size-5 shrink-0" />
+		<span>
+			Offline – Stand von {loadedTime}. Einkaufslisten gehen trotzdem, Änderungen werden später
+			übertragen.
+		</span>
+	</p>
+{/if}
 
 {#if data.kiosk}
 	<!-- Familiengerät: Überblick für alle statt „Mein Tag“ -->
