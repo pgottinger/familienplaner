@@ -1,5 +1,6 @@
 import { and, asc, eq, isNotNull, isNull, max } from 'drizzle-orm';
-import { shoppingItem, type ShoppingItem } from '../db/schema.ts';
+import { shoppingItem, shoppingList, type ShoppingItem } from '../db/schema.ts';
+import { logShoppingFinished } from '../score/log.ts';
 import type { Db } from '../auth/db-type.ts';
 import {
 	findArticleByName,
@@ -341,8 +342,15 @@ export function restoreItem(
 /**
  * „Einkauf abschließen“: übernimmt die Kaufzeit aller abgehakten Einträge in
  * `article.lastBoughtAt` und entfernt sie von der Liste. Gibt die Anzahl zurück.
+ * Mit Wageninhalt zählt das als ein Einkauf der Person (`personId`) für die
+ * Familienwertung.
  */
-export function finishShopping(db: Db, listId: string): number {
+export function finishShopping(
+	db: Db,
+	listId: string,
+	personId: string | null = null,
+	now = new Date()
+): number {
 	return db.transaction((tx) => {
 		const checked = tx
 			.select()
@@ -355,6 +363,14 @@ export function finishShopping(db: Db, listId: string): number {
 		tx.delete(shoppingItem)
 			.where(and(eq(shoppingItem.listId, listId), isNotNull(shoppingItem.checkedAt)))
 			.run();
+		if (checked.length > 0) {
+			const list = tx
+				.select({ name: shoppingList.name })
+				.from(shoppingList)
+				.where(eq(shoppingList.id, listId))
+				.get();
+			logShoppingFinished(tx, listId, list?.name ?? '', checked.length, personId, now);
+		}
 		return checked.length;
 	});
 }

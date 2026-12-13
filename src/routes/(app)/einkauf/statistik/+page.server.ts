@@ -1,13 +1,8 @@
-import { db } from '#lib/server/db/index.ts';
-import { parsePeriod, shoppingStats, STATS_PERIODS } from '#lib/server/shopping/index.ts';
+import { redirect } from '@sveltejs/kit';
+import { resolve } from '$app/paths';
 import type { PageServerLoad } from './$types';
 
-export const load: PageServerLoad = ({ url, depends }) => {
-	depends('live:shopping');
-	const period = parsePeriod(url.searchParams.get('zeitraum'));
-	return {
-		period,
-		periods: STATS_PERIODS.map((p) => ({ key: p.key, label: p.label })),
-		stats: shoppingStats(db, period)
-	};
+/** Frühere Adresse der Einkaufsstatistik – jetzt unter dem Menüpunkt „Statistik“. */
+export const load: PageServerLoad = ({ url }) => {
+	redirect(308, `${resolve('/(app)/statistik/einkauf')}${url.search}`);
 };

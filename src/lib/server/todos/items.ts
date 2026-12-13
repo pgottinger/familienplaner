@@ -3,6 +3,7 @@ import { alias } from 'drizzle-orm/sqlite-core';
 import { person, todoItem, todoItemAssignee, todoList } from '../db/schema';
 import type { Db } from '../auth/db-type';
 import { formString } from '../auth/persons';
+import { logTodoDone, unlogTodoDone } from '../score/log.ts';
 import { daysBetween, dueInfo, isValidDate, type DueInfo } from './dates';
 
 export const TITLE_MAX = 200;
@@ -166,14 +167,27 @@ export function setDone(
 	personId: string,
 	now: Date = new Date()
 ): void {
-	if (done) {
-		db.update(todoItem)
-			.set({ doneAt: now, doneBy: personId })
-			.where(and(eq(todoItem.id, itemId), isNull(todoItem.doneAt)))
-			.run();
-	} else {
-		db.update(todoItem).set({ doneAt: null, doneBy: null }).where(eq(todoItem.id, itemId)).run();
-	}
+	db.transaction((tx) => {
+		if (done) {
+			const changed = tx
+				.update(todoItem)
+				.set({ doneAt: now, doneBy: personId })
+				.where(and(eq(todoItem.id, itemId), isNull(todoItem.doneAt)))
+				.returning({ title: todoItem.title, listId: todoItem.listId, dueDate: todoItem.dueDate })
+				.get();
+			if (changed) {
+				const list = tx
+					.select({ name: todoList.name })
+					.from(todoList)
+					.where(eq(todoList.id, changed.listId))
+					.get();
+				logTodoDone(tx, { id: itemId, ...changed, listName: list?.name ?? '' }, personId, now);
+			}
+		} else {
+			tx.update(todoItem).set({ doneAt: null, doneBy: null }).where(eq(todoItem.id, itemId)).run();
+			unlogTodoDone(tx, itemId);
+		}
+	});
 }
 
 export function deleteItem(db: Db, itemId: string): void {

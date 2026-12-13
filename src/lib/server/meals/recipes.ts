@@ -12,6 +12,7 @@ import {
 import type { Db } from '../auth/db-type.ts';
 import { findArticleByName, findOrCreateArticle } from '../shopping/articles.ts';
 import { cleanText, nameKey } from '../shopping/text.ts';
+import { logRating, unlogRating } from '../score/log.ts';
 import type { ParsedIngredient } from '../../meals/ingredients.ts';
 import { RATINGS, type Rating } from '../../meals/ratings.ts';
 
@@ -342,19 +343,25 @@ export function setRating(
 	personId: string,
 	rating: Rating | null
 ): boolean {
-	if (!getRecipe(db, recipeId)) return false;
+	const r = getRecipe(db, recipeId);
+	if (!r) return false;
 	const where = and(eq(recipeRating.recipeId, recipeId), eq(recipeRating.personId, personId));
-	if (rating === null) {
-		db.delete(recipeRating).where(where).run();
-		return true;
-	}
-	db.insert(recipeRating)
-		.values({ recipeId, personId, rating, ratedAt: new Date() })
-		.onConflictDoUpdate({
-			target: [recipeRating.recipeId, recipeRating.personId],
-			set: { rating, ratedAt: new Date() }
-		})
-		.run();
+	db.transaction((tx) => {
+		if (rating === null) {
+			tx.delete(recipeRating).where(where).run();
+			unlogRating(tx, recipeId, personId);
+			return;
+		}
+		const now = new Date();
+		tx.insert(recipeRating)
+			.values({ recipeId, personId, rating, ratedAt: now })
+			.onConflictDoUpdate({
+				target: [recipeRating.recipeId, recipeRating.personId],
+				set: { rating, ratedAt: now }
+			})
+			.run();
+		logRating(tx, recipeId, r.title, personId, now);
+	});
 	return true;
 }
 
