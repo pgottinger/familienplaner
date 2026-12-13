@@ -1,25 +1,35 @@
-import { fail, redirect } from '@sveltejs/kit';
+import { error, fail, redirect } from '@sveltejs/kit';
 import { db } from '#lib/server/db/index.ts';
 import { publish } from '#lib/server/events.ts';
 import {
 	createList,
+	deleteList,
+	getList,
 	ensureDefaultList,
 	listLists,
 	myTodos,
 	parseListName,
+	renameList,
 	reorderLists,
 	todayInBerlin
 } from '#lib/server/todos/index.ts';
 import { requirePerson, toggleAction } from './shared';
 import type { Actions, PageServerLoad } from './$types';
 
-export const load: PageServerLoad = ({ locals, depends }) => {
+function formId(form: FormData): string {
+	const v = form.get('id');
+	return typeof v === 'string' ? v : '';
+}
+
+export const load: PageServerLoad = ({ locals, depends, url }) => {
 	depends('live:todos');
 	const me = requirePerson(locals);
 	if (ensureDefaultList(db)) publish({ topic: 'todos', personId: me.id });
 	return {
 		lists: listLists(db),
-		mine: myTodos(db, me.id, todayInBerlin())
+		mine: myTodos(db, me.id, todayInBerlin()),
+		// `?bearbeiten` schaltet Umbenennen, Löschen und Sortieren per ↑↓ ein.
+		editing: url.searchParams.has('bearbeiten')
 	};
 };
 
@@ -38,6 +48,27 @@ export const actions: Actions = {
 		const me = requirePerson(locals);
 		const ids = (await request.formData()).getAll('order').filter((v) => typeof v === 'string');
 		if (reorderLists(db, ids)) publish({ topic: 'todos', personId: me.id });
+	},
+
+	renameList: async ({ request, locals }) => {
+		const me = requirePerson(locals);
+		const form = await request.formData();
+		const id = formId(form);
+		if (!getList(db, id)) error(404, 'Liste nicht gefunden.');
+		const { name, error: nameError } = parseListName(form);
+		if (nameError) return fail(400, { rename: { id, name, error: nameError } });
+		renameList(db, id, name);
+		publish({ topic: 'todos', listId: id, personId: me.id });
+		return { renamed: id };
+	},
+
+	deleteList: async ({ request, locals }) => {
+		const me = requirePerson(locals);
+		const id = formId(await request.formData());
+		if (!getList(db, id)) error(404, 'Liste nicht gefunden.');
+		deleteList(db, id);
+		publish({ topic: 'todos', listId: id, personId: me.id });
+		return { deleted: true };
 	},
 
 	toggle: toggleAction

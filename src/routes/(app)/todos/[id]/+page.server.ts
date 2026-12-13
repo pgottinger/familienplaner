@@ -1,16 +1,13 @@
-import { fail, redirect } from '@sveltejs/kit';
+import { fail } from '@sveltejs/kit';
 import { db } from '#lib/server/db/index.ts';
 import { publish } from '#lib/server/events.ts';
 import {
 	addItem,
 	clearDone,
 	deleteItemWithUndo,
-	deleteList,
 	listItems,
 	listPersonRefs,
 	parseItemFields,
-	parseListName,
-	renameList,
 	restoreItem,
 	todayInBerlin
 } from '#lib/server/todos/index.ts';
@@ -77,23 +74,5 @@ export const actions: Actions = {
 		clearDone(db, list.id);
 		publish({ topic: 'todos', listId: list.id, personId: me.id });
 		return { cleared: true };
-	},
-
-	rename: async ({ request, params, locals }) => {
-		const me = requirePerson(locals);
-		const list = findList(params.id);
-		const { name, error } = parseListName(await request.formData());
-		if (error) return fail(400, { rename: { name, error } });
-		renameList(db, list.id, name);
-		publish({ topic: 'todos', listId: list.id, personId: me.id });
-		return { renamed: true };
-	},
-
-	deleteList: ({ params, locals }) => {
-		const me = requirePerson(locals);
-		const list = findList(params.id);
-		deleteList(db, list.id);
-		publish({ topic: 'todos', listId: list.id, personId: me.id });
-		redirect(303, '/todos');
 	}
 };

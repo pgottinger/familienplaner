@@ -26,6 +26,14 @@
 		}
 	});
 	const lists = $derived(sorter.order(data.lists, (l) => l.id));
+
+	/** Reihenfolge, in der die Listen an Stelle `i` und `j` getauscht sind (für ↑↓). */
+	function swapped(i: number, j: number): string[] {
+		const ids = data.lists.map((l) => l.id);
+		if (j < 0 || j >= ids.length) return ids;
+		[ids[i], ids[j]] = [ids[j], ids[i]];
+		return ids;
+	}
 	const listIds = $derived(lists.map((l) => l.id));
 
 	const listClass =
@@ -63,7 +71,15 @@
 	</section>
 
 	<section class="space-y-3" aria-labelledby="lists-heading">
-		<h2 id="lists-heading" class="text-xl font-bold">Listen</h2>
+		<div class="flex items-center justify-between gap-3">
+			<h2 id="lists-heading" class="text-xl font-bold">Listen</h2>
+			<a
+				href={data.editing ? resolve('/(app)/todos') : resolve('/(app)/todos?bearbeiten')}
+				class="px-2 py-2 ui-link"
+			>
+				{data.editing ? 'Fertig' : 'Bearbeiten'}
+			</a>
+		</div>
 		<form
 			bind:this={reorderForm}
 			method="POST"
@@ -77,40 +93,109 @@
 		>
 			{#each reorderIds as id (id)}<input type="hidden" name="order" value={id} />{/each}
 		</form>
-		<ul class={listClass}>
-			{#each lists as list (list.id)}
-				<li
-					{...sorter.item(list.id)}
-					animate:flip={{ duration: sorter.flipDuration }}
-					class={['flex items-stretch', sorter.isDragging(list.id) && DRAGGING_CLASS]}
-				>
-					{#if mounted}
-						<DragHandle {sorter} id={list.id} ids={listIds} label={list.name} class="pl-1" />
-					{/if}
-					<a
-						href={resolve('/(app)/todos/[id]', { id: list.id })}
-						class={[
-							'flex min-h-14 min-w-0 flex-1 items-center gap-3 py-3 pr-4 hover:bg-slate-50 dark:hover:bg-slate-800',
-							mounted ? 'pl-1' : 'pl-4'
-						]}
+		{#if data.editing}
+			<ul class="space-y-3">
+				{#each data.lists as list, i (list.id)}
+					{@const renameError = form?.rename?.id === list.id ? form.rename.error : undefined}
+					<li class="space-y-3 ui-card">
+						<form
+							method="POST"
+							action="?bearbeiten&/renameList"
+							use:enhance={() =>
+								({ update }) =>
+									update({ reset: false })}
+						>
+							<input type="hidden" name="id" value={list.id} />
+							<label for="name-{list.id}" class="ui-label">Name</label>
+							<div class="mt-1 flex gap-2">
+								<input
+									id="name-{list.id}"
+									name="name"
+									value={form?.rename?.id === list.id ? form.rename.name : list.name}
+									required
+									maxlength="60"
+									autocomplete="off"
+									aria-invalid={renameError ? 'true' : undefined}
+									class="ui-input mt-0 min-w-0 flex-1"
+								/>
+								<button type="submit" class="ui-btn-secondary shrink-0">Speichern</button>
+							</div>
+						</form>
+						{#if renameError}<p class="ui-field-error">{renameError}</p>{/if}
+						<div class="flex items-center gap-2">
+							{#each [{ dir: -1, icon: 'chevronUp', label: 'nach oben' }, { dir: 1, icon: 'chevronDown', label: 'nach unten' }] as const as m (m.dir)}
+								{@const to = i + m.dir}
+								<!-- Ohne JavaScript: neue Reihenfolge mit getauschtem Nachbarn senden. -->
+								<form method="POST" action="?bearbeiten&/reorderLists" use:enhance>
+									{#each swapped(i, to) as id (id)}
+										<input type="hidden" name="order" value={id} />
+									{/each}
+									<button
+										type="submit"
+										disabled={to < 0 || to >= data.lists.length}
+										aria-label="{list.name} {m.label}"
+										class="ui-btn-secondary size-11 p-0 disabled:opacity-30"
+									>
+										<Icon name={m.icon} class="size-5" />
+									</button>
+								</form>
+							{/each}
+							<form
+								method="POST"
+								action="?bearbeiten&/deleteList"
+								class="flex-1"
+								use:enhance={({ cancel }) => {
+									const extra =
+										list.openCount > 0 ? ` Sie enthält noch ${list.openCount} offene Todos.` : '';
+									if (!confirm(`Liste „${list.name}“ mit allen Einträgen löschen?${extra}`))
+										cancel();
+								}}
+							>
+								<input type="hidden" name="id" value={list.id} />
+								<button type="submit" class="ui-btn-danger h-11 w-full py-0 text-sm">
+									Liste löschen
+								</button>
+							</form>
+						</div>
+					</li>
+				{/each}
+			</ul>
+		{:else}
+			<ul class={listClass}>
+				{#each lists as list (list.id)}
+					<li
+						{...sorter.item(list.id)}
+						animate:flip={{ duration: sorter.flipDuration }}
+						class={['flex items-stretch', sorter.isDragging(list.id) && DRAGGING_CLASS]}
 					>
-						<span class="min-w-0 flex-1 truncate font-medium">{list.name}</span>
-						<span
+						{#if mounted}
+							<DragHandle {sorter} id={list.id} ids={listIds} label={list.name} class="pl-1" />
+						{/if}
+						<a
+							href={resolve('/(app)/todos/[id]', { id: list.id })}
 							class={[
-								'rounded-full px-2.5 py-0.5 text-sm font-semibold',
-								list.openCount > 0
-									? 'bg-teal-50 text-teal-800 dark:bg-teal-950 dark:text-teal-200'
-									: 'text-slate-400 dark:text-slate-500'
+								'flex min-h-14 min-w-0 flex-1 items-center gap-3 py-3 pr-4 hover:bg-slate-50 dark:hover:bg-slate-800',
+								mounted ? 'pl-1' : 'pl-4'
 							]}
 						>
-							{list.openCount}
-							<span class="sr-only">offen</span>
-						</span>
-						<Icon name="chevronRight" class="size-5 text-slate-400" />
-					</a>
-				</li>
-			{/each}
-		</ul>
+							<span class="min-w-0 flex-1 truncate font-medium">{list.name}</span>
+							<span
+								class={[
+									'rounded-full px-2.5 py-0.5 text-sm font-semibold',
+									list.openCount > 0
+										? 'bg-teal-50 text-teal-800 dark:bg-teal-950 dark:text-teal-200'
+										: 'text-slate-400 dark:text-slate-500'
+								]}
+							>
+								{list.openCount}
+								<span class="sr-only">offen</span>
+							</span>
+							<Icon name="chevronRight" class="size-5 text-slate-400" />
+						</a>
+					</li>
+				{/each}
+			</ul>
+		{/if}
 
 		<form method="POST" action="?/createList" use:enhance class="ui-card">
 			<label for="new-list" class="ui-label">Neue Liste</label>
