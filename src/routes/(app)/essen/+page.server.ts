@@ -83,7 +83,7 @@ export const actions: Actions = {
 		notify(me);
 		return { tags, randomMessage: n === 1 ? '1 Tag gefüllt.' : `${n} Tage gefüllt.` };
 	},
-	/** Ziehen und Ablegen: Eintrag auf einen anderen Tag (belegte Tage tauschen). */
+	/** Ziehen und Ablegen: Eintrag auf einen anderen Tag, die Tage dazwischen rücken nach. */
 	move: async ({ request, locals }) => {
 		const me = requirePerson(locals);
 		const form = await request.formData();

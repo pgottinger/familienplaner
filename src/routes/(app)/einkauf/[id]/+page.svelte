@@ -6,6 +6,8 @@
 	import Icon from '#lib/components/Icon.svelte';
 	import ShoppingCheckRow from '#lib/components/ShoppingCheckRow.svelte';
 	import BackLink from '#lib/components/BackLink.svelte';
+	import DragHandle from '#lib/components/DragHandle.svelte';
+	import { DRAGGING_CLASS, Sortable } from '#lib/sortable.svelte.ts';
 	import ShoppingListChips from '#lib/components/ShoppingListChips.svelte';
 	import ShoppingSuggestions from '#lib/components/ShoppingSuggestions.svelte';
 	import ShoppingSyncStatus from '#lib/components/ShoppingSyncStatus.svelte';
@@ -261,116 +263,33 @@
 		};
 	};
 
-	// Ziehen und Ablegen: Während des Ziehens wird die Reihenfolge lokal umgestellt
-	// (die anderen Einträge rücken animiert nach), beim Loslassen gespeichert.
-	let drag = $state<{
-		id: string;
-		order: string[];
-		x: number;
-		y: number;
-		startY: number;
-		from: number;
-	} | null>(null);
-	/** Gespeicherte, aber noch nicht vom Server bestätigte Reihenfolge. */
-	let pendingOrder = $state<string[] | null>(null);
+	// Ziehen und Ablegen (gemeinsames Verhalten aller Listen, siehe #lib/sortable.svelte.ts).
 	let reorderForm: HTMLFormElement | undefined = $state();
 	let reorderId = $state('');
 	let reorderBefore = $state('');
-	let scrollFrame = 0;
-
-	const shownOpen = $derived.by(() => {
-		const order = drag?.order ?? pendingOrder;
-		if (!order) return openItems;
-		const byId = new Map(openItems.map((i) => [i.id, i]));
-		const sorted = order.map((id) => byId.get(id)).filter((i): i is ViewItem => !!i);
-		// Neu hinzugekommene (z. B. live von anderen) hinten anhängen.
-		return [...sorted, ...openItems.filter((i) => !order.includes(i.id))];
-	});
-
-	function startDrag(event: PointerEvent, item: ViewItem) {
-		if (event.button !== 0 || !editable(item)) return;
-		event.preventDefault();
-		(event.currentTarget as HTMLElement).setPointerCapture(event.pointerId);
-		const order = shownOpen.map((i) => i.id);
-		drag = {
-			id: item.id,
-			order,
-			x: event.clientX,
-			y: event.clientY,
-			startY: event.clientY,
-			from: order.indexOf(item.id)
-		};
-		navigator.vibrate?.(10);
-		autoScroll();
-	}
-
-	/** Zeile unter dem Zeiger; bei Überqueren ihrer Mitte rückt der gezogene Eintrag dorthin. */
-	function updateDragTarget() {
-		if (!drag) return;
-		const el = document.elementFromPoint(drag.x, drag.y);
-		const row = el instanceof HTMLElement ? el.closest<HTMLElement>('[data-item-id]') : null;
-		const targetId = row?.dataset.itemId;
-		if (!row || !targetId || targetId === drag.id) return;
-		const from = drag.order.indexOf(drag.id);
-		const to = drag.order.indexOf(targetId);
-		if (to < 0) return;
-		const rect = row.getBoundingClientRect();
-		const mid = rect.top + rect.height / 2;
-		if ((to > from && drag.y > mid) || (to < from && drag.y < mid)) {
-			const order = [...drag.order];
-			order.splice(from, 1);
-			order.splice(to, 0, drag.id);
-			drag.order = order;
+	const sorter = new Sortable({
+		canDrag: (id) => {
+			const item = openItems.find((i) => i.id === id);
+			return !!item && editable(item);
+		},
+		onSave: (id, order) => {
+			reorderId = id;
+			reorderBefore = order[order.indexOf(id) + 1] ?? '';
+			// Erst nach dem Aktualisieren der versteckten Felder abschicken.
+			void tick().then(() => reorderForm?.requestSubmit());
 		}
-	}
-
-	function moveDrag(event: PointerEvent) {
-		if (!drag) return;
-		drag.x = event.clientX;
-		drag.y = event.clientY;
-		updateDragTarget();
-	}
-
-	// Am oberen/unteren Rand automatisch scrollen (lange Listen).
-	function autoScroll() {
-		cancelAnimationFrame(scrollFrame);
-		scrollFrame = requestAnimationFrame(() => {
-			if (!drag) return;
-			// Erst nach einer echten Bewegung scrollen – nicht schon beim Anfassen am Rand.
-			const moved = Math.abs(drag.y - drag.startY) > 12;
-			const top = 90;
-			const bottom = window.innerHeight - (window.innerWidth < 768 ? 150 : 90);
-			const dy = !moved ? 0 : drag.y < top ? -10 : drag.y > bottom ? 10 : 0;
-			if (dy) {
-				window.scrollBy(0, dy);
-				updateDragTarget();
-			}
-			autoScroll();
-		});
-	}
-
-	function endDrag(cancelled = false) {
-		if (!drag) return;
-		cancelAnimationFrame(scrollFrame);
-		const { id, order, from } = drag;
-		drag = null;
-		const to = order.indexOf(id);
-		if (cancelled || to === from) return;
-		pendingOrder = order;
-		reorderId = id;
-		reorderBefore = order[to + 1] ?? '';
-		// Erst nach dem Aktualisieren der versteckten Felder abschicken.
-		void tick().then(() => reorderForm?.requestSubmit());
-	}
+	});
+	const shownOpen = $derived(sorter.order(openItems, (i) => i.id));
+	const openIds = $derived(shownOpen.map((i) => i.id));
 
 	const reorderSubmit: SubmitFunction = async ({ cancel }) => {
 		if (!(await ensureSynced(cancel))) {
-			pendingOrder = null;
+			sorter.settled();
 			return;
 		}
 		return async ({ update }) => {
 			await update({ reset: false });
-			pendingOrder = null;
+			sorter.settled();
 		};
 	};
 
@@ -406,12 +325,6 @@
 		if (await ensureSynced(cancel)) return keepForm;
 	};
 </script>
-
-<svelte:window
-	onpointermove={moveDrag}
-	onpointerup={() => endDrag()}
-	onpointercancel={() => endDrag(true)}
-/>
 
 <svelte:head>
 	<title>{base.list.name} · Familienplaner</title>
@@ -529,13 +442,9 @@
 				>
 					{#each data.editing ? openItems : shownOpen as item, i (item.id)}
 						<li
-							data-item-id={item.id}
-							animate:flip={{ duration: drag ? 150 : 0 }}
-							class={[
-								'relative',
-								drag?.id === item.id &&
-									'z-10 bg-teal-50 shadow-lg ring-2 ring-teal-600 dark:bg-teal-950 dark:ring-teal-400'
-							]}
+							{...sorter.item(item.id)}
+							animate:flip={{ duration: sorter.flipDuration }}
+							class={['relative', sorter.isDragging(item.id) && DRAGGING_CLASS]}
 						>
 							{#if data.editing && canEdit}
 								<div class="flex min-h-14 items-center gap-1 pr-1">
@@ -642,16 +551,14 @@
 							{:else}
 								<div class="flex items-stretch">
 									{#if mounted}
-										<button
-											type="button"
-											onpointerdown={(e) => startDrag(e, item)}
-											disabled={!editable(item)}
-											aria-label="„{item.name}“ verschieben"
-											title={canEdit ? 'Ziehen zum Sortieren' : 'Offline nicht möglich'}
-											class="flex w-8 shrink-0 cursor-grab touch-none items-center justify-center pl-1 text-slate-400 select-none active:cursor-grabbing disabled:cursor-not-allowed disabled:opacity-30 dark:text-slate-500"
-										>
-											<Icon name="grip" class="size-5" strokeWidth={3} />
-										</button>
+										<DragHandle
+											{sorter}
+											id={item.id}
+											ids={openIds}
+											label={item.name}
+											disabledTitle="Offline nicht möglich"
+											class="pl-1"
+										/>
 									{/if}
 									<form
 										method="POST"

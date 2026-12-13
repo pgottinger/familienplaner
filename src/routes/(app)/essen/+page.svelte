@@ -2,18 +2,20 @@
 	Essensplan: heute und die nächsten 13 Tage, eine Mahlzeit pro Tag.
 	Ohne JavaScript: Würfel- und Füll-Knöpfe sind Formulare, Ändern und Verschieben
 	auf der Tagesseite. Mit JavaScript lassen sich Gerichte am Griff auf einen
-	anderen Tag ziehen (Maus und Finger); belegte Tage tauschen.
+	anderen Tag ziehen (Maus, Finger oder Pfeiltasten); die Tage dazwischen rücken nach.
 -->
 <script lang="ts">
+	import { onMount, tick } from 'svelte';
 	import { enhance } from '$app/forms';
-	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
+	import DragHandle from '#lib/components/DragHandle.svelte';
 	import EssenTabs from '#lib/components/EssenTabs.svelte';
 	import Icon from '#lib/components/Icon.svelte';
 	import RatingButtons from '#lib/components/RatingButtons.svelte';
 	import { dayMonth, WEEKDAYS_SHORT } from '#lib/calendar/format.ts';
 	import { isoWeek, weekdayMon } from '#lib/calendar/month-view.ts';
 	import { live } from '#lib/live.svelte.ts';
+	import { DRAGGING_CLASS, Sortable } from '#lib/sortable.svelte.ts';
 	import type { PageProps } from './$types';
 
 	let { data, form }: PageProps = $props();
@@ -22,102 +24,38 @@
 	type Day = (typeof data.days)[number];
 
 	// --- Verschieben (Ziehen und Ablegen) ------------------------------------
+	// Gleiches Verhalten wie alle Listen (#lib/sortable.svelte.ts): Das gezogene Gericht
+	// wird eingefügt, die Tage dazwischen rücken einen Tag nach. Sortiert wird der Inhalt
+	// der Tage (Kennung = ursprüngliches Datum), die Tage selbst bleiben stehen.
 
-	/** Verschiebung, die gerade gespeichert wird – schon vorab anzeigen. */
-	let pending = $state<{ from: string; to: string } | null>(null);
-	function withPending(list: Day[]): Day[] {
-		if (!pending) return list;
-		const { from, to } = pending;
-		const a = list.find((d) => d.date === from);
-		const b = list.find((d) => d.date === to);
-		if (!a || !b) return list;
-		return list.map((d) =>
-			d.date === from ? { ...b, date: from } : d.date === to ? { ...a, date: to } : d
-		);
-	}
-	const days = $derived(withPending(data.days));
-	const weekDays = $derived(withPending(data.weekDays));
-
-	let drag = $state<{
-		from: string;
-		title: string;
-		x: number;
-		y: number;
-		startX: number;
-		startY: number;
-		over: string | null;
-	} | null>(null);
+	let mounted = $state(false);
+	onMount(() => (mounted = true));
 	let moveForm: HTMLFormElement | undefined = $state();
 	let moveFrom = $state('');
 	let moveTo = $state('');
-	let scrollFrame = 0;
 
-	function dateAt(x: number, y: number): string | null {
-		const el = document.elementFromPoint(x, y);
-		return el instanceof HTMLElement
-			? (el.closest<HTMLElement>('[data-date]')?.dataset.date ?? null)
-			: null;
-	}
-
-	function startDrag(event: PointerEvent, day: Day) {
-		if (event.button !== 0 || !day.title) return;
-		event.preventDefault();
-		(event.currentTarget as HTMLElement).setPointerCapture(event.pointerId);
-		drag = {
-			from: day.date,
-			title: day.title,
-			x: event.clientX,
-			y: event.clientY,
-			startX: event.clientX,
-			startY: event.clientY,
-			over: day.date
-		};
-		navigator.vibrate?.(10);
-		autoScroll();
-	}
-
-	// Am oberen/unteren Rand automatisch scrollen, damit alle 14 Tage erreichbar sind.
-	function autoScroll() {
-		cancelAnimationFrame(scrollFrame);
-		scrollFrame = requestAnimationFrame(() => {
-			if (!drag) return;
-			const edge = 90;
-			const bottom = window.innerHeight - (window.innerWidth < 768 ? 150 : edge);
-			const dy = drag.y < edge ? -12 : drag.y > bottom ? 12 : 0;
-			if (dy) {
-				window.scrollBy(0, dy);
-				drag.over = dateAt(drag.x, drag.y);
-			}
-			autoScroll();
-		});
-	}
-
-	function moveDrag(event: PointerEvent) {
-		if (!drag) return;
-		drag.x = event.clientX;
-		drag.y = event.clientY;
-		drag.over = dateAt(event.clientX, event.clientY);
-	}
-
-	function endDrag(event: PointerEvent, cancelled = false) {
-		if (!drag) return;
-		cancelAnimationFrame(scrollFrame);
-		const { from, over, startX, startY } = drag;
-		const moved = Math.hypot(event.clientX - startX, event.clientY - startY) > 6;
-		drag = null;
-		if (cancelled) return;
-		// Nur angetippt: Tag bearbeiten (dort gibt es auch „Verschieben auf …“).
-		if (!moved) {
-			void goto(dayHref(from));
-			return;
+	const sorter = new Sortable({
+		canDrag: (id) => !!data.days.find((d) => d.date === id)?.title,
+		onSave: (id, order) => {
+			moveFrom = id;
+			moveTo = data.days[order.indexOf(id)].date;
+			// Erst nach dem Aktualisieren der versteckten Felder abschicken.
+			void tick().then(() => moveForm?.requestSubmit());
 		}
-		if (!over || over === from) return;
-		moveFrom = from;
-		moveTo = over;
-		pending = { from, to: over };
-		// Erst nach dem Aktualisieren der versteckten Felder abschicken.
-		queueMicrotask(() => moveForm?.requestSubmit());
-	}
+	});
+
+	type Slot = Day & { origin?: string };
+	/** Tage mit (beim Ziehen umgestelltem) Inhalt; `origin` = Tag, von dem der Inhalt stammt. */
+	const days: Slot[] = $derived(
+		sorter
+			.order(data.days, (d) => d.date)
+			.map((d, k) => ({ ...d, origin: d.date, date: data.days[k].date }))
+	);
+	const ids = $derived(days.map((d) => d.origin!));
+	const weekDays: Slot[] = $derived.by(() => {
+		const byDate = new Map(days.map((d) => [d.date, d]));
+		return data.weekDays.map((d) => byDate.get(d.date) ?? d);
+	});
 
 	// --- Anzeige -------------------------------------------------------------
 
@@ -152,6 +90,14 @@
 	<title>Essensplan · Familienplaner</title>
 </svelte:head>
 
+{#snippet grip(day: Slot)}
+	{#if mounted && day.title && day.origin}
+		<DragHandle {sorter} id={day.origin} {ids} label={day.title} />
+	{:else if mounted}
+		<span class="w-8 shrink-0" aria-hidden="true"></span>
+	{/if}
+{/snippet}
+
 {#snippet dayActions(day: Day)}
 	{#if day.title}
 		<form method="POST" action="?/clear" class="contents" use:enhance>
@@ -179,33 +125,7 @@
 	>
 		<Icon name="dice" class="size-5" />
 	</button>
-	{#if day.title}
-		<!-- Griff zum Ziehen; ohne JavaScript führt er zur Tagesseite (Verschieben dort). -->
-		<a
-			href={dayHref(day.date)}
-			onpointerdown={(e) => startDrag(e, day)}
-			onclick={(e) => e.preventDefault()}
-			onkeydown={(e) => {
-				if (e.key === 'Enter' || e.key === ' ') {
-					e.preventDefault();
-					void goto(dayHref(day.date));
-				}
-			}}
-			draggable="false"
-			aria-label="„{day.title}“ verschieben"
-			title="Ziehen zum Verschieben"
-			class="flex size-10 shrink-0 cursor-grab touch-none items-center justify-center rounded-lg text-slate-400 select-none hover:bg-slate-100 active:cursor-grabbing dark:hover:bg-slate-800"
-		>
-			<Icon name="grip" class="size-5" strokeWidth={3} />
-		</a>
-	{/if}
 {/snippet}
-
-<svelte:window
-	onpointermove={moveDrag}
-	onpointerup={(e: PointerEvent) => endDrag(e)}
-	onpointercancel={(e: PointerEvent) => endDrag(e, true)}
-/>
 
 <div class="mx-auto max-w-xl space-y-4 lg:max-w-none">
 	<div class="lg:max-w-md"><EssenTabs active="plan" /></div>
@@ -311,7 +231,7 @@
 		use:enhance={() =>
 			async ({ update }) => {
 				await update();
-				pending = null;
+				sorter.settled();
 			}}
 	>
 		<input type="hidden" name="from" value={moveFrom} />
@@ -322,8 +242,7 @@
 		{#each days as day, i (day.date)}
 			{@const heading = weekHeading(day, i)}
 			{@const today = day.date === data.today}
-			{@const over = drag && drag.over === day.date && drag.from !== day.date}
-			{@const dragging = drag?.from === day.date}
+			{@const dragging = sorter.isDragging(day.origin!)}
 			{#if heading}
 				<li
 					class="px-1 pt-3 text-sm font-semibold tracking-wide text-slate-500 uppercase first:pt-0 dark:text-slate-400"
@@ -334,17 +253,16 @@
 			{/if}
 			<li
 				id="tag-{day.date}"
-				data-date={day.date}
+				{...sorter.item(day.origin!)}
 				class={[
-					'flex min-h-16 scroll-mt-20 items-stretch overflow-hidden rounded-2xl border bg-white shadow-sm transition-colors dark:bg-slate-900',
-					over
-						? 'border-teal-600 ring-2 ring-teal-600 dark:border-teal-400 dark:ring-teal-400'
-						: today
-							? 'border-teal-600/60 dark:border-teal-500/60'
-							: 'border-slate-200 dark:border-slate-800',
-					dragging && 'opacity-40'
+					'flex min-h-16 scroll-mt-20 items-stretch overflow-hidden rounded-2xl border shadow-sm',
+					dragging ? DRAGGING_CLASS : 'bg-white dark:bg-slate-900',
+					today
+						? 'border-teal-600/60 dark:border-teal-500/60'
+						: 'border-slate-200 dark:border-slate-800'
 				]}
 			>
+				{@render grip(day)}
 				<a
 					href={dayHref(day.date)}
 					aria-label="{weekday(day.date)}, {dayMonth(day.date)} bearbeiten"
@@ -417,43 +335,49 @@
 			{#each weekDays as day (day.date)}
 				{@const today = day.date === data.today}
 				{@const past = day.date < data.today}
-				{@const over = drag && drag.over === day.date && drag.from !== day.date}
-				{@const dragging = drag?.from === day.date}
+				{@const dragging = !!day.origin && sorter.isDragging(day.origin)}
 				<div
 					role="gridcell"
-					data-date={past ? undefined : day.date}
+					{...past || !day.origin ? {} : sorter.item(day.origin)}
 					class={[
-						'flex min-h-40 min-w-0 flex-col rounded-2xl border shadow-sm transition-colors',
+						'flex min-h-40 min-w-0 flex-col rounded-2xl border shadow-sm',
 						past
 							? 'border-slate-200 bg-slate-100/60 opacity-60 dark:border-slate-800 dark:bg-slate-900/40'
-							: isWeekend(day.date)
-								? 'bg-slate-50 dark:bg-slate-900'
-								: 'bg-white dark:bg-slate-900',
-						over
-							? 'border-teal-600 ring-2 ring-teal-600 dark:border-teal-400 dark:ring-teal-400'
-							: today
-								? 'border-teal-600 dark:border-teal-500'
-								: !past && 'border-slate-200 dark:border-slate-800',
-						dragging && 'opacity-40'
+							: dragging
+								? DRAGGING_CLASS
+								: isWeekend(day.date)
+									? 'bg-slate-50 dark:bg-slate-900'
+									: 'bg-white dark:bg-slate-900',
+						today
+							? 'border-teal-600 dark:border-teal-500'
+							: !past && 'border-slate-200 dark:border-slate-800'
 					]}
 				>
-					<a
-						href={dayHref(day.date)}
-						class="flex items-baseline gap-2 px-3 pt-2 text-sm hover:underline"
-						aria-label="{weekday(day.date)}, {dayMonth(day.date)} bearbeiten"
-					>
-						<span
+					<div class="flex items-center pt-1 pl-0.5">
+						{#if !past}{@render grip(day)}{/if}
+						<a
+							href={dayHref(day.date)}
 							class={[
-								'font-semibold tabular-nums',
-								today
-									? 'rounded-full bg-teal-700 px-2 text-white dark:bg-teal-600'
-									: 'text-slate-700 dark:text-slate-300'
+								'flex min-w-0 items-baseline gap-1.5 py-1 pr-2 text-sm hover:underline',
+								(past || !mounted) && 'pl-2.5'
 							]}
+							aria-label="{weekday(day.date)}, {dayMonth(day.date)} bearbeiten"
 						>
-							{dayMonth(day.date)}
-						</span>
-						{#if today}<span class="font-medium text-teal-700 dark:text-teal-300">heute</span>{/if}
-					</a>
+							<span
+								class={[
+									'font-semibold tabular-nums',
+									today
+										? 'rounded-full bg-teal-700 px-2 text-white dark:bg-teal-600'
+										: 'text-slate-700 dark:text-slate-300'
+								]}
+							>
+								{dayMonth(day.date)}
+							</span>
+							{#if today}<span class="font-medium text-teal-700 dark:text-teal-300">
+									heute
+								</span>{/if}
+						</a>
+					</div>
 					<div class="min-w-0 flex-1 px-3 py-2">
 						{#if day.recipeId}
 							<a
@@ -495,17 +419,6 @@
 	</div>
 	<p class="px-1 ui-hint">
 		Gerichte am Griff <Icon name="grip" class="inline size-4" strokeWidth={3} /> auf einen anderen Tag
-		ziehen; steht dort schon etwas, tauschen die beiden Tage.
+		ziehen; die Tage dazwischen rücken nach.
 	</p>
 </div>
-
-{#if drag && Math.hypot(drag.x - drag.startX, drag.y - drag.startY) > 6}
-	<!-- Links neben dem Zeiger (der Griff sitzt rechts), damit der Finger den Namen nicht verdeckt. -->
-	<div
-		class="pointer-events-none fixed z-50 max-w-[min(16rem,calc(100vw-5rem))] -translate-x-full -translate-y-1/2 truncate rounded-xl border border-teal-600 bg-white px-4 py-2 font-medium shadow-lg dark:border-teal-400 dark:bg-slate-900"
-		style:left="{drag.x - 16}px"
-		style:top="{drag.y}px"
-	>
-		{drag.title}
-	</div>
-{/if}

@@ -9,6 +9,8 @@
 	import { onMount, tick } from 'svelte';
 	import { flip } from 'svelte/animate';
 	import Avatar from '#lib/components/Avatar.svelte';
+	import DragHandle from '#lib/components/DragHandle.svelte';
+	import { DRAGGING_CLASS, Sortable } from '#lib/sortable.svelte.ts';
 	import Icon from '#lib/components/Icon.svelte';
 	import TodoCheck from '#lib/components/TodoCheck.svelte';
 	import { live } from '#lib/live.svelte.ts';
@@ -64,125 +66,20 @@
 		return `${chore.name}, ${weekdayShort(occ.periodStart)} ${occ.periodStart.slice(8, 10)}.${occ.periodStart.slice(5, 7)}.: ${who}`;
 	}
 
-	// Ziehen und Ablegen (innerhalb einer Gruppe): Während des Ziehens wird die Reihenfolge
-	// lokal umgestellt, die anderen Aufgaben rücken animiert nach; beim Loslassen gespeichert.
+	// Ziehen und Ablegen innerhalb einer Gruppe (gemeinsames Verhalten, #lib/sortable.svelte.ts).
 	type Unit = 'day' | 'week' | 'month';
 	let mounted = $state(false);
 	onMount(() => (mounted = true));
-	let drag = $state<{
-		unit: Unit;
-		id: string;
-		order: string[];
-		x: number;
-		y: number;
-		startY: number;
-		from: number;
-	} | null>(null);
-	/** Gespeicherte, aber noch nicht vom Server bestätigte Reihenfolge. */
-	let pending = $state<{ unit: Unit; order: string[] } | null>(null);
 	let reorderForm: HTMLFormElement | undefined = $state();
 	let reorderId = $state('');
 	let reorderBefore = $state('');
 	let reorderAfter = $state('');
-	let scrollFrame = 0;
-
-	/** Aufgaben einer Gruppe in der (beim Ziehen lokal umgestellten) Reihenfolge. */
-	function shown(unit: Unit, chores: ChoreView[]): ChoreView[] {
-		const order = drag?.unit === unit ? drag.order : pending?.unit === unit ? pending.order : null;
-		if (!order) return chores;
-		const byId = new Map(chores.map((c) => [c.id, c]));
-		const sorted = order.map((id) => byId.get(id)).filter((c): c is ChoreView => !!c);
-		// Neu hinzugekommene (z. B. live von anderen) hinten anhängen.
-		return [...sorted, ...chores.filter((c) => !order.includes(c.id))];
-	}
-
-	function startDrag(event: PointerEvent, unit: Unit, id: string, chores: ChoreView[]) {
-		if (event.button !== 0) return;
-		event.preventDefault();
-		(event.currentTarget as HTMLElement).setPointerCapture(event.pointerId);
-		const order = shown(unit, chores).map((c) => c.id);
-		drag = {
-			unit,
-			id,
-			order,
-			x: event.clientX,
-			y: event.clientY,
-			startY: event.clientY,
-			from: order.indexOf(id)
-		};
-		navigator.vibrate?.(10);
-		autoScroll();
-	}
-
-	/** Zeile unter dem Zeiger; bei Überqueren ihrer Mitte rückt die gezogene Aufgabe dorthin. */
-	function updateDragTarget() {
-		if (!drag) return;
-		const el = document.elementFromPoint(drag.x, drag.y);
-		const row = el instanceof HTMLElement ? el.closest<HTMLElement>('[data-chore-id]') : null;
-		const targetId = row?.dataset.choreId;
-		if (!row || !targetId || targetId === drag.id) return;
-		const from = drag.order.indexOf(drag.id);
-		const to = drag.order.indexOf(targetId);
-		if (to < 0) return; // andere Gruppe
-		const rect = row.getBoundingClientRect();
-		const mid = rect.top + rect.height / 2;
-		if ((to > from && drag.y > mid) || (to < from && drag.y < mid)) {
-			const order = [...drag.order];
-			order.splice(from, 1);
-			order.splice(to, 0, drag.id);
-			drag.order = order;
-		}
-	}
-
-	function moveDrag(event: PointerEvent) {
-		if (!drag) return;
-		drag.x = event.clientX;
-		drag.y = event.clientY;
-		updateDragTarget();
-	}
-
-	// Am oberen/unteren Rand automatisch scrollen.
-	function autoScroll() {
-		cancelAnimationFrame(scrollFrame);
-		scrollFrame = requestAnimationFrame(() => {
-			if (!drag) return;
-			// Erst nach einer echten Bewegung scrollen – nicht schon beim Anfassen am Rand.
-			const moved = Math.abs(drag.y - drag.startY) > 12;
-			const top = 90;
-			const bottom = window.innerHeight - (window.innerWidth < 768 ? 150 : 90);
-			const dy = !moved ? 0 : drag.y < top ? -10 : drag.y > bottom ? 10 : 0;
-			if (dy) {
-				window.scrollBy(0, dy);
-				updateDragTarget();
-			}
-			autoScroll();
-		});
-	}
-
-	function endDrag(cancelled = false) {
-		if (!drag) return;
-		cancelAnimationFrame(scrollFrame);
-		const { unit, id, order, from } = drag;
-		drag = null;
-		if (!cancelled && order.indexOf(id) !== from) save(unit, id, order);
-	}
-
-	/** Pfeiltasten am Griff: eine Stelle nach oben bzw. unten. */
-	function keyMove(event: KeyboardEvent, unit: Unit, id: string, chores: ChoreView[]) {
-		if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return;
-		event.preventDefault();
-		const order = shown(unit, chores).map((c) => c.id);
-		const from = order.indexOf(id);
-		const to = from + (event.key === 'ArrowUp' ? -1 : 1);
-		if (to < 0 || to >= order.length) return;
-		order.splice(from, 1);
-		order.splice(to, 0, id);
-		save(unit, id, order);
-	}
+	/** Zuletzt gespeicherte Gruppe – deren Reihenfolge gilt bis zur Antwort des Servers. */
+	let savedUnit: Unit | null = null;
 
 	function save(unit: Unit, id: string, order: string[]) {
 		const to = order.indexOf(id);
-		pending = { unit, order };
+		savedUnit = unit;
 		reorderId = id;
 		// Nachbarn aus der sichtbaren Liste; bei „Meine“ fehlen ggf. Aufgaben dazwischen.
 		reorderBefore = order[to + 1] ?? '';
@@ -190,6 +87,14 @@
 		// Erst nach dem Aktualisieren der versteckten Felder abschicken.
 		void tick().then(() => reorderForm?.requestSubmit());
 	}
+	const sorters: Record<Unit, Sortable> = {
+		day: new Sortable({ onSave: (id, order) => save('day', id, order) }),
+		week: new Sortable({ onSave: (id, order) => save('week', id, order) }),
+		month: new Sortable({ onSave: (id, order) => save('month', id, order) })
+	};
+
+	/** Aufgaben einer Gruppe in der (beim Ziehen lokal umgestellten) Reihenfolge. */
+	const shown = (unit: Unit, chores: ChoreView[]) => sorters[unit].order(chores, (c) => c.id);
 
 	const listClass =
 		'divide-y divide-slate-200 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm dark:divide-slate-800 dark:border-slate-800 dark:bg-slate-900';
@@ -217,26 +122,11 @@
 	</a>
 {/snippet}
 
-{#snippet grip(unit: Unit, chores: ChoreView[], chore: ChoreView)}
+{#snippet grip(unit: Unit, ids: string[], chore: ChoreView)}
 	{#if mounted}
-		<button
-			type="button"
-			onpointerdown={(e) => startDrag(e, unit, chore.id, chores)}
-			onkeydown={(e) => keyMove(e, unit, chore.id, chores)}
-			aria-label="„{chore.name}“ verschieben (Pfeiltasten)"
-			title="Ziehen zum Sortieren"
-			class="flex w-8 shrink-0 cursor-grab touch-none items-center justify-center pl-1 text-slate-400 select-none active:cursor-grabbing dark:text-slate-500"
-		>
-			<Icon name="grip" class="size-5" strokeWidth={3} />
-		</button>
+		<DragHandle sorter={sorters[unit]} id={chore.id} {ids} label={chore.name} class="pl-1" />
 	{/if}
 {/snippet}
-
-<svelte:window
-	onpointermove={moveDrag}
-	onpointerup={() => endDrag()}
-	onpointercancel={() => endDrag(true)}
-/>
 
 <svelte:head>
 	<title>Wochenaufgaben · Familienplaner</title>
@@ -321,7 +211,7 @@
 		use:enhance={() =>
 			async ({ update }) => {
 				await update({ reset: false });
-				pending = null;
+				if (savedUnit) sorters[savedUnit].settled();
 			}}
 	>
 		<input type="hidden" name="id" value={reorderId} />
@@ -333,20 +223,19 @@
 		class="space-y-8 lg:columns-2 lg:gap-8 lg:space-y-0 [&>section]:break-inside-avoid lg:[&>section]:mb-8"
 	>
 		{#each groups as group (group.unit)}
+			{@const sorter = sorters[group.unit]}
+			{@const list = shown(group.unit, group.chores)}
+			{@const ids = list.map((c) => c.id)}
 			<section class="space-y-3" aria-labelledby="gruppe-{group.unit}">
 				<h3 id="gruppe-{group.unit}" class="text-lg font-bold">{group.title}</h3>
 				<ul class={listClass}>
-					{#each shown(group.unit, group.chores) as chore (chore.id)}
+					{#each list as chore (chore.id)}
 						<li
-							data-chore-id={chore.id}
-							animate:flip={{ duration: drag ? 150 : 0 }}
-							class={[
-								'relative flex items-stretch',
-								drag?.id === chore.id &&
-									'z-10 bg-teal-50 shadow-lg ring-2 ring-teal-600 dark:bg-teal-950 dark:ring-teal-400'
-							]}
+							{...sorter.item(chore.id)}
+							animate:flip={{ duration: sorter.flipDuration }}
+							class={['relative flex items-stretch', sorter.isDragging(chore.id) && DRAGGING_CLASS]}
 						>
-							{@render grip(group.unit, group.chores, chore)}
+							{@render grip(group.unit, ids, chore)}
 							{#if group.unit === 'day'}
 								<!-- Täglich: Name oben, darunter sieben Tage zum Abhaken -->
 								<div class={['min-w-0 flex-1 space-y-2 py-3 pr-2', mounted ? 'pl-1' : 'pl-4']}>
