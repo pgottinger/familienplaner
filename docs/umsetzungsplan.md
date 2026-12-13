@@ -14,7 +14,7 @@ Empfehlung in einem Satz: eine TypeScript-Web-App (SvelteKit + SQLite) im Docker
 | Todos | Eigener Bereich: mehrere Listen, Zuständige, Fälligkeitsdatum, abhaken, „Meine Todos“ | Eigene Datenbank |
 | Einkauf | Eigener Bereich: mehrere Listen (z. B. Supermarkt, Drogerie), Reihenfolge wie im Laden (keine Kategorien), Stammartikel mit einem Tipp hinzufügen, Echtzeit-Abgleich beim Einkaufen | Eigene Datenbank |
 | Essen | Rezeptverwaltung (Titel, Link, Zutaten, Zubereitung, Tags, Suche); Essensplan für die nächsten 14 Tage mit einem Gericht pro Tag, Zufallsauswahl und Verschieben per Ziehen; Zutaten als Vorschlag in die Einkaufsliste; später KI-Vorschläge, die aus Gewohnheiten lernen und Neues einstreuen | Eigene Datenbank |
-| Wochenaufgaben | Aufgaben (Müll, Bad, Spülmaschine …) mit Rotation über Personen, Wochenansicht, erledigt markieren | Eigene Datenbank |
+| Wochenaufgaben | Aufgaben (Müll, Bad, Spülmaschine …) täglich bis monatlich; pro Aufgabe reihum (Personen, Reihenfolge, Wechselrhythmus), fest oder offen zum Übernehmen; Wochenansicht, erledigt markieren | Eigene Datenbank |
 | Wanddisplay | Stromsparende Nur-Lese-Ansicht von Kalender, Essensplan und Aufgaben | Render-Endpunkt der App |
 
 Nicht-funktionale Ziele: auf dem Handy nutzbar (installierbare PWA), mehrere Geräte gleichzeitig, Daten bleiben in Familienhand, Betrieb ohne laufende Kosten oder mit wenigen Euro pro Monat.
@@ -118,8 +118,9 @@ Handys und Display sprechen nur mit der App auf dem Pi; nur die Kalender-Anbindu
 | `meal_plan_entry` | datum (Primärschlüssel: ein Gericht pro Tag), recipe_id oder freier Text | Essensplan; vergangene Tage bleiben als Historie |
 | `meal_feedback` (Phase 6) | recipe_id, datum, angenommen/getauscht/abgelehnt | Reaktion auf KI-Vorschläge |
 | `preference` | person_id, art (mag / mag nicht / Unverträglichkeit), begriff | Vorlieben für KI-Vorschläge |
-| `chore` | name, häufigkeit (wöchentlich / n× pro Woche), rotation (person_ids, Reihenfolge), punkte? | Hausaufgaben-Vorlagen |
-| `chore_assignment` | chore_id, kalenderwoche, person_id, erledigt_am | Wer macht was in Woche X |
+| `chore` | name, notiz, häufigkeit (Einheit Tag/Woche/Monat + Anzahl, ab start_date), zuständigkeit (reihum / fest / offen), wechsel (Einheit + Anzahl), rotations-anker + Stelle | Haushaltsaufgaben |
+| `chore_person` | chore_id, person_id, position | Feste Zuständige bzw. Reihenfolge beim Wechsel |
+| `chore_occurrence` | chore_id, period_start (Primärschlüssel zusammen), übernommen_von, erledigt_am/-von | Ein einzelnes Mal; Zeile entsteht erst beim Übernehmen oder Abhaken |
 | `calendar_person_map` | event-Kennung oder Regel, person_ids | Optional: feste Zuordnung einzelner Termine oder Serien, wenn Präfix und Gäste nicht reichen |
 
 ### Wiederkehrende Einkäufe und Essensplan-Vorschläge
@@ -216,7 +217,7 @@ Sieben Phasen (Phase 1 aufgeteilt in 1a und 1b), zusammen etwa 3–4 Monate bei 
 | 1b · Offline | Einkaufsliste im Funkloch nutzbar: Änderungen zwischenspeichern und beim Wiederverbinden abgleichen | ca. 1 Woche | im Laden ohne Empfang abgehakt, danach korrekt auf allen Geräten |
 | 2 · Familienkalender | Service-Account (nur lesend), inkrementeller Sync, Monatsplaner Tage × Personen, „Meine Termine“ auf der Startseite; Anlegen/Bearbeiten bleibt in Google Kalender | 1–2 Wochen | am Handy angelegte Termine in der richtigen Personen-Spalte erscheinen |
 | 3 · Essensplan | Rezeptverwaltung mit Tags und Suche, ein Gericht pro Tag für 14 Tage, Zufallsauswahl, Verschieben per Ziehen, Bewertung je Gericht, Zutaten als Einkaufsvorschlag | 2 Wochen | der Plan der Woche die Einkaufsliste mit einem Klick befüllt |
-| 4 · Wochenaufgaben | Aufgaben-Vorlagen, Rotation über Personen, Wochenansicht, erledigt markieren | 1–2 Wochen | die Zuteilung jeden Montag automatisch weiterrotiert |
+| 4 · Wochenaufgaben | Aufgaben mit Häufigkeit, Zuständigkeit pro Aufgabe (reihum mit eigenem Wechselrhythmus, fest oder offen), Wochenansicht, übernehmen, erledigt markieren | 1–2 Wochen | eine Woche lang alle Haushaltsaufgaben über die App verteilt und abgehakt werden |
 | 5 · E-Ink-Wanddisplay | *zurückgestellt* – Render-Endpunkt `/display` als PNG, Wochenansicht für 7,5 Zoll, Gerät per BYOS oder ESPHome anbinden | 1–2 Wochen | das Display tagsüber alle 30 Minuten aktualisiert und der Akku Wochen hält |
 | 6 · Vorschläge | KI-Essensvorschläge über die Claude API: Wochenplan aus Bewährtem, Button für neue Gerichte | laufend | die Familie die Vorschläge regelmäßig übernimmt |
 
@@ -270,17 +271,20 @@ Mit Claude Code verkürzt sich die Umsetzung von 3–4 Monaten auf etwa **3–6 
 | Todos und Einkauf | Getrennte Bereiche | Eigene Tabs „Todos“ und „Einkauf“ (Tab-Leiste mit 6 Einträgen) |
 | Kategorien im Einkauf | Keine; Liste wird in der Reihenfolge im Laden geschrieben | Reihenfolge per `position`; Artikel direkt in der Liste per Ziehen sortieren, ändern und löschen (nur online; ohne JavaScript über den Bearbeitungsmodus) |
 | Offline-Nutzung | Später | Eigene Phase 1b nach den ersten Erfahrungen im Alltag |
+| Wochenaufgaben | Keine automatische Rotation für alle; pro Aufgabe einstellbar: reihum (Personen, Reihenfolge, Wechsel Tag/Woche/2 Wochen/Monat), fest oder offen (13.12.2026) | Häufigkeit und Wechsel sind getrennt (z. B. Spülmaschine täglich, Wechsel wöchentlich); jedes einzelne Mal kann jemand übernehmen |
 
 ### Nächster Schritt
 
-- [x] Phase 0, 1a, 1b, 2 und 3 umgesetzt
+- [x] Phase 0, 1a, 1b, 2, 3 und 4 umgesetzt
 - [ ] Phase 2 auf dem Pi abnehmen: Schlüsseldatei und `.env` nach setup.md Schritt 8, echten Familienkalender freigeben
 - [ ] Phase 3 abnehmen: Lieblingsrezepte eingeben, eine Woche planen und die Einkaufsliste daraus füllen
-- [ ] Phase 4 starten: Wochenaufgaben
+- [ ] Phase 4 abnehmen: Aufgaben der Familie anlegen, eine Woche lang verteilen und abhaken
 
 Umsetzung Phase 2: Google-Zugriff ohne `googleapis`-Paket (JWT mit `node:crypto`, REST per `fetch`). Abgleich alle 5 Minuten und beim Öffnen inkrementell per `syncToken`, einmal täglich voll (ab heute − 92 Tage, gespeichert bis heute + 550 Tage), weil Google Zeitgrenzen zusammen mit `syncToken` nicht erlaubt. Personenzuordnung beim Lesen, damit geänderte Kürzel und E-Mails sofort wirken. Feiertage: Baden-Württemberg.
 
 Umsetzung Phase 3: Zutaten werden als Text eingegeben (eine pro Zeile, `src/lib/meals/ingredients.ts` zerlegt in Menge, Einheit, Name und Zusatz) und beim Speichern einem Katalogartikel zugeordnet – auch über einfache Singular-/Pluralformen („1 Zwiebel“ → „Zwiebeln“). Zufallsauswahl: alle gewählten Tags müssen passen, Rezepte mit Bewertungssumme unter 0 (gern +1, nicht −1) fallen raus, „gern wieder“ zählt doppelt; gemieden wird, was ±14 Tage geplant ist, sonst das am weitesten entfernte. Live-Topic `meals`. Im Kalender-Plan zeigt eine Spalte „Essen“ das Gericht des Tages.
+
+Umsetzung Phase 4: Wer dran ist, wird aus dem Datum berechnet (`src/lib/chores/periods.ts`), es läuft kein Job im Hintergrund. Zeiträume beginnen bei Wochen am Montag, bei Monaten am 1. und werden ab einem Anker gezählt, damit „alle 2 Wochen“ eindeutig ist. Bei „reihum“ ist im Zeitraum ab `rotation_anchor` die Person an Stelle `rotation_anchor_index` dran, danach je Wechsel die nächste. Der Wechsel darf nicht öfter sein als die Aufgabe anfällt. Beim Speichern beginnen Zählung und Rotation nur neu, wenn sich Häufigkeit bzw. Personen, Reihenfolge, Wechsel oder „jetzt dran“ ändern; Umbenennen verschiebt nichts. Übernehmen gilt nur für ein Mal (`chore_occurrence.taken_by`). Live-Topic `chores`.
 
 ## Quellen
 

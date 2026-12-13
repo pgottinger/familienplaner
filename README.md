@@ -87,6 +87,14 @@ Der bestehende Google-Familienkalender bleibt die gemeinsame Quelle – die App 
 - **Bewertung** je Person: gern wieder, geht so oder nicht wieder – am Tag danach fragt der Plan nach.
 - **Zutaten mit einem Klick auf die Einkaufslisten**: alle Zutaten eines wählbaren Zeitraums, gleiche Artikel zusammengezählt („Hackfleisch 900 g“) und jede gleich auf die Liste ihres Geschäfts – die App merkt sich, wo was gekauft wird. Was schon auf der Liste steht oder meist im Vorrat ist, ist nicht vorausgewählt.
 
+### Wochenaufgaben
+
+- **Haushaltsaufgaben** wie Müll, Bad oder Spülmaschine – täglich, wöchentlich, alle 2 Wochen oder monatlich.
+- **Pro Aufgabe einstellbar, wer sie macht**: *reihum* (Personen und Reihenfolge wählen, Wechsel jeden Tag, jede Woche, alle 2 Wochen oder jeden Monat, „wer ist jetzt dran“ festlegen), *fest* für eine oder mehrere Personen oder *offen* – wer Zeit hat, übernimmt.
+- **Wochenansicht** mit Blättern und Filter „Meine“; tägliche Aufgaben zeigen alle sieben Tage auf einen Blick zum Abhaken.
+- **Übernehmen und tauschen**: jedes einzelne Mal kann jemand anderes übernehmen, ohne die Reihenfolge durcheinanderzubringen.
+- Auf der Startseite stehen die eigenen offenen Aufgaben zum Abhaken, dazu ein Hinweis auf Aufgaben, die noch niemand übernommen hat.
+
 ### Für die ganze Familie
 
 - **Eigener Login pro Person** – auch für Kinder – mit Personenauswahl und PIN; nach mehreren Fehlversuchen wird kurz gesperrt.
@@ -109,11 +117,10 @@ Der bestehende Google-Familienkalender bleibt die gemeinsame Quelle – die App 
 
 | Modul | Was es können wird | Stand |
 | --- | --- | --- |
-| **Wochenaufgaben** | Hausaufgaben wie Müll, Bad, Spülmaschine mit automatischer Rotation über die Personen, Wochenansicht, erledigt markieren | Phase 4 |
 | **KI-Essensvorschläge** | Wochenplan aus bewährten Lieblingsgerichten, neue Ideen auf Knopfdruck, lernt aus den Bewertungen (Claude API) | Phase 6 |
 | **E-Ink-Wanddisplay** | Stromsparende Anzeige von Kalender, Essensplan und Aufgaben an der Wand | zurückgestellt |
 
-Fertig sind bisher Phase 0 (Grundlage, Logins, PWA), 1a (Todos und Einkauf), 1b (Offline-Einkauf), 2 (Familienkalender) und 3 (Essensplan) – Details im [Umsetzungsplan](docs/umsetzungsplan.md).
+Fertig sind bisher Phase 0 (Grundlage, Logins, PWA), 1a (Todos und Einkauf), 1b (Offline-Einkauf), 2 (Familienkalender), 3 (Essensplan) und 4 (Wochenaufgaben) – Details im [Umsetzungsplan](docs/umsetzungsplan.md).
 
 ## Dokumentation
 

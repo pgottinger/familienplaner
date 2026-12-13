@@ -436,6 +436,82 @@ export const mealPlanEntry = sqliteTable(
 	(t) => [index('meal_plan_entry_recipe_idx').on(t.recipeId, t.date)]
 );
 
+// ---------------------------------------------------------------------------
+// Phase 4: Wochenaufgaben
+// ---------------------------------------------------------------------------
+
+/**
+ * Wiederkehrende Haushaltsaufgabe. Sie fällt einmal pro Zeitraum an
+ * (`frequencyUnit` × `frequencyCount`, gezählt ab `startDate`).
+ *
+ * Zuständigkeit (`assignMode`):
+ * - "open": niemand fest, wer Zeit hat, übernimmt;
+ * - "fixed": die Personen aus `chore_person` (alle gemeinsam);
+ * - "rotation": reihum über `chore_person` in deren Reihenfolge. Im Zeitraum, der am
+ *   `rotationAnchor` beginnt, ist die Person an Stelle `rotationAnchorIndex` dran;
+ *   gewechselt wird alle `rotationCount` × `rotationUnit`.
+ * Die Zuständigkeit wird aus dem Datum berechnet; es läuft kein Job im Hintergrund.
+ */
+export const chore = sqliteTable('chore', {
+	id: text('id')
+		.primaryKey()
+		.$defaultFn(() => crypto.randomUUID()),
+	name: text('name').notNull(),
+	note: text('note'),
+	/** "day", "week" oder "month". */
+	frequencyUnit: text('frequency_unit').notNull(),
+	frequencyCount: integer('frequency_count').notNull().default(1),
+	/** Beginn des ersten Zeitraums ("YYYY-MM-DD"; bei Wochen ein Montag, bei Monaten der 1.). */
+	startDate: text('start_date').notNull(),
+	assignMode: text('assign_mode').notNull(),
+	rotationUnit: text('rotation_unit'),
+	rotationCount: integer('rotation_count'),
+	rotationAnchor: text('rotation_anchor'),
+	rotationAnchorIndex: integer('rotation_anchor_index'),
+	position: real('position').notNull().default(0),
+	createdAt: integer('created_at', { mode: 'timestamp_ms' })
+		.notNull()
+		.$defaultFn(() => new Date())
+});
+
+/** Personen einer Aufgabe (feste Zuständige oder Reihenfolge beim Wechsel). */
+export const chorePerson = sqliteTable(
+	'chore_person',
+	{
+		choreId: text('chore_id')
+			.notNull()
+			.references(() => chore.id, { onDelete: 'cascade' }),
+		personId: text('person_id')
+			.notNull()
+			.references(() => person.id, { onDelete: 'cascade' }),
+		position: integer('position').notNull()
+	},
+	(t) => [primaryKey({ columns: [t.choreId, t.personId] })]
+);
+
+/**
+ * Ein einzelnes Mal einer Aufgabe (Zeitraum ab `periodStart`). Die Zeile entsteht erst,
+ * wenn jemand etwas tut: übernehmen (`takenBy`) oder abhaken (`doneAt`/`doneBy`).
+ */
+export const choreOccurrence = sqliteTable(
+	'chore_occurrence',
+	{
+		choreId: text('chore_id')
+			.notNull()
+			.references(() => chore.id, { onDelete: 'cascade' }),
+		periodStart: text('period_start').notNull(),
+		/** Übernommen von (ersetzt für dieses Mal die berechnete Zuständigkeit). */
+		takenBy: text('taken_by').references(() => person.id, { onDelete: 'set null' }),
+		doneAt: integer('done_at', { mode: 'timestamp_ms' }),
+		doneBy: text('done_by').references(() => person.id, { onDelete: 'set null' })
+	},
+	(t) => [
+		primaryKey({ columns: [t.choreId, t.periodStart] }),
+		index('chore_occurrence_period_idx').on(t.periodStart)
+	]
+);
+
+export type Chore = typeof chore.$inferSelect;
 export type TodoList = typeof todoList.$inferSelect;
 export type TodoItem = typeof todoItem.$inferSelect;
 export type ShoppingList = typeof shoppingList.$inferSelect;

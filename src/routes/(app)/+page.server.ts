@@ -9,7 +9,9 @@ import {
 	syncIfStale
 } from '#lib/server/calendar/index.ts';
 import { listPlan } from '#lib/server/meals/index.ts';
+import { myChores } from '#lib/server/chores/index.ts';
 import { requirePerson, toggleAction } from './todos/shared';
+import { choreDoneAction } from './aufgaben/shared.server.ts';
 import type { Actions, PageServerLoad } from './$types';
 
 /** Todos mit Fälligkeit innerhalb dieser Tage (oder überfällig) stehen auf der Startseite. */
@@ -38,6 +40,7 @@ export const load: PageServerLoad = async ({ locals, depends }) => {
 	depends('live:shopping');
 	depends('live:calendar');
 	depends('live:meals');
+	depends('live:chores');
 	const me = requirePerson(locals);
 	const today = todayInBerlin();
 
@@ -59,6 +62,8 @@ export const load: PageServerLoad = async ({ locals, depends }) => {
 		todosLaterCount: mine.length - upcoming.length,
 		todoHorizonDays: TODO_HORIZON_DAYS,
 		shopping,
+		// Aufgaben im aktuellen Zeitraum (täglich: heute, wöchentlich: diese Woche …)
+		chores: myChores(db, today, me.id),
 		// Essen heute und morgen
 		meals: listPlan(db, today, 2)
 	};
@@ -66,5 +71,6 @@ export const load: PageServerLoad = async ({ locals, depends }) => {
 
 export const actions: Actions = {
 	// Abhaken direkt auf der Startseite (gleiche Logik wie unter /todos).
-	toggle: toggleAction
+	toggle: toggleAction,
+	choreDone: choreDoneAction
 };

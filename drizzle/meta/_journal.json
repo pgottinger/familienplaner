@@ -57,6 +57,13 @@
       "when": 1797077561216,
       "tag": "0007_essensplan",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "6",
+      "when": 1797163621877,
+      "tag": "0008_wochenaufgaben",
+      "breakpoints": true
     }
   ]
 }

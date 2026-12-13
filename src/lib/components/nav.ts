@@ -76,7 +76,7 @@ export const navItems: NavItem[] = [
 		title: 'Wochenaufgaben',
 		icon: 'tasks',
 		description: 'Wer ist diese Woche dran?',
-		phase: 4
+		phase: null
 	}
 ];
 
