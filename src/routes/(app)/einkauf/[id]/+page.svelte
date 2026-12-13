@@ -338,6 +338,8 @@
 		if (await ensureSynced(cancel)) return keepForm;
 	};
 
+	const finishError = $derived(form && 'finish' in form ? (form.finish ?? null) : null);
+
 	const finishSubmit: SubmitFunction = async ({ cancel }) => {
 		if (!confirm(`${cartItems.length} Artikel aus dem Wagen von der Liste nehmen?`)) {
 			cancel();
@@ -670,15 +672,47 @@
 							</li>
 						{/each}
 					</ul>
-					<form method="POST" action="?/finish" use:enhance={finishSubmit}>
-						<button type="submit" disabled={!canEdit} class="ui-btn-secondary w-full">
+					<!-- Betrag optional (Issue #30); leer lassen geht immer. -->
+					<form
+						method="POST"
+						action="?/finish"
+						use:enhance={finishSubmit}
+						class="flex items-end gap-2"
+					>
+						<div class="w-28 shrink-0">
+							<label for="finish-amount" class="ui-label">Betrag</label>
+							<div class="relative">
+								<input
+									id="finish-amount"
+									name="amount"
+									type="text"
+									inputmode="decimal"
+									autocomplete="off"
+									placeholder="optional"
+									value={finishError?.amount ?? ''}
+									aria-invalid={finishError ? 'true' : undefined}
+									aria-describedby={finishError ? 'finish-amount-error' : undefined}
+									disabled={!canEdit}
+									class="ui-input pr-7 text-right tabular-nums"
+								/>
+								<span
+									class="pointer-events-none absolute top-1/2 right-3 mt-0.5 -translate-y-1/2 text-slate-500 dark:text-slate-400"
+								>
+									€
+								</span>
+							</div>
+						</div>
+						<button type="submit" disabled={!canEdit} class="ui-btn-secondary min-w-0 flex-1">
 							<Icon name="check" class="size-5" />
 							Einkauf abschließen
 						</button>
 					</form>
+					{#if finishError}
+						<p id="finish-amount-error" class="px-1 ui-field-error">{finishError.error}</p>
+					{/if}
 					<p class="px-1 ui-hint">
 						{canEdit
-							? 'Nimmt alles im Wagen von der Liste.'
+							? 'Nimmt alles im Wagen von der Liste. Der Betrag fließt in die Statistik.'
 							: 'Offline nicht möglich – geht wieder, sobald Verbindung besteht.'}
 					</p>
 				</details>

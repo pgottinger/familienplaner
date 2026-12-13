@@ -15,6 +15,7 @@ import {
 	listSuggestions,
 	moveItem,
 	parseItemFields,
+	parseAmount,
 	parseListName,
 	reorderItem,
 	restoreItem,
@@ -141,11 +142,16 @@ export const actions: Actions = {
 		return { restored: values.name };
 	},
 
-	finish: ({ params, locals }) => {
+	finish: async ({ params, locals, request }) => {
 		const me = requirePerson(locals);
 		const list = requireList(params.id);
-		const removed = finishShopping(db, list.id, me.id);
+		const raw = formText(await request.formData(), 'amount');
+		const amountCents = parseAmount(raw);
+		if (amountCents === undefined) {
+			return fail(400, { finish: { amount: raw, error: 'Bitte einen Betrag wie 42,50 angeben.' } });
+		}
+		const removed = finishShopping(db, list.id, me.id, new Date(), amountCents);
 		if (removed > 0) notify(me, list.id);
-		return { finished: removed };
+		return { finished: removed, amountCents: removed > 0 ? amountCents : null };
 	}
 };
