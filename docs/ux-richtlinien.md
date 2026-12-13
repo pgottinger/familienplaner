@@ -107,7 +107,6 @@ Stand 13.12.2026. Abarbeiten in eigenen PRs, danach Zeile streichen.
 | # | Bereich | Heute | Ziel laut Richtlinie |
 | --- | --- | --- | --- |
 | 1 | Sortieren | Wochenaufgaben, Todo-Listen und Reihum-Reihenfolge ohne No-JS-Weg mit ↑↓ (Essensplan: „Verschieben auf“ auf der Tagesseite) | Bearbeiten-Modus mit ↑↓ wie Einkauf |
-| 5 | Bearbeiten | Einkauf: Stift → inline; Todos: Zeile → Seite; Aufgaben: Name → Detail, Stift → Bearbeiten | nach Tabelle „Bearbeiten“; Aufgaben-Stift entfällt (Detail hat „Bearbeiten“) |
 | 7 | Listen verwalten | Einkauf: Bearbeiten-Modus der Übersicht; Todos: aufklappbarer Bereich unten in jeder Liste | Bearbeiten-Modus auf der Übersicht für beide |
 | 10 | Navigation | `/einkauf` heißt im BackLink mal „Einkauf“, mal „Alle Listen“ | ein Name |
 | 11 | Erledigtes | Todos: aufklappbar mit Pfeil; Einkauf: „Im Wagen“ immer offen mit Großbuchstaben-Überschrift | gleiche Darstellung (Einkauf darf offen starten) |

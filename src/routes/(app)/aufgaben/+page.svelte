@@ -54,7 +54,6 @@
 		return q ? `${q}&/${name}` : `?/${name}`;
 	}
 	const detailHref = (id: string) => resolve('/(app)/aufgaben/[id]', { id });
-	const editHref = (id: string) => resolve('/(app)/aufgaben/[id]/bearbeiten', { id });
 	const names = (persons: { name: string }[]) => persons.map((p) => p.name).join(', ');
 
 	function dayLabel(chore: ChoreView, occ: ChoreView['occurrences'][number]): string {
@@ -110,17 +109,6 @@
 		mine ? 'text-slate-600 dark:text-slate-300' : 'text-teal-700 dark:text-teal-300'
 	];
 </script>
-
-{#snippet editLink(chore: ChoreView)}
-	<a
-		href={editHref(chore.id)}
-		class="flex size-10 shrink-0 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 hover:text-slate-700 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-200"
-		aria-label="„{chore.name}“ bearbeiten oder löschen"
-		title="Bearbeiten oder löschen"
-	>
-		<Icon name="pencil" class="size-5" />
-	</a>
-{/snippet}
 
 {#snippet grip(unit: Unit, ids: string[], chore: ChoreView)}
 	{#if mounted}
@@ -239,20 +227,14 @@
 							{#if group.unit === 'day'}
 								<!-- Täglich: Name oben, darunter sieben Tage zum Abhaken -->
 								<div class={['min-w-0 flex-1 space-y-2 py-3 pr-2', mounted ? 'pl-1' : 'pl-4']}>
-									<div class="flex items-start gap-2">
-										<div class="min-w-0 flex-1">
-											<a
-												href={detailHref(chore.id)}
-												class="font-medium break-words hover:underline"
-											>
-												{chore.name}
-											</a>
-											<p class="text-sm text-slate-600 dark:text-slate-400">
-												{chore.frequencyLabel} · {chore.modeLabel}
-											</p>
-										</div>
-										{@render editLink(chore)}
-									</div>
+									<a href={detailHref(chore.id)} class="group block min-w-0">
+										<span class="block font-medium break-words group-hover:underline">
+											{chore.name}
+										</span>
+										<span class="block text-sm text-slate-600 dark:text-slate-400">
+											{chore.frequencyLabel} · {chore.modeLabel}
+										</span>
+									</a>
 									<div class="grid grid-cols-7 gap-1">
 										{#each chore.occurrences as occ (occ.periodStart)}
 											{@const person = occ.assignees[0]}
@@ -387,7 +369,6 @@
 													</button>
 												</form>
 											{/if}
-											{@render editLink(chore)}
 										</div>
 									{/each}
 								</div>
