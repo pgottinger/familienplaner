@@ -75,13 +75,13 @@ Erledigte Einträge stehen **unter** den offenen in einem aufklappbaren Abschnit
 
 | Was | Wie |
 | --- | --- |
-| Einzelner Eintrag, leicht wiederherstellbar (Einkaufsartikel, Todo, Gericht im Essensplan) | **sofort**, Hinweisleiste mit **„Rückgängig“** (ca. 6 s) |
+| Einzelner Eintrag, leicht wiederherstellbar (Einkaufsartikel, Todo, Gericht im Essensplan) | **sofort**, Hinweisleiste mit **„Rückgängig“** (8 s) |
 | Etwas mit Inhalt oder Verlauf (Liste, Rezept, Aufgabe, Person, Gerät, Katalogartikel) | Bestätigung mit Name und Folgen („… mit allen Einträgen“) |
 | Termine | eigene Bestätigungsseite (Serie: dieser / alle) |
 
 - Symbol: Mülleimer für Löschen, ✕ nur für „aus Auswahl/Plan entfernen“ ohne dass etwas verloren geht.
 - Löschknöpfe: `ui-btn-danger`, auf Bearbeiten-Seiten ganz unten, mit einer Zeile, was verloren geht.
-- Rückgängig-Leiste als gemeinsame Komponente (heute nur in der Einkaufsliste).
+- Rückgängig-Leiste: immer `UndoToast.svelte` (blendet sich nach 8 s aus). Wird auf einer Bearbeiten-Seite gelöscht, sendet das Formular an die Action der Liste (ohne `use:enhance`), damit die Leiste dort erscheint.
 
 ## Seitenkopf und Navigation
 
@@ -110,7 +110,6 @@ Stand 13.12.2026. Abarbeiten in eigenen PRs, danach Zeile streichen.
 | 5 | Bearbeiten | Einkauf: Stift → inline; Todos: Zeile → Seite; Aufgaben: Name → Detail, Stift → Bearbeiten | nach Tabelle „Bearbeiten“; Aufgaben-Stift entfällt (Detail hat „Bearbeiten“) |
 | 6 | Bearbeiten | Kalender: „Abbrechen“-Knopf im Terminformular | entfällt, `BackLink` genügt |
 | 7 | Listen verwalten | Einkauf: Bearbeiten-Modus der Übersicht; Todos: aufklappbarer Bereich unten in jeder Liste | Bearbeiten-Modus auf der Übersicht für beide |
-| 8 | Löschen | Todo und Einkaufseintrag-Seite ohne Rückgängig (Todo mit Bestätigung, Eintrag ohne alles); Essensplan ✕ und „Leeren“ ohne Rückgängig | sofort + Rückgängig |
 | 9 | Anlegen | Eingabezeile beim Einkauf unter der Liste (Handy); Stammartikel-Formular unter der Liste; „Person hinzufügen“ am Seitenende | einheitlich nach Abschnitt „Anlegen“ |
 | 10 | Navigation | `/einkauf` heißt im BackLink mal „Einkauf“, mal „Alle Listen“ | ein Name |
 | 11 | Erledigtes | Todos: aufklappbar mit Pfeil; Einkauf: „Im Wagen“ immer offen mit Großbuchstaben-Überschrift | gleiche Darstellung (Einkauf darf offen starten) |

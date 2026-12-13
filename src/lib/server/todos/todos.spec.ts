@@ -8,10 +8,12 @@ import {
 	clearDone,
 	createList,
 	deleteItem,
+	deleteItemWithUndo,
 	deleteList,
 	ensureDefaultList,
 	familyTodos,
 	getItem,
+	getItemRow,
 	listItems,
 	listLists,
 	moveItem,
@@ -20,6 +22,7 @@ import {
 	parseListName,
 	reorderLists,
 	renameList,
+	restoreItem,
 	setDone,
 	updateItem,
 	type ItemFields
@@ -124,6 +127,42 @@ describe('Todo-Einträge', () => {
 		anna = addPerson(db, 'Anna', 'A');
 		ben = addPerson(db, 'Ben', 'B');
 		list = createList(db, 'Allgemein');
+	});
+
+	it('Löschen mit Rückgängig stellt Eintrag an alter Stelle wieder her', () => {
+		const first = addItem(db, list, fields('Erst'), anna);
+		const mid = addItem(
+			db,
+			list,
+			fields('Mitte', { dueDate: '2026-12-11', assigneeIds: [ben], note: 'n' }),
+			anna
+		);
+		addItem(db, list, fields('Letzt'), anna);
+		setDone(db, mid, true, anna);
+		const deleted = deleteItemWithUndo(db, mid)!;
+		expect(deleted).toMatchObject({
+			title: 'Mitte',
+			note: 'n',
+			dueDate: '2026-12-11',
+			assigneeIds: [ben],
+			done: true
+		});
+		expect(getItem(db, mid, TODAY)).toBeUndefined();
+		expect(deleteItemWithUndo(db, mid)).toBeUndefined();
+
+		const back = restoreItem(
+			db,
+			list,
+			deleted,
+			{ position: deleted.position, done: deleted.done },
+			ben
+		);
+		const item = getItem(db, back, TODAY)!;
+		expect(item).toMatchObject({ title: 'Mitte', done: true, doneByName: 'Ben' });
+		expect(item.assignees.map((p) => p.id)).toEqual([ben]);
+		// Alte Position: zwischen „Erst“ und „Letzt“.
+		expect(getItemRow(db, back)?.position).toBe(deleted.position);
+		expect(getItemRow(db, first)!.position).toBeLessThan(deleted.position);
 	});
 
 	it('legt an, hakt ab und öffnet wieder', () => {

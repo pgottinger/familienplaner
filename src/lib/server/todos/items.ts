@@ -180,6 +180,69 @@ export function deleteItem(db: Db, itemId: string): void {
 	db.delete(todoItem).where(eq(todoItem.id, itemId)).run();
 }
 
+/** Was zum Wiederherstellen („Rückgängig“) eines gelöschten Eintrags nötig ist. */
+export interface DeletedItem {
+	title: string;
+	note: string | null;
+	dueDate: string | null;
+	assigneeIds: string[];
+	position: number;
+	done: boolean;
+}
+
+/** Löscht einen Eintrag und gibt zurück, was „Rückgängig“ braucht. */
+export function deleteItemWithUndo(db: Db, itemId: string): DeletedItem | undefined {
+	return db.transaction((tx) => {
+		const row = tx.select().from(todoItem).where(eq(todoItem.id, itemId)).get();
+		if (!row) return undefined;
+		const assigneeIds = tx
+			.select({ id: todoItemAssignee.personId })
+			.from(todoItemAssignee)
+			.where(eq(todoItemAssignee.itemId, itemId))
+			.all()
+			.map((a) => a.id);
+		tx.delete(todoItem).where(eq(todoItem.id, itemId)).run();
+		return {
+			title: row.title,
+			note: row.note,
+			dueDate: row.dueDate,
+			assigneeIds,
+			position: row.position,
+			done: row.doneAt !== null
+		};
+	});
+}
+
+/**
+ * „Rückgängig“: legt einen gelöschten Eintrag wieder an – an seiner alten Position
+ * und, falls er erledigt war, wieder erledigt (von der Person, die zurückholt).
+ */
+export function restoreItem(
+	db: Db,
+	listId: string,
+	fields: ItemFields,
+	extra: { position: number | null; done: boolean },
+	personId: string
+): string {
+	return db.transaction((tx) => {
+		const id = tx
+			.insert(todoItem)
+			.values({
+				listId,
+				title: fields.title,
+				note: fields.note,
+				dueDate: fields.dueDate,
+				position: extra.position ?? nextPosition(tx, listId),
+				createdBy: personId,
+				...(extra.done ? { doneAt: new Date(), doneBy: personId } : {})
+			})
+			.returning({ id: todoItem.id })
+			.get().id;
+		setAssignees(tx, id, fields.assigneeIds);
+		return id;
+	});
+}
+
 /** Löscht alle erledigten Einträge einer Liste; gibt die Anzahl zurück. */
 export function clearDone(db: Db, listId: string): number {
 	return db

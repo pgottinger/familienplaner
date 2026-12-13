@@ -4,12 +4,14 @@ import {
 	clearEntry,
 	formDate,
 	getEntry,
+	getRecipe,
 	getRecipeDetail,
 	listPlan,
 	listTags,
 	moveEntry,
 	PLAN_DAYS,
 	planRandom,
+	restoreEntry,
 	setRating
 } from '#lib/server/meals/index.ts';
 import { daysBetween, todayInBerlin } from '#lib/server/todos/index.ts';
@@ -101,9 +103,30 @@ export const actions: Actions = {
 		const me = requirePerson(locals);
 		const date = formDate(await request.formData(), 'date');
 		if (!date) return fail(400, { moveError: 'Unbekannter Tag.' });
+		const entry = getEntry(db, date);
+		if (!entry) return { cleared: null };
 		clearEntry(db, date);
 		notify(me);
-		return { cleared: date };
+		// Für „Rückgängig“ (auch nach „Leeren“ auf der Tagesseite, die hierher sendet).
+		const title = entry.recipeId
+			? (getRecipe(db, entry.recipeId)?.title ?? '')
+			: (entry.text ?? '');
+		return { cleared: { date, recipeId: entry.recipeId, text: entry.text, title } };
+	},
+	/** „Rückgängig“ nach dem Entfernen – nur, wenn der Tag noch frei ist. */
+	restore: async ({ request, locals }) => {
+		const me = requirePerson(locals);
+		const form = await request.formData();
+		const date = formDate(form, 'date');
+		const recipeId = formText(form, 'recipeId');
+		const text = formText(form, 'text');
+		if (!date || (!recipeId && !text)) return fail(400, { moveError: 'Unbekannter Tag.' });
+		const value = recipeId ? { recipeId } : { text };
+		if (!restoreEntry(db, date, value, me.id)) {
+			return fail(409, { moveError: 'An diesem Tag ist inzwischen etwas anderes geplant.' });
+		}
+		notify(me);
+		return { restored: date };
 	},
 	rate: async ({ request, locals }) => {
 		const me = requirePerson(locals);

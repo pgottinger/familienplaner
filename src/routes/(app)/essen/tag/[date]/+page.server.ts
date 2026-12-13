@@ -1,7 +1,6 @@
 import { error, fail, redirect } from '@sveltejs/kit';
 import { db } from '#lib/server/db/index.ts';
 import {
-	clearEntry,
 	formDate,
 	getEntry,
 	getRecipe,
@@ -82,12 +81,5 @@ export const actions: Actions = {
 		}
 		notify(me);
 		redirect(303, planUrl(to));
-	},
-	clear: ({ locals, params }) => {
-		const me = requirePerson(locals);
-		const date = requireDate(params.date);
-		clearEntry(db, date);
-		notify(me);
-		redirect(303, planUrl(date));
 	}
 };

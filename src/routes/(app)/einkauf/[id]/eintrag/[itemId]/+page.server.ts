@@ -1,7 +1,6 @@
 import { error, fail, redirect } from '@sveltejs/kit';
 import { db } from '#lib/server/db/index.ts';
 import {
-	deleteItem,
 	getArticle,
 	getItem,
 	listArticleNames,
@@ -37,15 +36,6 @@ export const actions: Actions = {
 		const { values, errors } = parseItemFields(await request.formData());
 		if (Object.keys(errors).length > 0) return fail(400, { values, errors });
 		updateItem(db, list.id, params.itemId, values);
-		notify(me, list.id);
-		redirect(303, `/einkauf/${list.id}`);
-	},
-
-	delete: ({ params, locals }) => {
-		const me = requirePerson(locals);
-		const list = requireList(params.id);
-		requireItem(list.id, params.itemId);
-		deleteItem(db, list.id, params.itemId);
 		notify(me, list.id);
 		redirect(303, `/einkauf/${list.id}`);
 	}

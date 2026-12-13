@@ -5,6 +5,7 @@
 	import Icon from '#lib/components/Icon.svelte';
 	import TodoItemRow from '#lib/components/TodoItemRow.svelte';
 	import TodoPersonPicker from '#lib/components/TodoPersonPicker.svelte';
+	import UndoToast from '#lib/components/UndoToast.svelte';
 	import { live } from '#lib/live.svelte.ts';
 	import type { PageProps } from './$types';
 
@@ -18,6 +19,7 @@
 	let moreOpen = $state(!!form?.add?.errors && !form.add.errors.title);
 	const addErrors = $derived(form?.add?.errors);
 	const addValues = $derived(form?.add?.values);
+	const deleted = $derived(form && 'deleted' in form ? (form.deleted ?? null) : null);
 
 	const listClass =
 		'divide-y divide-slate-200 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm dark:divide-slate-800 dark:border-slate-800 dark:bg-slate-900';
@@ -208,3 +210,16 @@
 		</details>
 	</form>
 </div>
+
+<UndoToast
+	message={deleted ? `„${deleted.title}“ gelöscht` : null}
+	action="?/restore"
+	fields={{
+		title: deleted?.title,
+		note: deleted?.note,
+		dueDate: deleted?.dueDate,
+		assignee: deleted?.assigneeIds ?? [],
+		position: deleted?.position,
+		done: deleted?.done ? '1' : '0'
+	}}
+/>

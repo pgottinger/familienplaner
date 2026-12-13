@@ -11,6 +11,7 @@
 	import ShoppingListChips from '#lib/components/ShoppingListChips.svelte';
 	import ShoppingSuggestions from '#lib/components/ShoppingSuggestions.svelte';
 	import ShoppingSyncStatus from '#lib/components/ShoppingSyncStatus.svelte';
+	import UndoToast from '#lib/components/UndoToast.svelte';
 	import { live } from '#lib/live.svelte.ts';
 	import {
 		metaSet,
@@ -293,28 +294,11 @@
 		};
 	};
 
-	// „Gelöscht – Rückgängig“: Mit JavaScript blendet sich die Meldung nach 8 s aus,
-	// ohne JavaScript steht sie bis zur nächsten Aktion (aus dem Ergebnis der Action).
-	type Deleted = { name: string; quantity: string | null; beforeId: string | null };
-	let undo = $state<Deleted | null>(null);
-	let undoTimer: ReturnType<typeof setTimeout> | undefined;
-	$effect(() => {
-		const deleted = form && 'deleted' in form ? form.deleted : undefined;
-		if (!deleted) return;
-		undo = deleted;
-		clearTimeout(undoTimer);
-		undoTimer = setTimeout(() => (undo = null), 8000);
-		return () => clearTimeout(undoTimer);
-	});
-	const shownUndo = $derived(
-		mounted ? undo : form && 'deleted' in form ? (form.deleted ?? null) : null
-	);
+	// „Gelöscht – Rückgängig“ (auch nach Löschen auf der Eintragsseite, die hierher sendet).
+	const deleted = $derived(form && 'deleted' in form ? (form.deleted ?? null) : null);
 
 	const restoreSubmit: SubmitFunction = async ({ cancel }) => {
-		if (!(await ensureSynced(cancel))) return;
-		clearTimeout(undoTimer);
-		undo = null;
-		return keepForm;
+		if (await ensureSynced(cancel)) return keepForm;
 	};
 
 	const finishSubmit: SubmitFunction = async ({ cancel }) => {
@@ -768,27 +752,13 @@
 	</div>
 </div>
 
-{#if shownUndo}
-	<!-- Über der Tab-Leiste (Handy) bzw. unten neben der Seitenleiste (Desktop). -->
-	<div
-		class="fixed inset-x-0 bottom-[calc(4.75rem+env(safe-area-inset-bottom))] z-30 flex justify-center px-4 md:bottom-6 md:left-60"
-	>
-		<div
-			role="status"
-			class="flex w-full max-w-md items-center gap-3 rounded-xl bg-slate-900 py-2 pr-2 pl-4 text-white shadow-lg dark:bg-slate-100 dark:text-slate-900"
-		>
-			<span class="min-w-0 flex-1 truncate">„{shownUndo.name}“ gelöscht</span>
-			<form method="POST" action="?/restore" use:enhance={restoreSubmit}>
-				<input type="hidden" name="name" value={shownUndo.name} />
-				<input type="hidden" name="quantity" value={shownUndo.quantity ?? ''} />
-				<input type="hidden" name="beforeId" value={shownUndo.beforeId ?? ''} />
-				<button
-					type="submit"
-					class="rounded-lg px-3 py-2 font-semibold text-teal-300 hover:bg-white/10 dark:text-teal-700 dark:hover:bg-slate-900/10"
-				>
-					Rückgängig
-				</button>
-			</form>
-		</div>
-	</div>
-{/if}
+<UndoToast
+	message={deleted ? `„${deleted.name}“ gelöscht` : null}
+	action="?/restore"
+	fields={{
+		name: deleted?.name,
+		quantity: deleted?.quantity,
+		beforeId: deleted?.beforeId
+	}}
+	submit={restoreSubmit}
+/>

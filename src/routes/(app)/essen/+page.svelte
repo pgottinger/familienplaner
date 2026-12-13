@@ -12,6 +12,7 @@
 	import EssenTabs from '#lib/components/EssenTabs.svelte';
 	import Icon from '#lib/components/Icon.svelte';
 	import RatingButtons from '#lib/components/RatingButtons.svelte';
+	import UndoToast from '#lib/components/UndoToast.svelte';
 	import { dayMonth, WEEKDAYS_SHORT } from '#lib/calendar/format.ts';
 	import { isoWeek, weekdayMon } from '#lib/calendar/month-view.ts';
 	import { live } from '#lib/live.svelte.ts';
@@ -83,6 +84,7 @@
 	let chosenTags = $state<string[]>(form && 'tags' in form && form.tags ? [...form.tags] : []);
 	const randomMessage = $derived(form && 'randomMessage' in form ? form.randomMessage : null);
 	const moveError = $derived(form && 'moveError' in form ? form.moveError : null);
+	const cleared = $derived(form && 'cleared' in form ? (form.cleared ?? null) : null);
 	let filling = $state(false);
 </script>
 
@@ -422,3 +424,9 @@
 		ziehen; die Tage dazwischen rücken nach.
 	</p>
 </div>
+
+<UndoToast
+	message={cleared ? `„${cleared.title}“ entfernt` : null}
+	action="?/restore"
+	fields={{ date: cleared?.date, recipeId: cleared?.recipeId, text: cleared?.text }}
+/>

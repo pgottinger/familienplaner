@@ -2,7 +2,6 @@ import { fail, redirect } from '@sveltejs/kit';
 import { db } from '#lib/server/db/index.ts';
 import { publish } from '#lib/server/events.ts';
 import {
-	deleteItem,
 	getItem,
 	getList,
 	listLists,
@@ -48,14 +47,5 @@ export const actions: Actions = {
 		redirect(303, `/todos/${target!.id}`);
 	},
 
-	toggle: toggleAction,
-
-	delete: ({ params, locals }) => {
-		const me = requirePerson(locals);
-		const list = findList(params.id);
-		const item = findItem(params.itemId, list.id);
-		deleteItem(db, item.id);
-		publish({ topic: 'todos', listId: list.id, personId: me.id });
-		redirect(303, `/todos/${list.id}`);
-	}
+	toggle: toggleAction
 };
