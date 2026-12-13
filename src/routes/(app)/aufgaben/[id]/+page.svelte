@@ -198,8 +198,18 @@
 								<input type="hidden" name="chore" value={c.id} />
 								<input type="hidden" name="start" value={o.periodStart} />
 								<input type="hidden" name="take" value={o.mine ? '0' : '1'} />
-								<button type="submit" class="text-sm ui-link">
-									{o.mine ? 'Abgeben' : 'Übernehmen'}
+								<button
+									type="submit"
+									class={[
+										'flex size-10 shrink-0 items-center justify-center rounded-lg border border-slate-300 hover:bg-slate-100 dark:border-slate-700 dark:hover:bg-slate-800',
+										o.mine
+											? 'text-slate-600 dark:text-slate-300'
+											: 'text-teal-700 dark:text-teal-300'
+									]}
+									aria-label="{label(o)} {o.mine ? 'abgeben' : 'übernehmen'}"
+									title={o.mine ? 'Abgeben' : 'Übernehmen'}
+								>
+									<Icon name={o.mine ? 'userMinus' : 'userPlus'} class="size-5" />
 								</button>
 							</form>
 						{/if}

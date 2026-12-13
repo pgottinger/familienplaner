@@ -72,6 +72,19 @@ export const icons = {
 		'M22 21v-2a4 4 0 0 0-3-3.87',
 		'M16 3.13a4 4 0 0 1 0 7.75'
 	],
+	/** Übernehmen (Person mit Plus). */
+	userPlus: [
+		'M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2',
+		'M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8z',
+		'M19 8v6',
+		'M22 11h-6'
+	],
+	/** Abgeben (Person mit Minus). */
+	userMinus: [
+		'M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2',
+		'M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8z',
+		'M22 11h-6'
+	],
 	externalLink: [
 		'M15 3h6v6',
 		'M10 14 21 3',

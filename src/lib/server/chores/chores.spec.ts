@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { person } from '../db/schema.ts';
+import { chore, person } from '../db/schema.ts';
 import { createTestDb } from '../auth/test-db.ts';
 import type { Db } from '../auth/db-type.ts';
 import {
@@ -10,6 +10,7 @@ import {
 	myChores,
 	newChoreValues,
 	parseChoreForm,
+	reorderChore,
 	saveChore,
 	setOccurrenceDone,
 	setOccurrenceTaken,
@@ -245,6 +246,52 @@ describe('Wochenaufgaben', () => {
 			['2026-12-28', 'Ben', false]
 		]);
 		expect(getChoreDetail(db, 'gibt-es-nicht', TODAY, anna, 4)).toBeUndefined();
+	});
+
+	describe('Sortieren', () => {
+		const names = (unit: string) =>
+			listCurrent(db, TODAY, anna)
+				.filter((c) => c.frequency.unit === unit)
+				.map((c) => c.name);
+
+		it('verschiebt innerhalb der Gruppe; die anderen rücken nach', () => {
+			const ids = ['A', 'B', 'C', 'D'].map((name) =>
+				saveChore(db, null, values({ name, mode: 'open' }), TODAY)
+			);
+			const daily = saveChore(
+				db,
+				null,
+				values({ name: 'T', mode: 'open', frequency: 'day:1' }),
+				TODAY
+			);
+			expect(reorderChore(db, ids[3], ids[0])).toBe(true);
+			expect(names('week')).toEqual(['D', 'A', 'B', 'C']);
+			expect(reorderChore(db, ids[3], null)).toBe(true);
+			expect(names('week')).toEqual(['A', 'B', 'C', 'D']);
+			expect(reorderChore(db, ids[0], null, ids[2])).toBe(true);
+			expect(names('week')).toEqual(['B', 'C', 'A', 'D']);
+			// Ziel aus einer anderen Gruppe oder unbekannt: nichts passiert.
+			expect(reorderChore(db, ids[1], daily)).toBe(false);
+			expect(reorderChore(db, 'gibt-es-nicht', ids[1])).toBe(false);
+			expect(names('week')).toEqual(['B', 'C', 'A', 'D']);
+		});
+
+		it('nummeriert neu, wenn zwischen zwei Positionen kein Platz ist', () => {
+			const ids = ['A', 'B', 'C'].map((name) =>
+				saveChore(db, null, values({ name, mode: 'open' }), TODAY)
+			);
+			// Gleiche Positionen (z. B. Altdaten): C zwischen A und B passt nicht ohne Neunummerierung.
+			db.update(chore).set({ position: 5 }).run();
+			expect(names('week')).toEqual(['A', 'B', 'C']);
+			expect(reorderChore(db, ids[2], ids[1])).toBe(true);
+			expect(names('week')).toEqual(['A', 'C', 'B']);
+			const positions = db
+				.select({ p: chore.position })
+				.from(chore)
+				.all()
+				.map((r) => r.p);
+			expect(new Set(positions).size).toBe(3);
+		});
 	});
 
 	it('entfernt gelöschte Personen aus der Rotation', () => {

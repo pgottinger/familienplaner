@@ -273,6 +273,63 @@ export function saveChore(
 	});
 }
 
+/**
+ * Ziehen und Ablegen: setzt die Aufgabe vor `beforeId` bzw. hinter `afterId`
+ * (beides leer = ans Ende). Sortiert wird innerhalb der Gruppe gleicher Häufigkeits-
+ * Einheit (täglich / wöchentlich / monatlich), so wie die Wochenansicht gruppiert.
+ * Gibt false zurück, wenn Aufgabe oder Ziel nicht passen.
+ */
+export function reorderChore(
+	db: Db,
+	id: string,
+	beforeId: string | null,
+	afterId: string | null = null
+): boolean {
+	return db.transaction((tx) => {
+		const all = tx
+			.select({ id: chore.id, unit: chore.frequencyUnit, position: chore.position })
+			.from(chore)
+			.orderBy(asc(chore.position), asc(chore.createdAt))
+			.all();
+		const item = all.find((c) => c.id === id);
+		if (!item || beforeId === id || afterId === id) return false;
+		const group = all.filter((c) => c.unit === item.unit);
+		const rest = group.filter((c) => c.id !== id);
+		let index = rest.length;
+		if (beforeId) index = rest.findIndex((c) => c.id === beforeId);
+		else if (afterId) {
+			const i = rest.findIndex((c) => c.id === afterId);
+			index = i < 0 ? -1 : i + 1;
+		}
+		if (index < 0) return false;
+		// Herausnehmen und an derselben Stelle einsetzen: nichts zu tun.
+		if (index === group.indexOf(item)) return true;
+
+		const prev = rest[index - 1];
+		const next = rest[index];
+		let position: number;
+		if (prev && next) position = (prev.position + next.position) / 2;
+		else if (prev) position = prev.position + 1;
+		else if (next) position = next.position - 1;
+		else return true;
+		if ((!prev || position > prev.position) && (!next || position < next.position)) {
+			tx.update(chore).set({ position }).where(eq(chore.id, id)).run();
+			return true;
+		}
+		// Gleiche Positionen (z. B. nach vielen Verschiebungen): alle neu durchnummerieren.
+		const order = all.filter((c) => c.id !== id);
+		const anchor = next ? order.indexOf(next) : order.indexOf(prev) + 1;
+		order.splice(anchor, 0, item);
+		order.forEach((c, i) => {
+			tx.update(chore)
+				.set({ position: i + 1 })
+				.where(eq(chore.id, c.id))
+				.run();
+		});
+		return true;
+	});
+}
+
 export function deleteChore(db: Db, id: string): void {
 	db.delete(chore).where(eq(chore.id, id)).run();
 }
