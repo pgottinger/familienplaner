@@ -23,9 +23,11 @@ export const POST: RequestHandler = async ({ request, locals }) => {
 	if (!Array.isArray(ops)) error(400, '`ops` fehlt');
 	if (ops.length > MAX_SYNC_OPS) error(413, `Höchstens ${MAX_SYNC_OPS} Operationen je Abgleich`);
 
-	const { results, listIds } = applySyncOps(db, locals.person.id, ops);
+	// Am Familiengerät ohne Auswahl „Wer bist du?“ ohne Person speichern.
+	const personId = locals.device && !locals.actor ? null : locals.person.id;
+	const { results, listIds } = applySyncOps(db, personId, ops);
 	for (const listId of listIds) {
-		publish({ topic: 'shopping', listId, personId: locals.person.id });
+		publish({ topic: 'shopping', listId, personId: personId ?? undefined });
 	}
 	return json({ results }, { headers: { 'cache-control': 'no-store' } });
 };

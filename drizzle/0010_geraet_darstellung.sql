@@ -1,0 +1,1 @@
+ALTER TABLE `device` ADD `theme` text DEFAULT 'system' NOT NULL;

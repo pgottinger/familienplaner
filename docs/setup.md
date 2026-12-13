@@ -371,6 +371,20 @@ Tailscale muss auf dem Handy aktiv sein – oder das Handy ist im Heimnetz bzw. 
 
 Beim allerersten Aufruf führt die App über `/einrichtung` durch die Anlage der ersten Person; diese wird Admin. Weitere Personen legt ein Admin unter **Einstellungen → Personen** an. Danach meldet sich jede Person mit ihrem eigenen Login an.
 
+### 6.1 Familiengerät (Tablet in der Küche, Kioskmodus)
+
+Ein zentrales Tablet oder Display zeigt die App im Kioskmodus: Menü nur als Symbole am unteren Rand, Startseite als Überblick für die ganze Familie (quer in drei Spalten: Termine heute und die nächsten 7 Tage | Aufgaben und fällige Todos | Essen der nächsten 5 Tage und Einkauf), keine Person angemeldet.
+
+1. Auf dem Tablet die App öffnen (wie oben, gern auch als PWA) und sich **als Admin** anmelden.
+2. **Einstellungen → Familiengeräte** → Namen eingeben (z. B. „Küche“) → **Als Familiengerät einrichten**. Die persönliche Anmeldung auf dem Tablet endet, das Gerät bleibt dauerhaft angemeldet.
+3. Wer am Tablet etwas abhakt, übernimmt oder anlegt, tippt bei **„Wer bist du?“** auf sein Bild (ohne PIN). Die Auswahl gilt nur für diese eine Änderung – das Tablet merkt sich niemanden, beim nächsten Mal wird wieder gefragt.
+
+Im Gerätemenü (Tablet-Symbol unten rechts) lässt sich die **Darstellung** des Geräts wählen: System, Hell oder Dunkel – gilt für alle, die das Tablet benutzen.
+
+Einstellungen sind auf dem Gerät gesperrt. Dafür im Gerätemenü **Persönlich anmelden**. Zurück in den Kioskmodus geht es durch normales **Abmelden** (das Tablet bleibt eingerichtet) oder auf der Login-Seite über **Zurück zum Familiengerät**.
+
+**Gerät abmelden** im Gerätemenü oder **Einstellungen → Familiengeräte → Entfernen** (von jedem Gerät aus) entfernt das Tablet als Familiengerät. Um es wieder in den Kioskmodus zu bringen, dort als Admin anmelden und Schritt 2 wiederholen.
+
 ## 7. Backups und SD-Karten-Schutz
 
 ### 7.1 Logs in den Arbeitsspeicher (log2ram)

@@ -14,7 +14,8 @@ import type { Actions, PageServerLoad } from './$types';
 
 export const load: PageServerLoad = ({ locals, url }) => {
 	const redirectTo = safeRedirectTarget(url.searchParams.get('redirectTo'));
-	if (locals.person) redirect(303, redirectTo);
+	// Am Familiengerät darf man sich zusätzlich persönlich anmelden (z. B. für Einstellungen).
+	if (locals.person && !locals.device) redirect(303, redirectTo);
 	if (countPersons(db) === 0) redirect(303, '/einrichtung');
 
 	const persons = listPersons(db).map(({ id, name, kuerzel, farbe }) => ({
@@ -25,7 +26,8 @@ export const load: PageServerLoad = ({ locals, url }) => {
 	}));
 	const selectedId = url.searchParams.get('person');
 	const selected = persons.find((p) => p.id === selectedId) ?? null;
-	return { persons, selected, redirectTo };
+	// Am Familiengerät (z. B. über „Persönlich anmelden“): Weg zurück in den Kioskmodus.
+	return { persons, selected, redirectTo, deviceName: locals.device?.name ?? null };
 };
 
 export const actions: Actions = {

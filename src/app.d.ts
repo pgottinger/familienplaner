@@ -8,6 +8,13 @@ declare global {
 			person: CurrentPerson | null;
 			/** ID der aktuellen Sitzung, oder null. */
 			sessionId: string | null;
+			/**
+			 * Familiengerät (Kioskmodus), oder null. Dann ist `person` bei einer Änderung die
+			 * dafür ausgewählte Person (`actor` = true), sonst ein Platzhalter mit der Geräte-ID.
+			 */
+			device: import('#lib/server/auth/devices.ts').CurrentDevice | null;
+			/** Am Familiengerät wurde für diese Änderung eine Person ausgewählt („Wer bist du?“). */
+			actor: boolean;
 		}
 		// interface PageData {}
 		// interface PageState {}

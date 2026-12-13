@@ -72,6 +72,9 @@ export const icons = {
 		'M22 21v-2a4 4 0 0 0-3-3.87',
 		'M16 3.13a4 4 0 0 1 0 7.75'
 	],
+	user: ['M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2', 'M12 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8z'],
+	/** Familiengerät (Kioskmodus). */
+	tablet: ['M6 2h12a2 2 0 0 1 2 2v16a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2z', 'M12 18h.01'],
 	/** Übernehmen (Person mit Plus). */
 	userPlus: [
 		'M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2',

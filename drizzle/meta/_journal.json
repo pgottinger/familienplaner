@@ -64,6 +64,20 @@
       "when": 1797163621877,
       "tag": "0008_wochenaufgaben",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "6",
+      "when": 1797172193208,
+      "tag": "0009_familiengeraete",
+      "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "6",
+      "when": 1797175699491,
+      "tag": "0010_geraet_darstellung",
+      "breakpoints": true
     }
   ]
 }
