@@ -188,18 +188,28 @@ describe('Essensplan', () => {
 		expect(listPlan(db, TODAY)[0].title).toBeNull();
 	});
 
-	it('Verschieben auf freien Tag und Tauschen mit belegtem', () => {
+	it('Verschieben fügt ein: Tage dazwischen rücken nach (leere eingeschlossen)', () => {
 		const a = create('A');
 		const b = create('B');
+		const c = create('C');
 		setEntry(db, '2026-12-14', { recipeId: a }, anna);
 		setEntry(db, '2026-12-15', { recipeId: b }, anna);
-		expect(moveEntry(db, '2026-12-14', '2026-12-16', ben)).toBe(true);
-		expect(getEntry(db, '2026-12-14')).toBeUndefined();
-		expect(getEntry(db, '2026-12-16')?.recipeId).toBe(a);
-		moveEntry(db, '2026-12-16', '2026-12-15', ben);
-		expect(getEntry(db, '2026-12-15')?.recipeId).toBe(a);
-		expect(getEntry(db, '2026-12-16')?.recipeId).toBe(b);
-		expect(moveEntry(db, '2026-12-20', '2026-12-21', ben)).toBe(false);
+		setEntry(db, '2026-12-17', { text: 'Reste' }, anna);
+		setEntry(db, '2026-12-20', { recipeId: c }, anna);
+		const plan = () => listPlan(db, '2026-12-14', 7).map((d) => d.title ?? '–');
+
+		// Nach hinten: A auf Do (17.) → B, leerer Tag und Reste rücken einen Tag vor.
+		expect(moveEntry(db, '2026-12-14', '2026-12-17', ben)).toBe(true);
+		expect(plan()).toEqual(['B', '–', 'Reste', 'A', '–', '–', 'C']);
+		expect(getEntry(db, '2026-12-17')?.updatedBy).toBe(ben);
+
+		// Nach vorn: C (20.) auf Mo (14.) → alles dazwischen einen Tag später.
+		expect(moveEntry(db, '2026-12-20', '2026-12-14', ben)).toBe(true);
+		expect(plan()).toEqual(['C', 'B', '–', 'Reste', 'A', '–', '–']);
+
+		// Leerer Ausgangstag: nichts zu verschieben.
+		expect(moveEntry(db, '2026-12-16', '2026-12-18', ben)).toBe(false);
+		expect(plan()).toEqual(['C', 'B', '–', 'Reste', 'A', '–', '–']);
 	});
 
 	it('Zufall: Tag-Filter, meidet „nicht wieder“ und kürzlich Gekochtes', () => {

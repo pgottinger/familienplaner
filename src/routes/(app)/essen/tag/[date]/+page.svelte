@@ -83,12 +83,13 @@
 					<select id="move-to" name="to" class="ui-input mt-0 min-w-0 flex-1">
 						{#each data.days.filter((d) => d.date !== data.date) as d (d.date)}
 							<option value={d.date}>
-								{planDayLabel(d.date, data.today)}{d.title ? ` – tauschen mit ${d.title}` : ''}
+								{planDayLabel(d.date, data.today)}{d.title ? ` (${d.title})` : ''}
 							</option>
 						{/each}
 					</select>
 					<button type="submit" class="ui-btn-secondary shrink-0">Verschieben</button>
 				</div>
+				<p class="ui-hint">Die Tage dazwischen rücken um einen Tag nach.</p>
 				{#if form?.moveError}<p class="ui-field-error">{form.moveError}</p>{/if}
 			</form>
 		{/if}

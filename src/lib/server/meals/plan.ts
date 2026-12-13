@@ -100,28 +100,31 @@ export function clearEntry(db: Db, date: string): void {
 }
 
 /**
- * Verschiebt den Eintrag von `from` auf `to`. Ist `to` belegt, tauschen die
- * beiden Tage. Gibt false zurück, wenn an `from` nichts geplant ist.
+ * Verschiebt den Eintrag von `from` auf `to` wie beim Sortieren einer Liste:
+ * Die Tage dazwischen (samt `to`) rücken um einen Tag in Richtung `from` nach,
+ * leere Tage eingeschlossen. Gibt false zurück, wenn an `from` nichts geplant ist.
  */
 export function moveEntry(db: Db, from: string, to: string, personId: string | null): boolean {
 	if (from === to) return !!getEntry(db, from);
 	return db.transaction((tx) => {
-		const a = getEntry(tx, from);
-		if (!a) return false;
-		const b = getEntry(tx, to);
+		if (!getEntry(tx, from)) return false;
+		const [first, last] = from < to ? [from, to] : [to, from];
+		const entries = tx
+			.select()
+			.from(mealPlanEntry)
+			.where(and(gte(mealPlanEntry.date, first), lte(mealPlanEntry.date, last)))
+			.all();
+		const step = from < to ? -1 : 1;
 		const now = new Date();
 		tx.delete(mealPlanEntry)
-			.where(inArray(mealPlanEntry.date, [from, to]))
+			.where(and(gte(mealPlanEntry.date, first), lte(mealPlanEntry.date, last)))
 			.run();
-		tx.insert(mealPlanEntry)
-			.values({ date: to, recipeId: a.recipeId, text: a.text, updatedBy: personId, updatedAt: now })
-			.run();
-		if (b) {
+		for (const e of entries) {
 			tx.insert(mealPlanEntry)
 				.values({
-					date: from,
-					recipeId: b.recipeId,
-					text: b.text,
+					date: e.date === from ? to : addDays(e.date, step),
+					recipeId: e.recipeId,
+					text: e.text,
 					updatedBy: personId,
 					updatedAt: now
 				})

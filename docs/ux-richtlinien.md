@@ -29,17 +29,14 @@ Entstanden aus Issue #22. Abschnitt [Abweichungen im Bestand](#abweichungen-im-b
 
 ### Sortieren per Ziehen
 
-| Art der Liste | Verhalten beim Ablegen | Beispiel |
-| --- | --- | --- |
-| Freie Reihenfolge | **Einfügen** – andere Einträge rücken nach, Zeilen weichen während des Ziehens aus | Einkaufsliste, Wochenaufgaben, Listen selbst |
-| Feste Plätze (Slots) | **Tauschen** – der Zielplatz bekommt den Eintrag, sein bisheriger Inhalt wandert auf den Ausgangsplatz; Ziel wird hervorgehoben | Essensplan (Tage) |
+Überall gleiches Verhalten: Der gezogene Eintrag wird **eingefügt**, die anderen rücken schon während des Ziehens nach. Das gilt auch für den Essensplan – dort bleiben die Tage stehen und die Gerichte dazwischen rücken um einen Tag weiter (leere Tage eingeschlossen). Ein Tauschen gibt es nicht.
 
 - **Sortierbar ist jede Liste mit manueller Reihenfolge:** Einkaufsartikel, Einkaufslisten, Todo-Listen, Wochenaufgaben, Reihum-Reihenfolge, Essensplan.
 - **Nicht sortierbar** sind Listen mit fachlicher Ordnung: Rezepte (alphabetisch), Stammartikel, Termine (Zeit), Erledigtes (Zeitpunkt), Todos (Fälligkeit – auch innerhalb einer Liste).
 - Ziehen nur am Griff (sonst Konflikt mit Scrollen), Auto-Scroll am Rand, Speichern beim Loslassen.
 - **Tastatur:** Griff ist fokussierbar, Pfeil hoch/runter verschiebt um eine Stelle.
 - **Ohne JavaScript:** Bearbeiten-Modus (`?bearbeiten`) mit Pfeil-Knöpfen hoch/runter.
-- Technik: ein gemeinsamer Baustein (Svelte-Attachment oder Komponente) für Einfügen-Sortierung, damit Einkauf, Aufgaben und künftige Listen dasselbe Verhalten haben.
+- Technik: immer `Sortable` aus `#lib/sortable.svelte.ts` mit dem Griff `DragHandle.svelte` – nie eine eigene Implementierung. Der gezogene Eintrag bekommt `DRAGGING_CLASS`.
 
 ### Leerer Zustand
 
@@ -109,8 +106,7 @@ Stand 13.12.2026. Abarbeiten in eigenen PRs, danach Zeile streichen.
 
 | # | Bereich | Heute | Ziel laut Richtlinie |
 | --- | --- | --- | --- |
-| 1 | Sortieren | Drei eigene Implementierungen (Einkauf, Aufgaben, Essen); nur Aufgaben mit Tastatur, nur Einkauf mit No-JS-Modus | gemeinsamer Baustein, Tastatur überall |
-| 2 | Sortieren | Griff im Essensplan rechts, sonst links | links, vor der Tag-Spalte |
+| 1 | Sortieren | Wochenaufgaben und Essensplan ohne No-JS-Weg mit ↑↓ (Essensplan: „Verschieben auf“ auf der Tagesseite) | Bearbeiten-Modus mit ↑↓ wie Einkauf |
 | 3 | Sortieren | Einkaufslisten nur per ↑↓ im Bearbeiten-Modus; Reihum-Reihenfolge per ↑↓ | Ziehen am Griff, ↑↓ nur ohne JS |
 | 4 | Sortieren | Todo-Listen nicht sortierbar (Spalte `position` existiert) | sortierbar wie Einkaufslisten |
 | 5 | Bearbeiten | Einkauf: Stift → inline; Todos: Zeile → Seite; Aufgaben: Name → Detail, Stift → Bearbeiten | nach Tabelle „Bearbeiten“; Aufgaben-Stift entfällt (Detail hat „Bearbeiten“) |
