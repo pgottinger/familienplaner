@@ -51,9 +51,24 @@
 		};
 		meals: { date: string; title: string | null; isText: boolean; recipeId: string | null }[];
 		shopping: { id: string; name: string; openCount: number }[];
+		/** Ohne Verbindung: alles außer Einkauf ausgegraut und nicht bedienbar. */
+		offline?: boolean;
 	}
 
-	let { today, dateLabel, persons, days, chores, todos, meals, shopping }: Props = $props();
+	/** Offline gesperrte Bereiche: sichtbar zum Nachsehen, aber ausgegraut. */
+	const OFFLINE_OFF = 'opacity-50 grayscale select-none';
+
+	let {
+		today,
+		dateLabel,
+		persons,
+		days,
+		chores,
+		todos,
+		meals,
+		shopping,
+		offline = false
+	}: Props = $props();
 
 	// Heute und morgen immer zeigen – auch ohne Termine (an der Wand klarer);
 	// die weiteren Tage nur, wenn etwas ansteht.
@@ -96,7 +111,11 @@
 		{#if days}
 			<div class="space-y-8">
 				<!-- Termine aller: heute, morgen und die weiteren Tage bis heute + 7 -->
-				<section class="space-y-3" aria-labelledby="k-termine">
+				<section
+					class={['space-y-3', offline && OFFLINE_OFF]}
+					inert={offline}
+					aria-labelledby="k-termine"
+				>
 					<div class={sectionHead}>
 						<h3 id="k-termine" class="text-lg font-bold">Termine</h3>
 						<a href={resolve('/(app)/kalender')} class="text-sm ui-link">Kalender</a>
@@ -165,7 +184,11 @@
 		{/if}
 		<div class="space-y-8">
 			<!-- Aufgaben im aktuellen Zeitraum -->
-			<section class="space-y-3" aria-labelledby="k-aufgaben">
+			<section
+				class={['space-y-3', offline && OFFLINE_OFF]}
+				inert={offline}
+				aria-labelledby="k-aufgaben"
+			>
 				<div class={sectionHead}>
 					<h3 id="k-aufgaben" class="text-lg font-bold">
 						Aufgaben
@@ -233,7 +256,11 @@
 				{/if}
 			</section>
 			<!-- Fällige Todos aller (überfällig und die nächsten 7 Tage) -->
-			<section class="space-y-3" aria-labelledby="k-todos">
+			<section
+				class={['space-y-3', offline && OFFLINE_OFF]}
+				inert={offline}
+				aria-labelledby="k-todos"
+			>
 				<div class={sectionHead}>
 					<h3 id="k-todos" class="text-lg font-bold">
 						Todos
@@ -277,7 +304,11 @@
 			]}
 		>
 			<!-- Essen der nächsten 5 Tage -->
-			<section class="space-y-3" aria-labelledby="k-essen">
+			<section
+				class={['space-y-3', offline && OFFLINE_OFF]}
+				inert={offline}
+				aria-labelledby="k-essen"
+			>
 				<div class={sectionHead}>
 					<h3 id="k-essen" class="text-lg font-bold">Essen</h3>
 					<a href={resolve('/(app)/essen')} class="text-sm ui-link">Essensplan</a>

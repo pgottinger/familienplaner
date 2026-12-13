@@ -67,6 +67,9 @@
 		};
 	});
 
+	/** Offline gesperrte Bereiche: sichtbar zum Nachsehen, aber ausgegraut und nicht bedienbar. */
+	const OFFLINE_OFF = 'opacity-50 grayscale select-none';
+
 	const loadedTime = $derived(
 		new Intl.DateTimeFormat('de-DE', {
 			weekday: 'short',
@@ -123,8 +126,8 @@
 	>
 		<Icon name="offline" class="size-5 shrink-0" />
 		<span>
-			Offline – Stand von {loadedTime}. Einkaufslisten gehen trotzdem, Änderungen werden später
-			übertragen.
+			Offline – Stand von {loadedTime}. Nur die Einkaufslisten gehen ohne Verbindung, Änderungen
+			werden später übertragen.
 		</span>
 	</p>
 {/if}
@@ -139,6 +142,7 @@
 		chores={data.kiosk.chores}
 		todos={data.kiosk.todos}
 		meals={data.kiosk.meals}
+		offline={!reachable}
 		shopping={data.shopping}
 	/>
 {:else}
@@ -154,7 +158,11 @@
 		>
 			<!-- Termine: eigene (heute + 7 Tage) und heutige Familientermine -->
 			{#if data.calendar}
-				<section class="space-y-3" aria-labelledby="termine-heading">
+				<section
+					class={['space-y-3', !reachable && OFFLINE_OFF]}
+					inert={!reachable}
+					aria-labelledby="termine-heading"
+				>
 					<div class={sectionHead}>
 						<h3 id="termine-heading" class="text-lg font-bold">Meine Termine</h3>
 						<a href={resolve('/(app)/kalender')} class="text-sm ui-link">Kalender</a>
@@ -223,7 +231,11 @@
 			{/if}
 
 			<!-- Eigene Todos: überfällig und in den nächsten Tagen fällig -->
-			<section class="space-y-3" aria-labelledby="todos-heading">
+			<section
+				class={['space-y-3', !reachable && OFFLINE_OFF]}
+				inert={!reachable}
+				aria-labelledby="todos-heading"
+			>
 				<div class={sectionHead}>
 					<h3 id="todos-heading" class="text-lg font-bold">
 						Meine Todos
@@ -265,7 +277,11 @@
 			</section>
 
 			<!-- Eigene Aufgaben im aktuellen Zeitraum und offene zum Übernehmen -->
-			<section class="space-y-3" aria-labelledby="aufgaben-heading">
+			<section
+				class={['space-y-3', !reachable && OFFLINE_OFF]}
+				inert={!reachable}
+				aria-labelledby="aufgaben-heading"
+			>
 				<div class={sectionHead}>
 					<h3 id="aufgaben-heading" class="text-lg font-bold">
 						Meine Aufgaben
@@ -331,7 +347,11 @@
 			</section>
 
 			<!-- Essen heute und morgen -->
-			<section class="space-y-3" aria-labelledby="essen-heading">
+			<section
+				class={['space-y-3', !reachable && OFFLINE_OFF]}
+				inert={!reachable}
+				aria-labelledby="essen-heading"
+			>
 				<div class={sectionHead}>
 					<h3 id="essen-heading" class="text-lg font-bold">Essen</h3>
 					<a href={resolve('/(app)/essen')} class="text-sm ui-link">Essensplan</a>
