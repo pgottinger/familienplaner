@@ -321,7 +321,7 @@
 </datalist>
 
 <!--
-	Am Handy eine Spalte: Kopf, Vorschläge, Liste, Hinzufügen, Wagen (Reihenfolge per `order`,
+	Am Handy eine Spalte: Kopf, Hinzufügen, Vorschläge, Liste, Wagen (Reihenfolge per `order`,
 	die Gruppen-Wrapper sind dort `contents`). Ab lg: Liste und Wagen links, Hinzufügen und
 	Vorschläge rechts in einer Seitenleiste.
 -->
@@ -409,7 +409,7 @@
 			{/if}
 		</div>
 
-		<section aria-label="Noch zu kaufen" class="order-3">
+		<section aria-label="Noch zu kaufen" class="order-4">
 			<form
 				bind:this={reorderForm}
 				method="POST"
@@ -655,7 +655,7 @@
 	<aside
 		class="contents lg:sticky lg:top-[calc(4.5rem+env(safe-area-inset-top))] lg:flex lg:max-h-[calc(100dvh-6rem)] lg:flex-col lg:gap-4 lg:overflow-y-auto lg:p-px"
 	>
-		<div class="order-2 space-y-4 empty:hidden lg:order-2">
+		<div class="order-3 space-y-4 empty:hidden lg:order-2">
 			{#if !data.editing && suggestions.length > 0}
 				<ShoppingSuggestions
 					id="vorschlaege"
@@ -680,7 +680,7 @@
 			{/if}
 		</div>
 
-		<div class="order-4 space-y-2 lg:order-1 lg:ui-card">
+		<div class="order-2 space-y-2 lg:order-1 lg:ui-card">
 			<h3 class="hidden font-semibold lg:block">Artikel hinzufügen</h3>
 			<form
 				id="neu"
