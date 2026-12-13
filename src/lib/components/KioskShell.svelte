@@ -17,6 +17,7 @@
 	import { isActive, navItems } from './nav.ts';
 	import { enhance } from '$app/forms';
 	import { writeActorCookie } from '#lib/kiosk.ts';
+	import { OFFLINE_OFF, connection } from '#lib/connection.svelte.ts';
 	import { THEMES, THEME_LABELS, type Theme } from '#lib/theme.ts';
 
 	const NO_ACTOR_PATHS = new Set(['/logout', '/geraet']);
@@ -98,7 +99,12 @@
 			<ul class="flex min-w-0 flex-1 items-stretch justify-around">
 				{#each navItems as item (item.href)}
 					{@const active = isActive(item.href, page.url.pathname)}
-					<li class="flex max-w-16 min-w-0 flex-1">
+					{@const off = !connection.reachable && !item.offline}
+					<li
+						class={['flex max-w-16 min-w-0 flex-1', off && OFFLINE_OFF]}
+						inert={off}
+						title={off ? 'Offline nicht verfügbar' : undefined}
+					>
 						<a
 							href={resolve(item.route)}
 							aria-current={active ? 'page' : undefined}

@@ -10,6 +10,7 @@
 	import Icon from './Icon.svelte';
 	import TodoCheck from './TodoCheck.svelte';
 	import TodoItemRow from './TodoItemRow.svelte';
+	import { OFFLINE_OFF } from '#lib/connection.svelte.ts';
 	import { FAMILY_COLOR, colorsFor, stripe } from '#lib/calendar/colors.ts';
 	import { chipTime, relativeDay } from '#lib/calendar/format.ts';
 	import type { CalendarEvent } from '#lib/calendar/types.ts';
@@ -54,9 +55,6 @@
 		/** Ohne Verbindung: alles außer Einkauf ausgegraut und nicht bedienbar. */
 		offline?: boolean;
 	}
-
-	/** Offline gesperrte Bereiche: sichtbar zum Nachsehen, aber ausgegraut. */
-	const OFFLINE_OFF = 'opacity-50 grayscale select-none';
 
 	let {
 		today,
