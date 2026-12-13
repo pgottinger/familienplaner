@@ -1,13 +1,16 @@
 <!--
 	Startseite „Mein Tag“: persönlicher Überblick der angemeldeten Person.
 	Abschnitte erscheinen in der Reihenfolge, in der man morgens draufschaut:
-	Termine, eigene Todos, Essen, Einkauf. Aktualisiert sich live.
+	Termine, eigene Todos, Aufgaben, Essen, Einkauf. Aktualisiert sich live.
 -->
 <script lang="ts">
+	import { enhance } from '$app/forms';
 	import { resolve } from '$app/paths';
 	import { live } from '#lib/live.svelte.ts';
 	import Icon from '#lib/components/Icon.svelte';
+	import TodoCheck from '#lib/components/TodoCheck.svelte';
 	import TodoItemRow from '#lib/components/TodoItemRow.svelte';
+	import { occurrenceLabel } from '#lib/chores/format.ts';
 	import { FAMILY_COLOR, colorsFor, stripe } from '#lib/calendar/colors.ts';
 	import { chipTime, relativeDay, untilLabel } from '#lib/calendar/format.ts';
 	import type { CalendarEvent } from '#lib/calendar/types.ts';
@@ -16,7 +19,7 @@
 
 	let { data }: PageProps = $props();
 
-	live('todos', 'shopping', 'calendar', 'meals');
+	live('todos', 'shopping', 'calendar', 'meals', 'chores');
 
 	const upcoming = $derived(
 		data.calendar ? groupUpcoming(data.calendar.mine, data.calendar.family, data.today) : []
@@ -176,6 +179,67 @@
 			{/if}
 		</section>
 
+		<!-- Eigene Aufgaben im aktuellen Zeitraum und offene zum Übernehmen -->
+		<section class="space-y-3" aria-labelledby="aufgaben-heading">
+			<div class={sectionHead}>
+				<h3 id="aufgaben-heading" class="text-lg font-bold">
+					Meine Aufgaben
+					{#if data.chores.mine.length > 0}
+						<span class="font-normal text-slate-500 dark:text-slate-400">
+							({data.chores.mine.length})
+						</span>
+					{/if}
+				</h3>
+				<a href={resolve('/(app)/aufgaben')} class="text-sm ui-link">Wochenaufgaben</a>
+			</div>
+
+			{#if data.chores.mine.length > 0}
+				<ul class={listClass}>
+					{#each data.chores.mine as chore (chore.id)}
+						{@const occ = chore.occurrence}
+						<li class="flex items-center gap-2 py-2 pr-4 pl-1">
+							<form method="POST" action="?/choreDone" use:enhance>
+								<input type="hidden" name="chore" value={chore.id} />
+								<input type="hidden" name="start" value={occ.periodStart} />
+								<input type="hidden" name="done" value="1" />
+								<button
+									type="submit"
+									class="group flex size-12 items-center justify-center"
+									aria-label="{chore.name} abhaken"
+								>
+									<TodoCheck checked={false} />
+								</button>
+							</form>
+							<span class="min-w-0 flex-1">
+								<span class="block font-medium break-words">{chore.name}</span>
+								<span class="block text-sm text-slate-600 dark:text-slate-400">
+									{occurrenceLabel(chore.frequency, occ.periodStart, occ.periodEnd, data.today)}
+									{#if occ.assignees.length > 1}
+										· mit {occ.assignees
+											.filter((p) => p.id !== data.person?.id)
+											.map((p) => p.name)
+											.join(', ')}
+									{/if}
+								</span>
+							</span>
+						</li>
+					{/each}
+				</ul>
+			{:else}
+				<p class="ui-hint">Gerade ist keine Aufgabe für dich offen.</p>
+			{/if}
+
+			{#if data.chores.unassigned > 0}
+				<p class="text-sm text-slate-600 dark:text-slate-400">
+					<a href={resolve('/(app)/aufgaben')} class="ui-link">
+						{data.chores.unassigned}
+						{data.chores.unassigned === 1 ? 'Aufgabe' : 'Aufgaben'}
+					</a>
+					{data.chores.unassigned === 1 ? 'hat' : 'haben'} noch niemanden – magst du übernehmen?
+				</p>
+			{/if}
+		</section>
+
 		<!-- Essen heute und morgen -->
 		<section class="space-y-3" aria-labelledby="essen-heading">
 			<div class={sectionHead}>
@@ -258,8 +322,4 @@
 			{/if}
 		</section>
 	</div>
-
-	<p class="text-center text-xs text-slate-500 dark:text-slate-500">
-		Wochenaufgaben erscheinen hier, sobald sie fertig sind (Phase 4).
-	</p>
 </div>

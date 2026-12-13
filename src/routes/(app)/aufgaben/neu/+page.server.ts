@@ -1,0 +1,22 @@
+import { fail, redirect } from '@sveltejs/kit';
+import { db } from '#lib/server/db/index.ts';
+import { newChoreValues, parseChoreForm, saveChore } from '#lib/server/chores/index.ts';
+import { listPersonRefs, todayInBerlin } from '#lib/server/todos/index.ts';
+import { notify, requirePerson } from '../shared.server.ts';
+import type { Actions, PageServerLoad } from './$types';
+
+export const load: PageServerLoad = () => ({
+	values: newChoreValues(db),
+	persons: listPersonRefs(db)
+});
+
+export const actions: Actions = {
+	default: async ({ request, locals }) => {
+		const me = requirePerson(locals);
+		const { values, errors } = parseChoreForm(db, await request.formData());
+		if (Object.keys(errors).length > 0) return fail(400, { values, errors });
+		saveChore(db, null, values, todayInBerlin());
+		notify(me);
+		redirect(303, '/aufgaben');
+	}
+};
