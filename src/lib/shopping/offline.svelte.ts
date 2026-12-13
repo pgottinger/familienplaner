@@ -101,6 +101,30 @@ export async function syncNow(): Promise<boolean> {
 }
 
 /**
+ * Ist der Server erreichbar? Setzt `offline.online` – auch wenn der Browser „online“
+ * meldet, aber z. B. der Pi nicht antwortet (dann kommen Seiten aus dem Cache).
+ */
+export async function checkConnection(): Promise<boolean> {
+	try {
+		const res = await fetch('/healthz', { cache: 'no-store' });
+		offline.online = res.ok;
+	} catch {
+		offline.online = false;
+	}
+	return offline.online;
+}
+
+/**
+ * Bittet den Service Worker, Offline-Seiten (Startseite, Einkaufsübersicht, Listen)
+ * mit ihrem aktuellen Stand zu speichern (Issue #32).
+ */
+export function cacheOfflinePages(paths: string[]): void {
+	void navigator.serviceWorker?.ready
+		.then((reg) => reg.active?.postMessage({ type: 'cache-pages', paths }))
+		.catch(() => {});
+}
+
+/**
  * Startet die Abgleich-Auslöser. In einer Komponente im `$effect` aufrufen;
  * gibt die Aufräumfunktion zurück.
  */

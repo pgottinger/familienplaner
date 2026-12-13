@@ -56,15 +56,27 @@
 				max-width: 22rem;
 				color: var(--muted);
 			}
-			button {
+			.actions {
+				display: flex;
+				flex-wrap: wrap;
+				justify-content: center;
+				gap: 0.5rem;
 				margin-top: 0.5rem;
+			}
+			.btn {
 				padding: 0.7rem 1.4rem;
-				border: 0;
+				border: 1px solid var(--border);
 				border-radius: 0.5rem;
-				background: #0f766e;
-				color: #fff;
+				background: var(--card);
+				color: var(--fg);
 				font: inherit;
 				font-weight: 600;
+				text-decoration: none;
+			}
+			.btn.primary {
+				border-color: #0f766e;
+				background: #0f766e;
+				color: #fff;
 			}
 			#lists {
 				width: 100%;
@@ -109,19 +121,33 @@
 	</head>
 	<body>
 		<img src="/icons/icon.svg" alt="" />
-		<h1>Keine Verbindung</h1>
-		<p>Der Familienplaner ist gerade nicht erreichbar. Prüfe WLAN oder mobile Daten.</p>
+		<h1>Offline nicht verfügbar</h1>
+		<p>
+			Diese Seite geht nur mit Verbindung – der Familienplaner ist gerade nicht erreichbar. Prüfe
+			WLAN oder mobile Daten.
+		</p>
 		<section id="lists" hidden>
 			<h2>Offline verfügbar</h2>
 			<ul></ul>
 		</section>
-		<button type="button" onclick="location.reload()">Erneut versuchen</button>
+		<div class="actions">
+			<a id="home" class="btn primary" href="/" hidden>Zur Startseite</a>
+			<button type="button" class="btn" onclick="location.reload()">Erneut versuchen</button>
+		</div>
 		<script>
 			// Einkaufslisten, die auf diesem Gerät schon online offen waren (letzter Stand).
 			// Datenbank/Cache-Namen wie in src/lib/shopping/offline-db.ts.
 			(async () => {
 				try {
 					const cache = await caches.open('familienplaner-einkauf-seiten');
+					// Startseite offline gespeichert (Issue #32): dorthin zurück.
+					if (await cache.match('/')) {
+						const home = document.getElementById('home');
+						home.hidden = false;
+						home.nextElementSibling.classList.remove('primary');
+						document.querySelector('h1 + p').textContent =
+							'Diese Seite geht nur mit Verbindung. Die Startseite und die Einkaufslisten kannst du auch offline öffnen.';
+					}
 					const db = await new Promise((resolve, reject) => {
 						const req = indexedDB.open('familienplaner-offline');
 						req.onsuccess = () => resolve(req.result);
@@ -154,11 +180,7 @@
 						li.append(a);
 						ul.append(li);
 					}
-					if (ul.children.length > 0) {
-						document.getElementById('lists').hidden = false;
-						document.querySelector('h1 + p').textContent =
-							'Der Familienplaner ist gerade nicht erreichbar. Einkaufslisten gehen trotzdem – Änderungen werden später übertragen.';
-					}
+					if (ul.children.length > 0) document.getElementById('lists').hidden = false;
 				} catch {
 					// Kein IndexedDB/Cache: nur die Meldung zeigen.
 				}
