@@ -25,15 +25,18 @@
 		message: string | null;
 		/** Mit Knopf „Rückgängig“. */
 		undo?: Undo;
+		/** Neuer Wert = Leiste erneut zeigen, auch bei gleichem Text (z. B. Zähler). */
+		key?: unknown;
 	}
 
-	let { message, undo }: Props = $props();
+	let { message, undo, key }: Props = $props();
 
 	let hidden = $state(false);
 	$effect(() => {
 		// Jede neue Meldung bzw. jedes neue Ergebnis zeigt die Leiste erneut für 8 s
 		// (auch zweimal hintereinander „Gespeichert.“).
 		void message;
+		void key;
 		void page.form;
 		void page.url.search;
 		void undo?.fields;

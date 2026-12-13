@@ -95,6 +95,8 @@ Erledigte Einträge stehen **unter** den offenen in einem aufklappbaren Abschnit
 - Fehler zur ganzen Aktion: `ui-alert-error` oben im Inhalt.
 - Erfolg: kein Hinweis, wenn das Ergebnis an Ort und Stelle sichtbar ist (Eintrag steht in der Liste, Gerät ist weg). Sonst kurze Hinweisleiste unten: `Toast.svelte` ohne `undo` („Gespeichert.“, „Termin angelegt.“).
 - Offline nicht mögliche Aktionen: ausgegraut, `title="Offline nicht möglich"`.
+- Übertragungsstatus (Offline-Warteschlange) nur, wenn er etwas bedeutet: offline, beim Warten länger als 3 s und danach einmal „Alles übertragen“. Online keine Anzeige pro Tipp – die Liste darf nicht springen.
+- Abhaken in der Einkaufsliste: Leiste „„*Artikel*“ im Wagen“ mit „Rückgängig“ (bei langen Listen ist der Wagen nicht im Bild).
 
 ## Filter und Chips
 

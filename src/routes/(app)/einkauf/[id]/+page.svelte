@@ -137,16 +137,46 @@
 		return ({ cancel }) => {
 			if (!useOutbox) return keepForm;
 			cancel();
+			const checked = item.checkedAt === null;
+			// Hinweisleiste „… im Wagen – Rückgängig“ (bei langen Listen ist der Wagen nicht im Bild).
+			if (checked) showChecked(item);
+			else if (lastChecked?.id === item.id) lastChecked = null;
 			void enqueue({
 				id: newId(),
 				type: 'check',
 				listId: data.list.id,
 				itemId: item.id,
-				checked: item.checkedAt === null,
+				checked,
 				at: Date.now()
 			}).catch(() => (offline.storageUnavailable = true));
 		};
 	}
+
+	// Leiste unten: zuletzt abgehakt (nur mit JavaScript) oder gelöscht (Ergebnis der Action).
+	let lastChecked = $state<{ id: string; name: string; n: number } | null>(null);
+	let checkCount = 0;
+	/** Ergebnis, dessen „gelöscht“-Leiste schon von einem späteren Haken abgelöst wurde. */
+	let dismissedForm = $state<unknown>(null);
+	function showChecked(item: ViewItem) {
+		lastChecked = { id: item.id, name: item.name, n: ++checkCount };
+		dismissedForm = form;
+	}
+
+	/** „Rückgängig“ nach dem Abhaken: wieder auf die Liste (offline über die Warteschlange). */
+	const uncheckSubmit: SubmitFunction = ({ formData, cancel }) => {
+		const id = formValue(formData, 'id');
+		lastChecked = null;
+		if (!useOutbox) return keepForm;
+		cancel();
+		void enqueue({
+			id: newId(),
+			type: 'check',
+			listId: data.list.id,
+			itemId: id,
+			checked: false,
+			at: Date.now()
+		}).catch(() => (offline.storageUnavailable = true));
+	};
 
 	const suggestSubmit: SubmitFunction = ({ formData, cancel }) => {
 		if (!useOutbox) return keepForm;
@@ -295,7 +325,14 @@
 	};
 
 	// „Gelöscht – Rückgängig“ (auch nach Löschen auf der Eintragsseite, die hierher sendet).
-	const deleted = $derived(form && 'deleted' in form ? (form.deleted ?? null) : null);
+	const deleted = $derived(
+		form && form !== dismissedForm && 'deleted' in form ? (form.deleted ?? null) : null
+	);
+
+	const deleteSubmit: SubmitFunction = async (input) => {
+		lastChecked = null;
+		return onlineOnly(input);
+	};
 
 	const restoreSubmit: SubmitFunction = async ({ cancel }) => {
 		if (await ensureSynced(cancel)) return keepForm;
@@ -581,7 +618,7 @@
 											<Icon name="pencil" class="size-5" />
 										</a>
 									{/if}
-									<form method="POST" action="?/delete" class="flex" use:enhance={onlineOnly}>
+									<form method="POST" action="?/delete" class="flex" use:enhance={deleteSubmit}>
 										<input type="hidden" name="id" value={item.id} />
 										<button
 											type="submit"
@@ -749,15 +786,27 @@
 	</div>
 </div>
 
-<Toast
-	message={deleted ? `„${deleted.name}“ gelöscht` : null}
-	undo={{
-		action: '?/restore',
-		fields: {
-			name: deleted?.name,
-			quantity: deleted?.quantity,
-			beforeId: deleted?.beforeId
-		},
-		submit: restoreSubmit
-	}}
-/>
+{#if lastChecked}
+	<Toast
+		message="„{lastChecked.name}“ im Wagen"
+		key={lastChecked.n}
+		undo={{
+			action: '?/check',
+			fields: { id: lastChecked.id, checked: '0' },
+			submit: uncheckSubmit
+		}}
+	/>
+{:else}
+	<Toast
+		message={deleted ? `„${deleted.name}“ gelöscht` : null}
+		undo={{
+			action: '?/restore',
+			fields: {
+				name: deleted?.name,
+				quantity: deleted?.quantity,
+				beforeId: deleted?.beforeId
+			},
+			submit: restoreSubmit
+		}}
+	/>
+{/if}
