@@ -18,6 +18,7 @@ import {
 	myTodos,
 	parseItemFields,
 	parseListName,
+	reorderLists,
 	renameList,
 	setDone,
 	updateItem,
@@ -77,6 +78,21 @@ describe('Todo-Listen', () => {
 			['Haushalt', 1],
 			['Garten & Balkon', 0]
 		]);
+	});
+
+	it('sortiert Listen nach Ziehen und Ablegen', () => {
+		const a = createList(db, 'A');
+		const b = createList(db, 'B');
+		const c = createList(db, 'C');
+		const names = () => listLists(db).map((l) => l.name);
+		expect(reorderLists(db, [c, a, b])).toBe(true);
+		expect(names()).toEqual(['C', 'A', 'B']);
+		expect(reorderLists(db, [c, a, b])).toBe(false);
+		// Unbekannte IDs ignorieren, fehlende (z. B. neu angelegte) hinten anhängen.
+		const d = createList(db, 'D');
+		expect(reorderLists(db, ['weg', b, a])).toBe(true);
+		expect(names()).toEqual(['B', 'A', 'C', 'D']);
+		expect(d).toBeTruthy();
 	});
 
 	it('prüft Listennamen', () => {

@@ -74,3 +74,28 @@ export function deleteList(db: Db, id: string): void {
 		tx.delete(todoList).where(eq(todoList.id, id)).run();
 	});
 }
+
+/**
+ * Neue Reihenfolge nach Ziehen und Ablegen: `ids` in dieser Reihenfolge, unbekannte
+ * IDs werden ignoriert, inzwischen neu angelegte Listen hängen hinten an.
+ */
+export function reorderLists(db: Db, ids: string[]): boolean {
+	return db.transaction((tx) => {
+		const all = tx
+			.select({ id: todoList.id })
+			.from(todoList)
+			.orderBy(asc(todoList.position), asc(todoList.createdAt), asc(todoList.id))
+			.all()
+			.map((l) => l.id);
+		const order = [...new Set(ids.filter((id) => all.includes(id)))];
+		const next = [...order, ...all.filter((id) => !order.includes(id))];
+		if (next.every((id, i) => id === all[i])) return false;
+		next.forEach((id, i) => {
+			tx.update(todoList)
+				.set({ position: i + 1 })
+				.where(eq(todoList.id, id))
+				.run();
+		});
+		return true;
+	});
+}

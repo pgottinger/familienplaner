@@ -8,7 +8,8 @@ import {
 	listLists,
 	moveList,
 	parseListName,
-	renameList
+	renameList,
+	reorderLists
 } from '#lib/server/shopping/index.ts';
 import { notify, requireList, requirePerson } from './shared.server.ts';
 import type { Actions, PageServerLoad } from './$types';
@@ -52,6 +53,13 @@ export const actions: Actions = {
 		const id = formText(form, 'id');
 		requireList(id);
 		if (moveList(db, id, formText(form, 'dir') === 'up' ? 'up' : 'down')) notify(me, id);
+	},
+
+	/** Ziehen und Ablegen: alle IDs in neuer Reihenfolge (Feld `order`, mehrfach). */
+	reorder: async ({ request, locals }) => {
+		const me = requirePerson(locals);
+		const ids = (await request.formData()).getAll('order').filter((v) => typeof v === 'string');
+		if (reorderLists(db, ids)) notify(me);
 	},
 
 	delete: async ({ request, locals }) => {

@@ -2,15 +2,18 @@
 	Formular für eine Wochenaufgabe: Name, Häufigkeit und Zuständigkeit
 	(reihum mit Reihenfolge und Wechsel, fest oder offen).
 	Ohne JavaScript nutzbar: welche Zusatzfelder sichtbar sind, steuert CSS über die
-	gewählte Zuständigkeit; nur das Umsortieren der Reihenfolge braucht JavaScript.
+	gewählte Zuständigkeit; nur das Umsortieren der Reihenfolge (Ziehen am Griff)
+	braucht JavaScript.
 -->
 <script lang="ts">
 	import { enhance } from '$app/forms';
 	import { onMount } from 'svelte';
+	import { flip } from 'svelte/animate';
 	import Avatar from './Avatar.svelte';
-	import Icon from './Icon.svelte';
+	import DragHandle from './DragHandle.svelte';
 	import TodoPersonPicker from './TodoPersonPicker.svelte';
 	import { PERIOD_OPTIONS, approxDays, parsePeriod } from '#lib/chores/periods.ts';
+	import { DRAGGING_CLASS, Sortable } from '#lib/sortable.svelte.ts';
 
 	type PersonRef = { id: string; name: string; kuerzel: string; farbe: string };
 
@@ -61,13 +64,14 @@
 		if (!r || approxDays(r) < freqDays) rotation = frequency;
 	}
 
-	function move(index: number, delta: number) {
-		const target = index + delta;
-		if (target < 0 || target >= order.length) return;
-		const next = [...order];
-		[next[index], next[target]] = [next[target], next[index]];
-		order = next;
-	}
+	// Reihenfolge per Ziehen; gespeichert wird erst mit dem Formular.
+	const sorter = new Sortable({
+		onSave: (_id, ids) => {
+			order = ids.map((id) => order.find((p) => p.id === id)).filter((p) => p !== undefined);
+			sorter.settled();
+		}
+	});
+	const orderIds = $derived(order.map((p) => p.id));
 
 	const modes = [
 		{ value: 'rotation', label: 'Reihum', hint: 'Personen wechseln sich ab' },
@@ -162,8 +166,18 @@
 				<p class="ui-label">Reihenfolge</p>
 				<p class="ui-hint">Haken = macht mit. Wer gerade dran ist, ist mit „jetzt“ markiert.</p>
 				<ul class="mt-2 divide-y divide-slate-200 dark:divide-slate-800">
-					{#each order as p, i (p.id)}
-						<li class="flex items-center gap-3 py-2">
+					{#each sorter.order(order, (p) => p.id) as p (p.id)}
+						<li
+							{...sorter.item(p.id)}
+							animate:flip={{ duration: sorter.flipDuration }}
+							class={[
+								'flex items-center gap-3 py-2',
+								sorter.isDragging(p.id) && `${DRAGGING_CLASS} rounded-lg`
+							]}
+						>
+							{#if hydrated}
+								<DragHandle {sorter} id={p.id} ids={orderIds} label={p.name} class="self-stretch" />
+							{/if}
 							<label class="flex min-w-0 flex-1 cursor-pointer items-center gap-3">
 								<input
 									type="checkbox"
@@ -187,28 +201,6 @@
 								/>
 								jetzt
 							</label>
-							{#if hydrated}
-								<span class="flex shrink-0">
-									<button
-										type="button"
-										class="rounded p-1.5 text-slate-500 hover:bg-slate-100 disabled:opacity-30 dark:hover:bg-slate-800"
-										aria-label="{p.name} nach oben"
-										disabled={i === 0}
-										onclick={() => move(i, -1)}
-									>
-										<Icon name="chevronUp" class="size-5" />
-									</button>
-									<button
-										type="button"
-										class="rounded p-1.5 text-slate-500 hover:bg-slate-100 disabled:opacity-30 dark:hover:bg-slate-800"
-										aria-label="{p.name} nach unten"
-										disabled={i === order.length - 1}
-										onclick={() => move(i, 1)}
-									>
-										<Icon name="chevronDown" class="size-5" />
-									</button>
-								</span>
-							{/if}
 						</li>
 					{/each}
 				</ul>
