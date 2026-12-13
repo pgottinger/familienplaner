@@ -5,6 +5,7 @@
 	import { resolve } from '$app/paths';
 	import DragHandle from '#lib/components/DragHandle.svelte';
 	import Icon from '#lib/components/Icon.svelte';
+	import Toast from '#lib/components/Toast.svelte';
 	import TodoItemRow from '#lib/components/TodoItemRow.svelte';
 	import { live } from '#lib/live.svelte.ts';
 	import { DRAGGING_CLASS, Sortable } from '#lib/sortable.svelte.ts';
@@ -219,3 +220,5 @@
 		</form>
 	</section>
 </div>
+
+<Toast message={form?.renamed ? 'Gespeichert.' : null} />
