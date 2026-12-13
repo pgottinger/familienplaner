@@ -121,11 +121,13 @@
 			<textarea
 				id="chore-note"
 				name="note"
-				rows="2"
+				rows="4"
 				maxlength="500"
-				placeholder="z. B. Gelbe Tonne nur jede zweite Woche"
+				aria-describedby="chore-note-hint"
+				placeholder="z. B.&#10;Gelbe Tonne nur jede zweite Woche&#10;Tonnen abends rausstellen"
 				class="ui-input">{values.note}</textarea
 			>
+			<p id="chore-note-hint" class="mt-1 ui-hint">Jede Zeile wird in der Übersicht ein Punkt.</p>
 			{#if errors.note}<p class="mt-1 ui-field-error">{errors.note}</p>{/if}
 		</div>
 	</div>

@@ -57,3 +57,21 @@ export function weekRangeLabel(monday: string, sunday: string): string {
 	if (m1 === m2) return `${d1}.–${d2}. ${MONTHS[m1]}`;
 	return `${d1}. ${MONTHS[m1].slice(0, 3)}. – ${d2}. ${MONTHS[m2].slice(0, 3)}.`;
 }
+
+/**
+ * Notiz als Aufzählung: jede nicht leere Zeile ein Punkt. Vorhandene Aufzählungszeichen
+ * („-“, „*“, „•“) werden entfernt, weil die Anzeige selbst welche setzt.
+ */
+export function noteLines(note: string | null): string[] {
+	if (!note?.trim()) return [];
+	return note
+		.replace(/\r\n?/g, '\n')
+		.split('\n')
+		.map((line) =>
+			line
+				.trim()
+				.replace(/^[-*•–]\s+/, '')
+				.trim()
+		)
+		.filter(Boolean);
+}

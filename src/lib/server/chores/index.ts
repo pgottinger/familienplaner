@@ -9,6 +9,7 @@ import { formString } from '../auth/persons.ts';
 import { listPersonRefs, type PersonRef } from '../todos/items.ts';
 import {
 	addDays,
+	addUnits,
 	approxDays,
 	frequencyLabel,
 	parsePeriod,
@@ -292,6 +293,8 @@ export interface OccurrenceView {
 	assignees: PersonRef[];
 	/** Hat jemand dieses Mal übernommen? */
 	taken: boolean;
+	/** Laut Einteilung zuständig (ohne Übernahme). */
+	planned: PersonRef[];
 	done: boolean;
 	doneBy: PersonRef | null;
 	/** Ist die angemeldete Person zuständig? */
@@ -371,16 +374,16 @@ function toView(
 		occurrences: starts.map((start) => {
 			const row = rows.get(`${c.id}|${start}`);
 			const taken = ref(row?.takenBy ?? null);
-			const assignees = taken
-				? [taken]
-				: plannedAssignees(c, ids, start)
-						.map(ref)
-						.filter((p) => p !== null);
+			const planned = plannedAssignees(c, ids, start)
+				.map(ref)
+				.filter((p) => p !== null);
+			const assignees = taken ? [taken] : planned;
 			return {
 				periodStart: start,
 				periodEnd: periodEnd(frequency, start),
 				assignees,
 				taken: taken !== null,
+				planned,
 				done: !!row?.doneAt,
 				doneBy: row?.doneAt ? ref(row.doneBy) : null,
 				mine: assignees.some((p) => p.id === me)
@@ -444,6 +447,31 @@ export function listCurrent(db: Db, today: string, me: string): ChoreView[] {
 	return loaded.chores.map((c) =>
 		toView(loaded, c, [periodStart(choreFrequency(c), c.startDate, today)], rows, me)
 	);
+}
+
+/**
+ * Eine Aufgabe mit dem aktuellen Mal und den folgenden (für die Übersicht), insgesamt
+ * `count` – ohne Angabe bei täglichen Aufgaben eine Woche, sonst vier Zeiträume.
+ * `undefined`, wenn es sie nicht gibt.
+ */
+export function getChoreDetail(
+	db: Db,
+	id: string,
+	today: string,
+	me: string,
+	count?: number
+): ChoreView | undefined {
+	const loaded = loadAll(db);
+	const c = loaded.chores.find((x) => x.id === id);
+	if (!c) return undefined;
+	const frequency = choreFrequency(c);
+	count ??= frequency.unit === 'day' ? 7 : 4;
+	const starts = [periodStart(frequency, c.startDate, today)];
+	while (starts.length < count) {
+		starts.push(addUnits(frequency.unit, starts[starts.length - 1], frequency.count));
+	}
+	const rows = occurrenceRows(db, [c.id], starts[0], starts[starts.length - 1]);
+	return toView(loaded, c, starts, rows, me);
 }
 
 /** Startseite: eigene offene Aufgaben jetzt und wie viele noch niemand übernommen hat. */

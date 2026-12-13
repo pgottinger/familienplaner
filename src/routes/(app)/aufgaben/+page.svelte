@@ -49,7 +49,8 @@
 		const q = weekHref(data.monday, data.onlyMine).slice(base.length);
 		return q ? `${q}&/${name}` : `?/${name}`;
 	}
-	const editHref = (id: string) => resolve('/(app)/aufgaben/[id]', { id });
+	const detailHref = (id: string) => resolve('/(app)/aufgaben/[id]', { id });
+	const editHref = (id: string) => resolve('/(app)/aufgaben/[id]/bearbeiten', { id });
 	const names = (persons: { name: string }[]) => persons.map((p) => p.name).join(', ');
 
 	function dayLabel(chore: ChoreView, occ: ChoreView['occurrences'][number]): string {
@@ -169,7 +170,7 @@
 							<li class="space-y-2 py-3 pr-2 pl-4">
 								<div class="flex items-start gap-2">
 									<div class="min-w-0 flex-1">
-										<a href={editHref(chore.id)} class="font-medium break-words hover:underline">
+										<a href={detailHref(chore.id)} class="font-medium break-words hover:underline">
 											{chore.name}
 										</a>
 										<p class="text-sm text-slate-600 dark:text-slate-400">
@@ -253,7 +254,7 @@
 									</form>
 									<div class="min-w-0 flex-1">
 										<a
-											href={editHref(chore.id)}
+											href={detailHref(chore.id)}
 											class={[
 												'font-medium break-words hover:underline',
 												occ.done && 'text-slate-500 line-through dark:text-slate-400'
