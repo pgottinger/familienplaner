@@ -27,6 +27,7 @@ Migrationen werden beim Start der App automatisch angewendet (`src/lib/server/db
 
 - **Oberfläche auf Deutsch**, Code (Bezeichner) auf Englisch, Kommentare dürfen deutsch sein. Ausnahme: Felder mit fachlichen deutschen Namen aus dem Datenmodell (`kuerzel`, `farbe`).
 - Mobile first: alles muss auf einem Handy (ca. 375 px Breite) gut bedienbar sein.
+- **Bedienmuster** (Sortieren, Bearbeiten, Anlegen, Löschen, Seitenkopf) stehen in `docs/ux-richtlinien.md` – vor jeder neuen Seite oder Liste lesen und befolgen.
 - Formulare als SvelteKit Form Actions (funktionieren ohne JavaScript), `use:enhance` für bessere UX.
 - Geschützte Seiten liegen unter `src/routes/(app)/`; dessen `+layout.server.ts` leitet nicht angemeldete Nutzer auf `/login` um.
 - Die angemeldete Person steht in `event.locals.person` (Typ `CurrentPerson` in `src/app.d.ts`).
