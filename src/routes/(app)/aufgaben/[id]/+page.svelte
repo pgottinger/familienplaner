@@ -30,10 +30,8 @@
 		occurrenceLabel(c.frequency, o.periodStart, o.periodEnd, data.today);
 	const names = (persons: { name: string }[]) => persons.map((p) => p.name).join(', ');
 
-	const sectionTitle =
-		'text-sm font-semibold tracking-wide text-slate-500 uppercase dark:text-slate-400';
-	const listClass =
-		'divide-y divide-slate-200 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm dark:divide-slate-800 dark:border-slate-800 dark:bg-slate-900';
+	const sectionTitle = 'ui-section-title';
+	const listClass = 'ui-list';
 </script>
 
 <svelte:head>

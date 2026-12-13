@@ -12,6 +12,7 @@
 	import EssenTabs from '#lib/components/EssenTabs.svelte';
 	import Icon from '#lib/components/Icon.svelte';
 	import RatingButtons from '#lib/components/RatingButtons.svelte';
+	import Toast from '#lib/components/Toast.svelte';
 	import { dayMonth, WEEKDAYS_SHORT } from '#lib/calendar/format.ts';
 	import { isoWeek, weekdayMon } from '#lib/calendar/month-view.ts';
 	import { live } from '#lib/live.svelte.ts';
@@ -83,6 +84,7 @@
 	let chosenTags = $state<string[]>(form && 'tags' in form && form.tags ? [...form.tags] : []);
 	const randomMessage = $derived(form && 'randomMessage' in form ? form.randomMessage : null);
 	const moveError = $derived(form && 'moveError' in form ? form.moveError : null);
+	const cleared = $derived(form && 'cleared' in form ? (form.cleared ?? null) : null);
 	let filling = $state(false);
 </script>
 
@@ -202,9 +204,11 @@
 												bind:group={chosenTags}
 												class="peer sr-only"
 											/>
+											<!-- peer-checked statt Zustand: färbt auch ohne JavaScript um. -->
 											<span
-												class="inline-flex min-h-9 items-center rounded-full border border-slate-300 bg-white px-3 text-sm text-slate-700 peer-checked:border-teal-700 peer-checked:bg-teal-700 peer-checked:font-medium peer-checked:text-white peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-teal-600 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300 dark:peer-checked:border-teal-500 dark:peer-checked:bg-teal-600"
+												class="ui-chip ui-chip-off peer-checked:border-teal-700 peer-checked:bg-teal-700 peer-checked:font-medium peer-checked:text-white peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-teal-600 dark:peer-checked:border-teal-500 dark:peer-checked:bg-teal-600 peer-checked:[&_svg]:block"
 											>
+												<Icon name="check" class="hidden size-4" strokeWidth={2.5} />
 												{t}
 											</span>
 										</label>
@@ -323,10 +327,7 @@
 	<div class="hidden xl:block" role="grid" aria-label="Essensplan als Wochenraster">
 		<div class="grid grid-cols-7 gap-2 pb-2" role="row">
 			{#each ['Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag', 'Sonntag'] as name (name)}
-				<div
-					role="columnheader"
-					class="px-2 text-sm font-semibold tracking-wide text-slate-500 uppercase dark:text-slate-400"
-				>
+				<div role="columnheader" class="px-2 ui-section-title">
 					{name}
 				</div>
 			{/each}
@@ -422,3 +423,11 @@
 		ziehen; die Tage dazwischen rücken nach.
 	</p>
 </div>
+
+<Toast
+	message={cleared ? `„${cleared.title}“ entfernt` : null}
+	undo={{
+		action: '?/restore',
+		fields: { date: cleared?.date, recipeId: cleared?.recipeId, text: cleared?.text }
+	}}
+/>

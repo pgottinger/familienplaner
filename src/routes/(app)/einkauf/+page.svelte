@@ -5,6 +5,7 @@
 	import { resolve } from '$app/paths';
 	import DragHandle from '#lib/components/DragHandle.svelte';
 	import Icon from '#lib/components/Icon.svelte';
+	import Toast from '#lib/components/Toast.svelte';
 	import { live } from '#lib/live.svelte.ts';
 	import { DRAGGING_CLASS, Sortable } from '#lib/sortable.svelte.ts';
 	import type { PageProps } from './$types';
@@ -77,7 +78,6 @@
 							</div>
 						</form>
 						{#if renameErrors?.name}<p class="ui-field-error">{renameErrors.name}</p>{/if}
-						{#if form?.renamed === list.id}<p role="status" class="ui-hint">Gespeichert.</p>{/if}
 						<div class="flex items-center gap-2">
 							{#each [{ dir: 'up', icon: 'chevronUp', label: 'nach oben', off: i === 0 }, { dir: 'down', icon: 'chevronDown', label: 'nach unten', off: i === data.lists.length - 1 }] as const as m (m.dir)}
 								<form method="POST" action="?bearbeiten&/move" use:enhance>
@@ -126,9 +126,7 @@
 			>
 				{#each reorderIds as id (id)}<input type="hidden" name="order" value={id} />{/each}
 			</form>
-			<ul
-				class="divide-y divide-slate-200 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm dark:divide-slate-800 dark:border-slate-800 dark:bg-slate-900"
-			>
+			<ul class="ui-list">
 				{#each lists as list (list.id)}
 					<li
 						{...sorter.item(list.id)}
@@ -208,3 +206,5 @@
 		</a>
 	</div>
 </div>
+
+<Toast message={form?.renamed ? 'Gespeichert.' : null} />

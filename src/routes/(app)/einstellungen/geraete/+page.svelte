@@ -64,11 +64,8 @@
 	<section class="space-y-3" aria-labelledby="geraete-heading">
 		<h3 id="geraete-heading" class="text-lg font-semibold">Eingerichtete Geräte</h3>
 		{#if form?.removeError}<p role="alert" class="ui-alert-error">{form.removeError}</p>{/if}
-		{#if form?.removed}<p role="status" class="ui-alert-success">Gerät entfernt.</p>{/if}
 		{#if data.devices.length > 0}
-			<ul
-				class="divide-y divide-slate-200 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm dark:divide-slate-800 dark:border-slate-800 dark:bg-slate-900"
-			>
+			<ul class="ui-list">
 				{#each data.devices as d (d.id)}
 					<li class="flex items-center gap-3 px-4 py-3">
 						<Icon name="tablet" class="size-5 shrink-0 text-teal-700 dark:text-teal-300" />

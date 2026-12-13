@@ -27,6 +27,7 @@ import {
 	moveEntry,
 	parseRecipeForm,
 	planRandom,
+	restoreEntry,
 	setEntry,
 	setRating,
 	shoppingNeeds,
@@ -186,6 +187,16 @@ describe('Essensplan', () => {
 		expect(plan[13]).toMatchObject({ date: '2026-12-27', title: null });
 		clearEntry(db, TODAY);
 		expect(listPlan(db, TODAY)[0].title).toBeNull();
+	});
+
+	it('Rückgängig nach Entfernen nur, wenn der Tag noch frei ist', () => {
+		const a = create('A');
+		setEntry(db, '2026-12-14', { recipeId: a }, anna);
+		clearEntry(db, '2026-12-14');
+		expect(restoreEntry(db, '2026-12-14', { recipeId: a }, ben)).toBe(true);
+		expect(getEntry(db, '2026-12-14')?.recipeId).toBe(a);
+		expect(restoreEntry(db, '2026-12-14', { text: 'Reste' }, ben)).toBe(false);
+		expect(getEntry(db, '2026-12-14')?.recipeId).toBe(a);
 	});
 
 	it('Verschieben fügt ein: Tage dazwischen rücken nach (leere eingeschlossen)', () => {

@@ -11,6 +11,7 @@
 	import ShoppingListChips from '#lib/components/ShoppingListChips.svelte';
 	import ShoppingSuggestions from '#lib/components/ShoppingSuggestions.svelte';
 	import ShoppingSyncStatus from '#lib/components/ShoppingSyncStatus.svelte';
+	import Toast from '#lib/components/Toast.svelte';
 	import { live } from '#lib/live.svelte.ts';
 	import {
 		metaSet,
@@ -136,16 +137,46 @@
 		return ({ cancel }) => {
 			if (!useOutbox) return keepForm;
 			cancel();
+			const checked = item.checkedAt === null;
+			// Hinweisleiste „… im Wagen – Rückgängig“ (bei langen Listen ist der Wagen nicht im Bild).
+			if (checked) showChecked(item);
+			else if (lastChecked?.id === item.id) lastChecked = null;
 			void enqueue({
 				id: newId(),
 				type: 'check',
 				listId: data.list.id,
 				itemId: item.id,
-				checked: item.checkedAt === null,
+				checked,
 				at: Date.now()
 			}).catch(() => (offline.storageUnavailable = true));
 		};
 	}
+
+	// Leiste unten: zuletzt abgehakt (nur mit JavaScript) oder gelöscht (Ergebnis der Action).
+	let lastChecked = $state<{ id: string; name: string; n: number } | null>(null);
+	let checkCount = 0;
+	/** Ergebnis, dessen „gelöscht“-Leiste schon von einem späteren Haken abgelöst wurde. */
+	let dismissedForm = $state<unknown>(null);
+	function showChecked(item: ViewItem) {
+		lastChecked = { id: item.id, name: item.name, n: ++checkCount };
+		dismissedForm = form;
+	}
+
+	/** „Rückgängig“ nach dem Abhaken: wieder auf die Liste (offline über die Warteschlange). */
+	const uncheckSubmit: SubmitFunction = ({ formData, cancel }) => {
+		const id = formValue(formData, 'id');
+		lastChecked = null;
+		if (!useOutbox) return keepForm;
+		cancel();
+		void enqueue({
+			id: newId(),
+			type: 'check',
+			listId: data.list.id,
+			itemId: id,
+			checked: false,
+			at: Date.now()
+		}).catch(() => (offline.storageUnavailable = true));
+	};
 
 	const suggestSubmit: SubmitFunction = ({ formData, cancel }) => {
 		if (!useOutbox) return keepForm;
@@ -293,28 +324,18 @@
 		};
 	};
 
-	// „Gelöscht – Rückgängig“: Mit JavaScript blendet sich die Meldung nach 8 s aus,
-	// ohne JavaScript steht sie bis zur nächsten Aktion (aus dem Ergebnis der Action).
-	type Deleted = { name: string; quantity: string | null; beforeId: string | null };
-	let undo = $state<Deleted | null>(null);
-	let undoTimer: ReturnType<typeof setTimeout> | undefined;
-	$effect(() => {
-		const deleted = form && 'deleted' in form ? form.deleted : undefined;
-		if (!deleted) return;
-		undo = deleted;
-		clearTimeout(undoTimer);
-		undoTimer = setTimeout(() => (undo = null), 8000);
-		return () => clearTimeout(undoTimer);
-	});
-	const shownUndo = $derived(
-		mounted ? undo : form && 'deleted' in form ? (form.deleted ?? null) : null
+	// „Gelöscht – Rückgängig“ (auch nach Löschen auf der Eintragsseite, die hierher sendet).
+	const deleted = $derived(
+		form && form !== dismissedForm && 'deleted' in form ? (form.deleted ?? null) : null
 	);
 
+	const deleteSubmit: SubmitFunction = async (input) => {
+		lastChecked = null;
+		return onlineOnly(input);
+	};
+
 	const restoreSubmit: SubmitFunction = async ({ cancel }) => {
-		if (!(await ensureSynced(cancel))) return;
-		clearTimeout(undoTimer);
-		undo = null;
-		return keepForm;
+		if (await ensureSynced(cancel)) return keepForm;
 	};
 
 	const finishSubmit: SubmitFunction = async ({ cancel }) => {
@@ -337,7 +358,7 @@
 </datalist>
 
 <!--
-	Am Handy eine Spalte: Kopf, Vorschläge, Liste, Hinzufügen, Wagen (Reihenfolge per `order`,
+	Am Handy eine Spalte: Kopf, Hinzufügen, Vorschläge, Liste, Wagen (Reihenfolge per `order`,
 	die Gruppen-Wrapper sind dort `contents`). Ab lg: Liste und Wagen links, Hinzufügen und
 	Vorschläge rechts in einer Seitenleiste.
 -->
@@ -346,7 +367,7 @@
 >
 	<div class="contents lg:block lg:space-y-4">
 		<div class="order-1 space-y-4">
-			<BackLink href={resolve('/(app)/einkauf')}>Alle Listen</BackLink>
+			<BackLink href={resolve('/(app)/einkauf')}>Einkauf</BackLink>
 			<div class="flex items-center justify-between gap-3">
 				<h2 class="min-w-0 truncate text-2xl font-bold">{base.list.name}</h2>
 				{#if mounted && !data.editing}
@@ -425,7 +446,7 @@
 			{/if}
 		</div>
 
-		<section aria-label="Noch zu kaufen" class="order-3">
+		<section aria-label="Noch zu kaufen" class="order-4">
 			<form
 				bind:this={reorderForm}
 				method="POST"
@@ -437,9 +458,7 @@
 				<input type="hidden" name="beforeId" value={reorderBefore} />
 			</form>
 			{#if openItems.length > 0}
-				<ul
-					class="divide-y divide-slate-200 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm dark:divide-slate-800 dark:border-slate-800 dark:bg-slate-900"
-				>
+				<ul class="ui-list">
 					{#each data.editing ? openItems : shownOpen as item, i (item.id)}
 						<li
 							{...sorter.item(item.id)}
@@ -599,7 +618,7 @@
 											<Icon name="pencil" class="size-5" />
 										</a>
 									{/if}
-									<form method="POST" action="?/delete" class="flex" use:enhance={onlineOnly}>
+									<form method="POST" action="?/delete" class="flex" use:enhance={deleteSubmit}>
 										<input type="hidden" name="id" value={item.id} />
 										<button
 											type="submit"
@@ -617,9 +636,7 @@
 					{/each}
 				</ul>
 			{:else}
-				<p
-					class="rounded-2xl border border-dashed border-slate-300 p-6 text-center text-slate-500 dark:border-slate-700 dark:text-slate-400"
-				>
+				<p class="ui-empty">
 					{cartItems.length > 0 ? 'Alles im Wagen.' : 'Die Liste ist leer.'}
 				</p>
 			{/if}
@@ -627,13 +644,14 @@
 
 		<div class="order-5 space-y-4">
 			{#if cartItems.length > 0}
-				<section aria-labelledby="cart-heading" class="space-y-2 pt-2">
-					<h3
-						id="cart-heading"
-						class="px-1 text-sm font-semibold tracking-wide text-slate-500 uppercase dark:text-slate-400"
+				<!-- Wie „Erledigt“ bei Todos, startet aber offen (im Laden braucht man den Wagen). -->
+				<details open class="group space-y-2 pt-2">
+					<summary
+						class="flex cursor-pointer list-none items-center gap-1 px-1 py-2 ui-section-title [&::-webkit-details-marker]:hidden"
 					>
+						<Icon name="chevronRight" class="size-4 transition-transform group-open:rotate-90" />
 						Im Wagen ({cartItems.length})
-					</h3>
+					</summary>
 					<ul
 						class="divide-y divide-slate-200 overflow-hidden rounded-2xl border border-slate-200 bg-slate-100/60 dark:divide-slate-800 dark:border-slate-800 dark:bg-slate-900/50"
 					>
@@ -663,7 +681,7 @@
 							? 'Nimmt alles im Wagen von der Liste.'
 							: 'Offline nicht möglich – geht wieder, sobald Verbindung besteht.'}
 					</p>
-				</section>
+				</details>
 			{/if}
 		</div>
 	</div>
@@ -671,7 +689,7 @@
 	<aside
 		class="contents lg:sticky lg:top-[calc(4.5rem+env(safe-area-inset-top))] lg:flex lg:max-h-[calc(100dvh-6rem)] lg:flex-col lg:gap-4 lg:overflow-y-auto lg:p-px"
 	>
-		<div class="order-2 space-y-4 empty:hidden lg:order-2">
+		<div class="order-3 space-y-4 empty:hidden lg:order-2">
 			{#if !data.editing && suggestions.length > 0}
 				<ShoppingSuggestions
 					id="vorschlaege"
@@ -696,7 +714,7 @@
 			{/if}
 		</div>
 
-		<div class="order-4 space-y-2 lg:order-1 lg:ui-card">
+		<div class="order-2 space-y-2 lg:order-1 lg:ui-card">
 			<h3 class="hidden font-semibold lg:block">Artikel hinzufügen</h3>
 			<form
 				id="neu"
@@ -768,27 +786,27 @@
 	</div>
 </div>
 
-{#if shownUndo}
-	<!-- Über der Tab-Leiste (Handy) bzw. unten neben der Seitenleiste (Desktop). -->
-	<div
-		class="fixed inset-x-0 bottom-[calc(4.75rem+env(safe-area-inset-bottom))] z-30 flex justify-center px-4 md:bottom-6 md:left-60"
-	>
-		<div
-			role="status"
-			class="flex w-full max-w-md items-center gap-3 rounded-xl bg-slate-900 py-2 pr-2 pl-4 text-white shadow-lg dark:bg-slate-100 dark:text-slate-900"
-		>
-			<span class="min-w-0 flex-1 truncate">„{shownUndo.name}“ gelöscht</span>
-			<form method="POST" action="?/restore" use:enhance={restoreSubmit}>
-				<input type="hidden" name="name" value={shownUndo.name} />
-				<input type="hidden" name="quantity" value={shownUndo.quantity ?? ''} />
-				<input type="hidden" name="beforeId" value={shownUndo.beforeId ?? ''} />
-				<button
-					type="submit"
-					class="rounded-lg px-3 py-2 font-semibold text-teal-300 hover:bg-white/10 dark:text-teal-700 dark:hover:bg-slate-900/10"
-				>
-					Rückgängig
-				</button>
-			</form>
-		</div>
-	</div>
+{#if lastChecked}
+	<Toast
+		message="„{lastChecked.name}“ im Wagen"
+		key={lastChecked.n}
+		undo={{
+			action: '?/check',
+			fields: { id: lastChecked.id, checked: '0' },
+			submit: uncheckSubmit
+		}}
+	/>
+{:else}
+	<Toast
+		message={deleted ? `„${deleted.name}“ gelöscht` : null}
+		undo={{
+			action: '?/restore',
+			fields: {
+				name: deleted?.name,
+				quantity: deleted?.quantity,
+				beforeId: deleted?.beforeId
+			},
+			submit: restoreSubmit
+		}}
+	/>
 {/if}

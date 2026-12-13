@@ -54,7 +54,6 @@
 		return q ? `${q}&/${name}` : `?/${name}`;
 	}
 	const detailHref = (id: string) => resolve('/(app)/aufgaben/[id]', { id });
-	const editHref = (id: string) => resolve('/(app)/aufgaben/[id]/bearbeiten', { id });
 	const names = (persons: { name: string }[]) => persons.map((p) => p.name).join(', ');
 
 	function dayLabel(chore: ChoreView, occ: ChoreView['occurrences'][number]): string {
@@ -93,17 +92,18 @@
 		month: new Sortable({ onSave: (id, order) => save('month', id, order) })
 	};
 
+	/** `ids` mit dem Eintrag von Stelle `from` an Stelle `to` (für die ↑↓-Knöpfe ohne JavaScript). */
+	function moved(ids: string[], from: number, to: number): string[] {
+		const order = [...ids];
+		if (to < 0 || to >= order.length) return order;
+		order.splice(to, 0, ...order.splice(from, 1));
+		return order;
+	}
+
 	/** Aufgaben einer Gruppe in der (beim Ziehen lokal umgestellten) Reihenfolge. */
 	const shown = (unit: Unit, chores: ChoreView[]) => sorters[unit].order(chores, (c) => c.id);
 
-	const listClass =
-		'divide-y divide-slate-200 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm dark:divide-slate-800 dark:border-slate-800 dark:bg-slate-900';
-	const chip =
-		'inline-flex min-h-10 items-center rounded-full border px-4 text-sm font-medium transition-colors';
-	const chipOn =
-		'border-teal-600 bg-teal-50 text-teal-900 dark:border-teal-400 dark:bg-teal-950 dark:text-teal-100';
-	const chipOff =
-		'border-slate-300 bg-white text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800';
+	const listClass = 'ui-list';
 	/** Symbol-Knopf „Übernehmen“ (teal) bzw. „Abgeben“ (grau). */
 	const takeBtn = (mine: boolean) => [
 		'flex size-10 shrink-0 items-center justify-center rounded-lg border border-slate-300 hover:bg-slate-100 dark:border-slate-700 dark:hover:bg-slate-800',
@@ -111,20 +111,30 @@
 	];
 </script>
 
-{#snippet editLink(chore: ChoreView)}
-	<a
-		href={editHref(chore.id)}
-		class="flex size-10 shrink-0 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 hover:text-slate-700 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-200"
-		aria-label="„{chore.name}“ bearbeiten oder löschen"
-		title="Bearbeiten oder löschen"
-	>
-		<Icon name="pencil" class="size-5" />
-	</a>
-{/snippet}
-
 {#snippet grip(unit: Unit, ids: string[], chore: ChoreView)}
 	{#if mounted}
 		<DragHandle sorter={sorters[unit]} id={chore.id} {ids} label={chore.name} class="pl-1" />
+	{:else}
+		<!-- Ohne JavaScript: eine Stelle nach oben bzw. unten (Nachbarn wie beim Ziehen). -->
+		{@const i = ids.indexOf(chore.id)}
+		<div class="flex w-8 shrink-0 flex-col justify-center pl-1">
+			{#each [{ to: i - 1, icon: 'chevronUp', label: 'nach oben' }, { to: i + 1, icon: 'chevronDown', label: 'nach unten' }] as const as m (m.icon)}
+				{@const order = moved(ids, i, m.to)}
+				<form method="POST" action={act('reorder')}>
+					<input type="hidden" name="id" value={chore.id} />
+					<input type="hidden" name="beforeId" value={order[m.to + 1] ?? ''} />
+					<input type="hidden" name="afterId" value={order[m.to - 1] ?? ''} />
+					<button
+						type="submit"
+						disabled={m.to < 0 || m.to >= ids.length}
+						aria-label="„{chore.name}“ {m.label}"
+						class="flex h-9 w-7 items-center justify-center text-slate-500 disabled:opacity-30"
+					>
+						<Icon name={m.icon} class="size-5" />
+					</button>
+				</form>
+			{/each}
+		</div>
 	{/if}
 {/snippet}
 
@@ -162,16 +172,18 @@
 		{#if !data.device}
 			<a
 				href={weekHref(data.monday, false)}
-				class={[chip, data.onlyMine ? chipOff : chipOn]}
+				class={['ui-chip', data.onlyMine ? 'ui-chip-off' : 'ui-chip-on']}
 				aria-current={!data.onlyMine ? 'page' : undefined}
 			>
+				{#if !data.onlyMine}<Icon name="check" class="size-4" strokeWidth={2.5} />{/if}
 				Alle
 			</a>
 			<a
 				href={weekHref(data.monday, true)}
-				class={[chip, data.onlyMine ? chipOn : chipOff]}
+				class={['ui-chip', data.onlyMine ? 'ui-chip-on' : 'ui-chip-off']}
 				aria-current={data.onlyMine ? 'page' : undefined}
 			>
+				{#if data.onlyMine}<Icon name="check" class="size-4" strokeWidth={2.5} />{/if}
 				Meine
 			</a>
 		{/if}
@@ -190,7 +202,7 @@
 	{/if}
 
 	{#if data.chores.length === 0}
-		<div class="space-y-2 py-6 text-center">
+		<div class="space-y-2 ui-empty">
 			{#if data.onlyMine}
 				<p class="ui-hint">Diese Woche ist dir keine Aufgabe zugeteilt.</p>
 			{:else}
@@ -227,7 +239,7 @@
 			{@const list = shown(group.unit, group.chores)}
 			{@const ids = list.map((c) => c.id)}
 			<section class="space-y-3" aria-labelledby="gruppe-{group.unit}">
-				<h3 id="gruppe-{group.unit}" class="text-lg font-bold">{group.title}</h3>
+				<h3 id="gruppe-{group.unit}" class="px-1 ui-section-title">{group.title}</h3>
 				<ul class={listClass}>
 					{#each list as chore (chore.id)}
 						<li
@@ -238,21 +250,15 @@
 							{@render grip(group.unit, ids, chore)}
 							{#if group.unit === 'day'}
 								<!-- Täglich: Name oben, darunter sieben Tage zum Abhaken -->
-								<div class={['min-w-0 flex-1 space-y-2 py-3 pr-2', mounted ? 'pl-1' : 'pl-4']}>
-									<div class="flex items-start gap-2">
-										<div class="min-w-0 flex-1">
-											<a
-												href={detailHref(chore.id)}
-												class="font-medium break-words hover:underline"
-											>
-												{chore.name}
-											</a>
-											<p class="text-sm text-slate-600 dark:text-slate-400">
-												{chore.frequencyLabel} · {chore.modeLabel}
-											</p>
-										</div>
-										{@render editLink(chore)}
-									</div>
+								<div class="min-w-0 flex-1 space-y-2 py-3 pr-2 pl-1">
+									<a href={detailHref(chore.id)} class="group block min-w-0">
+										<span class="block font-medium break-words group-hover:underline">
+											{chore.name}
+										</span>
+										<span class="block text-sm text-slate-600 dark:text-slate-400">
+											{chore.frequencyLabel} · {chore.modeLabel}
+										</span>
+									</a>
 									<div class="grid grid-cols-7 gap-1">
 										{#each chore.occurrences as occ (occ.periodStart)}
 											{@const person = occ.assignees[0]}
@@ -387,7 +393,6 @@
 													</button>
 												</form>
 											{/if}
-											{@render editLink(chore)}
 										</div>
 									{/each}
 								</div>

@@ -3,6 +3,7 @@
 	import { resolve } from '$app/paths';
 	import Avatar from '#lib/components/Avatar.svelte';
 	import Icon from '#lib/components/Icon.svelte';
+	import Toast from '#lib/components/Toast.svelte';
 	import { THEMES, THEME_LABELS } from '#lib/theme.ts';
 	import type { PageProps } from './$types';
 
@@ -134,10 +135,9 @@
 			<p class="ui-hint">4–8 Ziffern</p>
 			{#if pinErrors.pin}<p class="ui-field-error">{pinErrors.pin}</p>{/if}
 			{#if pinErrors.pinRepeat}<p class="ui-field-error">{pinErrors.pinRepeat}</p>{/if}
-			{#if form?.pinChanged}
-				<p role="status" class="ui-alert-success">PIN geändert. Andere Geräte wurden abgemeldet.</p>
-			{/if}
 			<button type="submit" class="ui-btn-primary w-full">PIN ändern</button>
 		</form>
 	</section>
 </div>
+
+<Toast message={form?.pinChanged ? 'PIN geändert. Andere Geräte wurden abgemeldet.' : null} />

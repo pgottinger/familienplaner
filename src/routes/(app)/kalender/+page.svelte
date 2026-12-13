@@ -14,6 +14,7 @@
 	import CalendarList from '#lib/components/CalendarList.svelte';
 	import CalendarMonth from '#lib/components/CalendarMonth.svelte';
 	import Icon from '#lib/components/Icon.svelte';
+	import Toast from '#lib/components/Toast.svelte';
 	import { formatTimestamp, monthLabel } from '#lib/calendar/format.ts';
 	import { buildPlanner, shiftMonth } from '#lib/calendar/grid.ts';
 	import type { PageProps } from './$types';
@@ -54,8 +55,10 @@
 		if (data.view !== 'raster') params.push(`ansicht=${data.view}`);
 		return resolve('/(app)/kalender/neu') + (params.length ? `?${params.join('&')}` : '');
 	}
-	// Schwebender Knopf: im aktuellen Monat heute, sonst der Monatserste.
-	const fabHref = $derived(newHref(data.month === currentMonth ? undefined : `${data.month}-01`));
+	// „Neuer Termin“ in der Listenansicht: im aktuellen Monat heute, sonst der Monatserste.
+	const newEventHref = $derived(
+		newHref(data.month === currentMonth ? undefined : `${data.month}-01`)
+	);
 	const notice = $derived(
 		page.url.searchParams.has('angelegt')
 			? 'Termin angelegt.'
@@ -238,10 +241,6 @@
 			</h2>
 		</div>
 
-		{#if notice}
-			<p role="status" class="ui-alert-success">{notice}</p>
-		{/if}
-
 		{#if data.status.lastError}
 			<p role="status" class="ui-alert-warning">
 				Abgleich mit Google Kalender fehlgeschlagen: {data.status.lastError}
@@ -254,6 +253,12 @@
 		{/if}
 
 		{#if data.view === 'liste'}
+			<!-- Raster und Monat legen per Tipp auf Tag/Zeit an; die Liste braucht dafür einen Knopf. -->
+			<div class="flex justify-end">
+				<a href={newEventHref} class="ui-btn-primary py-2 text-sm">
+					<Icon name="plus" class="size-5" /> Neuer Termin
+				</a>
+			</div>
 			<CalendarList
 				days={planner.days}
 				events={data.events}
@@ -283,23 +288,14 @@
 		{/if}
 
 		<p class="ui-hint">
-			Termine lassen sich hier anlegen („Termin“), ändern und löschen (Termin antippen) – oder
-			direkt in Google Kalender. Dort ordnet ein Präfix im Titel sie Personen zu, z. B. „{prefixExample}“;
-			ohne Präfix stehen sie bei „Familie“.
+			Termine lassen sich hier anlegen (Tag antippen bzw. „Neuer Termin“ in der Liste), ändern und
+			löschen (Termin antippen) – oder direkt in Google Kalender. Dort ordnet ein Präfix im Titel
+			sie Personen zu, z. B. „{prefixExample}“; ohne Präfix stehen sie bei „Familie“.
 			{#if data.status.lastSyncAt && !data.status.lastError}
 				Zuletzt abgeglichen: {formatTimestamp(data.status.lastSyncAt)} Uhr.
 			{/if}
 		</p>
 	</div>
-
-	<!-- Schwebender Knopf über der Tab-Leiste: auf dem Handy ist im Banner kein Platz mehr. -->
-	<a
-		href={fabHref}
-		class="fixed right-4 bottom-[calc(5rem+env(safe-area-inset-bottom))] z-30 inline-flex h-14 items-center gap-2 rounded-full bg-teal-700 pr-5 pl-4 text-base font-semibold text-white shadow-lg shadow-slate-900/20 hover:bg-teal-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-600 md:right-8 md:bottom-8 dark:bg-teal-600 dark:hover:bg-teal-500"
-	>
-		<Icon name="plus" class="size-6" strokeWidth={2.5} />
-		Termin
-	</a>
 
 	{#if selected}
 		<CalendarEventDetails
@@ -312,3 +308,5 @@
 	{/if}
 {/if}
 <!-- eslint-enable svelte/no-navigation-without-resolve -->
+
+<Toast message={notice} />

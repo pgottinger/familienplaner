@@ -5,6 +5,7 @@
 	import Icon from '#lib/components/Icon.svelte';
 	import TodoItemRow from '#lib/components/TodoItemRow.svelte';
 	import TodoPersonPicker from '#lib/components/TodoPersonPicker.svelte';
+	import Toast from '#lib/components/Toast.svelte';
 	import { live } from '#lib/live.svelte.ts';
 	import type { PageProps } from './$types';
 
@@ -18,9 +19,9 @@
 	let moreOpen = $state(!!form?.add?.errors && !form.add.errors.title);
 	const addErrors = $derived(form?.add?.errors);
 	const addValues = $derived(form?.add?.values);
+	const deleted = $derived(form && 'deleted' in form ? (form.deleted ?? null) : null);
 
-	const listClass =
-		'divide-y divide-slate-200 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm dark:divide-slate-800 dark:border-slate-800 dark:bg-slate-900';
+	const listClass = 'ui-list';
 	const editHref = (itemId: string) =>
 		resolve('/(app)/todos/[id]/[itemId]', { id: data.list.id, itemId });
 </script>
@@ -47,7 +48,7 @@
 					{/each}
 				</ul>
 			{:else}
-				<p class="py-4 text-center ui-hint">
+				<p class="ui-empty">
 					{data.done.length > 0 ? 'Alles erledigt!' : 'Noch keine Todos in dieser Liste.'}
 				</p>
 			{/if}
@@ -55,7 +56,7 @@
 			{#if data.done.length > 0}
 				<details class="group space-y-3">
 					<summary
-						class="flex cursor-pointer list-none items-center gap-2 py-2 font-semibold text-slate-600 dark:text-slate-300 [&::-webkit-details-marker]:hidden"
+						class="flex cursor-pointer list-none items-center gap-1 px-1 py-2 ui-section-title [&::-webkit-details-marker]:hidden"
 					>
 						<Icon name="chevronRight" class="size-4 transition-transform group-open:rotate-90" />
 						Erledigt ({data.done.length})
@@ -76,60 +77,6 @@
 					</form>
 				</details>
 			{/if}
-
-			<details class="group border-t border-slate-200 pt-4 dark:border-slate-800">
-				<summary
-					class="inline-flex cursor-pointer list-none items-center gap-1 py-1 text-sm ui-link [&::-webkit-details-marker]:hidden"
-				>
-					<Icon name="chevronRight" class="size-4 transition-transform group-open:rotate-90" />
-					Liste umbenennen oder löschen
-				</summary>
-				<div class="mt-3 space-y-4">
-					<form
-						method="POST"
-						action="?/rename"
-						class="space-y-3 ui-card"
-						use:enhance={() =>
-							({ update }) =>
-								update({ reset: false })}
-					>
-						<div>
-							<label for="list-name" class="ui-label">Name der Liste</label>
-							<input
-								id="list-name"
-								name="name"
-								type="text"
-								required
-								maxlength="60"
-								autocomplete="off"
-								value={form?.rename?.name ?? data.list.name}
-								aria-invalid={form?.rename?.error ? 'true' : undefined}
-								class="ui-input"
-							/>
-							{#if form?.rename?.error}<p class="mt-1 ui-field-error">{form.rename.error}</p>{/if}
-						</div>
-						{#if form?.renamed}<p role="status" class="ui-alert-success">Umbenannt.</p>{/if}
-						<button type="submit" class="ui-btn-primary w-full">Umbenennen</button>
-					</form>
-
-					<form
-						method="POST"
-						action="?/deleteList"
-						class="space-y-3 ui-card"
-						use:enhance={({ cancel }) => {
-							if (!confirm(`Liste „${data.list.name}“ mit allen Einträgen löschen?`)) cancel();
-						}}
-					>
-						<p class="text-sm text-slate-600 dark:text-slate-400">
-							Löscht die Liste mit allen offenen und erledigten Einträgen. Das kann nicht rückgängig
-							gemacht werden.
-						</p>
-						<button type="submit" class="ui-btn-danger w-full">
-							<Icon name="trash" class="size-5" /> Liste löschen
-						</button>
-					</form>
-				</div>
-			</details>
 		</div>
 	</div>
 	<form
@@ -208,3 +155,18 @@
 		</details>
 	</form>
 </div>
+
+<Toast
+	message={deleted ? `„${deleted.title}“ gelöscht` : null}
+	undo={{
+		action: '?/restore',
+		fields: {
+			title: deleted?.title,
+			note: deleted?.note,
+			dueDate: deleted?.dueDate,
+			assignee: deleted?.assigneeIds ?? [],
+			position: deleted?.position,
+			done: deleted?.done ? '1' : '0'
+		}
+	}}
+/>

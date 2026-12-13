@@ -100,12 +100,7 @@
 					aria-current={on ? 'true' : undefined}
 					data-sveltekit-noscroll
 					data-sveltekit-keepfocus
-					class={[
-						'inline-flex min-h-9 items-center gap-1 rounded-full border px-3 text-sm',
-						on
-							? 'border-teal-700 bg-teal-700 font-medium text-white dark:border-teal-500 dark:bg-teal-600'
-							: 'border-slate-300 bg-white text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800'
-					]}
+					class={['ui-chip', on ? 'ui-chip-on' : 'ui-chip-off']}
 				>
 					{#if on}<Icon name="check" class="size-4" strokeWidth={2.5} />{/if}
 					{t}
@@ -115,9 +110,7 @@
 	{/if}
 
 	{#if data.recipes.length === 0}
-		<div
-			class="space-y-2 rounded-2xl border border-dashed border-slate-300 p-6 text-center dark:border-slate-700"
-		>
+		<div class="space-y-2 ui-empty">
 			<Icon name="meal" class="mx-auto size-10 text-teal-700 dark:text-teal-300" />
 			<p class="font-medium">Noch keine Rezepte</p>
 			<p class="ui-hint">
@@ -126,11 +119,7 @@
 			</p>
 		</div>
 	{:else if shown.length === 0}
-		<p
-			class="rounded-2xl border border-dashed border-slate-300 p-6 text-center ui-hint dark:border-slate-700"
-		>
-			Kein Rezept passt zur Suche.
-		</p>
+		<p class="ui-empty">Kein Rezept passt zur Suche.</p>
 	{:else}
 		<p class="px-1 ui-hint">
 			{shown.length === data.recipes.length

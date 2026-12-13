@@ -31,8 +31,7 @@
 
 	const articleHref = (id: string) =>
 		resolve('/(app)/einkauf/artikel/[articleId]', { articleId: id });
-	const listClass =
-		'divide-y divide-slate-200 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm dark:divide-slate-800 dark:border-slate-800 dark:bg-slate-900';
+	const listClass = 'ui-list';
 </script>
 
 <svelte:head>
@@ -54,60 +53,6 @@
 			Vorschlag.
 		</p>
 	</div>
-
-	{#if data.recurring.length > 0}
-		<ul class={listClass}>
-			{#each data.recurring as a (a.id)}
-				<li>
-					<a
-						href={articleHref(a.id)}
-						class="flex min-h-14 items-center gap-3 px-4 py-3 hover:bg-slate-50 dark:hover:bg-slate-800"
-					>
-						<span class="min-w-0 flex-1">
-							<span class="flex items-center gap-2">
-								<span class="truncate font-medium">{a.name}</span>
-								{#if a.defaultQuantity}
-									<span class="shrink-0 text-sm text-slate-500 dark:text-slate-400">
-										{a.defaultQuantity}
-									</span>
-								{/if}
-							</span>
-							<span class="block ui-hint">{every(a.intervalDays)} · {shop(a.listId)}</span>
-							<span class="block ui-hint">
-								<span
-									class={a.status.startsWith('fällig seit') || a.status === 'heute fällig'
-										? 'font-medium text-amber-700 dark:text-amber-400'
-										: ''}
-								>
-									{a.status}
-								</span>{#if a.daysSince !== null}{` · ${lastBought(a.daysSince)}`}{/if}
-							</span>
-						</span>
-						{#if a.onList}
-							<span
-								class="shrink-0 rounded-full bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-600 dark:bg-slate-800 dark:text-slate-300"
-							>
-								auf der Liste
-							</span>
-						{:else if a.suggested}
-							<span
-								class="shrink-0 rounded-full bg-amber-100 px-2 py-0.5 text-xs font-semibold text-amber-800 dark:bg-amber-950 dark:text-amber-300"
-							>
-								Vorschlag
-							</span>
-						{/if}
-						<Icon name="chevronRight" class="size-5 shrink-0 text-slate-400" />
-					</a>
-				</li>
-			{/each}
-		</ul>
-	{:else}
-		<p
-			class="rounded-2xl border border-dashed border-slate-300 p-6 text-center text-slate-500 dark:border-slate-700 dark:text-slate-400"
-		>
-			Noch keine Stammartikel.
-		</p>
-	{/if}
 
 	<form method="POST" action="?/create" class="space-y-4 ui-card" use:enhance>
 		<h3 class="text-lg font-semibold">Stammartikel hinzufügen</h3>
@@ -163,17 +108,62 @@
 			value={values ? values.listId : data.defaultListId}
 			error={errors?.listId}
 		/>
-		{#if form?.created}
-			<p role="status" class="ui-alert-success">„{form.created}“ ist jetzt Stammartikel.</p>
-		{/if}
 		<button type="submit" class="ui-btn-primary w-full">Hinzufügen</button>
 	</form>
 
+	{#if data.recurring.length > 0}
+		<ul class={listClass}>
+			{#each data.recurring as a (a.id)}
+				<li>
+					<a
+						href={articleHref(a.id)}
+						class="flex min-h-14 items-center gap-3 px-4 py-3 hover:bg-slate-50 dark:hover:bg-slate-800"
+					>
+						<span class="min-w-0 flex-1">
+							<span class="flex items-center gap-2">
+								<span class="truncate font-medium">{a.name}</span>
+								{#if a.defaultQuantity}
+									<span class="shrink-0 text-sm text-slate-500 dark:text-slate-400">
+										{a.defaultQuantity}
+									</span>
+								{/if}
+							</span>
+							<span class="block ui-hint">{every(a.intervalDays)} · {shop(a.listId)}</span>
+							<span class="block ui-hint">
+								<span
+									class={a.status.startsWith('fällig seit') || a.status === 'heute fällig'
+										? 'font-medium text-amber-700 dark:text-amber-400'
+										: ''}
+								>
+									{a.status}
+								</span>{#if a.daysSince !== null}{` · ${lastBought(a.daysSince)}`}{/if}
+							</span>
+						</span>
+						{#if a.onList}
+							<span
+								class="shrink-0 rounded-full bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-600 dark:bg-slate-800 dark:text-slate-300"
+							>
+								auf der Liste
+							</span>
+						{:else if a.suggested}
+							<span
+								class="shrink-0 rounded-full bg-amber-100 px-2 py-0.5 text-xs font-semibold text-amber-800 dark:bg-amber-950 dark:text-amber-300"
+							>
+								Vorschlag
+							</span>
+						{/if}
+						<Icon name="chevronRight" class="size-5 shrink-0 text-slate-400" />
+					</a>
+				</li>
+			{/each}
+		</ul>
+	{:else}
+		<p class="ui-empty">Noch keine Stammartikel.</p>
+	{/if}
+
 	{#if data.others.length > 0}
 		<section class="space-y-2">
-			<h3
-				class="px-1 text-sm font-semibold tracking-wide text-slate-500 uppercase dark:text-slate-400"
-			>
+			<h3 class="px-1 ui-section-title">
 				Weitere Artikel im Katalog ({data.others.length})
 			</h3>
 			<p class="px-1 ui-hint">

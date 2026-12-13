@@ -16,12 +16,17 @@
 <div class="mx-auto max-w-xl space-y-6">
 	<div>
 		<BackLink href={resolve('/(app)/einstellungen')}>Einstellungen</BackLink>
-		<h2 class="mt-1 text-2xl font-bold">Personen</h2>
+		<div class="mt-1 flex items-center justify-between gap-3">
+			<h2 class="text-2xl font-bold">Personen</h2>
+			{#if isAdmin}
+				<a href={resolve('/(app)/einstellungen/personen/neu')} class="ui-btn-primary py-2 text-sm">
+					<Icon name="plus" class="size-5" /> Neue Person
+				</a>
+			{/if}
+		</div>
 	</div>
 
-	<ul
-		class="divide-y divide-slate-200 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm dark:divide-slate-800 dark:border-slate-800 dark:bg-slate-900"
-	>
+	<ul class="ui-list">
 		{#each data.persons as p (p.id)}
 			<li>
 				<svelte:element
@@ -52,10 +57,4 @@
 			</li>
 		{/each}
 	</ul>
-
-	{#if isAdmin}
-		<a href={resolve('/(app)/einstellungen/personen/neu')} class="ui-btn-primary w-full">
-			Person hinzufügen
-		</a>
-	{/if}
 </div>

@@ -100,6 +100,20 @@ export function clearEntry(db: Db, date: string): void {
 }
 
 /**
+ * „Rückgängig“ nach dem Entfernen: trägt das Gericht wieder ein, aber nur, wenn
+ * der Tag inzwischen noch frei ist. Gibt false zurück, wenn nicht.
+ */
+export function restoreEntry(
+	db: Db,
+	date: string,
+	value: { recipeId: string } | { text: string },
+	personId: string | null
+): boolean {
+	if (getEntry(db, date)) return false;
+	return setEntry(db, date, value, personId);
+}
+
+/**
  * Verschiebt den Eintrag von `from` auf `to` wie beim Sortieren einer Liste:
  * Die Tage dazwischen (samt `to`) rücken um einen Tag in Richtung `from` nach,
  * leere Tage eingeschlossen. Gibt false zurück, wenn an `from` nichts geplant ist.

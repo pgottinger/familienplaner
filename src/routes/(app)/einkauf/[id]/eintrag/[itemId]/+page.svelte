@@ -78,7 +78,9 @@
 		</a>
 	{/if}
 
-	<form method="POST" action="?/delete" use:enhance>
+	<!-- Löscht über die Liste: Dort erscheint „Rückgängig“ (bewusst ohne use:enhance). -->
+	<form method="POST" action="{backHref}?/delete">
+		<input type="hidden" name="id" value={data.item.id} />
 		<button type="submit" class="ui-btn-danger w-full">
 			<Icon name="trash" class="size-5" />
 			Von der Liste löschen

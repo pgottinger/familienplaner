@@ -116,13 +116,9 @@
 		<button type="submit" class="ui-btn-primary w-full">Speichern</button>
 	</form>
 
-	<form
-		method="POST"
-		action="?/delete"
-		use:enhance={({ cancel }) => {
-			if (!confirm(`„${item.title}“ löschen?`)) cancel();
-		}}
-	>
+	<!-- Löscht über die Liste: Dort erscheint „Rückgängig“ (bewusst ohne use:enhance). -->
+	<form method="POST" action="{resolve('/(app)/todos/[id]', { id: data.list.id })}?/deleteItem">
+		<input type="hidden" name="id" value={item.id} />
 		<button type="submit" class="ui-btn-danger w-full">
 			<Icon name="trash" class="size-5" /> Todo löschen
 		</button>

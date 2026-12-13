@@ -2,6 +2,7 @@
 	import { enhance } from '$app/forms';
 	import { resolve } from '$app/paths';
 	import BackLink from '#lib/components/BackLink.svelte';
+	import Toast from '#lib/components/Toast.svelte';
 	import PersonFelder from '#lib/components/PersonFelder.svelte';
 	import PinFelder from '#lib/components/PinFelder.svelte';
 	import type { PageProps } from './$types';
@@ -54,9 +55,6 @@
 				{form.update.message}
 			</p>
 		{/if}
-		{#if form?.saved}
-			<p role="status" class="ui-alert-success">Gespeichert.</p>
-		{/if}
 		<button type="submit" class={primary}>Speichern</button>
 	</form>
 
@@ -67,9 +65,6 @@
 			ab.
 		</p>
 		<PinFelder errors={form?.resetPin?.errors} idPrefix="reset" label="Neue PIN" />
-		{#if form?.pinReset}
-			<p role="status" class="ui-alert-success">PIN wurde zurückgesetzt.</p>
-		{/if}
 		<button type="submit" class={primary}>PIN zurücksetzen</button>
 	</form>
 
@@ -95,3 +90,7 @@
 		</form>
 	{/if}
 </div>
+
+<Toast
+	message={form?.saved ? 'Gespeichert.' : form?.pinReset ? 'PIN wurde zurückgesetzt.' : null}
+/>

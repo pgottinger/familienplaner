@@ -65,7 +65,9 @@
 					</button>
 				</form>
 				{#if data.entry}
-					<form method="POST" action="?/clear">
+					<!-- Leeren über den Plan: Dort erscheint „Rückgängig“ (bewusst ohne use:enhance). -->
+					<form method="POST" action="{resolve('/(app)/essen')}?/clear#tag-{data.date}">
+						<input type="hidden" name="date" value={data.date} />
 						<button type="submit" class="ui-btn-danger py-2 text-sm">
 							<Icon name="trash" class="size-5" />
 							Leeren

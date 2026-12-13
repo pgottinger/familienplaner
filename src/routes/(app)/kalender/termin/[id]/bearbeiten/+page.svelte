@@ -105,7 +105,6 @@
 					In Google Kalender öffnen
 				</a>
 			{/if}
-			<a href={backHref} class="ui-btn-secondary w-full">Zurück zum Kalender</a>
 		</div>
 	{:else if data.confirmDelete}
 		<form
@@ -238,7 +237,6 @@
 				action="?/save{actionQuery}"
 				submitLabel="Speichern"
 				savingLabel="Wird gespeichert …"
-				cancelHref={backHref}
 				showRecurrence={isSeries || !editable.isRecurring}
 				recurrenceNote={editable.isRecurring
 					? 'Nur dieser Termin wird geändert – die anderen Termine der Serie bleiben, wie sie sind.'

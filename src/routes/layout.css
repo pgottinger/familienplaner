@@ -102,6 +102,29 @@
 	@apply rounded-lg bg-amber-50 p-3 text-sm text-amber-800 dark:bg-amber-950 dark:text-amber-300;
 }
 
+/* Listen-Karte mit Trennlinien (Zeilen als <li>). */
+@utility ui-list {
+	@apply divide-y divide-slate-200 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm dark:divide-slate-800 dark:border-slate-800 dark:bg-slate-900;
+}
+/* Leerer Zustand einer Liste: was fehlt, ggf. wie man anfängt. */
+@utility ui-empty {
+	@apply rounded-2xl border border-dashed border-slate-300 p-6 text-center text-slate-500 dark:border-slate-700 dark:text-slate-400;
+}
+/* Abschnittsüberschrift in Listen (z. B. „Im Wagen“, „Diese Woche“). */
+@utility ui-section-title {
+	@apply text-sm font-semibold tracking-wide text-slate-500 uppercase dark:text-slate-400;
+}
+/* Chips für Umschalter, Filter und Listenwahl: immer `ui-chip` plus `ui-chip-on` oder `ui-chip-off`. */
+@utility ui-chip {
+	@apply inline-flex min-h-9 items-center gap-1 rounded-full border px-3 text-sm transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-600;
+}
+@utility ui-chip-on {
+	@apply border-teal-700 bg-teal-700 font-medium text-white dark:border-teal-500 dark:bg-teal-600;
+}
+@utility ui-chip-off {
+	@apply border-slate-300 bg-white text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800;
+}
+
 @layer base {
 	html {
 		color-scheme: light dark;

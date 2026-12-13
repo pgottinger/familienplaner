@@ -11,6 +11,25 @@
 	let { pending }: Props = $props();
 
 	const changes = $derived(pending === 1 ? '1 Änderung wird' : `${pending} Änderungen werden`);
+
+	// Online geht ein Haken in Sekundenbruchteilen raus – dann keine Anzeige (die Liste
+	// würde nur springen). Erst wenn es länger als 3 s dauert, „… werden übertragen“.
+	let slow = $state(false);
+	$effect(() => {
+		if (pending > 0 && offline.online) {
+			const timer = setTimeout(() => (slow = true), 3000);
+			return () => clearTimeout(timer);
+		}
+		slow = false;
+	});
+	const showPending = $derived(pending > 0 && slow);
+
+	// „Alles übertragen“ nur, wenn vorher etwas sichtbar gewartet hat (offline oder langsam).
+	let announced = $state(false);
+	$effect(() => {
+		if (!offline.online || offline.authRequired || showPending) announced = true;
+		else if (pending === 0 && !offline.flash && !offline.syncing) announced = false;
+	});
 </script>
 
 <!-- Hinweisleiste zum Offline-Abgleich; leer, wenn alles übertragen ist. -->
@@ -33,7 +52,7 @@
 				{/if}
 			</span>
 		</p>
-	{:else if pending > 0}
+	{:else if showPending}
 		<p
 			class="flex items-center gap-2 rounded-lg bg-teal-50 px-3 py-2 text-sm font-medium text-teal-800 dark:bg-teal-950 dark:text-teal-200"
 		>
@@ -46,7 +65,7 @@
 				</button>
 			{/if}
 		</p>
-	{:else if offline.flash}
+	{:else if offline.flash && announced}
 		<p role="status" class="ui-alert-success py-2">{offline.flash}</p>
 	{/if}
 	{#if offline.problem}

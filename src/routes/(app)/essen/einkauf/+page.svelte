@@ -175,9 +175,7 @@
 
 	<div>
 		{#if data.needs.length === 0}
-			<div
-				class="space-y-2 rounded-2xl border border-dashed border-slate-300 p-6 text-center dark:border-slate-700"
-			>
+			<div class="space-y-2 ui-empty">
 				<p class="font-medium">Keine Zutaten im Zeitraum</p>
 				<p class="ui-hint">
 					Es sind keine Rezepte mit Zutaten geplant.
@@ -208,16 +206,11 @@
 
 						{#each groups as group (group.key)}
 							<section class="space-y-2" aria-labelledby="gruppe-{group.key}">
-								<h3
-									id="gruppe-{group.key}"
-									class="px-1 text-sm font-semibold tracking-wide text-slate-500 uppercase dark:text-slate-400"
-								>
+								<h3 id="gruppe-{group.key}" class="px-1 ui-section-title">
 									{group.title} ({group.needs.length})
 								</h3>
 								{#if group.hint}<p class="px-1 ui-hint">{group.hint}</p>{/if}
-								<ul
-									class="divide-y divide-slate-200 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm dark:divide-slate-800 dark:border-slate-800 dark:bg-slate-900"
-								>
+								<ul class="ui-list">
 									{#each group.needs as n (n.key)}
 										<li class="flex min-h-14 items-start gap-2 py-3 pr-3 pl-4">
 											<label class="flex min-w-0 flex-1 cursor-pointer items-start gap-3">
@@ -300,10 +293,7 @@
 
 				{#if listed.length > 0}
 					<section class="space-y-2" aria-labelledby="gruppe-eingetragen">
-						<h3
-							id="gruppe-eingetragen"
-							class="px-1 text-sm font-semibold tracking-wide text-slate-500 uppercase dark:text-slate-400"
-						>
+						<h3 id="gruppe-eingetragen" class="px-1 ui-section-title">
 							Schon auf den Listen ({listed.length})
 						</h3>
 						<p class="px-1 ui-hint">Andere Liste wählen, um den Eintrag dorthin zu verschieben.</p>
