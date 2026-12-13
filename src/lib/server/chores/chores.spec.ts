@@ -3,6 +3,7 @@ import { person } from '../db/schema.ts';
 import { createTestDb } from '../auth/test-db.ts';
 import type { Db } from '../auth/db-type.ts';
 import {
+	getChoreDetail,
 	getChoreValues,
 	listCurrent,
 	listWeek,
@@ -226,6 +227,24 @@ describe('Wochenaufgaben', () => {
 			setOccurrenceDone(db, id, MONDAY, true, anna);
 			expect(myChores(db, TODAY, anna).mine).toHaveLength(0);
 		});
+	});
+
+	it('Übersicht: aktuelles Mal und die nächsten, mit Übernahmen', () => {
+		const id = saveChore(
+			db,
+			null,
+			values({ rotationPersonIds: [anna, ben, clara], currentId: ben }),
+			TODAY
+		);
+		setOccurrenceTaken(db, id, '2026-12-21', anna);
+		const detail = getChoreDetail(db, id, TODAY, anna, 4)!;
+		expect(detail.occurrences.map((o) => [o.periodStart, o.assignees[0].name, o.taken])).toEqual([
+			['2026-12-07', 'Ben', false],
+			['2026-12-14', 'Clara', false],
+			['2026-12-21', 'Anna', true],
+			['2026-12-28', 'Ben', false]
+		]);
+		expect(getChoreDetail(db, 'gibt-es-nicht', TODAY, anna, 4)).toBeUndefined();
 	});
 
 	it('entfernt gelöschte Personen aus der Rotation', () => {

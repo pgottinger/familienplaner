@@ -211,7 +211,12 @@
 								</button>
 							</form>
 							<span class="min-w-0 flex-1">
-								<span class="block font-medium break-words">{chore.name}</span>
+								<a
+									href={resolve('/(app)/aufgaben/[id]', { id: chore.id })}
+									class="block font-medium break-words hover:underline"
+								>
+									{chore.name}
+								</a>
 								<span class="block text-sm text-slate-600 dark:text-slate-400">
 									{occurrenceLabel(chore.frequency, occ.periodStart, occ.periodEnd, data.today)}
 									{#if occ.assignees.length > 1}

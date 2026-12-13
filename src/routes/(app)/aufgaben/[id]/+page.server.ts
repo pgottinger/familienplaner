@@ -1,40 +1,20 @@
-import { error, fail, redirect } from '@sveltejs/kit';
+import { error } from '@sveltejs/kit';
 import { db } from '#lib/server/db/index.ts';
-import {
-	choreExists,
-	deleteChore,
-	getChoreValues,
-	parseChoreForm,
-	saveChore
-} from '#lib/server/chores/index.ts';
-import { listPersonRefs, todayInBerlin } from '#lib/server/todos/index.ts';
-import { notify, requirePerson } from '../shared.server.ts';
+import { getChoreDetail } from '#lib/server/chores/index.ts';
+import { todayInBerlin } from '#lib/server/todos/index.ts';
+import { choreDoneAction, choreTakeAction, requirePerson } from '../shared.server.ts';
 import type { Actions, PageServerLoad } from './$types';
 
-function requireChore(id: string) {
-	if (!choreExists(db, id)) error(404, 'Aufgabe nicht gefunden.');
-}
-
-export const load: PageServerLoad = ({ params }) => {
-	const chore = getChoreValues(db, params.id, todayInBerlin());
+export const load: PageServerLoad = ({ params, locals, depends }) => {
+	depends('live:chores');
+	const me = requirePerson(locals);
+	const today = todayInBerlin();
+	const chore = getChoreDetail(db, params.id, today, me.id);
 	if (!chore) error(404, 'Aufgabe nicht gefunden.');
-	return { ...chore, persons: listPersonRefs(db) };
+	return { today, chore };
 };
 
 export const actions: Actions = {
-	save: async ({ request, locals, params }) => {
-		const me = requirePerson(locals);
-		requireChore(params.id);
-		const { values, errors } = parseChoreForm(db, await request.formData());
-		if (Object.keys(errors).length > 0) return fail(400, { values, errors });
-		saveChore(db, params.id, values, todayInBerlin());
-		notify(me);
-		redirect(303, '/aufgaben');
-	},
-	delete: ({ locals, params }) => {
-		const me = requirePerson(locals);
-		deleteChore(db, params.id);
-		notify(me);
-		redirect(303, '/aufgaben');
-	}
+	done: choreDoneAction,
+	take: choreTakeAction
 };
