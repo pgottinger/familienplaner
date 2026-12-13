@@ -10,6 +10,7 @@ import {
 	deleteItem,
 	deleteList,
 	ensureDefaultList,
+	familyTodos,
 	getItem,
 	listItems,
 	listLists,
@@ -261,5 +262,23 @@ describe('Eingabeprüfung für Einträge', () => {
 		expect(
 			parseItemFields(db, fd({ title: 'a', assignee: [anna, 'gibt-es-nicht'] })).errors.assignees
 		).toBeDefined();
+	});
+
+	it('Familiengerät: fällige Todos aller Personen, der Rest nur gezählt', () => {
+		const bob = addPerson(db, 'Bob', 'BO');
+		const list = createList(db, 'Haus');
+		addItem(db, list, fields('Überfällig', { dueDate: '2026-12-08', assigneeIds: [anna] }), anna);
+		addItem(db, list, fields('In einer Woche', { dueDate: '2026-12-17', assigneeIds: [bob] }), bob);
+		addItem(db, list, fields('Zu spät für den Horizont', { dueDate: '2026-12-18' }), bob);
+		addItem(db, list, fields('Ohne Datum'), anna);
+		const doneId = addItem(db, list, fields('Erledigt', { dueDate: TODAY }), anna);
+		setDone(db, doneId, true, anna);
+
+		const { upcoming, laterCount } = familyTodos(db, TODAY, 7);
+		expect(upcoming.map((t) => [t.title, t.listName, t.assignees.map((p) => p.name)])).toEqual([
+			['Überfällig', 'Haus', ['Anna']],
+			['In einer Woche', 'Haus', ['Bob']]
+		]);
+		expect(laterCount).toBe(2);
 	});
 });

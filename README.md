@@ -100,6 +100,7 @@ Der bestehende Google-Familienkalender bleibt die gemeinsame Quelle – die App 
 - **Eigener Login pro Person** – auch für Kinder – mit Personenauswahl und PIN; nach mehreren Fehlversuchen wird kurz gesperrt.
 - **Personenverwaltung** für Admins: Name, Kürzel, Farbe und optional die Google-E-Mail für die Kalender-Zuordnung.
 - **Darstellung pro Person**: hell, dunkel oder wie das Gerät – gespeichert im Konto und damit auf allen Geräten gleich.
+- **Familiengerät im Kioskmodus**: ein Tablet in der Küche zeigt den Tag der ganzen Familie in drei Spalten – Termine, Aufgaben und fällige Todos mit Zuständigen, Essen, Einkauf. Menü nur als Symbole am unteren Rand, der ganze Platz für den Inhalt. Niemand ist angemeldet: Wer etwas abhakt oder übernimmt, tippt kurz auf sein Bild. Einstellungen sind auf dem Gerät gesperrt.
 
 ### Als App auf dem Handy
 

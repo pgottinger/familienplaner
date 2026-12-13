@@ -1,6 +1,6 @@
 import { db } from '#lib/server/db/index.ts';
 import { listPersons } from '#lib/server/auth/index.ts';
-import { daysBetween, myTodos, todayInBerlin } from '#lib/server/todos/index.ts';
+import { daysBetween, familyTodos, myTodos, todayInBerlin } from '#lib/server/todos/index.ts';
 import { listLists as listShoppingLists, listSuggestions } from '#lib/server/shopping/index.ts';
 import {
 	getCalendarStatus,
@@ -9,15 +9,19 @@ import {
 	syncIfStale
 } from '#lib/server/calendar/index.ts';
 import { listPlan } from '#lib/server/meals/index.ts';
-import { myChores } from '#lib/server/chores/index.ts';
+import { listCurrent, myChores } from '#lib/server/chores/index.ts';
+import { groupUpcoming } from '#lib/calendar/upcoming.ts';
+import { addDays } from '#lib/chores/periods.ts';
 import { requirePerson, toggleAction } from './todos/shared';
 import { choreDoneAction } from './aufgaben/shared.server.ts';
 import type { Actions, PageServerLoad } from './$types';
 
 /** Todos mit Fälligkeit innerhalb dieser Tage (oder überfällig) stehen auf der Startseite. */
 const TODO_HORIZON_DAYS = 7;
-/** Eigene Termine: heute plus so viele weitere Tage. */
+/** Eigene Termine (am Familiengerät: alle Termine): heute plus so viele weitere Tage. */
 const EVENT_HORIZON_DAYS = 7;
+/** Essen am Familiengerät: so viele Tage ab heute. */
+const KIOSK_MEAL_DAYS = 5;
 
 /** Eigene Termine (heute + 7 Tage) und heutige „Familie“-Termine; null = Kalender nicht eingerichtet. */
 async function loadCalendar(personId: string, today: string) {
@@ -33,6 +37,27 @@ async function loadCalendar(personId: string, today: string) {
 		farbe
 	}));
 	return { mine, family, persons, horizonDays: EVENT_HORIZON_DAYS };
+}
+
+/**
+ * Familiengerät (Kioskmodus): Überblick für alle statt „Mein Tag“ – Termine aller
+ * heute und die nächsten 7 Tage, Essen der nächsten 5 Tage, fällige Todos aller und die aktuellen Aufgaben mit Zuständigen.
+ */
+function loadKiosk(today: string, viewerId: string, hasCalendar: boolean) {
+	const lastDay = addDays(today, EVENT_HORIZON_DAYS);
+	return {
+		days: hasCalendar
+			? groupUpcoming(listEvents(db, today, lastDay), [], today).filter((d) => d.date <= lastDay)
+			: null,
+		meals: listPlan(db, today, KIOSK_MEAL_DAYS),
+		todos: familyTodos(db, today, TODO_HORIZON_DAYS),
+		chores: listCurrent(db, today, viewerId).map(({ occurrences, ...c }) => ({
+			id: c.id,
+			name: c.name,
+			frequency: c.frequency,
+			occurrence: occurrences[0]
+		}))
+	};
 }
 
 export const load: PageServerLoad = async ({ locals, depends }) => {
@@ -55,9 +80,12 @@ export const load: PageServerLoad = async ({ locals, depends }) => {
 		suggestionCount: listSuggestions(db, list.id, now).length
 	}));
 
+	const calendar = await loadCalendar(me.id, today);
+
 	return {
 		today,
-		calendar: await loadCalendar(me.id, today),
+		calendar,
+		kiosk: locals.device ? loadKiosk(today, me.id, calendar !== null) : null,
 		todos: upcoming,
 		todosLaterCount: mine.length - upcoming.length,
 		todoHorizonDays: TODO_HORIZON_DAYS,

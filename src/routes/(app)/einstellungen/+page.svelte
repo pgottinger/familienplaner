@@ -36,6 +36,21 @@
 		<Icon name="chevronRight" class="size-5 text-slate-400" />
 	</a>
 
+	{#if me.isAdmin}
+		<a
+			href={resolve('/(app)/einstellungen/geraete')}
+			class="flex items-center justify-between ui-card hover:bg-slate-50 dark:hover:bg-slate-800"
+		>
+			<span>
+				<span class="block font-medium">Familiengeräte</span>
+				<span class="block text-sm text-slate-600 dark:text-slate-400">
+					Tablet oder Display im Kioskmodus
+				</span>
+			</span>
+			<Icon name="chevronRight" class="size-5 text-slate-400" />
+		</a>
+	{/if}
+
 	<section class="ui-card">
 		<h2 class="text-lg font-semibold">Darstellung</h2>
 		<form method="POST" action="?/setTheme" class="mt-3" use:enhance>

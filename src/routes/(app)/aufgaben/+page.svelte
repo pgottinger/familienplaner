@@ -268,20 +268,23 @@
 	</div>
 
 	<div class="flex flex-wrap items-center gap-2">
-		<a
-			href={weekHref(data.monday, false)}
-			class={[chip, data.onlyMine ? chipOff : chipOn]}
-			aria-current={!data.onlyMine ? 'page' : undefined}
-		>
-			Alle
-		</a>
-		<a
-			href={weekHref(data.monday, true)}
-			class={[chip, data.onlyMine ? chipOn : chipOff]}
-			aria-current={data.onlyMine ? 'page' : undefined}
-		>
-			Meine
-		</a>
+		<!-- Am Familiengerät gibt es kein „Meine“ (niemand ist fest angemeldet). -->
+		{#if !data.device}
+			<a
+				href={weekHref(data.monday, false)}
+				class={[chip, data.onlyMine ? chipOff : chipOn]}
+				aria-current={!data.onlyMine ? 'page' : undefined}
+			>
+				Alle
+			</a>
+			<a
+				href={weekHref(data.monday, true)}
+				class={[chip, data.onlyMine ? chipOn : chipOff]}
+				aria-current={data.onlyMine ? 'page' : undefined}
+			>
+				Meine
+			</a>
+		{/if}
 		{#if data.monday !== data.currentMonday}
 			<a href={weekHref(data.currentMonday, data.onlyMine)} class="ml-1 text-sm ui-link">
 				Diese Woche

@@ -1,7 +1,15 @@
 import { redirect } from '@sveltejs/kit';
 import { dev } from '$app/env';
 import { db } from '#lib/server/db/index.ts';
-import { deleteSessionCookie, invalidateSession } from '#lib/server/auth/index.ts';
+import {
+	deleteActorCookie,
+	deleteDevice,
+	deleteDeviceCookie,
+	DEVICE_COOKIE,
+	deleteSessionCookie,
+	invalidateSession,
+	validateDeviceToken
+} from '#lib/server/auth/index.ts';
 import type { Actions, PageServerLoad } from './$types';
 
 // Abmelden nur per POST (Formular), GET leitet weiter.
@@ -13,10 +21,23 @@ export const actions: Actions = {
 	default: ({ locals, cookies, setHeaders }) => {
 		if (locals.sessionId) invalidateSession(db, locals.sessionId);
 		deleteSessionCookie(cookies, !dev);
+		// Familiengerät abmelden: Gerät entfernen (eine persönliche Sitzung am Gerät
+		// beendet dagegen nur sich selbst, das Gerät bleibt eingerichtet).
+		if (locals.device) {
+			deleteDevice(db, locals.device.id);
+			deleteDeviceCookie(cookies, !dev);
+			deleteActorCookie(cookies, !dev);
+		}
+		// Persönlich am Familiengerät abgemeldet: zurück in den Kioskmodus statt zum Login.
+		const deviceToken = locals.device ? undefined : cookies.get(DEVICE_COOKIE);
+		const backToKiosk = !!deviceToken && validateDeviceToken(db, deviceToken) !== null;
 		// Offline gespeicherte Daten (Seiten-Cache, IndexedDB, Service Worker) auf
 		// diesem Gerät löschen – auch ohne JavaScript. Mit JS löscht der Client vorher
 		// selbst und warnt, wenn noch Änderungen nicht übertragen sind.
-		setHeaders({ 'clear-site-data': '"cache", "storage"' });
-		redirect(303, '/login');
+		// Bewusst ohne "cache": Chrome durchsucht dafür den ganzen HTTP-Cache (dauert bei
+		// einem viel genutzten Browser Sekunden). Persönliche Seiten und Daten landen
+		// dort ohnehin nicht (`no-store`, siehe hooks.server.ts).
+		setHeaders({ 'clear-site-data': '"storage"' });
+		redirect(303, backToKiosk ? '/' : '/login');
 	}
 };

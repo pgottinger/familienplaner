@@ -109,5 +109,13 @@
 				<a href={personHref(null)} class="text-sm ui-link">Andere Person wählen</a>
 			</p>
 		{/if}
+
+		{#if data.deviceName}
+			<p class="mt-6 border-t border-slate-200 pt-4 text-center dark:border-slate-700">
+				<a href={resolve('/(app)')} class="text-sm ui-link">
+					Zurück zum Familiengerät „{data.deviceName}“
+				</a>
+			</p>
+		{/if}
 	</div>
 </main>

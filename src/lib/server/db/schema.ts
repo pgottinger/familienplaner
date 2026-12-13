@@ -54,7 +54,30 @@ export const session = sqliteTable(
 	(t) => [index('session_person_id_idx').on(t.personId)]
 );
 
+/**
+ * Familiengerät (Kioskmodus, Issue #12): ein zentrales Tablet oder Display, das ohne
+ * Person angemeldet ist. Anmeldung über ein eigenes Cookie, dessen Token hier nur als
+ * SHA-256-Hash steht. Bei Aktionen fragt die App, welche Person gerade handelt.
+ */
+export const device = sqliteTable('device', {
+	id: text('id')
+		.primaryKey()
+		.$defaultFn(() => crypto.randomUUID()),
+	name: text('name').notNull(),
+	tokenHash: text('token_hash').notNull().unique(),
+	/** Darstellung am Gerät: "system", "light" oder "dark" (siehe src/lib/theme.ts). */
+	theme: text('theme').notNull().default('system'),
+	createdBy: text('created_by').references(() => person.id, { onDelete: 'set null' }),
+	createdAt: integer('created_at', { mode: 'timestamp_ms' })
+		.notNull()
+		.$defaultFn(() => new Date()),
+	lastSeenAt: integer('last_seen_at', { mode: 'timestamp_ms' })
+		.notNull()
+		.$defaultFn(() => new Date())
+});
+
 export type Person = typeof person.$inferSelect;
+export type Device = typeof device.$inferSelect;
 export type Session = typeof session.$inferSelect;
 
 // ---------------------------------------------------------------------------

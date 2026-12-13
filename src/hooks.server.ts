@@ -3,9 +3,17 @@ import { building, dev } from '$app/env';
 import { db } from '#lib/server/db/index.ts';
 import { startCalendarScheduler } from '#lib/server/calendar/index.ts';
 import {
+	ACTOR_COOKIE,
+	DEVICE_COOKIE,
 	SESSION_COOKIE,
+	actorPerson,
+	deleteActorCookie,
+	deleteDeviceCookie,
 	deleteSessionCookie,
+	devicePlaceholder,
+	setDeviceCookie,
 	setSessionCookie,
+	validateDeviceToken,
 	validateSessionToken
 } from '#lib/server/auth/index.ts';
 import { themeColorMeta } from '#lib/theme.ts';
@@ -19,6 +27,8 @@ export const init: ServerInit = () => {
 export const handle: Handle = async ({ event, resolve }) => {
 	event.locals.person = null;
 	event.locals.sessionId = null;
+	event.locals.device = null;
+	event.locals.actor = false;
 
 	const token = event.cookies.get(SESSION_COOKIE);
 	if (token) {
@@ -35,17 +45,70 @@ export const handle: Handle = async ({ event, resolve }) => {
 	// Zentrale Zugriffsprüfung: Alles unter (app) und /api braucht eine Anmeldung –
 	// auch Form Actions und Endpunkte, die das Layout-`load` nicht durchlaufen.
 	const routeId = event.route.id ?? '';
+	const isWrite = event.request.method !== 'GET' && event.request.method !== 'HEAD';
+
+	// Familiengerät (Kioskmodus, #12): nur ohne Personen-Sitzung – wer sich am Gerät
+	// persönlich anmeldet, sieht die normale App.
+	const deviceToken = event.locals.person ? undefined : event.cookies.get(DEVICE_COOKIE);
+	if (deviceToken) {
+		const result = validateDeviceToken(db, deviceToken);
+		if (!result) {
+			deleteDeviceCookie(event.cookies, !dev);
+		} else {
+			event.locals.device = result.device;
+			if (result.touched) setDeviceCookie(event.cookies, deviceToken, !dev);
+
+			// Einstellungen sind am Gerät gesperrt (Seiten leitet ihr Layout um).
+			if (routeId.startsWith('/(app)/einstellungen') && isWrite) {
+				return new Response('Am Familiengerät nicht möglich', { status: 403 });
+			}
+
+			// Wer gerade etwas tut („Wer bist du?“): gilt nur für genau diese eine Änderung.
+			// Danach ist die Auswahl gelöscht – am Gerät bleibt nie eine Person „stehen“,
+			// und Seiten zeigen nichts als „meins“.
+			// (Seitenabrufe lassen das Cookie liegen, damit eine gleichzeitige Live-
+			// Aktualisierung die Auswahl nicht vor der Änderung wegnimmt.)
+			const actorId = isWrite ? event.cookies.get(ACTOR_COOKIE) : undefined;
+			if (actorId) deleteActorCookie(event.cookies, !dev);
+			const actor = actorId ? actorPerson(db, actorId) : null;
+			if (actor) {
+				event.locals.person = actor;
+				event.locals.actor = true;
+			} else {
+				event.locals.person = devicePlaceholder(result.device);
+				// Ohne Auswahl keine Änderungen – außer dem Einkaufs-Abgleich (Offline-
+				// Warteschlange), der dann ohne Person speichert.
+				const needsActor =
+					routeId.startsWith('/(app)') ||
+					(routeId.startsWith('/api/') && routeId !== '/api/einkauf/sync');
+				if (isWrite && needsActor) {
+					return new Response('Bitte zuerst auswählen, wer du bist.', { status: 409 });
+				}
+			}
+		}
+	}
 	// Seitenaufrufe (GET) leitet das `load` in (app)/+layout.server.ts auf /login um.
 	if (!event.locals.person) {
 		const isApi = routeId.startsWith('/api/');
-		const isAppWrite = routeId.startsWith('/(app)') && event.request.method !== 'GET';
+		const isAppWrite = routeId.startsWith('/(app)') && isWrite;
 		if (isApi || isAppWrite) return new Response('Nicht angemeldet', { status: 401 });
 	}
 
-	// Darstellung der angemeldeten Person; ohne Anmeldung (Login-Seite) wie das Gerät.
-	const theme = event.locals.person?.theme ?? 'system';
-	return resolve(event, {
+	// Darstellung der angemeldeten Person; ohne Anmeldung (Login-Seite) und am
+	// Familiengerät wie das Gerät.
+	const theme = event.locals.device?.theme ?? event.locals.person?.theme ?? 'system';
+	const response = await resolve(event, {
 		transformPageChunk: ({ html }) =>
 			html.replace('%fp.theme%', theme).replace('%fp.themecolor%', themeColorMeta(theme))
 	});
+	// Seiten mit persönlichen Daten nicht in den HTTP-Cache des Browsers (wie SvelteKit
+	// es für `__data.json` schon tut). Deshalb muss das Abmelden den Cache nicht leeren.
+	if (
+		event.locals.person &&
+		response.headers.get('content-type')?.startsWith('text/html') &&
+		!response.headers.has('cache-control')
+	) {
+		response.headers.set('cache-control', 'private, no-store');
+	}
+	return response;
 };

@@ -79,7 +79,7 @@ function resolveItemId(db: Db, clientItemId: string): string {
 function applyCheck(
 	db: Db,
 	op: Extract<SyncOp, { type: 'check' }>,
-	personId: string,
+	personId: string | null,
 	now: Date
 ): { status: SyncStatus; itemId?: string } {
 	const itemId = resolveItemId(db, op.itemId);
@@ -108,7 +108,7 @@ function applyCheck(
 function applyOp(
 	db: Db,
 	op: SyncOp,
-	personId: string,
+	personId: string | null,
 	now: Date
 ): { status: SyncStatus; itemId?: string } {
 	if (!getList(db, op.listId)) return { status: 'list_gone' };
@@ -146,7 +146,7 @@ function applyOp(
  */
 export function applySyncOps(
 	db: Db,
-	personId: string,
+	personId: string | null,
 	rawOps: unknown[],
 	now = new Date()
 ): { results: SyncResult[]; listIds: Set<string> } {

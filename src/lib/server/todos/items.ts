@@ -3,7 +3,7 @@ import { alias } from 'drizzle-orm/sqlite-core';
 import { person, todoItem, todoItemAssignee, todoList } from '../db/schema';
 import type { Db } from '../auth/db-type';
 import { formString } from '../auth/persons';
-import { dueInfo, isValidDate, type DueInfo } from './dates';
+import { daysBetween, dueInfo, isValidDate, type DueInfo } from './dates';
 
 export const TITLE_MAX = 200;
 export const NOTE_MAX = 2000;
@@ -318,4 +318,32 @@ export function myTodos(
 		.all();
 	const views = toViews(db, rows, today);
 	return views.map((v, i) => ({ ...v, listName: rows[i].listName }));
+}
+
+/**
+ * Familiengerät (Kioskmodus): offene Todos aller Listen und Personen, die überfällig
+ * oder bis `today + horizonDays` fällig sind – nach Fälligkeit. `laterCount` zählt die
+ * übrigen offenen (später oder ohne Datum).
+ */
+export function familyTodos(
+	db: Db,
+	today: string,
+	horizonDays: number
+): { upcoming: (ItemView & { listName: string })[]; laterCount: number } {
+	const rows = db
+		.select({ ...itemColumns, listName: todoList.name })
+		.from(todoItem)
+		.innerJoin(todoList, eq(todoList.id, todoItem.listId))
+		.leftJoin(doneByPerson, eq(doneByPerson.id, todoItem.doneBy))
+		.where(isNull(todoItem.doneAt))
+		.orderBy(...dueOrder, asc(todoList.position), asc(todoItem.position))
+		.all();
+	const soon = rows.filter(
+		(r) => r.dueDate !== null && daysBetween(today, r.dueDate) <= horizonDays
+	);
+	const views = toViews(db, soon, today);
+	return {
+		upcoming: views.map((v, i) => ({ ...v, listName: soon[i].listName })),
+		laterCount: rows.length - soon.length
+	};
 }
