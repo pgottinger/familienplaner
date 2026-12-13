@@ -106,9 +106,7 @@ Stand 13.12.2026. Abarbeiten in eigenen PRs, danach Zeile streichen.
 
 | # | Bereich | Heute | Ziel laut Richtlinie |
 | --- | --- | --- | --- |
-| 1 | Sortieren | Wochenaufgaben und Essensplan ohne No-JS-Weg mit ↑↓ (Essensplan: „Verschieben auf“ auf der Tagesseite) | Bearbeiten-Modus mit ↑↓ wie Einkauf |
-| 3 | Sortieren | Einkaufslisten nur per ↑↓ im Bearbeiten-Modus; Reihum-Reihenfolge per ↑↓ | Ziehen am Griff, ↑↓ nur ohne JS |
-| 4 | Sortieren | Todo-Listen nicht sortierbar (Spalte `position` existiert) | sortierbar wie Einkaufslisten |
+| 1 | Sortieren | Wochenaufgaben, Todo-Listen und Reihum-Reihenfolge ohne No-JS-Weg mit ↑↓ (Essensplan: „Verschieben auf“ auf der Tagesseite) | Bearbeiten-Modus mit ↑↓ wie Einkauf |
 | 5 | Bearbeiten | Einkauf: Stift → inline; Todos: Zeile → Seite; Aufgaben: Name → Detail, Stift → Bearbeiten | nach Tabelle „Bearbeiten“; Aufgaben-Stift entfällt (Detail hat „Bearbeiten“) |
 | 6 | Bearbeiten | Kalender: „Abbrechen“-Knopf im Terminformular | entfällt, `BackLink` genügt |
 | 7 | Listen verwalten | Einkauf: Bearbeiten-Modus der Übersicht; Todos: aufklappbarer Bereich unten in jeder Liste | Bearbeiten-Modus auf der Übersicht für beide |

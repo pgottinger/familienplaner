@@ -36,7 +36,8 @@ import {
 	ensureDefaultList,
 	listLists,
 	moveList,
-	pickStartList
+	pickStartList,
+	reorderLists
 } from './lists.ts';
 
 const DAY = 864e5;
@@ -537,6 +538,17 @@ describe('Listen', () => {
 		expect(moveList(db, dm, 'down')).toBe(false);
 		expect(moveList(db, listId, 'down')).toBe(true);
 		expect(listLists(db).map((l) => l.name)).toEqual(['Wochenmarkt', 'Supermarkt', 'dm']);
+	});
+
+	it('sortiert Listen nach Ziehen und Ablegen', () => {
+		const dm = createList(db, 'dm').id;
+		const markt = createList(db, 'Wochenmarkt').id;
+		const names = () => listLists(db).map((l) => l.name);
+		expect(reorderLists(db, [markt, listId, dm])).toBe(true);
+		expect(names()).toEqual(['Wochenmarkt', 'Supermarkt', 'dm']);
+		expect(reorderLists(db, [markt, listId, dm])).toBe(false);
+		expect(reorderLists(db, [dm, 'weg'])).toBe(true);
+		expect(names()).toEqual(['dm', 'Wochenmarkt', 'Supermarkt']);
 	});
 
 	it('Startliste: zuletzt benutzte, wenn es sie noch gibt, sonst die erste', () => {

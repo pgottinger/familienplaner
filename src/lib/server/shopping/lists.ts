@@ -100,6 +100,31 @@ export function moveList(db: Db, id: string, dir: 'up' | 'down'): boolean {
 	});
 }
 
+/**
+ * Neue Reihenfolge nach Ziehen und Ablegen: `ids` in dieser Reihenfolge, unbekannte
+ * IDs werden ignoriert, inzwischen neu angelegte Listen hängen hinten an.
+ */
+export function reorderLists(db: Db, ids: string[]): boolean {
+	return db.transaction((tx) => {
+		const all = tx
+			.select({ id: shoppingList.id })
+			.from(shoppingList)
+			.orderBy(asc(shoppingList.position), asc(shoppingList.createdAt), asc(shoppingList.id))
+			.all()
+			.map((l) => l.id);
+		const order = [...new Set(ids.filter((id) => all.includes(id)))];
+		const next = [...order, ...all.filter((id) => !order.includes(id))];
+		if (next.every((id, i) => id === all[i])) return false;
+		next.forEach((id, i) => {
+			tx.update(shoppingList)
+				.set({ position: i + 1 })
+				.where(eq(shoppingList.id, id))
+				.run();
+		});
+		return true;
+	});
+}
+
 /** Cookie, in dem sich ein Gerät die zuletzt benutzte Einkaufsliste merkt. */
 export const LAST_LIST_COOKIE = 'einkauf_liste';
 

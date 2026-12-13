@@ -7,6 +7,7 @@ import {
 	listLists,
 	myTodos,
 	parseListName,
+	reorderLists,
 	todayInBerlin
 } from '#lib/server/todos/index.ts';
 import { requirePerson, toggleAction } from './shared';
@@ -30,6 +31,13 @@ export const actions: Actions = {
 		const id = createList(db, name);
 		publish({ topic: 'todos', listId: id, personId: me.id });
 		redirect(303, `/todos/${id}`);
+	},
+
+	/** Ziehen und Ablegen: alle Listen-IDs in neuer Reihenfolge (Feld `order`, mehrfach). */
+	reorderLists: async ({ request, locals }) => {
+		const me = requirePerson(locals);
+		const ids = (await request.formData()).getAll('order').filter((v) => typeof v === 'string');
+		if (reorderLists(db, ids)) publish({ topic: 'todos', personId: me.id });
 	},
 
 	toggle: toggleAction
