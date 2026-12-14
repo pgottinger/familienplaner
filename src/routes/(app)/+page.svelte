@@ -86,6 +86,8 @@
 	);
 
 	const shoppingOpen = $derived(data.shopping.reduce((sum, l) => sum + l.openCount, 0));
+	// Nur Listen mit offenen Artikeln; zum Offline-Speichern bleiben alle in data.shopping.
+	const shoppingFilled = $derived(data.shopping.filter((l) => l.openCount > 0));
 
 	const listClass = 'ui-list';
 	const sectionHead = 'flex items-baseline justify-between gap-3';
@@ -369,9 +371,9 @@
 					<a href={resolve('/(app)/einkauf')} class="text-sm ui-link">Alle Listen</a>
 				</div>
 
-				{#if data.shopping.length > 0}
+				{#if shoppingFilled.length > 0}
 					<ul class={listClass}>
-						{#each data.shopping as list (list.id)}
+						{#each shoppingFilled as list (list.id)}
 							<li>
 								<a
 									href={resolve('/(app)/einkauf/[id]', { id: list.id })}
@@ -381,11 +383,7 @@
 									<span class="min-w-0 flex-1">
 										<span class="block truncate font-medium">{list.name}</span>
 										<span class="block text-sm text-slate-600 dark:text-slate-400">
-											{#if list.openCount === 0}
-												nichts offen
-											{:else}
-												{list.openCount} Artikel offen
-											{/if}
+											{list.openCount} Artikel offen
 											{#if list.suggestionCount > 0}
 												<span class="text-amber-700 dark:text-amber-400">
 													· {list.suggestionCount}
@@ -399,6 +397,8 @@
 							</li>
 						{/each}
 					</ul>
+				{:else if data.shopping.length > 0}
+					<p class="ui-hint">Nichts einzukaufen.</p>
 				{:else}
 					<p class="ui-hint">Noch keine Einkaufsliste angelegt.</p>
 				{/if}

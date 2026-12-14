@@ -68,6 +68,9 @@
 		offline = false
 	}: Props = $props();
 
+	// Nur Einkaufslisten mit offenen Artikeln
+	const shoppingFilled = $derived(shopping.filter((l) => l.openCount > 0));
+
 	// Heute und morgen immer zeigen – auch ohne Termine (an der Wand klarer);
 	// die weiteren Tage nur, wenn etwas ansteht.
 	const calendarDays = $derived.by(() => {
@@ -344,22 +347,26 @@
 						<h3 id="k-einkauf" class="text-lg font-bold">Einkauf</h3>
 						<a href={resolve('/(app)/einkauf')} class="text-sm ui-link">Alle Listen</a>
 					</div>
-					<ul class={listClass}>
-						{#each shopping as list (list.id)}
-							<li>
-								<a
-									href={resolve('/(app)/einkauf/[id]', { id: list.id })}
-									class="flex min-h-14 items-center gap-3 px-4 py-3 hover:bg-slate-50 dark:hover:bg-slate-800/60"
-								>
-									<Icon name="cart" class="size-5 shrink-0 text-teal-700 dark:text-teal-300" />
-									<span class="min-w-0 flex-1 truncate font-medium">{list.name}</span>
-									<span class="text-sm text-slate-600 dark:text-slate-400">
-										{list.openCount === 0 ? 'nichts offen' : `${list.openCount} offen`}
-									</span>
-								</a>
-							</li>
-						{/each}
-					</ul>
+					{#if shoppingFilled.length > 0}
+						<ul class={listClass}>
+							{#each shoppingFilled as list (list.id)}
+								<li>
+									<a
+										href={resolve('/(app)/einkauf/[id]', { id: list.id })}
+										class="flex min-h-14 items-center gap-3 px-4 py-3 hover:bg-slate-50 dark:hover:bg-slate-800/60"
+									>
+										<Icon name="cart" class="size-5 shrink-0 text-teal-700 dark:text-teal-300" />
+										<span class="min-w-0 flex-1 truncate font-medium">{list.name}</span>
+										<span class="text-sm text-slate-600 dark:text-slate-400">
+											{list.openCount} offen
+										</span>
+									</a>
+								</li>
+							{/each}
+						</ul>
+					{:else}
+						<p class="ui-hint">Nichts einzukaufen.</p>
+					{/if}
 				</section>
 			{/if}
 		</div>

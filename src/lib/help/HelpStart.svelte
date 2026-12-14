@@ -41,7 +41,10 @@
 			du sie direkt hier ab.
 		</li>
 		<li><strong>Essen</strong> – was heute und morgen auf dem Plan steht.</li>
-		<li><strong>Einkauf</strong> – offene Artikel und Vorschläge je Einkaufsliste.</li>
+		<li>
+			<strong>Einkauf</strong> – Einkaufslisten mit offenen Artikeln und ihre Vorschläge; leere Listen
+			findest du unter „Alle Listen“.
+		</li>
 	</ul>
 	<p>Der Link rechts neben jeder Überschrift führt zum ganzen Bereich.</p>
 	<h3>Navigation</h3>
