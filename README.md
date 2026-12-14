@@ -114,6 +114,7 @@ Der bestehende Google-Familienkalender bleibt die gemeinsame Quelle – die App 
 - Läuft auf dem eigenen Raspberry Pi im Docker-Container – keine Cloud, kein Abo, keine Werbung.
 - Nicht öffentlich im Internet: erreichbar nur im Heimnetz und unterwegs über Tailscale oder WireGuard, immer per HTTPS.
 - PINs und Sitzungen werden nur gehasht gespeichert; beim Abmelden werden offline gespeicherte Daten vom Gerät gelöscht.
+- Alle Schutzmaßnahmen im Überblick: [Architektur – Sicherheit](docs/architektur.md#sicherheitsmaßnahmen-im-überblick), Zugriffsregeln und Backups: [Einrichtung – Sicherheit](docs/setup.md#sicherheit).
 
 ## Was als Nächstes kommt
 
@@ -126,33 +127,17 @@ Fertig sind bisher Phase 0 (Grundlage, Logins, PWA), 1a (Todos und Einkauf), 1b 
 
 ## Dokumentation
 
-- **[Umsetzungsplan](docs/umsetzungsplan.md)** – Entwicklung: Architektur, Datenmodell, Technologie-Entscheidungen, Phasen und Arbeitsweise mit Claude Code.
-- **[Architektur](docs/architektur.md)** – Aufbau des Codes: Bausteine, Datenmodell, Live-Abgleich, Kalender-Anbindung, Offline-Einkauf, Sicherheit und Betrieb.
-- **[Qualität und Tests](docs/qualitaet.md)** – Qualitätsziele, Testkonzept, Regeln für Tests und Definition of Done.
-- **[Einrichtung](docs/setup.md)** – Betrieb: Schritt für Schritt vom Raspberry Pi über Tailscale bis zur installierten App auf den Handys, inklusive Backups und Sicherheit.
-- **[CLAUDE.md](CLAUDE.md)** – Konventionen und Befehle für die Arbeit am Code.
+Die [Übersicht der Dokumentation](docs/README.md) beschreibt alle Dokumente und für wen sie gedacht sind. Die wichtigsten:
 
-## Technik
+- **[Einrichtung](docs/setup.md)** – Betrieb auf dem Raspberry Pi: Tailscale, Docker, Backups, Google-Kalender, Updates.
+- **[Architektur](docs/architektur.md)** – Aufbau des Codes, Datenmodell, Live-Abgleich, Offline-Einkauf, Sicherheit.
+- **[Qualität und Tests](docs/qualitaet.md)** – Testkonzept und Definition of Done.
+- **[UX-Richtlinien](docs/ux-richtlinien.md)** und **[CLAUDE.md](CLAUDE.md)** – Bedienmuster, Befehle und Konventionen für die Arbeit am Code.
+- **[Umsetzungsplan](docs/umsetzungsplan.md)** – Planung, Entscheidungen und nächste Phasen.
 
-- [SvelteKit](https://svelte.dev/docs/kit) 3 mit Svelte 5 und TypeScript, Tailwind CSS 4
-- SQLite mit [Drizzle ORM](https://orm.drizzle.team) und `better-sqlite3`; Migrationen werden beim Start angewendet
-- Node.js 24 LTS, Docker-Image für `linux/arm64` (Raspberry Pi 5) und `linux/amd64`
-- Zugriff nur aus dem eigenen Netz: über [Tailscale](https://tailscale.com) (`tailscale serve`) oder im Heimnetz bzw. per WireGuard über einen optionalen Caddy-Proxy – beides unter derselben HTTPS-Adresse; die App selbst lauscht nur auf `127.0.0.1:3000`
-- Live-Abgleich per Server-Sent Events, Offline-Einkauf mit Service Worker und IndexedDB
-- Google Calendar API über einen Service-Account (JWT mit `node:crypto`, REST per `fetch` – ohne zusätzliche Bibliothek); Termine werden in SQLite zwischengespeichert und inkrementell abgeglichen
+## Technik in Kürze
 
-```mermaid
-flowchart LR
-    phones["Handys, Browser<br/>(PWA)"] -- "HTTPS über Tailscale" --> serve["tailscale serve"]
-    phones -- "HTTPS im Heimnetz / WireGuard<br/>(Pi-hole löst den Namen auf)" --> caddy
-    subgraph pi["Raspberry Pi 5 · Docker"]
-        caddy["Caddy (optional)"] --> app
-        app["Familienplaner<br/>SvelteKit"] --> db[("SQLite")]
-    end
-    serve --> app
-    app <-- "Service-Account" --> google["Google Kalender"]
-    app -. "ab Phase 6" .-> claude["Claude API"]
-```
+Eine [SvelteKit](https://svelte.dev/docs/kit)-App (Svelte 5, TypeScript, Tailwind CSS 4) mit SQLite und [Drizzle ORM](https://orm.drizzle.team) in einem Docker-Container auf Node.js 24 – für den Raspberry Pi 5 (arm64) und amd64. Live-Abgleich per Server-Sent Events, Offline-Einkauf mit Service Worker und IndexedDB, Google Kalender über einen Service-Account ohne zusätzliche Bibliothek. Erreichbar nur über [Tailscale](https://tailscale.com) oder im Heimnetz. Details und Diagramme: [Architektur](docs/architektur.md).
 
 ## Schnellstart
 
@@ -168,18 +153,7 @@ npm run dev
 
 Die App läuft dann unter http://localhost:5173. Beim ersten Aufruf führt `/einrichtung` durch die Anlage der ersten Person, die automatisch Admin wird.
 
-Wichtige Befehle:
-
-| Befehl | Zweck |
-| --- | --- |
-| `npm run dev` | Entwicklungsserver |
-| `npm run check` | Typprüfung (inkl. Service Worker) |
-| `npm run lint` / `npm run format` | Formatierung und ESLint prüfen / anwenden |
-| `npm test` | Unit-Tests (Vitest) |
-| `npm run test:coverage` | Tests mit Testabdeckung (wie in der CI) |
-| `npm run test:smoke` | Smoke-Test gegen den Produktions-Build |
-| `npm run db:generate` | Migration aus dem Schema erzeugen |
-| `npm run build` | Produktions-Build |
+Alle Befehle stehen in [CLAUDE.md](CLAUDE.md#befehle), wie getestet wird in [Qualität und Tests](docs/qualitaet.md).
 
 ### Lokal im Docker-Container ausprobieren
 
@@ -205,37 +179,3 @@ sudo tailscale serve --bg 3000
 ```
 
 Updates einspielen: `git pull && docker compose up -d --build` – neue Migrationen laufen beim Start automatisch. Für den Zugriff im Heimnetz ohne Tailscale siehe [Schritt 5a](docs/setup.md#5a-zugriff-im-heimnetz-ohne-tailscale-optional).
-
-## Projektstruktur
-
-```text
-src/
-├── env.ts                    Umgebungsvariablen (defineEnvVars)
-├── hooks.server.ts           Sitzung prüfen, Person in locals setzen
-├── lib/
-│   ├── calendar/             Kalender-Logik: Raster, Monatsansicht, Feiertage, Formate
-│   ├── components/           Gemeinsame UI-Komponenten
-│   ├── live.svelte.ts        Live-Aktualisierung (Server-Sent Events)
-│   ├── shopping/             Offline-Einkauf: IndexedDB, Warteschlange, Abgleich
-│   └── server/
-│       ├── auth/             PIN, Sitzungen, Sperre, Personen
-│       ├── db/               Drizzle-Schema und Datenbankanbindung
-│       ├── calendar/         Google-Kalender: Abgleich, Zuordnung, Anlegen/Bearbeiten
-│       ├── todos/            Todo-Listen
-│       ├── shopping/         Einkaufslisten, Stammartikel, Abgleich, Statistik
-│       └── events.ts         Ereignis-Bus für den Live-Abgleich
-├── routes/
-│   ├── (app)/                Geschützte Seiten (Start, Kalender, Todos, Einkauf, Einstellungen …)
-│   ├── api/                  Live-Ereignisse, Offline-Abgleich
-│   ├── einrichtung/          Ersteinrichtung
-│   ├── login/ logout/        Anmeldung
-│   └── healthz/              Healthcheck für Docker
-└── service-worker/           PWA-Service-Worker
-drizzle/                      Migrationen (eingecheckt)
-caddy/ scripts/               Optionaler Heimnetz-Zugang (Caddyfile, Zertifikat-Skript)
-docs/                         Umsetzungsplan, Einrichtung und Screenshots
-```
-
-## Sicherheit
-
-Die App ist nicht öffentlich im Internet erreichbar, sondern nur im eigenen Tailnet und – optional – im Heimnetz. Zusätzlich hat jede Person einen eigenen Login; PINs und Sitzungs-Tokens werden nur gehasht gespeichert, alle Schreibzugriffe und Schnittstellen verlangen eine Anmeldung. Beim Abmelden werden offline gespeicherte Daten auf dem Gerät gelöscht. Hinweise zu Tailscale-Zugriffsregeln, Backups und Geheimnissen stehen in [docs/setup.md](docs/setup.md#sicherheit).
