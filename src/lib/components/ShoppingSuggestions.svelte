@@ -1,5 +1,4 @@
 <script lang="ts">
-	import type { Snippet } from 'svelte';
 	import { enhance, type SubmitFunction } from '$app/forms';
 	import Icon from './Icon.svelte';
 
@@ -10,10 +9,9 @@
 		items: { id: string; name: string; quantity: string | null; status: string }[];
 		/** Für das Hinzufügen (Action `?/suggest`). */
 		submit: SubmitFunction;
-		footer?: Snippet;
 	}
 
-	let { id, title, items, submit, footer }: Props = $props();
+	let { id, title, items, submit }: Props = $props();
 
 	// <details> funktioniert ohne JS; der Zustand bleibt beim Live-Neuladen erhalten.
 	let open = $state(false);
@@ -67,7 +65,4 @@
 			</li>
 		{/each}
 	</ul>
-	{#if footer}
-		<div class="px-4 pb-3 text-xs text-slate-500 dark:text-slate-400">{@render footer()}</div>
-	{/if}
 </details>

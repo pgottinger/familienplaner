@@ -113,9 +113,6 @@
 		<div>
 			<BackLink href={resolve('/(app)/essen')}>Essensplan</BackLink>
 			<h2 class="mt-1 text-2xl font-bold">Zutaten einkaufen</h2>
-			<p class="mt-1 ui-hint">
-				Alle Zutaten der geplanten Gerichte, gleiche Artikel zusammengezählt.
-			</p>
 		</div>
 
 		<form method="GET" bind:this={rangeForm} class="space-y-3 ui-card">
@@ -267,10 +264,6 @@
 						{/each}
 
 						<div class="space-y-3 ui-card">
-							<p class="ui-hint">
-								Jede Zutat kommt auf die Liste, die rechts daneben gewählt ist. Die App merkt sich
-								das Geschäft für das nächste Mal.
-							</p>
 							{#if form?.addError}<p role="alert" class="ui-field-error">{form.addError}</p>{/if}
 							<button
 								type="submit"
@@ -296,7 +289,6 @@
 						<h3 id="gruppe-eingetragen" class="px-1 ui-section-title">
 							Schon auf den Listen ({listed.length})
 						</h3>
-						<p class="px-1 ui-hint">Andere Liste wählen, um den Eintrag dorthin zu verschieben.</p>
 						{#if form?.moveError}<p role="alert" class="ui-field-error">{form.moveError}</p>{/if}
 						<ul
 							class="divide-y divide-slate-200 overflow-hidden rounded-2xl border border-slate-200 bg-slate-100/60 dark:divide-slate-800 dark:border-slate-800 dark:bg-slate-900/50"

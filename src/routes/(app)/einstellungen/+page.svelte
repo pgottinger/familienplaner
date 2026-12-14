@@ -78,7 +78,6 @@
 					</button>
 				{/each}
 			</div>
-			<p class="mt-2 ui-hint">„System“ folgt der Einstellung des Geräts.</p>
 			{#if form?.themeError}<p class="mt-1 ui-field-error">{form.themeError}</p>{/if}
 		</form>
 	</section>

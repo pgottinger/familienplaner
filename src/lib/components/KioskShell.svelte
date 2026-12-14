@@ -14,6 +14,7 @@
 	import { page } from '$app/state';
 	import Avatar from './Avatar.svelte';
 	import Icon from './Icon.svelte';
+	import HelpButton from '#lib/help/HelpButton.svelte';
 	import { isActive, navItems } from './nav.ts';
 	import { enhance } from '$app/forms';
 	import { writeActorCookie } from '#lib/kiosk.ts';
@@ -125,6 +126,11 @@
 			</ul>
 
 			<span class="my-2 w-px bg-slate-200 dark:bg-slate-700" aria-hidden="true"></span>
+
+			<HelpButton
+				kiosk
+				class="{barButton} text-slate-500 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-800"
+			/>
 
 			<!-- Gerätemenü -->
 			<div class="relative flex">

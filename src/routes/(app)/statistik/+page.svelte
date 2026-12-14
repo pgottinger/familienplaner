@@ -92,7 +92,7 @@
 	<p class="ui-hint">
 		Familienwertung · Woche vom {longDay.format(parse(b.current.start))} bis {longDay.format(
 			sunday(b.current.start)
-		)} · wer am Sonntagabend vorne liegt, holt den Pokal.
+		)}
 	</p>
 
 	<StatsColumns>
@@ -249,42 +249,5 @@
 				<p class="ui-empty">Die erste Woche läuft noch – am Montag steht hier der erste Pokal.</p>
 			{/if}
 		</section>
-
-		<!-- Regeln -->
-		<details class="ui-card text-sm">
-			<summary class="cursor-pointer font-medium">So gibt es Punkte</summary>
-			<ul class="mt-2 space-y-1">
-				<li class="flex justify-between gap-3">
-					<span>Wochenaufgabe erledigt</span><span class="font-semibold tabular-nums">
-						{data.points.chore}
-					</span>
-				</li>
-				<li class="flex justify-between gap-3">
-					<span>… vorher übernommen (Bonus)</span><span class="font-semibold tabular-nums">
-						+{data.points.takenOver}
-					</span>
-				</li>
-				<li class="flex justify-between gap-3">
-					<span>Einkauf abgeschlossen</span><span class="font-semibold tabular-nums">
-						{data.points.shopping}
-					</span>
-				</li>
-				<li class="flex justify-between gap-3">
-					<span>Todo erledigt</span><span class="font-semibold tabular-nums">
-						{data.points.todo}
-					</span>
-				</li>
-				<li class="flex justify-between gap-3">
-					<span>Gericht bewertet</span><span class="font-semibold tabular-nums">
-						{data.points.rating}
-					</span>
-				</li>
-			</ul>
-			<p class="mt-2 ui-hint">
-				Wer zurücknimmt (Haken weg), verliert die Punkte wieder. Einkauf zählt beim Tipp auf
-				„Einkauf abschließen“ für die Person, die ihn abschließt. Bei Gleichstand gibt es mehrere
-				Sieger.
-			</p>
-		</details>
 	</StatsColumns>
 </div>

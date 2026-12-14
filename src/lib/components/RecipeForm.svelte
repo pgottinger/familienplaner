@@ -84,10 +84,7 @@
 
 	<div class="space-y-2 ui-card">
 		<label for="ingredients" class="text-lg font-semibold">Zutaten</label>
-		<p class="ui-hint">
-			Eine Zutat pro Zeile, Menge vorne: „500 g Hackfleisch“, „2 Zwiebeln, gewürfelt“, „1 EL Öl“,
-			„Salz“. Die Zutaten landen später mit einem Klick auf der Einkaufsliste.
-		</p>
+		<p class="ui-hint">Eine Zutat pro Zeile, Menge vorne.</p>
 		<textarea
 			id="ingredients"
 			name="ingredients"
@@ -123,10 +120,6 @@
 
 	<div class="space-y-2 ui-card">
 		<label for="instructions" class="text-lg font-semibold">Zubereitung</label>
-		<p class="ui-hint">
-			Freitext. Steht jeder Schritt in einer eigenen Zeile oder sind Schritte durch Leerzeilen
-			getrennt, werden sie nummeriert angezeigt.
-		</p>
 		<textarea
 			id="instructions"
 			name="instructions"

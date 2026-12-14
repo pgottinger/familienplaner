@@ -216,8 +216,7 @@
 				<div>
 					<h3 id="freq-heading" class="font-bold">Einkaufshäufigkeit</h3>
 					<p class="ui-hint">
-						Einkäufe pro {s.granularity === 'week' ? 'Woche' : 'Monat'} · ein Einkauf = alle Käufe einer
-						Liste an einem Tag
+						Einkäufe pro {s.granularity === 'week' ? 'Woche' : 'Monat'}
 					</p>
 				</div>
 
@@ -372,8 +371,7 @@
 
 		{#if s.firstPurchaseAt}
 			<p class="text-center text-xs text-slate-500 dark:text-slate-400">
-				Erfasst seit {fullDateFmt.format(s.firstPurchaseAt)}. Gezählt wird beim Abschließen eines
-				Einkaufs.
+				Erfasst seit {fullDateFmt.format(s.firstPurchaseAt)}.
 			</p>
 		{/if}
 	{/if}

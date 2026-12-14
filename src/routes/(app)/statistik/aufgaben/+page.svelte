@@ -155,8 +155,7 @@
 
 		{#if s.countedSince}
 			<p class="text-center text-xs text-slate-500 dark:text-slate-400">
-				Gezählt seit {fullDateFmt.format(new Date(`${s.countedSince}T00:00:00Z`))}. Fällig sind alle
-				vergangenen Male; das laufende zählt erst, wenn es erledigt ist.
+				Gezählt seit {fullDateFmt.format(new Date(`${s.countedSince}T00:00:00Z`))}.
 			</p>
 		{/if}
 	{/if}

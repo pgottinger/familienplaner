@@ -183,15 +183,15 @@
 					{freeCount === 0 ? 'Alle Tage verplant' : `Freie Tage zufällig füllen (${freeCount})`}
 				</button>
 				{#if randomMessage}<p role="status" class="px-1 ui-hint">{randomMessage}</p>{/if}
-				<details class="group" open={chosenTags.length > 0}>
-					<summary
-						class="flex min-h-9 cursor-pointer list-none items-center gap-1 px-1 text-sm font-medium text-slate-600 dark:text-slate-300 [&::-webkit-details-marker]:hidden"
-					>
-						<Icon name="chevronDown" class="size-4 transition-transform group-open:rotate-180" />
-						Zufall eingrenzen{chosenTags.length ? `: ${chosenTags.join(' + ')}` : ''}
-					</summary>
-					<div class="space-y-2 px-1 pt-1 pb-1">
-						{#if data.tags.length > 0}
+				{#if data.tags.length > 0}
+					<details class="group" open={chosenTags.length > 0}>
+						<summary
+							class="flex min-h-9 cursor-pointer list-none items-center gap-1 px-1 text-sm font-medium text-slate-600 dark:text-slate-300 [&::-webkit-details-marker]:hidden"
+						>
+							<Icon name="chevronDown" class="size-4 transition-transform group-open:rotate-180" />
+							Zufall eingrenzen{chosenTags.length ? `: ${chosenTags.join(' + ')}` : ''}
+						</summary>
+						<div class="space-y-2 px-1 pt-1 pb-1">
 							<fieldset>
 								<legend class="mb-1.5 ui-hint">Nur Rezepte mit allen gewählten Tags:</legend>
 								<div class="flex flex-wrap gap-1.5">
@@ -215,13 +215,9 @@
 									{/each}
 								</div>
 							</fieldset>
-						{/if}
-						<p class="ui-hint">
-							Gerichte mit „nicht wieder“ und solche aus den letzten 14 Tagen kommen nicht dran. Der
-							Würfel <Icon name="dice" class="inline size-4" /> an einem Tag wählt nur für diesen Tag.
-						</p>
-					</div>
-				</details>
+						</div>
+					</details>
+				{/if}
 			{/if}
 		</form>
 	</div>
@@ -418,10 +414,6 @@
 			{/each}
 		</div>
 	</div>
-	<p class="px-1 ui-hint">
-		Gerichte am Griff <Icon name="grip" class="inline size-4" strokeWidth={3} /> auf einen anderen Tag
-		ziehen; die Tage dazwischen rücken nach.
-	</p>
 </div>
 
 <Toast

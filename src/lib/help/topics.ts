@@ -1,0 +1,107 @@
+/**
+ * Hilfe für Endnutzer (Issue #18): Zu jeder Seite unter `src/routes/(app)/` gehört ein
+ * Hilfethema. Der Fragezeichen-Knopf in der Kopfzeile (bzw. in der Leiste des
+ * Familiengeräts) zeigt das Thema der aktuellen Seite. Die Texte selbst stehen je Bereich
+ * in `Help<Bereich>.svelte`; `help.spec.ts` prüft, dass keine Seite ohne Hilfe bleibt.
+ */
+
+export type HelpArea =
+	'start' | 'kalender' | 'todos' | 'einkauf' | 'essen' | 'aufgaben' | 'statistik' | 'einstellungen';
+
+export interface HelpTopic {
+	area: HelpArea;
+	/** Thema innerhalb des Bereichs – wählt den Abschnitt in `Help<Bereich>.svelte`. */
+	key: string;
+	/** Überschrift im Hilfefenster. */
+	title: string;
+}
+
+/** Hilfethema je Route-ID (`page.route.id`). */
+export const HELP_TOPICS: Record<string, HelpTopic> = {
+	'/(app)': { area: 'start', key: 'start', title: 'Startseite' },
+
+	'/(app)/kalender': { area: 'kalender', key: 'kalender', title: 'Kalender' },
+	'/(app)/kalender/neu': { area: 'kalender', key: 'termin', title: 'Neuer Termin' },
+	'/(app)/kalender/termin/[id]/bearbeiten': {
+		area: 'kalender',
+		key: 'termin',
+		title: 'Termin bearbeiten'
+	},
+
+	'/(app)/todos': { area: 'todos', key: 'uebersicht', title: 'Todos' },
+	'/(app)/todos/[id]': { area: 'todos', key: 'liste', title: 'Todo-Liste' },
+	'/(app)/todos/[id]/[itemId]': { area: 'todos', key: 'todo', title: 'Todo bearbeiten' },
+
+	'/(app)/einkauf': { area: 'einkauf', key: 'uebersicht', title: 'Einkaufslisten' },
+	'/(app)/einkauf/[id]': { area: 'einkauf', key: 'liste', title: 'Einkaufsliste' },
+	'/(app)/einkauf/[id]/eintrag/[itemId]': {
+		area: 'einkauf',
+		key: 'eintrag',
+		title: 'Eintrag bearbeiten'
+	},
+	'/(app)/einkauf/stammartikel': { area: 'einkauf', key: 'stammartikel', title: 'Stammartikel' },
+	'/(app)/einkauf/artikel/[articleId]': {
+		area: 'einkauf',
+		key: 'artikel',
+		title: 'Artikel im Katalog'
+	},
+
+	'/(app)/essen': { area: 'essen', key: 'plan', title: 'Essensplan' },
+	'/(app)/essen/tag/[date]': { area: 'essen', key: 'tag', title: 'Essen für einen Tag' },
+	'/(app)/essen/einkauf': { area: 'essen', key: 'einkauf', title: 'Zutaten einkaufen' },
+	'/(app)/essen/rezepte': { area: 'essen', key: 'rezepte', title: 'Rezepte' },
+	'/(app)/essen/rezepte/[id]': { area: 'essen', key: 'rezept', title: 'Rezept' },
+	'/(app)/essen/rezepte/neu': { area: 'essen', key: 'rezeptformular', title: 'Neues Rezept' },
+	'/(app)/essen/rezepte/[id]/bearbeiten': {
+		area: 'essen',
+		key: 'rezeptformular',
+		title: 'Rezept bearbeiten'
+	},
+
+	'/(app)/aufgaben': { area: 'aufgaben', key: 'woche', title: 'Wochenaufgaben' },
+	'/(app)/aufgaben/[id]': { area: 'aufgaben', key: 'aufgabe', title: 'Aufgabe' },
+	'/(app)/aufgaben/neu': { area: 'aufgaben', key: 'formular', title: 'Neue Aufgabe' },
+	'/(app)/aufgaben/[id]/bearbeiten': {
+		area: 'aufgaben',
+		key: 'formular',
+		title: 'Aufgabe bearbeiten'
+	},
+
+	'/(app)/statistik': { area: 'statistik', key: 'wertung', title: 'Familienwertung' },
+	'/(app)/statistik/einkauf': { area: 'statistik', key: 'einkauf', title: 'Statistik: Einkauf' },
+	'/(app)/statistik/todos': { area: 'statistik', key: 'todos', title: 'Statistik: Todos' },
+	'/(app)/statistik/aufgaben': {
+		area: 'statistik',
+		key: 'aufgaben',
+		title: 'Statistik: Aufgaben'
+	},
+	'/(app)/statistik/essen': { area: 'statistik', key: 'essen', title: 'Statistik: Essen' },
+
+	'/(app)/einstellungen': { area: 'einstellungen', key: 'einstellungen', title: 'Einstellungen' },
+	'/(app)/einstellungen/personen': { area: 'einstellungen', key: 'personen', title: 'Personen' },
+	'/(app)/einstellungen/personen/neu': {
+		area: 'einstellungen',
+		key: 'person',
+		title: 'Neue Person'
+	},
+	'/(app)/einstellungen/personen/[id]': {
+		area: 'einstellungen',
+		key: 'person',
+		title: 'Person bearbeiten'
+	},
+	'/(app)/einstellungen/geraete': {
+		area: 'einstellungen',
+		key: 'geraete',
+		title: 'Familiengeräte'
+	}
+};
+
+/** Startseite am Familiengerät sieht anders aus als die persönliche. */
+const KIOSK_START: HelpTopic = { area: 'start', key: 'kiosk', title: 'Familiengerät' };
+
+/** Hilfethema zur Route; `null`, wenn es keins gibt (dann bleibt der Knopf weg). */
+export function helpFor(routeId: string | null, kiosk = false): HelpTopic | null {
+	if (!routeId) return null;
+	if (kiosk && routeId === '/(app)') return KIOSK_START;
+	return HELP_TOPICS[routeId] ?? null;
+}

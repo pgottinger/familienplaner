@@ -169,8 +169,7 @@
 
 		{#if s.firstDoneAt}
 			<p class="text-center text-xs text-slate-500 dark:text-slate-400">
-				Erfasst seit {fullDateFmt.format(s.firstDoneAt)}. Gezählt wird beim Abhaken – auch wenn
-				Erledigtes später gelöscht wird.
+				Erfasst seit {fullDateFmt.format(s.firstDoneAt)}.
 			</p>
 		{/if}
 	{/if}

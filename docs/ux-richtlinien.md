@@ -98,6 +98,15 @@ Erledigte Einträge stehen **unter** den offenen in einem aufklappbaren Abschnit
 - Übertragungsstatus (Offline-Warteschlange) nur, wenn er etwas bedeutet: offline, beim Warten länger als 3 s und danach einmal „Alles übertragen“. Online keine Anzeige pro Tipp – die Liste darf nicht springen.
 - Abhaken in der Einkaufsliste: Leiste „„*Artikel*“ im Wagen“ mit „Rückgängig“ (bei langen Listen ist der Wagen nicht im Bild).
 
+## Hilfe
+
+Bedienhinweise stehen **nicht auf den Seiten**, sondern in der Hilfe: Das Fragezeichen neben dem Benutzersymbol (am Familiengerät in der Leiste unten) öffnet ein Fenster mit der Anleitung zur aktuellen Seite (Issue #18).
+
+- Jede Seite unter `src/routes/(app)/` braucht ein Thema in `src/lib/help/topics.ts`; der Text steht im Bereich `src/lib/help/Help<Bereich>.svelte`. Ein Test schlägt fehl, wenn eine Seite keins hat.
+- Wer eine Seite ändert, passt die Hilfe mit an (Knopfnamen in **fett**, wie sie auf der Seite stehen).
+- Auf der Seite selbst bleiben nur: leere Zustände (`ui-empty`), kurze Eingabehinweise direkt am Feld („4–8 Ziffern“, „Leer lassen für …“), die Folgen eines Löschknopfs, Fehler und Status (offline, zuletzt abgeglichen, „Erfasst seit …“).
+- Erklärungen, wie etwas funktioniert („Am Griff ziehen …“, „Antippen setzt …“, Punkteregeln), gehören in die Hilfe.
+
 ## Filter und Chips
 
 - Umschalter (Alle/Meine), Tag-Filter und Listenwahl nutzen **ein** Chip-Aussehen: Klasse `ui-chip` plus `ui-chip-on` (teal gefüllt; bei Filtern mit Häkchen) oder `ui-chip-off` (weiß mit Rand). Mindesthöhe 36 px.

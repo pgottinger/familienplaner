@@ -710,11 +710,11 @@
 					{#if finishError}
 						<p id="finish-amount-error" class="px-1 ui-field-error">{finishError.error}</p>
 					{/if}
-					<p class="px-1 ui-hint">
-						{canEdit
-							? 'Nimmt alles im Wagen von der Liste. Der Betrag fließt in die Statistik.'
-							: 'Offline nicht möglich – geht wieder, sobald Verbindung besteht.'}
-					</p>
+					{#if !canEdit}
+						<p class="px-1 ui-hint">
+							Offline nicht möglich – geht wieder, sobald Verbindung besteht.
+						</p>
+					{/if}
 				</details>
 			{/if}
 		</div>
@@ -730,13 +730,7 @@
 					title="Vorschläge"
 					items={suggestions}
 					submit={suggestSubmit}
-				>
-					{#snippet footer()}
-						Bald fällige <a href={resolve('/(app)/einkauf/stammartikel')} class="ui-link">
-							Stammartikel
-						</a>. Antippen setzt sie ans Ende der Liste.
-					{/snippet}
-				</ShoppingSuggestions>
+				/>
 			{/if}
 			{#if !data.editing && otherRecurring.length > 0}
 				<ShoppingSuggestions
@@ -809,10 +803,6 @@
 	</aside>
 
 	<div class="order-6 space-y-4 lg:col-start-1">
-		{#if data.editing}
-			<p class="ui-hint">Name oder Menge ändern: Eintrag antippen.</p>
-		{/if}
-
 		<p class="flex flex-wrap gap-x-4 gap-y-2 pt-2 text-sm">
 			<a href={resolve('/(app)/einkauf/stammartikel')} class="ui-link">Stammartikel</a>
 			<a href={resolve('/(app)/einkauf?bearbeiten')} class="ui-link">Listen verwalten</a>
