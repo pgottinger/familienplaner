@@ -18,6 +18,28 @@ import {
 } from '#lib/server/auth/index.ts';
 import { themeColorMeta } from '#lib/theme.ts';
 
+/**
+ * Sicherheits-Header für jede Antwort der App (docs/sicherheit.md). Die Content Security
+ * Policy setzt SvelteKit selbst (`csp` in vite.config.ts). Statische Dateien aus `static/`
+ * und `_app/` liefert der Node-Adapter ohne diesen Hook aus.
+ */
+const SECURITY_HEADERS: Record<string, string> = {
+	'x-content-type-options': 'nosniff',
+	'referrer-policy': 'same-origin',
+	'x-frame-options': 'DENY',
+	'cross-origin-opener-policy': 'same-origin',
+	'permissions-policy': 'camera=(), microphone=(), geolocation=(), payment=(), usb=()',
+	// Die App ist nur per HTTPS erreichbar (tailscale serve, Caddy); über http ignorieren
+	// Browser den Header.
+	'strict-transport-security': 'max-age=31536000'
+};
+
+function setSecurityHeaders(headers: Headers): void {
+	for (const [name, value] of Object.entries(SECURITY_HEADERS)) {
+		if (!headers.has(name)) headers.set(name, value);
+	}
+}
+
 // Läuft einmal beim Start des Servers (auch im Dev-Server), nicht in Tests.
 export const init: ServerInit = () => {
 	// Beim Build/Prerender keine Timer und keine Anfragen an Google.
@@ -101,6 +123,7 @@ export const handle: Handle = async ({ event, resolve }) => {
 		transformPageChunk: ({ html }) =>
 			html.replace('%fp.theme%', theme).replace('%fp.themecolor%', themeColorMeta(theme))
 	});
+	setSecurityHeaders(response.headers);
 	// Seiten mit persönlichen Daten nicht in den HTTP-Cache des Browsers (wie SvelteKit
 	// es für `__data.json` schon tut). Deshalb muss das Abmelden den Cache nicht leeren.
 	if (

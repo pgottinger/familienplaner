@@ -19,6 +19,7 @@ npm run format       # prettier --write
 npm test             # Vitest (einmalig)
 npm run test:coverage # Vitest mit Testabdeckung und Mindestwerten (wie in der CI)
 npm run test:smoke   # Smoke-Test gegen den Produktions-Build (vorher npm run build)
+npm run check:secrets # Geheimnisse in eingecheckten Dateien suchen (wie in der CI)
 npm run db:generate  # Migration aus schema.ts erzeugen (Ordner drizzle/, wird eingecheckt)
 npm run build        # Produktions-Build nach build/
 ```
@@ -28,6 +29,10 @@ Migrationen werden beim Start der App automatisch angewendet (`src/lib/server/db
 ## Qualität und Tests
 
 Qualitätsziele, Testebenen, Regeln für Tests und die **Definition of Done** stehen in `docs/qualitaet.md` – vor jedem Feature und jeder Fehlerbehebung lesen und befolgen. Kurz: Fachlogik bekommt Unit- oder Modultests (`createTestDb()`, feste Zeitpunkte, Testnamen als deutscher Satz), Fehlerbehebungen einen Regressionstest, neue Endpunkte oder Zugriffsregeln eine Prüfung im Smoke-Test (`scripts/smoke-test.mjs`). Mindestwerte der Testabdeckung nie senken.
+
+## Sicherheit
+
+Schutzbedarf, Maßnahmen und die **Sicherheitsregeln für neue Features** stehen in `docs/sicherheit.md` – Teil der Definition of Done. Kurz: Seiten unter `(app)`, Endpunkte unter `/api` (zentrale Anmeldeprüfung), Admin-Funktionen mit `requireAdmin()` in `load` und Action, kein `{@html}`, keine fremden Quellen (CSP), neue Abhängigkeiten nur nach Prüfliste, Actions per Commit-SHA, nie Geheimnisse einchecken (`npm run check:secrets`).
 
 ## Konventionen
 

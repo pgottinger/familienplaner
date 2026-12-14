@@ -8,6 +8,7 @@ Angrenzende Dokumente:
 - [Einrichtung](setup.md) – Betrieb auf dem Raspberry Pi Schritt für Schritt.
 - [UX-Richtlinien](ux-richtlinien.md) – Bedienmuster der Oberfläche.
 - [Qualität und Tests](qualitaet.md) – Qualitätsziele, Testkonzept, Definition of Done.
+- [Sicherheitskonzept](sicherheit.md) – Schutzbedarf, Maßnahmen, Sicherheitsregeln für neue Features.
 - [CLAUDE.md](../CLAUDE.md) – Befehle und Code-Konventionen.
 
 Stand: Dezember 2026, Phasen 0–4 umgesetzt, dazu Familiengerät (Kioskmodus), Wertung und Statistik, Hilfe.
@@ -138,7 +139,7 @@ Abhängigkeiten zeigen nur nach unten: Routen kennen Fachmodule, Fachmodule kenn
 | `static/` | Manifest, Icons, Monatsbilder, `offline.html` |
 | `drizzle/` | SQL-Migrationen und Snapshots (eingecheckt) |
 | `caddy/`, `scripts/lan-cert.sh` | optionaler Heimnetz-Zugang |
-| `scripts/smoke-test.mjs`, `scripts/ci-summary.mjs` | Smoke-Test gegen den Build, Qualitätsbericht der CI |
+| `scripts/smoke-test.mjs`, `scripts/ci-summary.mjs`, `scripts/check-secrets.mjs` | Smoke-Test gegen den Build, Qualitätsbericht der CI, Geheimnissuche |
 
 ### Fachmodule (`src/lib/server/`)
 
@@ -188,7 +189,7 @@ sequenceDiagram
 2. Ohne Personen-Sitzung, mit Cookie `device` → Familiengerät (siehe [Abschnitt 10](#10-anmeldung-familiengerät-und-sicherheit)).
 3. Ohne Person: `/api/*` und schreibende Anfragen unter `(app)` → **401**. Seitenaufrufe leitet das Layout-`load` auf `/login?redirectTo=…` um.
 4. Die Darstellung (`system`/`light`/`dark`) wird per `transformPageChunk` ins HTML geschrieben (kein Aufblitzen beim Laden).
-5. HTML mit persönlichen Daten bekommt `cache-control: private, no-store`.
+5. Jede Antwort bekommt Sicherheits-Header (`nosniff`, `X-Frame-Options`, `Referrer-Policy` …); die Content Security Policy setzt SvelteKit (`csp` in `vite.config.ts`). HTML mit persönlichen Daten bekommt `cache-control: private, no-store`.
 
 **Routen** folgen einem festen Muster (Beispiel `src/routes/(app)/todos/[id]/+page.server.ts`):
 
@@ -445,8 +446,11 @@ Ein Tablet in der Küche ist **ohne Person** angemeldet, über das Cookie `devic
 | CSRF | SvelteKit-Origin-Prüfung für Formulare (`ORIGIN`), Cookies `sameSite=lax` |
 | Offene Weiterleitung | `safeRedirectTarget` für `redirectTo` |
 | Daten im Browser-Cache | `cache-control: private, no-store` für HTML; beim Abmelden Offline-Daten löschen |
-| Container | läuft als Nutzer `node`, Code root-eigen und schreibgeschützt, Geheimnisse nur lesend gemountet |
-| Geheimnisse | `.env`, `secrets/` nicht im Repository |
+| Container | läuft als Nutzer `node`, Dateisystem schreibgeschützt (außer `/data`, `/tmp`), keine Capabilities, Geheimnisse nur lesend gemountet |
+| Geheimnisse | `.env`, `secrets/` nicht im Repository; Geheimnissuche in der CI |
+| Eingeschleuster Code (XSS) | Svelte maskiert Ausgaben, kein `{@html}`, Content Security Policy und Sicherheits-Header |
+
+Das vollständige Konzept mit Bedrohungen, Betrieb, Lieferkette und Regeln für neue Features: [Sicherheitskonzept](sicherheit.md).
 
 ## 11. Oberfläche
 

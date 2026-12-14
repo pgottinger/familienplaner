@@ -8,6 +8,15 @@ services:
     ports:
       - '127.0.0.1:3000:3000'
     env_file: .env
+    # Härtung (docs/sicherheit.md): Dateisystem schreibgeschützt außer /data und /tmp,
+    # keine Linux-Capabilities, keine Rechteausweitung.
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
     volumes:
       - ./data:/data
       # Schlüsseldatei des Google-Dienstkontos (Phase 2), nur lesend
@@ -43,6 +52,13 @@ services:
       - '${LAN_IP:-127.0.0.1}:443:443'
     environment:
       ORIGIN: ${ORIGIN:-}
+    # Härtung: nur das Recht, Port 443 zu öffnen; keine Rechteausweitung.
+    cap_drop:
+      - ALL
+    cap_add:
+      - NET_BIND_SERVICE
+    security_opt:
+      - no-new-privileges:true
     volumes:
       - ./caddy/Caddyfile:/etc/caddy/Caddyfile:ro
       - ./caddy/certs:/certs:ro

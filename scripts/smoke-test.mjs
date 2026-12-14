@@ -305,6 +305,54 @@ try {
 		expect(location.startsWith('/') && !location.startsWith('//'), `Weiterleitung auf ${location}`);
 	});
 
+	// --- Sicherheits-Header und Rechte (docs/sicherheit.md) ---
+	await check('Sicherheit', 'Seiten senden CSP und Sicherheits-Header', async () => {
+		const res = await request('/todos');
+		const csp = res.headers.get('content-security-policy') ?? '';
+		expect(csp.includes("frame-ancestors 'none'"), `CSP ohne frame-ancestors: ${csp}`);
+		expect(/script-src 'self' 'nonce-/.test(csp), `script-src ohne Nonce: ${csp}`);
+		expect(!/script-src[^;]*unsafe-inline/.test(csp), 'script-src erlaubt unsafe-inline');
+		const expected = {
+			'x-content-type-options': 'nosniff',
+			'x-frame-options': 'DENY',
+			'referrer-policy': 'same-origin'
+		};
+		for (const [name, value] of Object.entries(expected)) {
+			expect(res.headers.get(name) === value, `${name}: ${res.headers.get(name)}`);
+		}
+	});
+	let childId = '';
+	await check('Sicherheit', 'Admin legt eine Person ohne Admin-Rechte an', async () => {
+		const res = await request('/einstellungen/personen/neu', {
+			form: { name: 'Kind', kuerzel: 'KI', farbe: '#2563eb', pin: '5678', pinRepeat: '5678' }
+		});
+		expect(res.status === 303, `Status ${res.status}`);
+		await request('/logout', { form: {} });
+		const html = await (await request('/login')).text();
+		const ids = html.match(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/g) ?? [];
+		childId = ids.find((id) => id !== personId) ?? '';
+		expect(childId, 'neue Person fehlt auf der Login-Seite');
+		const login = await request('/login', { form: { personId: childId, pin: '5678' } });
+		expect(login.status === 303 && jar.has('session'), `Login: Status ${login.status}`);
+	});
+	for (const [method, path] of [
+		['GET', '/einstellungen/personen/neu'],
+		['POST', '/einstellungen/personen/neu'],
+		['GET', '/einstellungen/geraete'],
+		['POST', '/einstellungen/geraete?/setup']
+	]) {
+		await check('Sicherheit', `Ohne Admin-Rechte: ${method} ${path} → 403`, async () => {
+			expect(childId, 'keine Person ohne Admin-Rechte');
+			const res =
+				method === 'POST'
+					? await request(path, {
+							form: { name: 'x', kuerzel: 'XX', farbe: '#000000', pin: '1111', pinRepeat: '1111' }
+						})
+					: await request(path);
+			expect(res.status === 403, `Status ${res.status}`);
+		});
+	}
+
 	// --- PWA ---
 	for (const file of ['/manifest.webmanifest', '/offline.html', '/service-worker.js']) {
 		await check('PWA', file, async () => {

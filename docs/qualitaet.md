@@ -2,7 +2,7 @@
 
 Dieses Dokument legt fest, **welche Qualität** der Familienplaner haben soll, **wie sie gesichert** wird und **wie getestet** wird. Es gilt für jede Änderung – neue Funktionen, Fehlerbehebungen und Abhängigkeits-Updates. Die verbindliche Kurzfassung für die tägliche Arbeit ist die [Definition of Done](#8-definition-of-done).
 
-Angrenzende Dokumente: [Architektur](architektur.md) (Aufbau des Codes), [UX-Richtlinien](ux-richtlinien.md) (Bedienmuster), [CLAUDE.md](../CLAUDE.md) (Befehle und Konventionen).
+Angrenzende Dokumente: [Architektur](architektur.md) (Aufbau des Codes), [Sicherheitskonzept](sicherheit.md), [UX-Richtlinien](ux-richtlinien.md) (Bedienmuster), [CLAUDE.md](../CLAUDE.md) (Befehle und Konventionen).
 
 ## Inhalt
 
@@ -182,7 +182,7 @@ Die CI (`.github/workflows/ci.yml`) läuft für jeden Pull Request gegen `main` 
 
 | Job | Schritte |
 | --- | --- |
-| **Lint, Typen, Tests, Build** | Abhängigkeiten → Formatierung und Lint → Typprüfung → Unit- und Modultests mit Abdeckung → Produktions-Build → Smoke-Test → Qualitätsbericht |
+| **Lint, Typen, Tests, Build** | Abhängigkeiten → Geheimnissuche → `npm audit` → Formatierung und Lint → Typprüfung → Unit- und Modultests mit Abdeckung → Produktions-Build → Smoke-Test → Qualitätsbericht |
 | **Docker-Image** | Image für arm64 und amd64 bauen (ohne Push) → Zusammenfassung |
 
 Alle Prüfschritte laufen auch dann, wenn ein vorheriger fehlschlägt; rot wird der Job trotzdem. So zeigt der Bericht immer das vollständige Bild.
@@ -219,6 +219,7 @@ Eine Änderung ist fertig, wenn alle zutreffenden Punkte erfüllt sind. Diese Li
 - [ ] Fachlogik liegt in `src/lib/server/<bereich>/`, Routen bleiben dünn ([Architektur](architektur.md#3-bausteine)).
 - [ ] Schemaänderungen per `npm run db:generate`, Migration eingecheckt und mit bestehenden Daten verträglich.
 - [ ] Änderungen melden sich live (`publish` + `depends`/`live`).
+- [ ] Die [Sicherheitsregeln für neue Features](sicherheit.md#7-sicherheitsregeln-für-neue-features) sind erfüllt (Zugriff, Eingaben, Browser, Daten, Abhängigkeiten).
 - [ ] Keine neue Abhängigkeit ohne guten Grund; keine Geheimnisse im Code.
 
 **Tests**

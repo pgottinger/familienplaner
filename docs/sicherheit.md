@@ -1,0 +1,256 @@
+# Familienplaner – Sicherheitskonzept
+
+Dieses Dokument beschreibt, **wovor** der Familienplaner geschützt wird, **wie** das in App, Betrieb und Entwicklung umgesetzt ist und **welche Regeln** für jede künftige Änderung gelten. Die verbindliche Kurzfassung für neue Features sind die [Sicherheitsregeln](#7-sicherheitsregeln-für-neue-features); sie sind Teil der [Definition of Done](qualitaet.md#8-definition-of-done).
+
+Angrenzende Dokumente: [Architektur](architektur.md#10-anmeldung-familiengerät-und-sicherheit) (technische Umsetzung von Anmeldung und Familiengerät), [Einrichtung – Sicherheit](setup.md#sicherheit) (Tailscale, Zugriffsregeln, Geheimnisse auf dem Pi), [Qualität und Tests](qualitaet.md).
+
+Stand: 14.12.2026 (Issue #24).
+
+## Inhalt
+
+1. [Schutzbedarf](#1-schutzbedarf)
+2. [Bedrohungen und Maßnahmen](#2-bedrohungen-und-maßnahmen)
+3. [Sicherheit der Anwendung](#3-sicherheit-der-anwendung)
+4. [Sicherheit im Betrieb](#4-sicherheit-im-betrieb)
+5. [Sicherheit in der Entwicklung](#5-sicherheit-in-der-entwicklung)
+6. [GitHub-Repository](#6-github-repository)
+7. [Sicherheitsregeln für neue Features](#7-sicherheitsregeln-für-neue-features)
+8. [Vorfälle](#8-vorfälle)
+9. [Restrisiken und offene Punkte](#9-restrisiken-und-offene-punkte)
+
+## 1. Schutzbedarf
+
+| Was | Beispiele | Vertraulichkeit | Integrität | Verfügbarkeit |
+| --- | --- | --- | --- | --- |
+| Termine der Familie | Arzttermine, Schule, Urlaub, Orte | **hoch** (verrät, wann wer wo ist und wann das Haus leer ist) | mittel | mittel |
+| Personen | Namen, Kürzel, Google-Adressen, Kinder | **hoch** | mittel | niedrig |
+| Listen, Essensplan, Aufgaben, Statistik | Einkäufe, Ausgaben, wer was erledigt | mittel | mittel | mittel (Einkauf: hoch, offline abgesichert) |
+| Zugangsdaten | PIN-Hashes, Sitzungs- und Geräte-Tokens | **hoch** | **hoch** | – |
+| Schlüssel | Google-Dienstkonto (darf Termine schreiben), künftig Claude-API-Schlüssel, restic-Passwort | **sehr hoch** | **sehr hoch** | – |
+| Code und Build | Repository, CI, Docker-Image | mittel | **hoch** (manipulierter Code läuft mit allen Daten) | niedrig |
+
+Daraus folgt: Die App darf **nie öffentlich** erreichbar sein, Schlüssel und Tokens müssen besonders geschützt werden, und die **Lieferkette** (Abhängigkeiten, Actions, Images) ist so wichtig wie der eigene Code.
+
+## 2. Bedrohungen und Maßnahmen
+
+| Bedrohung | Wahrscheinlichkeit | Maßnahmen | Abschnitt |
+| --- | --- | --- | --- |
+| Angriff aus dem Internet | gering | App lauscht nur auf `127.0.0.1`; Zugang nur über Tailscale oder im Heimnetz; kein Port am Router | [4](#4-sicherheit-im-betrieb) |
+| Fremdes oder verlorenes Gerät im Tailnet/WLAN | mittel | Tailscale-Zugriffsregeln, Geräte entfernen; Login mit PIN und Sperre; Sitzungen beenden | [3](#3-sicherheit-der-anwendung), [8](#8-vorfälle) |
+| Familienmitglied oder Besuch handelt als jemand anderes | mittel | Login je Person; am Familiengerät bewusst offen („Wer bist du?“); Admin-Rechte nur für Eltern | [3](#3-sicherheit-der-anwendung) |
+| Fremde Webseite lässt den Browser Aktionen ausführen (CSRF, Clickjacking) | gering | Origin-Prüfung von SvelteKit, `sameSite=lax`, `frame-ancestors 'none'` | [3](#3-sicherheit-der-anwendung) |
+| Eingeschleuster Code über Inhalte (XSS), z. B. aus Google-Terminen oder Rezept-Links | gering | Svelte maskiert alle Ausgaben, kein `{@html}`, Links nur `http(s)`, Content Security Policy | [3](#3-sicherheit-der-anwendung) |
+| Kompromittierte Abhängigkeit oder GitHub Action | mittel | wenige Abhängigkeiten, Lockfile, Install-Skripte nur freigegeben, Dependabot mit Wartezeit, `npm audit`, Actions per SHA | [5](#5-sicherheit-in-der-entwicklung) |
+| Geheimnis landet im Repository | mittel | `.gitignore`, Geheimnissuche in der CI, Schlüssel nur auf dem Pi | [5](#5-sicherheit-in-der-entwicklung) |
+| Ausbruch aus dem Container | gering | Nutzer `node`, schreibgeschütztes Dateisystem, keine Capabilities, `no-new-privileges` | [4](#4-sicherheit-im-betrieb) |
+| Diebstahl von SD-Karte oder Backup | gering | Backup mit restic verschlüsselt; nur Hashes von PINs und Tokens in der DB | [4](#4-sicherheit-im-betrieb) |
+| Datenverlust (Defekt, Fehlbedienung, fehlerhafte Migration) | mittel | tägliches Backup, Backup vor Schemaänderungen, Rückgängig bei Löschungen | [4](#4-sicherheit-im-betrieb), [Qualität](qualitaet.md) |
+
+## 3. Sicherheit der Anwendung
+
+### Netz und Transport
+
+- Die App bindet im Container an alle Schnittstellen, nach außen aber nur an `127.0.0.1:3000`. HTTPS terminieren `tailscale serve` bzw. Caddy mit dem Tailscale-Zertifikat.
+- `ORIGIN` in `.env` muss die echte HTTPS-Adresse sein – SvelteKit prüft damit die Herkunft von Formularen.
+
+### Anmeldung und Sitzungen
+
+- Jede Person hat einen eigenen Login mit **PIN** (4–8 Ziffern), gespeichert als scrypt-Hash. Nach **5 Fehlversuchen** ist die Person **15 Minuten** gesperrt.
+- Sitzungen: zufälliges Token (24 Byte) im Cookie `session` (`httpOnly`, `secure`, `sameSite=lax`); in der Datenbank steht nur der SHA-256-Hash. Laufzeit 30 Tage, gleitend verlängert.
+- **PIN ändern** beendet alle anderen Sitzungen der Person; **PIN zurücksetzen** (Admin) beendet alle Sitzungen der betroffenen Person und hebt die Sperre auf.
+- Abmelden löscht die Sitzung auf dem Server und schickt `Clear-Site-Data: "storage"` (Offline-Daten, Service Worker).
+- Weiterleitungen nach dem Login nur auf eigene Pfade (`safeRedirectTarget`).
+
+### Familiengerät
+
+- Ein Admin richtet das Gerät ein; es bekommt ein eigenes Token (Cookie `device`, 400 Tage, nur Hash gespeichert). Admins können Geräte jederzeit entfernen.
+- Am Gerät ist **niemand angemeldet**. Jede Änderung braucht die Auswahl „Wer bist du?“, gilt nur für genau diese Anfrage und wird sofort vergessen. Ohne Auswahl antwortet der Server mit 409, Einstellungen sind gesperrt (403).
+- Bewusste Entscheidung: Wer vor dem Gerät steht, kann für jede Person abhaken. Das Gerät gehört an einen Ort, an dem nur die Familie ist.
+
+### Rechte
+
+| Rolle | Darf |
+| --- | --- |
+| nicht angemeldet | Login, Ersteinrichtung (nur solange es keine Person gibt), `/healthz` |
+| Person | alle Bereiche lesen und ändern, eigene Darstellung und PIN |
+| Admin | zusätzlich Personen anlegen, ändern, löschen, PINs zurücksetzen, Familiengeräte verwalten |
+| Familiengerät | wie Person, aber nur mit Auswahl je Änderung; keine Einstellungen |
+
+Die zentrale Prüfung steht in `src/hooks.server.ts` (Anmeldung für alles unter `(app)` und `/api`); Admin-Rechte prüft `requireAdmin()` in jedem `load` und jeder Action unter `einstellungen/personen` und `einstellungen/geraete`. Der letzte Admin kann nicht gelöscht werden.
+
+Innerhalb der Familie gibt es bewusst **keine privaten Daten**: Alle sehen alle Listen, Termine und Aufgaben.
+
+### Eingaben und Ausgaben
+
+- Alle Eingaben werden im Fachmodul geprüft (Typ, Länge, Format; IDs als UUID). Datenbankzugriffe laufen über Drizzle mit Parametern; Roh-SQL nur mit dem `sql`-Template (parametrisiert).
+- Svelte maskiert alle Ausgaben. **`{@html}` ist verboten.**
+- Links aus Daten (Rezept-Quelle, Google-Termin) nur mit `http:`/`https:` und mit `rel="noopener noreferrer"`.
+- Größe von Anfragen: Der Node-Adapter begrenzt Bodies auf 512 KB; der Offline-Abgleich nimmt höchstens 500 Operationen.
+- Fehlerseiten zeigen in Produktion keine Stacktraces.
+
+### HTTP-Header
+
+| Header | Wert | Zweck |
+| --- | --- | --- |
+| `Content-Security-Policy` | nur eigene Quellen; Skripte nur mit Nonce von SvelteKit; `frame-ancestors 'none'`, `object-src 'none'`, `form-action 'self'` | XSS abschwächen, kein Einbetten |
+| `X-Content-Type-Options` | `nosniff` | keine MIME-Rätselei |
+| `X-Frame-Options` | `DENY` | Clickjacking (ältere Browser) |
+| `Referrer-Policy` | `same-origin` | keine internen URLs an fremde Seiten |
+| `Permissions-Policy` | Kamera, Mikrofon, Standort, Zahlung, USB aus | Browser-Funktionen nur bei Bedarf |
+| `Cross-Origin-Opener-Policy` | `same-origin` | Fensterzugriff fremder Seiten |
+| `Strict-Transport-Security` | ein Jahr | nur HTTPS |
+| `Cache-Control` | `private, no-store` für Seiten mit persönlichen Daten | nichts im HTTP-Cache |
+
+Die CSP steht in `vite.config.ts` (`csp`), die übrigen Header in `src/hooks.server.ts`. Der Smoke-Test prüft sie.
+
+### Daten auf den Geräten
+
+- Offline gespeichert werden nur Einkaufslisten (IndexedDB) und die letzten Stände von Startseite und Einkauf (Cache des Service Workers). Sie sind nicht zusätzlich verschlüsselt; geschützt sind sie durch die Gerätesperre.
+- Beim Abmelden werden sie gelöscht.
+
+### Externe Dienste
+
+- **Google Kalender:** Dienstkonto mit Scope `calendar.events`, nur für den freigegebenen Familienkalender. Der Schlüssel liegt nur auf dem Pi (`secrets/`, Rechte `600`, im Container nur lesend). Die App lädt keine Google-Skripte im Browser.
+- **Claude API** (Phase 6, geplant): nur Gerichte und Vorlieben senden, Personen pseudonymisiert („Person A“), Schlüssel wie oben.
+
+## 4. Sicherheit im Betrieb
+
+Die Schritte stehen in der [Einrichtung](setup.md); hier die Grundsätze.
+
+- **Netz:** Tailscale mit Zugriffsregeln (Kinder nur `tcp:443` auf den Pi), nie `tailscale funnel`, der Pi ist weder Subnet Router noch Exit Node. Heimnetz-Zugang (Caddy) nur optional. Details: [Einrichtung – Sicherheit](setup.md#sicherheit).
+- **Container** (`docker-compose.yml`):
+  - App: läuft als Nutzer `node`, **Dateisystem schreibgeschützt** (schreibbar nur `/data` und `/tmp`), **keine Linux-Capabilities**, `no-new-privileges`, Code im Image root-eigen.
+  - Caddy: nur die Capability für Port 443, `no-new-privileges`, Zertifikat nur lesend.
+  - Ports nur an `127.0.0.1` bzw. die LAN-IP gebunden.
+- **Geheimnisse:** `.env`, `secrets/` und `caddy/certs/` nur auf dem Pi, Rechte `600`, nie im Repository. Das restic-Passwort zusätzlich offline aufbewahren.
+- **Updates:**
+  - Pi-Betriebssystem automatisch (unattended-upgrades), Tailscale mit `--auto-update`.
+  - App: `git pull && docker compose up -d --build` – baut auch das Basis-Image `node:24-slim` neu und holt damit dessen Sicherheitsupdates. Mindestens monatlich, auch ohne neue Funktionen.
+  - Caddy-Image: `docker compose pull caddy` beim Update.
+- **Backups:** täglich mit restic, verschlüsselt, auf das NAS; Wiederherstellung einmal im Jahr probeweise.
+- **Überwachen:** Docker-Healthcheck, Kalender-Fehlerstatus in der App; halbjährlich Geräteliste in Tailscale und Familiengeräte in der App prüfen.
+- **Pi selbst:** SSH nur mit Schlüssel, kein Passwort-Login; Portainer und Home Assistant mit eigenen starken Passwörtern (sie laufen auf demselben Pi).
+
+## 5. Sicherheit in der Entwicklung
+
+### Abhängigkeiten und Lieferkette
+
+| Maßnahme | Umsetzung |
+| --- | --- |
+| Wenige Abhängigkeiten | Laufzeit nur `better-sqlite3` und `drizzle-orm`; Google, Live-Abgleich, Drag-and-drop, Diagramme selbst geschrieben. Neue Abhängigkeiten nur mit Begründung im PR. |
+| Reproduzierbare Installation | `package-lock.json` eingecheckt, `npm ci` in CI und Docker, `engine-strict=true` |
+| Install-Skripte nur freigegeben | `allowScripts` in `package.json` (npm 11): nur `esbuild` darf Skripte ausführen; im Docker-Build `--ignore-scripts` |
+| Bekannte Lücken | Dependabot-Alerts und Sicherheitsupdates aktiv; `npm audit` in jeder CI (Laufzeit-Abhängigkeiten ab „hoch“ brechen ab) |
+| Updates mit Wartezeit | Dependabot wöchentlich, neue Versionen erst nach 3 Tagen (Major 7 Tage) – kompromittierte Releases werden meist vorher zurückgezogen; Sicherheitsupdates sofort |
+| Updates prüfen | Dependabot-PRs wie eigene Änderungen: Release Notes lesen, CI grün, bei Auffälligkeiten (neue Install-Skripte, neue Maintainer, ungewöhnliche Abhängigkeiten) nicht mergen |
+| Basis-Images | offizielle Images `node:24-slim`, `caddy:2-alpine`; schwebende Tags bewusst, damit ein Neubau Sicherheitsupdates holt |
+
+**Neue Abhängigkeit – Prüfliste:** Wird sie wirklich gebraucht, oder sind es wenige Zeilen eigener Code? Aktiv gepflegt, verbreitet, bekannte Maintainer? Wie viele weitere Pakete zieht sie nach? Hat sie Install-Skripte oder native Module (auf dem Pi problematisch)? Nur Entwicklung oder auch Laufzeit?
+
+### GitHub Actions
+
+- Fremde Actions sind auf einen **Commit-SHA festgelegt** (Version als Kommentar); Dependabot aktualisiert beides.
+- Das `GITHUB_TOKEN` hat nur Leserechte (`permissions: contents: read`), Workflows dürfen keine PRs freigeben.
+- Keine Repository-Secrets; die CI braucht keine. Kein `pull_request_target`, keine Ausführung von Code aus Forks.
+
+### Geheimnisse
+
+- Nie im Repository: `.env`, `secrets/`, Zertifikate, Datenbanken. `.gitignore` schließt sie aus.
+- Die CI sucht in jedem Lauf nach Geheimnissen (`npm run check:secrets`, `scripts/check-secrets.mjs`): verbotene Dateien und typische Schlüssel (private Schlüssel, Google-Dienstkonto, Anthropic-, GitHub-, Google- und Tailscale-Schlüssel). Lokal vor dem Commit ebenso ausführbar.
+- Ist ein Geheimnis doch eingecheckt worden: **sofort austauschen** (es gilt als bekannt, auch nach dem Löschen aus der Historie), dann entfernen.
+
+### Code und Review
+
+- Jede Änderung über einen Pull Request gegen `main`, Merge nur bei grüner CI ([Qualität und Tests](qualitaet.md#7-ci-und-qualitätsbericht)).
+- Sicherheitsrelevante Stellen bekommen besondere Aufmerksamkeit im Review: `hooks.server.ts`, `src/lib/server/auth/`, `src/routes/api/`, Service Worker, `docker-compose.yml`, `Dockerfile`, Workflows.
+- **Arbeit mit Claude Code:** Diffs lesen, bevor sie gemergt werden; keine Geheimnisse in Prompts oder Chat; Claude erhält keinen Zugang zu `.env` oder `secrets/` auf dem Pi.
+
+### Entwicklungsrechner
+
+- Festplattenverschlüsselung, Bildschirmsperre, aktuelle Updates.
+- GitHub-Zugang mit Zwei-Faktor-Anmeldung (Passkey), SSH-Schlüssel mit Passphrase.
+- Lokale Datenbankkopien (`data/`, Scratchpad) enthalten echte Familiendaten: nicht weitergeben, nach Tests löschen.
+
+## 6. GitHub-Repository
+
+Geprüft am 14.12.2026 über die GitHub-API (privates Repository, kostenloser Plan).
+
+| Einstellung | Ist | Bewertung | Empfehlung |
+| --- | --- | --- | --- |
+| Sichtbarkeit | privat | ✅ | so lassen |
+| Mitwirkende | nur der Eigentümer (Admin) | ✅ | – |
+| Deploy-Key | ein Schlüssel für den Pi, **nur lesend** | ✅ | bei Wechsel des Pi entfernen |
+| Webhooks, Secrets, Environments, Self-hosted Runner | keine | ✅ | – |
+| Dependabot-Alerts und Sicherheitsupdates | aktiv | ✅ | – |
+| Workflow-Rechte (`GITHUB_TOKEN`) | nur lesen, darf keine PRs freigeben | ✅ | – |
+| Branch-Schutz / Rulesets für `main` | im kostenlosen Plan für private Repositories nicht verfügbar | ⚠️ | Ausgleich: Merge nur per PR mit grüner CI (Arbeitsablauf). Mit GitHub Pro: Ruleset „PR erforderlich, CI grün, kein Force-Push, kein Löschen“ |
+| Secret Scanning, Push Protection, Code Scanning | für private Repositories im kostenlosen Plan nicht verfügbar | ⚠️ | Ausgleich: Geheimnissuche und `npm audit` in der CI |
+| Erlaubte Actions | alle | ⚠️ | auf „GitHub-eigene und ausgewählte“ (`docker/*`) beschränken, SHA-Pinning erzwingen |
+| Forks erlauben | an | ⚠️ (gering) | ausschalten – niemand außer dem Eigentümer braucht Forks |
+| Branches nach dem Merge löschen | aus | Ordnung | einschalten |
+| Zwei-Faktor-Anmeldung des Kontos | über die API nicht prüfbar | ? | in den Kontoeinstellungen bestätigen, am besten mit Passkey |
+| Token der `gh`-CLI auf dem Mac | Scopes `repo`, `admin:public_key`, `gist`, `read:org` | ✅ (zweckmäßig) | Token nur auf dem verschlüsselten Mac; bei Verlust widerrufen |
+
+Diese Prüfung bei Änderungen am Repository und einmal im Jahr wiederholen.
+
+## 7. Sicherheitsregeln für neue Features
+
+Diese Regeln gelten für jede Änderung. Sie sind Teil der [Definition of Done](qualitaet.md#8-definition-of-done).
+
+**Zugriff**
+
+- [ ] Neue Seiten liegen unter `src/routes/(app)/`, neue Endpunkte unter `/api/` – dann greift die zentrale Anmeldeprüfung. Ausnahmen (ohne Anmeldung) nur bewusst und begründet.
+- [ ] Admin-Funktionen prüfen `requireAdmin()` in **jedem** `load` **und** jeder Action.
+- [ ] Am Familiengerät: schreibende Aktionen brauchen „Wer bist du?“; geräteweite Einstellungen nur außerhalb von `(app)` und nur für `locals.device`.
+- [ ] Smoke-Test um neue Endpunkte ergänzen (ohne Anmeldung → 401, ohne Rechte → 403).
+
+**Eingaben und Ausgaben**
+
+- [ ] Eingaben im Fachmodul prüfen: Typ, Länge, erlaubte Werte, IDs als UUID; Fehler mit `fail(400)`.
+- [ ] Datenbank nur über Drizzle bzw. `sql`-Template, nie per Zeichenketten zusammengesetzt.
+- [ ] Kein `{@html}`. Links aus Daten nur `http(s)` und mit `rel="noopener noreferrer"`.
+- [ ] Mengen begrenzen (Anzahl Einträge je Anfrage, Textlängen), damit eine Anfrage den Pi nicht lahmlegt.
+
+**Browser**
+
+- [ ] Keine Skripte, Schriften, Bilder oder Styles von fremden Servern – die CSP würde sie blockieren. Was gebraucht wird, liegt in `static/` oder kommt über das Build.
+- [ ] Neue Browser-Funktionen (Kamera, Standort …) nur mit Anpassung der `Permissions-Policy` und Begründung.
+- [ ] Was offline auf dem Gerät gespeichert wird, wird beim Abmelden gelöscht.
+
+**Daten und Dienste**
+
+- [ ] Neue personenbezogene Daten im Schutzbedarf ([Abschnitt 1](#1-schutzbedarf)) einordnen; nur speichern, was gebraucht wird.
+- [ ] Neue externe Dienste: Schlüssel nur in `.env`/`secrets/` auf dem Pi, minimale Rechte, keine Personennamen übertragen, wenn es nicht nötig ist; im Konzept ergänzen.
+- [ ] Keine Geheimnisse und keine persönlichen Daten in Logs.
+
+**Entwicklung**
+
+- [ ] Neue Abhängigkeiten nach der [Prüfliste](#abhängigkeiten-und-lieferkette); Install-Skripte nur über `allowScripts`.
+- [ ] Neue Actions per Commit-SHA mit Versionskommentar; Workflow-Rechte so gering wie möglich.
+- [ ] `npm run check:secrets` ist grün.
+
+## 8. Vorfälle
+
+| Ereignis | Sofort | Danach |
+| --- | --- | --- |
+| Handy verloren oder gestohlen | Gerät in der Tailscale-Admin-Konsole entfernen | PIN der Person zurücksetzen (beendet alle ihre Sitzungen) |
+| PIN bekannt geworden | PIN ändern (beendet andere Sitzungen) | – |
+| Familiengerät verloren | Gerät unter Einstellungen → Familiengeräte entfernen, in Tailscale entfernen | – |
+| Google-Schlüssel kompromittiert | Schlüssel in der Google Cloud Console löschen, neuen anlegen, auf dem Pi tauschen | Kalender auf fremde Änderungen prüfen |
+| Geheimnis im Repository | Geheimnis austauschen | aus dem Repository entfernen, Ursache klären |
+| Verdächtige Abhängigkeit oder Action | Dependabot-PR nicht mergen bzw. Version zurücksetzen | Lockfile prüfen, Pi mit sauberem Stand neu bauen |
+| Pi kompromittiert vermutet | Pi vom Netz, Tailscale-Gerät entfernen | neu aufsetzen, alle Schlüssel und PINs tauschen, Daten aus dem Backup |
+
+Jeder Vorfall wird als (privates) Issue festgehalten; Maßnahmen fließen in dieses Konzept zurück.
+
+## 9. Restrisiken und offene Punkte
+
+| Punkt | Bewertung | Vorschlag |
+| --- | --- | --- |
+| Kurze PINs: Bei 4 Ziffern und 5 Versuchen je 15 Minuten ist eine PIN im Mittel nach etwa 10 Tagen erraten, wenn jemand im Tailnet es gezielt versucht | mittel (nur aus dem Tailnet/Heimnetz) | für Admins mindestens 6 Ziffern; Sperrzeit mit jeder weiteren Sperre verlängern |
+| Sperre nach Fehlversuchen lässt sich missbrauchen, um jemanden auszusperren | gering | akzeptiert (Familie); Admin kann die Sperre per PIN-Zurücksetzen aufheben |
+| Kein Branch-Schutz für `main` | gering (ein Entwickler) | GitHub Pro, falls weitere Personen mitarbeiten |
+| CSP erlaubt Inline-Styles (`style-src 'unsafe-inline'`) | gering | nötig für Svelte; Skripte bleiben streng |
+| Offline-Daten auf den Handys unverschlüsselt | gering | Gerätesperre; nur Einkaufslisten und Startseite betroffen |
+| Wer am Familiengerät steht, kann für jeden handeln | bewusst akzeptiert | Gerät nur in privaten Räumen; Aktionen sind in der Statistik nachvollziehbar |
+| Statische Dateien (`_app/`, `static/`) ohne die zusätzlichen Header | gering | keine persönlichen Daten darin |

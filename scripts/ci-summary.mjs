@@ -118,6 +118,8 @@ line('## Qualitätsbericht');
 line();
 line('| Prüfung | Ergebnis | Details |');
 line('| --- | :---: | --- |');
+line(`| Geheimnisse im Repository | ${icon(outcome('SECRETS'))} | |`);
+line(`| Sicherheitslücken in Abhängigkeiten (npm audit) | ${icon(outcome('AUDIT'))} | |`);
 line(`| Formatierung und Lint (Prettier, ESLint) | ${icon(outcome('LINT'))} | |`);
 line(`| Typprüfung (svelte-check, Service Worker) | ${icon(outcome('CHECK'))} | |`);
 line(`| Unit- und Modultests (Vitest) | ${icon(outcome('TEST'))} | ${testDetail} |`);
