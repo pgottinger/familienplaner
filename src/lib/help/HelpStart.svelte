@@ -1,0 +1,62 @@
+<script lang="ts">
+	import Icon from '#lib/components/Icon.svelte';
+
+	let { key }: { key: string } = $props();
+</script>
+
+{#if key === 'kiosk'}
+	<p>
+		Dieses Tablet ist ein <strong>Familiengerät</strong>: Niemand ist angemeldet, alle sehen auf
+		einen Blick, was heute ansteht – Termine, Aufgaben, Todos, Essen und Einkauf.
+	</p>
+	<h3>Abhaken und Übernehmen</h3>
+	<ul>
+		<li>
+			Bevor etwas gespeichert wird, fragt die App <strong>„Wer bist du?“</strong>. Tippe auf dein
+			Bild – dann zählt die Änderung für dich (auch in der Familienwertung).
+		</li>
+		<li>
+			Die Auswahl gilt nur für diese eine Änderung. So steht nach dem Weggehen niemand Falsches am
+			Gerät.
+		</li>
+	</ul>
+	<h3>Menü</h3>
+	<ul>
+		<li>Die Bereiche erreichst du über die Symbole am unteren Rand.</li>
+		<li>
+			Das Tablet-Symbol <Icon name="tablet" class="inline size-4" /> rechts öffnet das Gerätemenü: Darstellung
+			(Hell, Dunkel, System), <strong>Persönlich anmelden</strong> und
+			<strong>Gerät abmelden</strong>.
+		</li>
+		<li>Einstellungen und Personenverwaltung sind am Familiengerät gesperrt.</li>
+	</ul>
+{:else}
+	<p>Die Startseite zeigt dir, was heute und in den nächsten Tagen für dich ansteht.</p>
+	<h3>Abschnitte</h3>
+	<ul>
+		<li><strong>Meine Termine</strong> – deine Termine und die der ganzen Familie.</li>
+		<li><strong>Meine Todos</strong> – was dir zugewiesen und bald fällig ist.</li>
+		<li>
+			<strong>Meine Aufgaben</strong> – Wochenaufgaben, bei denen du gerade dran bist. Mit dem Kreis hakst
+			du sie direkt hier ab.
+		</li>
+		<li><strong>Essen</strong> – was heute und morgen auf dem Plan steht.</li>
+		<li><strong>Einkauf</strong> – offene Artikel und Vorschläge je Einkaufsliste.</li>
+	</ul>
+	<p>Der Link rechts neben jeder Überschrift führt zum ganzen Bereich.</p>
+	<h3>Navigation</h3>
+	<ul>
+		<li>Die Bereiche findest du am Handy unten, auf größeren Bildschirmen links.</li>
+		<li>
+			Dein Bild oben rechts öffnet das Menü mit <strong>Einstellungen</strong> und
+			<strong>Abmelden</strong>. Das Fragezeichen <Icon name="help" class="inline size-4" /> daneben zeigt
+			zu jeder Seite diese Hilfe.
+		</li>
+	</ul>
+	<h3>Ohne Verbindung</h3>
+	<p>
+		Ist der Familienplaner nicht erreichbar, erscheint oben ein Hinweis. Dann funktionieren nur die
+		Einkaufslisten; Änderungen dort werden übertragen, sobald die Verbindung wieder steht. Andere
+		Bereiche sind so lange ausgegraut.
+	</p>
+{/if}

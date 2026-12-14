@@ -91,19 +91,18 @@
 					</select>
 					<button type="submit" class="ui-btn-secondary shrink-0">Verschieben</button>
 				</div>
-				<p class="ui-hint">Die Tage dazwischen rücken um einen Tag nach.</p>
 				{#if form?.moveError}<p class="ui-field-error">{form.moveError}</p>{/if}
 			</form>
 		{/if}
 
 		<form method="POST" action="?/setText" class="order-5 space-y-2 ui-card">
 			<label for="plan-text" class={sectionTitle}>Ohne Rezept</label>
-			<p class="ui-hint">Zum Beispiel „Reste“ oder „Essen gehen“ – ohne Zutaten.</p>
 			<div class="flex gap-2">
 				<input
 					id="plan-text"
 					name="text"
 					list="plan-text-list"
+					placeholder="z. B. Reste, Essen gehen"
 					value={form?.text ?? (data.entry?.isText ? data.entry.title : '')}
 					required
 					maxlength="60"

@@ -26,12 +26,6 @@
 	<div>
 		<BackLink href={resolve('/(app)/einstellungen')}>Einstellungen</BackLink>
 		<h2 class="mt-1 text-2xl font-bold">Familiengeräte</h2>
-		<p class="mt-2 text-slate-600 dark:text-slate-400">
-			Ein Familiengerät ist ein zentrales Tablet oder Display, z. B. in der Küche. Es zeigt die App
-			im Kioskmodus: Menü nur als Symbole am unteren Rand, der ganze Platz für den Inhalt. Niemand
-			ist darauf angemeldet – wer etwas abhakt oder übernimmt, tippt kurz auf sein Bild.
-			Einstellungen sind auf dem Gerät gesperrt.
-		</p>
 	</div>
 
 	<form method="POST" action="?/setup" class="space-y-4 ui-card" use:enhance>

@@ -10,18 +10,10 @@ import { addDays, mondayOf as weekStart } from '../../chores/periods.ts';
 import { berlinDay } from '../shopping/stats.ts';
 import type { ActivityKind } from './log.ts';
 
-export * from './log.ts';
+import { POINTS } from '../../score/points.ts';
 
-/** Punkte je Erledigung. */
-export const POINTS = {
-	chore: 10,
-	/** Zusätzlich, wenn man eine Aufgabe übernommen und dann erledigt hat. */
-	takenOver: 5,
-	todo: 3,
-	/** Pro abgeschlossenem Einkauf (nicht pro Artikel). */
-	shopping: 10,
-	rating: 1
-} as const;
+export * from './log.ts';
+export { POINTS };
 
 export const KIND_LABELS: Record<ActivityKind, string> = {
 	chore: 'Aufgaben',

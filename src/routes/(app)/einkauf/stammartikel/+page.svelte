@@ -48,10 +48,6 @@
 	<div>
 		<BackLink href={resolve('/(app)/einkauf')}>Einkauf</BackLink>
 		<h2 class="mt-1 text-2xl font-bold">Stammartikel</h2>
-		<p class="mt-1 ui-hint">
-			Was regelmäßig gebraucht wird. Fällige Stammartikel erscheinen oben auf der Einkaufsliste als
-			Vorschlag.
-		</p>
 	</div>
 
 	<form method="POST" action="?/create" class="space-y-4 ui-card" use:enhance>
@@ -166,10 +162,6 @@
 			<h3 class="px-1 ui-section-title">
 				Weitere Artikel im Katalog ({data.others.length})
 			</h3>
-			<p class="px-1 ui-hint">
-				Alles, was je auf einer Liste stand. Antippen, um es zum Stammartikel zu machen oder zu
-				löschen.
-			</p>
 			<ul class={listClass}>
 				{#each data.others as a (a.id)}
 					<li>

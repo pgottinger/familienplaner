@@ -164,7 +164,6 @@
 		<div class="hidden space-y-4 ui-card group-has-[#mode-rotation:checked]/form:block">
 			<div>
 				<p class="ui-label">Reihenfolge</p>
-				<p class="ui-hint">Haken = macht mit. Wer gerade dran ist, ist mit „jetzt“ markiert.</p>
 				<ul class="mt-2 divide-y divide-slate-200 dark:divide-slate-800">
 					{#each sorter.order(order, (p) => p.id) as p (p.id)}
 						<li
@@ -236,10 +235,6 @@
 		</div>
 
 		<!-- Offen -->
-		<p class="hidden ui-hint group-has-[#mode-open:checked]/form:block">
-			Niemand ist fest eingeteilt. In der Wochenansicht kann jede Person die Aufgabe übernehmen oder
-			einfach abhaken.
-		</p>
 	</fieldset>
 
 	<button type="submit" class="ui-btn-primary w-full">{submitLabel}</button>

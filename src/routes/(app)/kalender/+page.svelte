@@ -97,16 +97,6 @@
 		selectedId ? (data.events.find((e) => e.id === selectedId) ?? null) : null
 	);
 
-	// Präfix-Beispiel mit echten Kürzeln, z. B. „A+B: Zahnarzt“.
-	const prefixExample = $derived(
-		`${
-			data.persons
-				.slice(0, 2)
-				.map((p) => p.kuerzel)
-				.join('+') || 'A+B'
-		}: Zahnarzt`
-	);
-
 	// Bedienelemente auf dem Monatsbild: halbtransparent, damit das Bild durchscheint.
 	const onImage =
 		'inline-flex h-9 items-center justify-center rounded-lg bg-white/85 sm:h-10 text-slate-800 shadow-sm backdrop-blur hover:bg-white dark:bg-slate-900/75 dark:text-slate-100 dark:hover:bg-slate-900';
@@ -287,14 +277,9 @@
 			/>
 		{/if}
 
-		<p class="ui-hint">
-			Termine lassen sich hier anlegen (Tag antippen bzw. „Neuer Termin“ in der Liste), ändern und
-			löschen (Termin antippen) – oder direkt in Google Kalender. Dort ordnet ein Präfix im Titel
-			sie Personen zu, z. B. „{prefixExample}“; ohne Präfix stehen sie bei „Familie“.
-			{#if data.status.lastSyncAt && !data.status.lastError}
-				Zuletzt abgeglichen: {formatTimestamp(data.status.lastSyncAt)} Uhr.
-			{/if}
-		</p>
+		{#if data.status.lastSyncAt && !data.status.lastError}
+			<p class="ui-hint">Zuletzt abgeglichen: {formatTimestamp(data.status.lastSyncAt)} Uhr.</p>
+		{/if}
 	</div>
 
 	{#if selected}

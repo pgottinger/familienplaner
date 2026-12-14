@@ -6,6 +6,7 @@
 	import KioskShell from '#lib/components/KioskShell.svelte';
 	import PageHeader from '#lib/components/PageHeader.svelte';
 	import UserMenu from '#lib/components/UserMenu.svelte';
+	import HelpButton from '#lib/help/HelpButton.svelte';
 	import { isActive, navItems, titleFor } from '#lib/components/nav.ts';
 	import { THEME_COLOR_DARK, themeColorMedia } from '#lib/theme.ts';
 	import { prepareLogout } from '#lib/shopping/offline.svelte.ts';
@@ -117,6 +118,9 @@
 		<div class="min-w-0 flex-1">
 			<PageHeader {title}>
 				{#snippet actions()}
+					<HelpButton
+						class="-mr-1 flex size-11 items-center justify-center rounded-full text-slate-500 hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-teal-600 dark:text-slate-400 dark:hover:bg-slate-800"
+					/>
 					{#if data.person}
 						<UserMenu person={data.person} />
 					{/if}

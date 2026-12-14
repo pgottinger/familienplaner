@@ -232,8 +232,7 @@
 
 		{#if s.firstPlanDate}
 			<p class="text-center text-xs text-slate-500 dark:text-slate-400">
-				Essensplan seit {fullDateFmt.format(new Date(`${s.firstPlanDate}T00:00:00Z`))}. Gezählt
-				werden vergangene Tage bis heute.
+				Essensplan seit {fullDateFmt.format(new Date(`${s.firstPlanDate}T00:00:00Z`))}.
 			</p>
 		{/if}
 	{/if}
