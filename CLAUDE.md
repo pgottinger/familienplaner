@@ -1,6 +1,6 @@
 # Familienplaner
 
-Web-App für die Familie (Kalender, Listen, Essensplan, Wochenaufgaben). Plan und Phasen: `docs/umsetzungsplan.md`. Aufbau des Codes: `docs/architektur.md`. Einrichtung der fertigen App auf dem Pi: `docs/setup.md`.
+Web-App für die Familie (Kalender, Listen, Essensplan, Wochenaufgaben). Plan und Phasen: `docs/umsetzungsplan.md`. Aufbau des Codes: `docs/architektur.md`. Einrichtung der fertigen App auf dem Pi: `docs/setup.md`. Übersicht aller Dokumente: `docs/README.md`.
 
 ## Umgebung
 

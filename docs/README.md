@@ -1,0 +1,64 @@
+# Dokumentation des Familienplaners
+
+Hier steht alles, was über den Familienplaner aufgeschrieben ist, und für wen es gedacht ist. Einen Überblick, was die App kann, gibt die [README im Hauptverzeichnis](../README.md).
+
+## Welches Dokument für welche Frage?
+
+| Frage | Dokument |
+| --- | --- |
+| Was kann die App, wie sieht sie aus? | [README](../README.md) |
+| Wie bediene ich eine Seite? | Hilfe in der App (Fragezeichen oben rechts) |
+| Wie richte ich die App auf dem Raspberry Pi ein, sichere sie und spiele Updates ein? | [Einrichtung](setup.md) |
+| Wie ist der Code aufgebaut, wie fließen die Daten? | [Architektur](architektur.md) |
+| Wie sollen Seiten und Listen bedient werden? | [UX-Richtlinien](ux-richtlinien.md) |
+| Wie wird getestet, wann ist ein Feature fertig? | [Qualität und Tests](qualitaet.md) |
+| Welche Befehle und Code-Konventionen gelten? | [CLAUDE.md](../CLAUDE.md) |
+| Warum wurde etwas so entschieden, was kommt als Nächstes? | [Umsetzungsplan](umsetzungsplan.md) |
+
+## Die Dokumente
+
+### Betrieb
+
+**[Einrichtung](setup.md)** – Schritt für Schritt vom Raspberry Pi bis zur installierten App auf den Handys: Tailscale mit Zugriffsregeln, App im Docker-Container, HTTPS, optionaler Zugang im Heimnetz (Caddy, Pi-hole, WireGuard der FRITZ!Box), Familiengerät, Backups mit restic, Google-Kalender, Updates, Sicherheit und Fehlersuche.
+*Für:* wer den Pi betreibt. *Pflegen bei:* allem, was außerhalb des Codes eingerichtet werden muss.
+
+### Entwicklung
+
+**[Architektur](architektur.md)** – wie die App heute gebaut ist: Systemkontext, Bausteine und Fachmodule, Ablauf einer Anfrage, Datenmodell, Live-Abgleich, Google-Kalender, Offline-Einkauf und Service Worker, Anmeldung und Familiengerät, Betrieb, Architekturentscheidungen und eine Anleitung für neue Bereiche.
+*Für:* alle, die am Code arbeiten. *Pflegen bei:* neuen Fachmodulen, Tabellen, Endpunkten oder Änderungen am Betrieb.
+
+**[Qualität und Tests](qualitaet.md)** – Qualitätsziele, die sechs Testebenen vom Lint bis zur Abnahme, Regeln für Tests, Mindestwerte der Testabdeckung, der Qualitätsbericht der CI und die **Definition of Done** für jedes Feature.
+*Für:* jede Änderung, vor allem vor dem Pull Request. *Pflegen bei:* neuen Testarten, geänderten Mindestwerten, neuen Checklisten.
+
+**[UX-Richtlinien](ux-richtlinien.md)** – verbindliche Bedienmuster: Aufbau von Listen und Zeilen, Sortieren per Ziehen, Bearbeiten, Anlegen, Löschen mit Rückgängig, Seitenkopf, Rückmeldungen, Hilfe, Filter.
+*Für:* jede neue oder geänderte Seite. *Pflegen bei:* neuen Bedienmustern, nachdem sie abgestimmt sind.
+
+**[CLAUDE.md](../CLAUDE.md)** – Kurzreferenz für die Arbeit am Code: Umgebung (Node 24), Befehle, Code-Konventionen, Verweise auf die Dokumente oben. Wird von Claude Code automatisch gelesen.
+*Für:* tägliche Arbeit am Code. *Pflegen bei:* neuen Befehlen und Konventionen.
+
+### Planung
+
+**[Umsetzungsplan](umsetzungsplan.md)** – wie das Projekt geplant wurde und weitergeht: Funktionsumfang, Hosting-Optionen, Technologie-Entscheidungen, geplantes Datenmodell, Konzepte für E-Ink-Display und KI-Essensvorschläge, Phasen mit Abnahmekriterien, Arbeitsweise mit Claude Code, offene Entscheidungen.
+*Für:* Hintergrund und nächste Schritte. *Pflegen bei:* abgeschlossenen Phasen und neuen Entscheidungen. Wie die App tatsächlich gebaut ist, steht in der Architektur.
+
+### Bilder
+
+**[screenshots/](screenshots/)** – Bildschirmfotos für die README, aufgenommen mit einer erfundenen Demo-Familie.
+
+## Lesepfade
+
+**Neu im Projekt:** [README](../README.md) → [Architektur](architektur.md) (Abschnitte 1–4) → [CLAUDE.md](../CLAUDE.md) → [Qualität und Tests](qualitaet.md#8-definition-of-done) (Definition of Done).
+
+**Ein Feature bauen:** Issue lesen → [Architektur](architektur.md#15-einen-neuen-bereich-hinzufügen) (neuer Bereich) → [UX-Richtlinien](ux-richtlinien.md) → [Regeln für Tests](qualitaet.md#5-regeln-für-tests) → [Definition of Done](qualitaet.md#8-definition-of-done) abhaken.
+
+**Den Pi einrichten oder aktualisieren:** [Einrichtung](setup.md), für Updates [Schritt 10](setup.md#10-updates-einspielen).
+
+**Etwas funktioniert im Betrieb nicht:** [Fehlersuche](setup.md#fehlersuche) → [Fehler im Betrieb](qualitaet.md#10-fehler-im-betrieb).
+
+## Wo was hingehört
+
+- **Betrieb** (alles außerhalb des Codes) → [Einrichtung](setup.md).
+- **Tatsächlicher Aufbau des Codes** → [Architektur](architektur.md); **Planung und Entscheidungen** → [Umsetzungsplan](umsetzungsplan.md).
+- **Bedienung durch die Familie** → Hilfe in der App (`src/lib/help/`), nicht in diese Dokumente.
+- **Erklärungen zu einzelnen Funktionen im Code** → Kommentare im Code (z. B. Dateiköpfe von `sync.ts` oder `service-worker/index.ts`); die Dokumente verweisen darauf statt sie zu wiederholen.
+- Markdown wird von Hand formatiert (Prettier lässt es aus), Diagramme als Mermaid, Sprache Deutsch.
