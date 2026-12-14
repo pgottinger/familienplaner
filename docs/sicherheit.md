@@ -185,10 +185,10 @@ Geprüft am 14.12.2026 über die GitHub-API (privates Repository, kostenloser Pl
 | Workflow-Rechte (`GITHUB_TOKEN`) | nur lesen, darf keine PRs freigeben | ✅ | – |
 | Branch-Schutz / Rulesets für `main` | im kostenlosen Plan für private Repositories nicht verfügbar | ⚠️ | Ausgleich: Merge nur per PR mit grüner CI (Arbeitsablauf). Mit GitHub Pro: Ruleset „PR erforderlich, CI grün, kein Force-Push, kein Löschen“ |
 | Secret Scanning, Push Protection, Code Scanning | für private Repositories im kostenlosen Plan nicht verfügbar | ⚠️ | Ausgleich: Geheimnissuche und `npm audit` in der CI |
-| Erlaubte Actions | alle | ⚠️ | auf „GitHub-eigene und ausgewählte“ (`docker/*`) beschränken, SHA-Pinning erzwingen |
-| Forks erlauben | an | ⚠️ (gering) | ausschalten – niemand außer dem Eigentümer braucht Forks |
-| Branches nach dem Merge löschen | aus | Ordnung | einschalten |
-| Zwei-Faktor-Anmeldung des Kontos | über die API nicht prüfbar | ? | in den Kontoeinstellungen bestätigen, am besten mit Passkey |
+| Erlaubte Actions | nur GitHub-eigene und `docker/*`, Commit-SHA erzwungen (seit 14.12.2026) | ✅ | neue Anbieter nur nach Prüfung in die Liste aufnehmen |
+| Forks erlauben | an; bei privaten Repositories eines persönlichen Kontos nicht abschaltbar | ✅ | forken können ohnehin nur Mitwirkende, also nur der Eigentümer |
+| Branches nach dem Merge löschen | an (seit 14.12.2026) | ✅ | – |
+| Zwei-Faktor-Anmeldung des Kontos | aktiv (vom Eigentümer bestätigt, 14.12.2026) | ✅ | am besten mit Passkey |
 | Token der `gh`-CLI auf dem Mac | Scopes `repo`, `admin:public_key`, `gist`, `read:org` | ✅ (zweckmäßig) | Token nur auf dem verschlüsselten Mac; bei Verlust widerrufen |
 
 Diese Prüfung bei Änderungen am Repository und einmal im Jahr wiederholen.
@@ -247,7 +247,7 @@ Jeder Vorfall wird als (privates) Issue festgehalten; Maßnahmen fließen in die
 
 | Punkt | Bewertung | Vorschlag |
 | --- | --- | --- |
-| Kurze PINs: Bei 4 Ziffern und 5 Versuchen je 15 Minuten ist eine PIN im Mittel nach etwa 10 Tagen erraten, wenn jemand im Tailnet es gezielt versucht | mittel (nur aus dem Tailnet/Heimnetz) | für Admins mindestens 6 Ziffern; Sperrzeit mit jeder weiteren Sperre verlängern |
+| Kurze PINs: Bei 4 Ziffern und 5 Versuchen je 15 Minuten ist eine PIN im Mittel nach etwa 10 Tagen erraten, wenn jemand im Tailnet es gezielt versucht | mittel (nur aus dem Tailnet/Heimnetz) | Issue #58: für Admins mindestens 6 Ziffern, Sperrzeit mit jeder weiteren Sperre verlängern |
 | Sperre nach Fehlversuchen lässt sich missbrauchen, um jemanden auszusperren | gering | akzeptiert (Familie); Admin kann die Sperre per PIN-Zurücksetzen aufheben |
 | Kein Branch-Schutz für `main` | gering (ein Entwickler) | GitHub Pro, falls weitere Personen mitarbeiten |
 | CSP erlaubt Inline-Styles (`style-src 'unsafe-inline'`) | gering | nötig für Svelte; Skripte bleiben streng |
