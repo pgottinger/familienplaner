@@ -127,6 +127,7 @@ Fertig sind bisher Phase 0 (Grundlage, Logins, PWA), 1a (Todos und Einkauf), 1b 
 ## Dokumentation
 
 - **[Umsetzungsplan](docs/umsetzungsplan.md)** – Entwicklung: Architektur, Datenmodell, Technologie-Entscheidungen, Phasen und Arbeitsweise mit Claude Code.
+- **[Architektur](docs/architektur.md)** – Aufbau des Codes: Bausteine, Datenmodell, Live-Abgleich, Kalender-Anbindung, Offline-Einkauf, Sicherheit und Betrieb.
 - **[Einrichtung](docs/setup.md)** – Betrieb: Schritt für Schritt vom Raspberry Pi über Tailscale bis zur installierten App auf den Handys, inklusive Backups und Sicherheit.
 - **[CLAUDE.md](CLAUDE.md)** – Konventionen und Befehle für die Arbeit am Code.
 

@@ -1,6 +1,6 @@
 # Familienplaner
 
-Web-App für die Familie (Kalender, Listen, Essensplan, Wochenaufgaben). Plan und Phasen: `docs/umsetzungsplan.md`. Einrichtung der fertigen App auf dem Pi: `docs/setup.md`.
+Web-App für die Familie (Kalender, Listen, Essensplan, Wochenaufgaben). Plan und Phasen: `docs/umsetzungsplan.md`. Aufbau des Codes: `docs/architektur.md`. Einrichtung der fertigen App auf dem Pi: `docs/setup.md`.
 
 ## Umgebung
 
@@ -39,3 +39,4 @@ Migrationen werden beim Start der App automatisch angewendet (`src/lib/server/db
 - Keine neuen Abhängigkeiten ohne guten Grund; native Module vermeiden (Build auf arm64).
 - Geheimnisse (`.env`, Schlüsseldateien) nie einchecken.
 - Markdown-Dateien sind von Prettier ausgenommen und werden von Hand formatiert.
+- Ändert sich der Aufbau (neues Fachmodul, neue Tabelle, neuer Endpunkt, Betrieb), `docs/architektur.md` mitpflegen.
