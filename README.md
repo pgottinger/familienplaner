@@ -114,7 +114,7 @@ Der bestehende Google-Familienkalender bleibt die gemeinsame Quelle – die App 
 - Läuft auf dem eigenen Raspberry Pi im Docker-Container – keine Cloud, kein Abo, keine Werbung.
 - Nicht öffentlich im Internet: erreichbar nur im Heimnetz und unterwegs über Tailscale oder WireGuard, immer per HTTPS.
 - PINs und Sitzungen werden nur gehasht gespeichert; beim Abmelden werden offline gespeicherte Daten vom Gerät gelöscht.
-- Alle Schutzmaßnahmen im Überblick: [Architektur – Sicherheit](docs/architektur.md#sicherheitsmaßnahmen-im-überblick), Zugriffsregeln und Backups: [Einrichtung – Sicherheit](docs/setup.md#sicherheit).
+- Alle Schutzmaßnahmen im [Sicherheitskonzept](docs/sicherheit.md).
 
 ## Was als Nächstes kommt
 
@@ -132,6 +132,7 @@ Die [Übersicht der Dokumentation](docs/README.md) beschreibt alle Dokumente und
 - **[Einrichtung](docs/setup.md)** – Betrieb auf dem Raspberry Pi: Tailscale, Docker, Backups, Google-Kalender, Updates.
 - **[Architektur](docs/architektur.md)** – Aufbau des Codes, Datenmodell, Live-Abgleich, Offline-Einkauf, Sicherheit.
 - **[Qualität und Tests](docs/qualitaet.md)** – Testkonzept und Definition of Done.
+- **[Sicherheitskonzept](docs/sicherheit.md)** – Schutzmaßnahmen in App, Betrieb und Entwicklung, Regeln für neue Features.
 - **[UX-Richtlinien](docs/ux-richtlinien.md)** und **[CLAUDE.md](CLAUDE.md)** – Bedienmuster, Befehle und Konventionen für die Arbeit am Code.
 - **[Umsetzungsplan](docs/umsetzungsplan.md)** – Planung, Entscheidungen und nächste Phasen.
 

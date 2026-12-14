@@ -12,6 +12,7 @@ Hier steht alles, was über den Familienplaner aufgeschrieben ist, und für wen 
 | Wie ist der Code aufgebaut, wie fließen die Daten? | [Architektur](architektur.md) |
 | Wie sollen Seiten und Listen bedient werden? | [UX-Richtlinien](ux-richtlinien.md) |
 | Wie wird getestet, wann ist ein Feature fertig? | [Qualität und Tests](qualitaet.md) |
+| Wovor wird die App geschützt, welche Sicherheitsregeln gelten? | [Sicherheitskonzept](sicherheit.md) |
 | Welche Befehle und Code-Konventionen gelten? | [CLAUDE.md](../CLAUDE.md) |
 | Warum wurde etwas so entschieden, was kommt als Nächstes? | [Umsetzungsplan](umsetzungsplan.md) |
 
@@ -29,6 +30,9 @@ Hier steht alles, was über den Familienplaner aufgeschrieben ist, und für wen 
 
 **[Qualität und Tests](qualitaet.md)** – Qualitätsziele, die sechs Testebenen vom Lint bis zur Abnahme, Regeln für Tests, Mindestwerte der Testabdeckung, der Qualitätsbericht der CI und die **Definition of Done** für jedes Feature.
 *Für:* jede Änderung, vor allem vor dem Pull Request. *Pflegen bei:* neuen Testarten, geänderten Mindestwerten, neuen Checklisten.
+
+**[Sicherheitskonzept](sicherheit.md)** – Schutzbedarf und Bedrohungen, Sicherheit von Anwendung (Anmeldung, Rechte, Header, CSP), Betrieb (Container-Härtung, Updates, Backups) und Entwicklung (Lieferkette, Actions, Geheimnisse), Befund der GitHub-Einstellungen, **Sicherheitsregeln für neue Features** und Vorgehen bei Vorfällen.
+*Für:* jede Änderung und den Betrieb. *Pflegen bei:* neuen Daten, Diensten, Endpunkten, Rollen oder Abhängigkeiten; nach Vorfällen.
 
 **[UX-Richtlinien](ux-richtlinien.md)** – verbindliche Bedienmuster: Aufbau von Listen und Zeilen, Sortieren per Ziehen, Bearbeiten, Anlegen, Löschen mit Rückgängig, Seitenkopf, Rückmeldungen, Hilfe, Filter.
 *Für:* jede neue oder geänderte Seite. *Pflegen bei:* neuen Bedienmustern, nachdem sie abgestimmt sind.
@@ -49,11 +53,13 @@ Hier steht alles, was über den Familienplaner aufgeschrieben ist, und für wen 
 
 **Neu im Projekt:** [README](../README.md) → [Architektur](architektur.md) (Abschnitte 1–4) → [CLAUDE.md](../CLAUDE.md) → [Qualität und Tests](qualitaet.md#8-definition-of-done) (Definition of Done).
 
-**Ein Feature bauen:** Issue lesen → [Architektur](architektur.md#15-einen-neuen-bereich-hinzufügen) (neuer Bereich) → [UX-Richtlinien](ux-richtlinien.md) → [Regeln für Tests](qualitaet.md#5-regeln-für-tests) → [Definition of Done](qualitaet.md#8-definition-of-done) abhaken.
+**Ein Feature bauen:** Issue lesen → [Architektur](architektur.md#15-einen-neuen-bereich-hinzufügen) (neuer Bereich) → [UX-Richtlinien](ux-richtlinien.md) → [Sicherheitsregeln](sicherheit.md#7-sicherheitsregeln-für-neue-features) → [Regeln für Tests](qualitaet.md#5-regeln-für-tests) → [Definition of Done](qualitaet.md#8-definition-of-done) abhaken.
 
 **Den Pi einrichten oder aktualisieren:** [Einrichtung](setup.md), für Updates [Schritt 10](setup.md#10-updates-einspielen).
 
 **Etwas funktioniert im Betrieb nicht:** [Fehlersuche](setup.md#fehlersuche) → [Fehler im Betrieb](qualitaet.md#10-fehler-im-betrieb).
+
+**Sicherheitsvorfall (Handy verloren, Schlüssel bekannt geworden):** [Vorfälle](sicherheit.md#8-vorfälle).
 
 ## Wo was hingehört
 

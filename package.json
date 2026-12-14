@@ -20,6 +20,7 @@
 		"test": "npm run test:unit -- --run",
 		"test:coverage": "vitest --run --coverage",
 		"test:smoke": "node scripts/smoke-test.mjs",
+		"check:secrets": "node scripts/check-secrets.mjs",
 		"db:push": "drizzle-kit push",
 		"db:generate": "drizzle-kit generate",
 		"db:migrate": "drizzle-kit migrate",
