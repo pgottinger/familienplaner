@@ -37,11 +37,57 @@ jobs:
           node-version: 24
           cache: npm
 
-      - run: npm ci
-      - run: npm run lint
-      - run: npm run check
-      - run: npm test
-      - run: npm run build
+      - name: Abhängigkeiten installieren
+        id: install
+        run: npm ci
+
+      # Alle Prüfungen laufen auch, wenn eine vorherige fehlschlägt – so zeigt der
+      # Qualitätsbericht am Ende das vollständige Bild. Rot ist der Job trotzdem.
+      - name: Formatierung und Lint
+        id: lint
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: npm run lint
+
+      - name: Typprüfung
+        id: check
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: npm run check
+
+      - name: Unit- und Modultests mit Abdeckung
+        id: test
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: npm run test:coverage
+
+      - name: Produktions-Build
+        id: build
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: npm run build
+
+      - name: Smoke-Test gegen den Build
+        id: smoke
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: npm run test:smoke
+
+      - name: Qualitätsbericht
+        if: ${{ always() }}
+        env:
+          OUTCOME_LINT: ${{ steps.lint.outcome }}
+          OUTCOME_CHECK: ${{ steps.check.outcome }}
+          OUTCOME_TEST: ${{ steps.test.outcome }}
+          OUTCOME_BUILD: ${{ steps.build.outcome }}
+          OUTCOME_SMOKE: ${{ steps.smoke.outcome }}
+        run: node scripts/ci-summary.mjs
+
+      - name: Testergebnisse und Abdeckung aufbewahren
+        if: ${{ always() && steps.install.outcome == 'success' }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: testergebnisse
+          path: |
+            test-results/
+            coverage/
+          retention-days: 14
+          if-no-files-found: ignore
 
   docker:
     name: Docker-Image (arm64, amd64)
@@ -69,3 +115,9 @@ jobs:
           tags: familienplaner:ci
           cache-from: type=gha
           cache-to: type=gha,mode=max
+
+      - name: Zusammenfassung
+        if: ${{ always() }}
+        run: |
+          if [ "${{ job.status }}" = "success" ]; then r="✅ gebaut"; else r="❌ fehlgeschlagen"; fi
+          printf '## Docker-Image\n\n| Plattformen | Ergebnis |\n| --- | --- |\n| linux/arm64, linux/amd64 | %s |\n' "$r" >> "$GITHUB_STEP_SUMMARY"

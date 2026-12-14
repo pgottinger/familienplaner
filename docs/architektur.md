@@ -7,6 +7,7 @@ Angrenzende Dokumente:
 - [Umsetzungsplan](umsetzungsplan.md) – Planung, Phasen, Technologie-Entscheidungen und künftige Module (KI-Vorschläge, E-Ink-Display).
 - [Einrichtung](setup.md) – Betrieb auf dem Raspberry Pi Schritt für Schritt.
 - [UX-Richtlinien](ux-richtlinien.md) – Bedienmuster der Oberfläche.
+- [Qualität und Tests](qualitaet.md) – Qualitätsziele, Testkonzept, Definition of Done.
 - [CLAUDE.md](../CLAUDE.md) – Befehle und Code-Konventionen.
 
 Stand: Dezember 2026, Phasen 0–4 umgesetzt, dazu Familiengerät (Kioskmodus), Wertung und Statistik, Hilfe.
@@ -137,6 +138,7 @@ Abhängigkeiten zeigen nur nach unten: Routen kennen Fachmodule, Fachmodule kenn
 | `static/` | Manifest, Icons, Monatsbilder, `offline.html` |
 | `drizzle/` | SQL-Migrationen und Snapshots (eingecheckt) |
 | `caddy/`, `scripts/lan-cert.sh` | optionaler Heimnetz-Zugang |
+| `scripts/smoke-test.mjs`, `scripts/ci-summary.mjs` | Smoke-Test gegen den Build, Qualitätsbericht der CI |
 
 ### Fachmodule (`src/lib/server/`)
 
@@ -486,8 +488,8 @@ flowchart TB
 
 - **Build:** `vite build` mit `@sveltejs/adapter-node` nach `build/`; der Service Worker wird von SvelteKit mitgebaut und hat ein eigenes `tsconfig`.
 - **Typen und Stil:** `npm run check` (svelte-check und Service Worker), `npm run lint` (Prettier und ESLint).
-- **Tests:** Vitest, Spec-Dateien neben dem Code (`*.spec.ts`). Fachmodule werden gegen eine **In-Memory-SQLite mit allen Migrationen** getestet (`createTestDb()`); reine Funktionen (Zeiträume, Parser, Raster, Konfliktregeln) direkt. Google wird über austauschbare Funktionen (`ListEvents`, `GoogleClient`) ersetzt. Oberflächen werden bei Bedarf mit headless Chrome gegen eine Kopie der Datenbank geprüft; End-to-End-Tests im Repository gibt es nicht.
-- **CI** (`.github/workflows/ci.yml`) für Pull Requests und `main`: Job „Lint, Typen, Tests, Build“ und Job „Docker-Image“ (arm64 und amd64 über QEMU, ohne Push). Das Repository nutzt das SHA-256-Objektformat, deshalb holt die CI den Code von Hand statt mit `actions/checkout`.
+- **Tests:** Vitest mit Spec-Dateien neben dem Code; Fachmodule laufen gegen eine In-Memory-SQLite mit allen Migrationen (`createTestDb()`), Google wird über austauschbare Funktionen ersetzt. Dazu ein Smoke-Test gegen den Produktions-Build (`scripts/smoke-test.mjs`). Testebenen, Regeln und Abdeckungsziele: [Qualität und Tests](qualitaet.md).
+- **CI** (`.github/workflows/ci.yml`) für Pull Requests und `main`: Job „Lint, Typen, Tests, Build“ (mit Testabdeckung, Smoke-Test und Qualitätsbericht in der Zusammenfassung des Laufs) und Job „Docker-Image“ (arm64 und amd64 über QEMU, ohne Push). Das Repository nutzt das SHA-256-Objektformat, deshalb holt die CI den Code von Hand statt mit `actions/checkout`.
 - **Abhängigkeiten:** Dependabot (`.github/dependabot.yml`) wöchentlich für npm und GitHub Actions.
 
 ## 14. Architekturentscheidungen
@@ -515,12 +517,13 @@ Weitere, planerische Entscheidungen stehen im [Umsetzungsplan](umsetzungsplan.md
 
 1. **Schema** in `src/lib/server/db/schema.ts` ergänzen, `npm run db:generate`, Migration einchecken.
 2. **Fachmodul** `src/lib/server/<bereich>/` mit `index.ts`; Funktionen nehmen `db: Db`, Eingaben werden dort geprüft. Tests mit `createTestDb()`.
-3. **Live-Topic** in `src/lib/live-topics.ts` und in `TOPICS` von `src/routes/api/events/+server.ts` eintragen.
-4. **Routen** unter `src/routes/(app)/<bereich>/`: `load` mit `depends('live:<topic>')`, Actions mit `publish(...)`; Komponente ruft `live('<topic>')`.
-5. **Oberfläche** nach den [UX-Richtlinien](ux-richtlinien.md) mit den gemeinsamen Bausteinen; Menüeintrag in `nav.ts`.
-6. **Hilfe**: Thema in `src/lib/help/topics.ts` und Text in `Help<Bereich>.svelte`.
-7. Wenn Erledigungen zählen sollen: in `activity` protokollieren (`server/score/log.ts`) und Punkte in `score/points.ts`.
-8. Am Familiengerät prüfen: Schreibt die Seite, braucht sie die „Wer bist du?“-Auswahl.
+3. **Tests** nach [Qualität und Tests](qualitaet.md#5-regeln-für-tests); die Definition of Done dort gilt für jeden neuen Bereich.
+4. **Live-Topic** in `src/lib/live-topics.ts` und in `TOPICS` von `src/routes/api/events/+server.ts` eintragen.
+5. **Routen** unter `src/routes/(app)/<bereich>/`: `load` mit `depends('live:<topic>')`, Actions mit `publish(...)`; Komponente ruft `live('<topic>')`.
+6. **Oberfläche** nach den [UX-Richtlinien](ux-richtlinien.md) mit den gemeinsamen Bausteinen; Menüeintrag in `nav.ts`.
+7. **Hilfe**: Thema in `src/lib/help/topics.ts` und Text in `Help<Bereich>.svelte`.
+8. Wenn Erledigungen zählen sollen: in `activity` protokollieren (`server/score/log.ts`) und Punkte in `score/points.ts`.
+9. Am Familiengerät prüfen: Schreibt die Seite, braucht sie die „Wer bist du?“-Auswahl.
 
 ## 16. Grenzen und bekannte Kompromisse
 
@@ -529,5 +532,5 @@ Weitere, planerische Entscheidungen stehen im [Umsetzungsplan](umsetzungsplan.md
 - **Kalender-Horizont:** Termine älter als 92 Tage oder weiter als 550 Tage in der Zukunft sind nicht im Cache.
 - **Serientermine:** Nur die in der App einstellbaren Wiederholungen lassen sich als Serie bearbeiten; andere Regeln aus Google bleiben unangetastet (Hinweis in der Oberfläche).
 - **Offline** gilt nur für Einkaufslisten (abhaken, hinzufügen, Vorschläge); Umbenennen, Sortieren und Löschen brauchen Verbindung.
-- **Keine End-to-End-Tests** im Repository; Oberflächen werden manuell bzw. per Skript gegen eine Datenbankkopie geprüft.
+- **Keine End-to-End-Tests im Browser** im Repository; Oberflächen werden per Skript gegen eine Datenbankkopie geprüft (siehe [Qualität und Tests](qualitaet.md#11-bekannte-lücken-und-nächste-schritte)).
 - **Geplant, aber noch nicht gebaut:** KI-Essensvorschläge (Phase 6, Claude API) und E-Ink-Wanddisplay (zurückgestellt) – siehe [Umsetzungsplan](umsetzungsplan.md#umsetzungsphasen).

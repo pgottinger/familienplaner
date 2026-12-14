@@ -17,11 +17,17 @@ npm run check        # svelte-check / TypeScript
 npm run lint         # prettier --check + eslint
 npm run format       # prettier --write
 npm test             # Vitest (einmalig)
+npm run test:coverage # Vitest mit Testabdeckung und Mindestwerten (wie in der CI)
+npm run test:smoke   # Smoke-Test gegen den Produktions-Build (vorher npm run build)
 npm run db:generate  # Migration aus schema.ts erzeugen (Ordner drizzle/, wird eingecheckt)
 npm run build        # Produktions-Build nach build/
 ```
 
 Migrationen werden beim Start der App automatisch angewendet (`src/lib/server/db/index.ts`). Schemaänderungen immer per `npm run db:generate`, nie `db:push`.
+
+## Qualität und Tests
+
+Qualitätsziele, Testebenen, Regeln für Tests und die **Definition of Done** stehen in `docs/qualitaet.md` – vor jedem Feature und jeder Fehlerbehebung lesen und befolgen. Kurz: Fachlogik bekommt Unit- oder Modultests (`createTestDb()`, feste Zeitpunkte, Testnamen als deutscher Satz), Fehlerbehebungen einen Regressionstest, neue Endpunkte oder Zugriffsregeln eine Prüfung im Smoke-Test (`scripts/smoke-test.mjs`). Mindestwerte der Testabdeckung nie senken.
 
 ## Konventionen
 

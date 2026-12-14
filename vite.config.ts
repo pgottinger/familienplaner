@@ -17,6 +17,30 @@ export default defineConfig({
 	],
 	test: {
 		expect: { requireAssertions: true },
+		// Zeilennummern für den Qualitätsbericht der CI.
+		includeTaskLocation: true,
+		// In GitHub Actions: Fehler als Annotationen am Code; die Zusammenfassung schreibt
+		// scripts/ci-summary.mjs (ausführlicher als die eingebaute von Vitest).
+		reporters: process.env.GITHUB_ACTIONS
+			? [
+					'default',
+					['github-actions', { jobSummary: { enabled: false } }],
+					['json', { outputFile: 'test-results/vitest.json' }]
+				]
+			: ['default'],
+		// Testabdeckung (`npm run test:coverage`), Ziele siehe docs/qualitaet.md.
+		coverage: {
+			provider: 'v8',
+			include: ['src/lib/**/*.ts', 'src/routes/**/*.ts', 'src/hooks.server.ts'],
+			exclude: ['**/*.spec.ts', '**/*.d.ts', 'src/lib/server/auth/test-db.ts'],
+			reporter: ['text-summary', 'json-summary', 'html'],
+			reportsDirectory: 'coverage',
+			// Mindestwerte für die Fachlogik; Routen und Browser-Code deckt der Smoke-Test ab.
+			thresholds: {
+				'src/lib/server/**/*.ts': { lines: 85, branches: 75, functions: 80, statements: 85 },
+				'src/lib/{calendar,chores,meals,score}/**/*.ts': { lines: 90, branches: 80 }
+			}
+		},
 		projects: [
 			{
 				extends: './vite.config.ts',
