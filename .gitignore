@@ -33,3 +33,7 @@ vite.config.ts.timestamp-*
 
 # Schlüsseldateien (z. B. Google-Service-Account)
 /secrets/
+
+# Testergebnisse und Abdeckung
+/coverage
+/test-results

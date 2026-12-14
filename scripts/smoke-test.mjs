@@ -1,0 +1,327 @@
+#!/usr/bin/env node
+/**
+ * Smoke-Test gegen den Produktions-Build (Ebene 4 im Testkonzept, docs/qualitaet.md).
+ *
+ * Startet `node build` mit einer frischen, leeren Datenbank und prüft über HTTP, was
+ * die Unit-Tests nicht erreichen: Migrationen beim Start, Zugriffsregeln in
+ * hooks.server.ts, Ersteinrichtung und Anmeldung, dass jede Seite ohne Fehler rendert,
+ * eine Änderung per Form Action samt Live-Ereignis, CSRF-Schutz und PWA-Dateien.
+ *
+ * Aufruf (nach `npm run build`):  node scripts/smoke-test.mjs
+ * Ergebnis: Ausgabe im Terminal und test-results/smoke.json (für die CI-Zusammenfassung).
+ * Keine Abhängigkeiten außer Node 24.
+ */
+import { spawn } from 'node:child_process';
+import { mkdtempSync, mkdirSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, relative, sep } from 'node:path';
+
+const ROOT = new URL('..', import.meta.url).pathname;
+const PORT = Number(process.env.SMOKE_PORT ?? 3399);
+const BASE = `http://127.0.0.1:${PORT}`;
+const RESULT_FILE = join(ROOT, 'test-results', 'smoke.json');
+
+/** @type {{ group: string; name: string; ok: boolean; detail: string; ms: number }[]} */
+const results = [];
+
+async function check(group, name, fn) {
+	const start = performance.now();
+	try {
+		const detail = (await fn()) ?? '';
+		results.push({ group, name, ok: true, detail, ms: Math.round(performance.now() - start) });
+		console.log(`  ✓ ${group}: ${name}${detail ? ` (${detail})` : ''}`);
+	} catch (err) {
+		const detail = err instanceof Error ? err.message : String(err);
+		results.push({ group, name, ok: false, detail, ms: Math.round(performance.now() - start) });
+		console.log(`  ✗ ${group}: ${name} – ${detail}`);
+	}
+}
+
+function expect(condition, message) {
+	if (!condition) throw new Error(message);
+}
+
+// --- Cookies (bewusst minimal: Name=Wert, ohne Pfad/Ablauf) ---------------------
+const jar = new Map();
+function storeCookies(res) {
+	for (const line of res.headers.getSetCookie()) {
+		const [pair] = line.split(';');
+		const i = pair.indexOf('=');
+		const name = pair.slice(0, i).trim();
+		const value = pair.slice(i + 1).trim();
+		if (value === '' || /max-age=0|expires=thu, 01 jan 1970/i.test(line)) jar.delete(name);
+		else jar.set(name, value);
+	}
+}
+const cookieHeader = () => [...jar].map(([k, v]) => `${k}=${v}`).join('; ');
+
+/** HTTP-Anfrage ohne automatische Weiterleitung; mit `auth` werden Cookies gesendet. */
+async function request(path, { method = 'GET', form, auth = true, origin = BASE, headers } = {}) {
+	const h = new Headers(headers);
+	if (auth && jar.size) h.set('cookie', cookieHeader());
+	let body;
+	if (form) {
+		method = 'POST';
+		body = new URLSearchParams(form);
+		h.set('content-type', 'application/x-www-form-urlencoded');
+		h.set('origin', origin);
+		// Wie ein Browser-Formular ohne JavaScript (sonst antwortet SvelteKit mit JSON).
+		if (!h.has('accept')) h.set('accept', 'text/html');
+	}
+	const res = await fetch(BASE + path, { method, headers: h, body, redirect: 'manual' });
+	if (auth) storeCookies(res);
+	return res;
+}
+
+/** Statische Seiten unter src/routes/(app) (ohne Parameter wie [id]) als URL-Pfade. */
+function appPages() {
+	const base = join(ROOT, 'src', 'routes', '(app)');
+	const pages = [];
+	const walk = (dir) => {
+		for (const name of readdirSync(dir)) {
+			const path = join(dir, name);
+			if (statSync(path).isDirectory()) {
+				if (!name.includes('[')) walk(path);
+			} else if (name === '+page.svelte' || name === '+page.server.ts') {
+				const rel = relative(base, dir).split(sep).filter(Boolean);
+				const url = '/' + rel.join('/');
+				if (!pages.includes(url)) pages.push(url);
+			}
+		}
+	};
+	walk(base);
+	return pages.sort();
+}
+
+// --- Server starten ----------------------------------------------------------------
+const tmp = mkdtempSync(join(tmpdir(), 'familienplaner-smoke-'));
+const server = spawn(process.execPath, ['build'], {
+	cwd: ROOT,
+	env: {
+		...process.env,
+		NODE_ENV: 'production',
+		PORT: String(PORT),
+		HOST: '127.0.0.1',
+		ORIGIN: BASE,
+		DATABASE_URL: join(tmp, 'smoke.db'),
+		MIGRATIONS_DIR: join(ROOT, 'drizzle'),
+		// Kalender bewusst aus: kein Zugriff auf Google im Test.
+		GOOGLE_CALENDAR_ID: '',
+		GOOGLE_SERVICE_ACCOUNT_FILE: ''
+	},
+	stdio: ['ignore', 'pipe', 'pipe']
+});
+let serverLog = '';
+server.stdout.on('data', (d) => (serverLog += d));
+server.stderr.on('data', (d) => (serverLog += d));
+
+async function waitForServer() {
+	for (let i = 0; i < 100; i++) {
+		if (server.exitCode !== null) throw new Error(`Server beendet (Code ${server.exitCode})`);
+		try {
+			const res = await fetch(`${BASE}/healthz`);
+			if (res.ok) return;
+		} catch {
+			// noch nicht bereit
+		}
+		await new Promise((r) => setTimeout(r, 200));
+	}
+	throw new Error('Server antwortet nicht innerhalb von 20 s');
+}
+
+/** Liest Server-Sent Events, bis `predicate` zutrifft oder die Zeit abläuft. */
+async function waitForEvent(path, predicate, trigger, timeoutMs = 5000) {
+	const controller = new AbortController();
+	const timer = setTimeout(() => controller.abort(), timeoutMs);
+	try {
+		const res = await fetch(BASE + path, {
+			headers: { cookie: cookieHeader() },
+			signal: controller.signal
+		});
+		expect(res.status === 200, `Status ${res.status}`);
+		const reader = res.body.getReader();
+		const decoder = new TextDecoder();
+		let buffer = '';
+		let triggered = false;
+		for (;;) {
+			if (!triggered) {
+				// Erst auslösen, wenn die Verbindung steht (erste Zeile `retry:` ist da).
+				const first = await reader.read();
+				buffer += decoder.decode(first.value ?? new Uint8Array());
+				triggered = true;
+				await trigger();
+				continue;
+			}
+			const { value, done } = await reader.read();
+			if (done) throw new Error('Verbindung beendet');
+			buffer += decoder.decode(value);
+			for (const line of buffer.split('\n')) {
+				if (line.startsWith('data: ') && predicate(JSON.parse(line.slice(6)))) return line.slice(6);
+			}
+		}
+	} catch (err) {
+		if (controller.signal.aborted)
+			throw new Error('kein Ereignis innerhalb von 5 s', { cause: err });
+		throw err;
+	} finally {
+		clearTimeout(timer);
+		controller.abort();
+	}
+}
+
+let exitCode = 0;
+try {
+	console.log(`Smoke-Test gegen ${BASE} (Datenbank ${tmp})`);
+	await check('Start', 'Server startet, Migrationen laufen, /healthz meldet ok', async () => {
+		await waitForServer();
+		const res = await request('/healthz', { auth: false });
+		const body = await res.json();
+		expect(body.status === 'ok', `Antwort ${JSON.stringify(body)}`);
+	});
+
+	// --- Zugriffsschutz ohne Anmeldung ---
+	await check('Zugriff', 'Geschützte Seite leitet auf /login um', async () => {
+		const res = await request('/todos', { auth: false });
+		const location = res.headers.get('location') ?? '';
+		expect(res.status === 303 && location.startsWith('/login'), `${res.status} → ${location}`);
+	});
+	await check('Zugriff', 'Live-Ereignisse ohne Anmeldung: 401', async () => {
+		const res = await request('/api/events', { auth: false });
+		expect(res.status === 401, `Status ${res.status}`);
+	});
+	await check('Zugriff', 'Offline-Abgleich ohne Anmeldung: 401', async () => {
+		const res = await request('/api/einkauf/sync', {
+			method: 'POST',
+			auth: false,
+			headers: { 'content-type': 'application/json', origin: BASE },
+			form: undefined
+		});
+		expect(res.status === 401, `Status ${res.status}`);
+	});
+	await check('Zugriff', 'Form Action ohne Anmeldung: 401', async () => {
+		const res = await request('/todos?/createList', { auth: false, form: { name: 'x' } });
+		expect(res.status === 401, `Status ${res.status}`);
+	});
+
+	// --- Ersteinrichtung und Anmeldung ---
+	await check('Anmeldung', 'Ersteinrichtung ist erreichbar', async () => {
+		const res = await request('/einrichtung');
+		expect(res.status === 200, `Status ${res.status}`);
+	});
+	await check(
+		'Anmeldung',
+		'Erste Person anlegen meldet an (Cookie httpOnly, sameSite=lax)',
+		async () => {
+			const res = await request('/einrichtung', {
+				form: { name: 'Smoke', kuerzel: 'SM', farbe: '#0d9488', pin: '1234', pinRepeat: '1234' }
+			});
+			expect(res.status === 303, `Status ${res.status}`);
+			expect(jar.has('session'), 'kein Sitzungs-Cookie');
+			const cookie = res.headers.getSetCookie().find((c) => c.startsWith('session=')) ?? '';
+			expect(/httponly/i.test(cookie) && /samesite=lax/i.test(cookie), `Cookie: ${cookie}`);
+		}
+	);
+	await check('Anmeldung', 'Ersteinrichtung danach gesperrt', async () => {
+		const res = await request('/einrichtung');
+		expect(res.status === 303, `Status ${res.status}`);
+	});
+
+	// --- Alle Seiten rendern ---
+	for (const page of appPages()) {
+		await check('Seiten', page, async () => {
+			const res = await request(page);
+			const location = res.headers.get('location') ?? '';
+			if (res.status >= 300 && res.status < 400) {
+				expect(!location.startsWith('/login'), `Umleitung auf ${location}`);
+				return `→ ${location}`;
+			}
+			expect(res.status === 200, `Status ${res.status}`);
+			const html = await res.text();
+			expect(html.includes('</html>'), 'kein vollständiges HTML');
+			expect(
+				(res.headers.get('cache-control') ?? '').includes('no-store'),
+				'cache-control ohne no-store'
+			);
+		});
+	}
+
+	// --- Änderung und Live-Abgleich ---
+	await check(
+		'Ablauf',
+		'Todo-Liste anlegen meldet „todos“ live und erscheint auf der Seite',
+		async () => {
+			const name = `Smoke-Liste ${Date.now()}`;
+			await waitForEvent(
+				'/api/events?topic=todos',
+				(e) => e.topic === 'todos',
+				async () => {
+					const res = await request('/todos?/createList', {
+						form: { name },
+						headers: { accept: 'application/json', 'x-sveltekit-action': 'true' }
+					});
+					expect(res.status === 200, `Action: Status ${res.status}`);
+				}
+			);
+			const html = await (await request('/todos')).text();
+			expect(html.includes(name), 'Liste fehlt auf /todos');
+		}
+	);
+
+	// --- Sicherheit ---
+	await check('Sicherheit', 'Form Action von fremder Herkunft: 403 (CSRF)', async () => {
+		const res = await request('/todos?/createList', {
+			form: { name: 'böse' },
+			origin: 'https://evil.example'
+		});
+		expect(res.status === 403, `Status ${res.status}`);
+	});
+	let personId = '';
+	let oldSession = '';
+	await check('Anmeldung', 'Abmelden beendet die Sitzung auch auf dem Server', async () => {
+		oldSession = jar.get('session') ?? '';
+		const res = await request('/logout', { form: {} });
+		expect(res.status === 303, `Status ${res.status}`);
+		expect(!jar.has('session'), 'Cookie nicht gelöscht');
+		const reused = await request('/todos', {
+			auth: false,
+			headers: { cookie: `session=${oldSession}` }
+		});
+		expect(reused.status === 303, `altes Token noch gültig (Status ${reused.status})`);
+	});
+	await check('Anmeldung', 'Falsche PIN wird abgelehnt', async () => {
+		const html = await (await request('/login')).text();
+		personId = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/.exec(html)?.[0] ?? '';
+		expect(personId, 'keine Person auf der Login-Seite');
+		const res = await request('/login', { form: { personId, pin: '9999' } });
+		expect(res.status === 400, `Status ${res.status}`);
+		expect(!jar.has('session'), 'trotzdem angemeldet');
+	});
+	await check('Anmeldung', 'Richtige PIN meldet an und leitet sicher weiter', async () => {
+		const res = await request('/login?redirectTo=https://evil.example/', {
+			form: { personId, pin: '1234' }
+		});
+		const location = res.headers.get('location') ?? '';
+		expect(res.status === 303 && jar.has('session'), `Status ${res.status}`);
+		expect(location.startsWith('/') && !location.startsWith('//'), `Weiterleitung auf ${location}`);
+	});
+
+	// --- PWA ---
+	for (const file of ['/manifest.webmanifest', '/offline.html', '/service-worker.js']) {
+		await check('PWA', file, async () => {
+			const res = await request(file, { auth: false });
+			expect(res.status === 200, `Status ${res.status}`);
+		});
+	}
+} finally {
+	server.kill();
+	rmSync(tmp, { recursive: true, force: true });
+	const failed = results.filter((r) => !r.ok);
+	if (failed.length) {
+		exitCode = 1;
+		console.log('\nServer-Ausgabe:\n' + serverLog.slice(-4000));
+	}
+	mkdirSync(join(ROOT, 'test-results'), { recursive: true });
+	writeFileSync(RESULT_FILE, JSON.stringify({ results }, null, 2));
+	console.log(`\n${results.length - failed.length}/${results.length} Prüfungen bestanden`);
+}
+process.exit(exitCode);

@@ -128,6 +128,7 @@ Fertig sind bisher Phase 0 (Grundlage, Logins, PWA), 1a (Todos und Einkauf), 1b 
 
 - **[Umsetzungsplan](docs/umsetzungsplan.md)** – Entwicklung: Architektur, Datenmodell, Technologie-Entscheidungen, Phasen und Arbeitsweise mit Claude Code.
 - **[Architektur](docs/architektur.md)** – Aufbau des Codes: Bausteine, Datenmodell, Live-Abgleich, Kalender-Anbindung, Offline-Einkauf, Sicherheit und Betrieb.
+- **[Qualität und Tests](docs/qualitaet.md)** – Qualitätsziele, Testkonzept, Regeln für Tests und Definition of Done.
 - **[Einrichtung](docs/setup.md)** – Betrieb: Schritt für Schritt vom Raspberry Pi über Tailscale bis zur installierten App auf den Handys, inklusive Backups und Sicherheit.
 - **[CLAUDE.md](CLAUDE.md)** – Konventionen und Befehle für die Arbeit am Code.
 
@@ -175,6 +176,8 @@ Wichtige Befehle:
 | `npm run check` | Typprüfung (inkl. Service Worker) |
 | `npm run lint` / `npm run format` | Formatierung und ESLint prüfen / anwenden |
 | `npm test` | Unit-Tests (Vitest) |
+| `npm run test:coverage` | Tests mit Testabdeckung (wie in der CI) |
+| `npm run test:smoke` | Smoke-Test gegen den Produktions-Build |
 | `npm run db:generate` | Migration aus dem Schema erzeugen |
 | `npm run build` | Produktions-Build |
 
