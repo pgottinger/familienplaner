@@ -1,0 +1,39 @@
+# Automatische Update-PRs für Abhängigkeiten.
+# Minor- und Patch-Updates werden je Ökosystem zu einem PR gebündelt,
+# Major-Updates kommen einzeln (meist Breaking Changes, einzeln prüfen).
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      time: '06:00'
+      timezone: Europe/Berlin
+    open-pull-requests-limit: 10
+    commit-message:
+      prefix: 'deps'
+    groups:
+      npm-minor-patch:
+        update-types:
+          - minor
+          - patch
+    ignore:
+      # Typen passend zur Laufzeit Node.js 24 LTS halten
+      - dependency-name: '@types/node'
+        update-types:
+          - version-update:semver-major
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      time: '06:00'
+      timezone: Europe/Berlin
+    commit-message:
+      prefix: 'ci'
+    groups:
+      actions:
+        patterns:
+          - '*'
