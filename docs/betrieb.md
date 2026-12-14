@@ -1,0 +1,300 @@
+# Familienplaner – Betriebskonzept
+
+Dieses Dokument beschreibt, wie der Familienplaner **im Alltag betrieben** wird: Ziele, regelmäßige Aufgaben, Updates und Zurückrollen, Überwachung, Backups und Wiederherstellung, Störungen und Kapazität. Die einmalige Einrichtung steht in der [Einrichtung](setup.md), die Sicherheitsmaßnahmen im [Sicherheitskonzept](sicherheit.md). Die [Betriebsregeln für neue Features](#10-betriebsregeln-für-neue-features) sind Teil der [Definition of Done](qualitaet.md#8-definition-of-done).
+
+Stand: 14.12.2026 (Issue #25).
+
+## Inhalt
+
+1. [Ziele](#1-ziele)
+2. [Betriebsumgebung](#2-betriebsumgebung)
+3. [Regelmäßige Aufgaben](#3-regelmäßige-aufgaben)
+4. [Updates einspielen und zurückrollen](#4-updates-einspielen-und-zurückrollen)
+5. [Überwachung](#5-überwachung)
+6. [Backup und Wiederherstellung](#6-backup-und-wiederherstellung)
+7. [Störungen](#7-störungen)
+8. [Kapazität und Lebenszyklus](#8-kapazität-und-lebenszyklus)
+9. [Sicherheit im Betrieb](#9-sicherheit-im-betrieb)
+10. [Betriebsregeln für neue Features](#10-betriebsregeln-für-neue-features)
+11. [Offene Punkte](#11-offene-punkte)
+
+## 1. Ziele
+
+Der Familienplaner ist ein Familiendienst auf einem Raspberry Pi, betrieben von einer Person nebenher. Die Ziele sind entsprechend bescheiden, aber verbindlich:
+
+| Ziel | Wert | Wie erreicht |
+| --- | --- | --- |
+| **Verfügbarkeit** | im Alltag erreichbar (morgens, nachmittags, abends); Ausfälle von einigen Stunden sind verkraftbar | Docker-Neustart, Healthcheck, Zurückrollen bei Updates; Einkauf funktioniert auch offline |
+| **Datenverlust höchstens** (RPO) | 24 Stunden; bei Updates 0 | tägliches Backup, Sicherung vor jedem Update; Offline-Änderungen bleiben auf den Handys, bis sie übertragen sind |
+| **Wiederherstellung** (RTO) | fehlerhaftes Update: 15 Minuten · defekte Datenbank: 1 Stunde · defekter Pi: 1 Tag | `scripts/update.sh` rollt automatisch zurück · Wiederherstellung aus Backup · Neuaufbau nach [Einrichtung](setup.md) |
+| **Aktualität** | Sicherheitsupdates spätestens nach einem Monat eingespielt | monatliches Update mit neuem Basis-Image, automatische OS-Updates |
+| **Aufwand** | unter einer Stunde im Monat | Skripte für Update und Status, feste Termine (Abschnitt 3) |
+
+**Wartungsfenster:** Updates abends oder am Wochenende, nicht kurz vor dem Einkauf. Ein Update dauert auf dem Pi einige Minuten; währenddessen ist die App kurz nicht erreichbar.
+
+## 2. Betriebsumgebung
+
+| Komponente | Aufgabe | Wartung |
+| --- | --- | --- |
+| Raspberry Pi 5, Raspberry Pi OS (64 bit), SD-Karte | Host | automatische Sicherheitsupdates; SD-Karte schonen (log2ram) |
+| Docker mit Compose | Container `familienplaner` (App) und optional `familienplaner-caddy` | Images per `scripts/update.sh` |
+| Tailscale (`tailscale serve`) | HTTPS-Zugang im Tailnet, Zertifikat | `--auto-update` |
+| Pi-hole, Caddy (optional) | Zugang im Heimnetz unter demselben Namen | Zertifikat wöchentlich per Cron (`scripts/lan-cert.sh`) |
+| NAS | Ziel des täglichen Backups (restic) | – |
+| Google Kalender | Quelle der Termine (Dienstkonto) | Schlüssel bei Bedarf tauschen |
+| GitHub | Code, CI, Dependabot | Updates wöchentlich prüfen |
+
+Auf demselben Pi laufen weitere Dienste (Pi-hole, Home Assistant, evcc, Portainer). Sie teilen sich Speicher, Rechenzeit und SD-Karte – der Familienplaner braucht im Betrieb etwa 50–100 MB Arbeitsspeicher und wenig Rechenzeit; Builds bei Updates sind kurz rechenintensiv.
+
+**Verzeichnisse auf dem Pi** (`~/apps/familienplaner`):
+
+| Pfad | Inhalt | Im Backup |
+| --- | --- | --- |
+| `data/` | SQLite-Datenbank (`familienplaner.db`, dazu `-wal`/`-shm`) | ja (konsistente Kopie) |
+| `.env` | Konfiguration | ja |
+| `secrets/` | Schlüssel des Google-Dienstkontos | nein – zusätzlich im Passwort-Manager ablegen; sonst neuen Schlüssel erzeugen |
+| `backups/` | Sicherungen vor Updates (die letzten 10) | nein (lokal, für schnelles Zurückrollen) |
+| `caddy/certs/` | Zertifikat für den Heimnetz-Zugang | nein (wird neu geholt) |
+
+## 3. Regelmäßige Aufgaben
+
+| Wann | Was | Wie | Automatisch |
+| --- | --- | --- | --- |
+| alle 5 Minuten | Kalender abgleichen | App | ✅ |
+| täglich 03:30 | Backup auf das NAS | Cron, [setup.md 7.2](setup.md#72-tägliches-backup-mit-restic) | ✅ |
+| täglich | Betriebsstatus prüfen, bei Warnung melden | Cron mit `scripts/status.sh --quiet` ([Abschnitt 5](#5-überwachung)) | ✅ (nach Einrichtung) |
+| täglich | Sicherheitsupdates des Betriebssystems | unattended-upgrades ([setup.md, Schritt 1](setup.md#1-pi-prüfen-und-vorbereiten)) | ✅ |
+| wöchentlich (Mo) | Zertifikat für den Heimnetz-Zugang erneuern | Cron, `scripts/lan-cert.sh` | ✅ |
+| wöchentlich (Mo) | Dependabot-PRs prüfen und mergen | GitHub, nach [Qualität](qualitaet.md#9-checklisten-für-typische-änderungen) | – |
+| nach jedem Merge, mindestens monatlich | Update einspielen, auch das Basis-Image | `scripts/update.sh` bzw. `scripts/update.sh --rebuild` | – |
+| monatlich | Status ansehen, Caddy-Image aktualisieren | `scripts/status.sh`; `docker compose pull caddy && docker compose up -d` | – |
+| halbjährlich | Wiederherstellung üben, Geräte prüfen | [Abschnitt 6](#wiederherstellung-üben); Tailscale-Geräteliste, Familiengeräte in der App, Zugriffsregeln | – |
+| jährlich | Konzepte und GitHub-Einstellungen prüfen, Node-Version planen | [Sicherheitskonzept](sicherheit.md#6-github-repository), [Abschnitt 8](#8-kapazität-und-lebenszyklus) | – |
+
+Die manuellen Termine am besten als wiederkehrende Termine in den Familienkalender eintragen – dann erinnert die App selbst daran.
+
+## 4. Updates einspielen und zurückrollen
+
+### Weg einer Änderung
+
+```mermaid
+flowchart LR
+    pr["Pull Request<br/>CI grün"] --> main["main auf GitHub"]
+    main --> upd["Pi: scripts/update.sh"]
+    upd --> backup["Sicherung der DB<br/>backups/"]
+    backup --> build["Bauen mit<br/>aktuellem Basis-Image"]
+    build --> start["Starten,<br/>/healthz abwarten"]
+    start -- "gesund" --> ok["fertig,<br/>am Handy prüfen"]
+    start -- "nicht gesund" --> rb["automatisch zurück:<br/>Code, Image, Datenbank"]
+```
+
+Auf dem Pi wird **nie von Hand am Code geändert**; der Stand kommt ausschließlich aus `main`. Das Skript bricht ab, wenn der Arbeitsstand lokale Änderungen hat.
+
+### Update
+
+```bash
+cd ~/apps/familienplaner
+scripts/update.sh             # neuer Stand von main
+scripts/update.sh --rebuild   # ohne neuen Code: Sicherheitsupdates des Basis-Images (monatlich)
+```
+
+Das Skript
+
+1. prüft Voraussetzungen und den Arbeitsstand, holt `origin/main` und zeigt die neuen Commits,
+2. sichert die Datenbank nach `backups/` (geprüft mit `integrity_check`, die letzten 10 bleiben),
+3. merkt sich das laufende Image als `familienplaner:vorher`,
+4. aktualisiert den Code (nur Fast-Forward) und baut mit `--pull` (aktuelles `node:24-slim`),
+5. startet und wartet bis zu 2 Minuten auf `/healthz`,
+6. **rollt automatisch zurück**, wenn die App nicht gesund wird: alter Code, altes Image, Datenbank aus der Sicherung. Ein fehlgeschlagener Build ändert nichts an der laufenden Version.
+
+Danach die App am Handy öffnen und kurz prüfen. Neue Migrationen laufen beim Start automatisch.
+
+### Von Hand zurückrollen
+
+Fällt ein Fehler erst später auf (die App ist gesund, aber eine Funktion falsch):
+
+```bash
+cd ~/apps/familienplaner
+git log --oneline -5                       # Stand vor dem Update finden
+ls -t backups/                             # Sicherung vor dem Update (Name enthält den alten Commit)
+docker compose stop familienplaner
+git reset --hard <alter-commit>
+docker tag familienplaner:vorher familienplaner:latest
+# Nur wenn das Update die Datenbank geändert hat (neue Migration) – Änderungen seit dem Update gehen verloren:
+cp backups/<sicherung>.db data/familienplaner.db && rm -f data/familienplaner.db-wal data/familienplaner.db-shm
+docker compose up -d && scripts/status.sh
+```
+
+Danach den Fehler als Issue erfassen und über einen normalen PR beheben; das nächste `scripts/update.sh` bringt den Pi wieder auf `main`.
+
+### Migrationen
+
+- Migrationen laufen beim Start und lassen sich nicht automatisch rückgängig machen – deshalb die Sicherung vor jedem Update.
+- Neue Migrationen sollen **additiv** sein (neue Tabellen und Spalten mit Standardwert). Umbenennen oder Löschen nur in zwei Schritten (erst nicht mehr benutzen, in einem späteren Release entfernen).
+
+## 5. Überwachung
+
+### Status auf einen Blick
+
+```bash
+scripts/status.sh
+```
+
+prüft: App antwortet (`/healthz`), Container läuft und ist gesund, Neustarts, Code- und Image-Stand (neue Commits auf `main`, Image älter als 35 Tage), Größe der Datenbank, Kalender-Abgleich (Fehler, älter als 30 Minuten), letztes Backup (älter als 26 Stunden oder Fehler im Log), Speicherplatz (ab 85 %), Ablauf des Heimnetz-Zertifikats (unter 14 Tagen). Warnungen erscheinen mit ⚠️ und einem Hinweis, was zu tun ist; das Skript endet dann mit 1.
+
+### Täglich automatisch
+
+```bash
+crontab -e
+# täglich 07:00: nur bei Warnungen eine Zeile ins Log
+0 7 * * * cd $HOME/apps/familienplaner && scripts/status.sh --quiet >> $HOME/apps/status.log 2>&1
+```
+
+Für eine Benachrichtigung aufs Handy statt ins Log lässt sich hinter `||` ein Befehl anhängen, z. B. ein Webhook an Home Assistant (läuft auf demselben Pi) – siehe [offene Punkte](#11-offene-punkte).
+
+### Weitere Quellen
+
+- `docker compose logs --tail 100 familienplaner` – Fehler der App (Präfixe wie `[kalender]`).
+- Kalender-Status in der App (Kalenderseite zeigt den letzten Fehler).
+- `docker compose ps` – Healthcheck alle 30 s. **Hinweis:** Docker startet einen als „unhealthy“ markierten Container nicht von selbst neu, nur einen beendeten. Deshalb prüft `status.sh` den Gesundheitszustand.
+
+## 6. Backup und Wiederherstellung
+
+### Was gesichert wird
+
+| Sicherung | Inhalt | Wann | Aufbewahrung | Wo |
+| --- | --- | --- | --- | --- |
+| restic (verschlüsselt) | konsistente Kopie der Datenbank, `.env` | täglich 03:30 | 14 täglich, 8 wöchentlich, 12 monatlich | NAS |
+| Vor dem Update | Kopie der Datenbank | bei jedem `scripts/update.sh` | die letzten 10 | `backups/` auf dem Pi |
+| Passwort-Manager | restic-Passwort, Google-Schlüssel (JSON), PIN des ersten Admins | bei Änderung | – | außerhalb des Pi |
+
+Ohne das restic-Passwort ist das Backup wertlos – es gehört zusätzlich offline aufbewahrt.
+
+### Datenbank wiederherstellen
+
+Bei defekter Datenbank (`integrity_check` meldet Fehler, App startet mit Datenbankfehlern) oder versehentlich gelöschten Daten:
+
+```bash
+cd ~/apps/familienplaner
+export RESTIC_REPOSITORY="sftp:backup@nas.local:/backups/familienplaner"
+export RESTIC_PASSWORD_FILE="$HOME/.restic-password"
+restic snapshots                                   # passenden Stand wählen
+restic restore <snapshot-id> --target /tmp/restore
+DB_NEU=$(find /tmp/restore -name familienplaner.db) && sqlite3 "$DB_NEU" 'pragma integrity_check'   # erwartet: ok
+
+docker compose stop familienplaner
+mv data/familienplaner.db data/familienplaner.db.defekt-$(date +%Y%m%d)   # zur Analyse behalten
+rm -f data/familienplaner.db-wal data/familienplaner.db-shm
+cp "$DB_NEU" data/familienplaner.db && sudo chown 1000:1000 data/familienplaner.db
+docker compose up -d && scripts/status.sh
+rm -rf /tmp/restore
+```
+
+Für einen Stand von kurz vor einem Update statt restic die passende Datei aus `backups/` nehmen.
+
+Was seit dem Backup geändert wurde, ist verloren – außer Einkaufs-Änderungen, die noch offline auf einem Handy warten; sie werden beim nächsten Abgleich übertragen.
+
+### Pi komplett ersetzen
+
+1. Neuen Pi bzw. neue SD-Karte nach [Einrichtung](setup.md) Schritte 1–5 aufsetzen (Tailscale: altes Gerät in der Admin-Konsole entfernen, neues mit `tag:server`).
+2. Vor dem ersten Start `.env` und die Datenbank aus dem restic-Backup zurückspielen (wie oben), Google-Schlüssel aus dem Passwort-Manager nach `secrets/`.
+3. `docker compose up -d --build`, `scripts/status.sh`, Backup-Cron und Status-Cron wieder einrichten.
+4. Familiengeräte bleiben angemeldet (ihre Tokens stehen in der Datenbank); Handys ebenso.
+
+### Wiederherstellung üben
+
+Halbjährlich, ohne die laufende App anzufassen:
+
+```bash
+restic restore latest --target /tmp/restore-test
+DB=$(find /tmp/restore-test -name familienplaner.db)
+sqlite3 "$DB" 'pragma integrity_check'                                       # ok
+sqlite3 "$DB" 'select count(*) from person; select max(bought_at) from purchase'  # plausibel?
+rm -rf /tmp/restore-test
+```
+
+## 7. Störungen
+
+Für Probleme bei der Einrichtung (DNS, Zertifikate, Tailscale) siehe [Fehlersuche](setup.md#fehlersuche). Für Sicherheitsvorfälle siehe [Vorfälle](sicherheit.md#8-vorfälle).
+
+| Symptom | Prüfen | Beheben |
+| --- | --- | --- |
+| App nicht erreichbar | `scripts/status.sh`, `docker compose ps`, `tailscale status` | `docker compose up -d`; Logs lesen; Pi neu starten |
+| Container „unhealthy“ oder startet immer wieder | `docker compose logs --tail 100 familienplaner` | nach einem Update: [von Hand zurückrollen](#von-hand-zurückrollen); bei Datenbankfehlern: [wiederherstellen](#datenbank-wiederherstellen) |
+| `scripts/update.sh` meldet „alter Stand läuft wieder“ | Logs in der Ausgabe | Fehler als Issue erfassen, im Code beheben |
+| `scripts/update.sh` meldet „alter Stand startet nicht“ | `docker compose logs` | Datenbank aus `backups/` prüfen (`integrity_check`), sonst aus restic wiederherstellen |
+| `database is locked` im Log | läuft ein zweiter Prozess auf der Datei (z. B. `sqlite3` ohne `.backup`)? | anderen Zugriff beenden; die App wartet bis zu 5 s |
+| `SQLITE_CORRUPT`, `integrity_check` nicht `ok` | SD-Karte (`dmesg \| grep -i mmc`) | [Datenbank wiederherstellen](#datenbank-wiederherstellen); SD-Karte tauschen |
+| Dateisystem plötzlich schreibgeschützt | `dmesg`, `mount \| grep ' / '` | SD-Karte stirbt: sofort Backup prüfen, Pi auf neuer Karte aufsetzen |
+| Speicher voll | `df -h`, `docker system df` | `docker image prune -a` (nicht laufende Images), alte Sicherungen in `backups/` löschen, Logs prüfen |
+| Kalender zeigt Fehler | Kalenderseite, `scripts/status.sh` | Fehlertext beachten: Freigabe des Kalenders, Schlüssel gültig?, Google erreichbar? |
+| Handy zeigt nach einem Update Fehler oder alte Seiten | – | App einmal schließen und neu öffnen bzw. Seite neu laden (Service Worker holt die neue Version) |
+| Offline-Änderungen kommen nicht an | Einkaufsliste zeigt wartende Änderungen | App mit Verbindung öffnen; abgemeldet? Neu anmelden (die Warteschlange bleibt erhalten) |
+| Backup schlägt fehl | `~/apps/backup.log`, `restic snapshots` | NAS erreichbar? Passwortdatei vorhanden? |
+
+Nach jeder größeren Störung: kurz als Issue festhalten (Ursache, Behebung) und, wenn sinnvoll, dieses Dokument oder `status.sh` ergänzen.
+
+## 8. Kapazität und Lebenszyklus
+
+**Datenmengen** (eine Familie, grob geschätzt):
+
+| Daten | Wachstum | Begrenzt durch |
+| --- | --- | --- |
+| Kalender-Cache | konstant (wenige hundert Termine) | Fenster −92 / +550 Tage |
+| Sitzungen | konstant | abgelaufene werden beim Anmelden gelöscht |
+| Offline-Abgleich (`shopping_sync_op`) | konstant | Aufräumen nach 60 Tagen |
+| Kaufhistorie, Aktivitäten, Essensplan | einige tausend Zeilen pro Jahr | – (bleibt im Megabyte-Bereich; für Statistiken gewollt) |
+| Docker-Logs | konstant | 3 × 10 MB je Container |
+| Sicherungen vor Updates | konstant | die letzten 10 |
+
+Die Datenbank bleibt über Jahre im niedrigen zweistelligen Megabyte-Bereich. Wächst sie deutlich schneller, zeigt `status.sh` das an – dann Ursache suchen.
+
+**SD-Karte:** WAL-Modus, Kalender schreibt nur bei Änderungen, log2ram. Mittelfristig NVMe-SSD ([setup.md 7.3](setup.md#73-später-nvme-ssd)).
+
+**Lebenszyklus der Plattform:**
+
+| Komponente | Stand | Handlungsbedarf |
+| --- | --- | --- |
+| Node.js 24 LTS | Wartung bis April 2028 | 2027 auf das nächste LTS (Node 26) umstellen: `.nvmrc`, `Dockerfile`, `@types/node`, CI |
+| Raspberry Pi OS | Debian-Version mit `cat /etc/os-release` prüfen; Sicherheitsupdates gibt es etwa drei Jahre je Version | rechtzeitig vor Ende auf die nächste Version wechseln (am einfachsten: neue SD-Karte nach [Pi komplett ersetzen](#pi-komplett-ersetzen)) |
+| SvelteKit, Drizzle, Vite | über Dependabot | Major-Updates einzeln prüfen |
+| Hardware Pi 5 | – | bei Defekt: [Pi komplett ersetzen](#pi-komplett-ersetzen) |
+
+## 9. Sicherheit im Betrieb
+
+Die Maßnahmen stehen im [Sicherheitskonzept](sicherheit.md#4-sicherheit-im-betrieb): Tailscale-Zugriffsregeln, Container-Härtung, Geheimnisse mit Rechten `600`, automatische Updates, verschlüsseltes Backup, Vorgehen bei Vorfällen. Für den laufenden Betrieb heißt das vor allem: Updates nicht liegen lassen (Abschnitt 3) und die halbjährliche Prüfung der Geräte und Zugänge.
+
+## 10. Betriebsregeln für neue Features
+
+Diese Regeln gelten für jede Änderung. Sie sind Teil der [Definition of Done](qualitaet.md#8-definition-of-done).
+
+**Konfiguration**
+
+- [ ] Neue Umgebungsvariablen in `src/env.ts` (mit Beschreibung und Standardwert), in `.env.example` und in der Tabelle in [setup.md, Schritt 4](setup.md#4-app-auf-dem-pi-starten). Die App startet auch ohne optionale Werte (Funktion dann „nicht eingerichtet“ statt Absturz).
+
+**Daten**
+
+- [ ] Persistente Daten nur in der Datenbank oder unter `/data` – das restliche Dateisystem des Containers ist schreibgeschützt.
+- [ ] Migrationen additiv; nichts umbenennen oder löschen, was die vorige Version noch braucht.
+- [ ] Wachsende Tabellen: Aufräumregel oder Begründung, warum das Wachstum klein bleibt; in [Abschnitt 8](#8-kapazität-und-lebenszyklus) eintragen.
+- [ ] Neue Dateien außerhalb der Datenbank (Uploads, Schlüssel) ins Backup aufnehmen und hier dokumentieren.
+
+**Laufzeit**
+
+- [ ] Hintergrundaufgaben nur über `init` in `hooks.server.ts`, nicht beim Build, mit Sperre gegen doppelte Läufe (Muster: Kalender-Abgleich) und `unref()`.
+- [ ] Externe Dienste mit Zeitlimit; Ausfälle führen zu einer deutschen Fehlermeldung und einem Status, nicht zum Absturz.
+- [ ] Logs mit Präfix `[bereich]`, ohne Geheimnisse und ohne persönliche Daten; keine Logs bei jedem Seitenaufruf.
+- [ ] Sparsam mit dem Pi: keine Abfragen in Schleifen, keine dauerhaft laufenden Timer pro Anfrage; Schreibzugriffe nur bei echten Änderungen.
+
+**Überwachung und Doku**
+
+- [ ] Kann die neue Funktion still ausfallen (z. B. ein externer Dienst), bekommt sie einen Status in der App und eine Prüfung in `scripts/status.sh`.
+- [ ] Neue regelmäßige Aufgaben oder Störungsbilder in Abschnitt 3 bzw. 7 eintragen; Einrichtungsschritte in [setup.md](setup.md).
+
+## 11. Offene Punkte
+
+| Punkt | Vorschlag |
+| --- | --- |
+| Benachrichtigung bei Warnungen | Kanal festlegen (Home Assistant auf demselben Pi, ntfy oder E-Mail) und an den Status-Cron hängen |
+| Zweite Backup-Kopie außer Haus | NAS steht im selben Haus (Brand, Diebstahl): zweites restic-Ziel in der Cloud (verschlüsselt), z. B. wöchentlich |
+| SD-Karte | NVMe-SSD nachrüsten, wenn die Karte Fehler zeigt oder spätestens nach 2–3 Jahren |

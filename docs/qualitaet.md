@@ -220,6 +220,7 @@ Eine Änderung ist fertig, wenn alle zutreffenden Punkte erfüllt sind. Diese Li
 - [ ] Schemaänderungen per `npm run db:generate`, Migration eingecheckt und mit bestehenden Daten verträglich.
 - [ ] Änderungen melden sich live (`publish` + `depends`/`live`).
 - [ ] Die [Sicherheitsregeln für neue Features](sicherheit.md#7-sicherheitsregeln-für-neue-features) sind erfüllt (Zugriff, Eingaben, Browser, Daten, Abhängigkeiten).
+- [ ] Die [Betriebsregeln für neue Features](betrieb.md#10-betriebsregeln-für-neue-features) sind erfüllt (Konfiguration, Migrationen, Daten unter `/data`, Hintergrundaufgaben, Logs, Überwachung).
 - [ ] Keine neue Abhängigkeit ohne guten Grund; keine Geheimnisse im Code.
 
 **Tests**
@@ -272,7 +273,7 @@ Eine Änderung ist fertig, wenn alle zutreffenden Punkte erfüllt sind. Diese Li
 
 ## 10. Fehler im Betrieb
 
-- **Erkennen:** Docker-Healthcheck (`/healthz`), Kalender-Status in der App (`calendar_sync_state.last_error`), Meldungen der Familie.
+- **Erkennen:** `scripts/status.sh` (täglich per Cron), Docker-Healthcheck (`/healthz`), Kalender-Status in der App, Meldungen der Familie. Störungsbilder und Abhilfe: [Betriebskonzept](betrieb.md#7-störungen).
 - **Erfassen:** jeder Fehler als GitHub-Issue mit Schritten zum Nachstellen.
 - **Beheben:** Regressionstest zuerst, dann Korrektur, normaler Pull-Request-Ablauf.
 - **Daten retten:** tägliches Backup mit restic ([Einrichtung](setup.md#7-backups-und-sd-karten-schutz)); die Wiederherstellung einmal im Jahr probeweise durchspielen.

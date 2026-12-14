@@ -8,7 +8,8 @@ Hier steht alles, was über den Familienplaner aufgeschrieben ist, und für wen 
 | --- | --- |
 | Was kann die App, wie sieht sie aus? | [README](../README.md) |
 | Wie bediene ich eine Seite? | Hilfe in der App (Fragezeichen oben rechts) |
-| Wie richte ich die App auf dem Raspberry Pi ein, sichere sie und spiele Updates ein? | [Einrichtung](setup.md) |
+| Wie richte ich die App auf dem Raspberry Pi ein? | [Einrichtung](setup.md) |
+| Wie betreibe ich sie im Alltag: Updates, Backups, Überwachung, Störungen? | [Betriebskonzept](betrieb.md) |
 | Wie ist der Code aufgebaut, wie fließen die Daten? | [Architektur](architektur.md) |
 | Wie sollen Seiten und Listen bedient werden? | [UX-Richtlinien](ux-richtlinien.md) |
 | Wie wird getestet, wann ist ein Feature fertig? | [Qualität und Tests](qualitaet.md) |
@@ -22,6 +23,9 @@ Hier steht alles, was über den Familienplaner aufgeschrieben ist, und für wen 
 
 **[Einrichtung](setup.md)** – Schritt für Schritt vom Raspberry Pi bis zur installierten App auf den Handys: Tailscale mit Zugriffsregeln, App im Docker-Container, HTTPS, optionaler Zugang im Heimnetz (Caddy, Pi-hole, WireGuard der FRITZ!Box), Familiengerät, Backups mit restic, Google-Kalender, Updates, Sicherheit und Fehlersuche.
 *Für:* wer den Pi betreibt. *Pflegen bei:* allem, was außerhalb des Codes eingerichtet werden muss.
+
+**[Betriebskonzept](betrieb.md)** – der laufende Betrieb: Ziele (Verfügbarkeit, Datenverlust, Wiederherstellungszeit), regelmäßige Aufgaben, Updates mit `scripts/update.sh` und Zurückrollen, Überwachung mit `scripts/status.sh`, Backup und Wiederherstellung, Störungen, Kapazität und Lebenszyklus, **Betriebsregeln für neue Features**.
+*Für:* wer den Pi betreibt und wer Features baut. *Pflegen bei:* neuen Aufgaben, Störungsbildern, Konfiguration oder Daten außerhalb der Datenbank.
 
 ### Entwicklung
 
@@ -55,15 +59,15 @@ Hier steht alles, was über den Familienplaner aufgeschrieben ist, und für wen 
 
 **Ein Feature bauen:** Issue lesen → [Architektur](architektur.md#15-einen-neuen-bereich-hinzufügen) (neuer Bereich) → [UX-Richtlinien](ux-richtlinien.md) → [Sicherheitsregeln](sicherheit.md#7-sicherheitsregeln-für-neue-features) → [Regeln für Tests](qualitaet.md#5-regeln-für-tests) → [Definition of Done](qualitaet.md#8-definition-of-done) abhaken.
 
-**Den Pi einrichten oder aktualisieren:** [Einrichtung](setup.md), für Updates [Schritt 10](setup.md#10-updates-einspielen).
+**Den Pi einrichten:** [Einrichtung](setup.md). **Updates, Backups, Alltag:** [Betriebskonzept](betrieb.md).
 
-**Etwas funktioniert im Betrieb nicht:** [Fehlersuche](setup.md#fehlersuche) → [Fehler im Betrieb](qualitaet.md#10-fehler-im-betrieb).
+**Etwas funktioniert im Betrieb nicht:** `scripts/status.sh` → [Störungen](betrieb.md#7-störungen) → [Fehlersuche bei der Einrichtung](setup.md#fehlersuche).
 
 **Sicherheitsvorfall (Handy verloren, Schlüssel bekannt geworden):** [Vorfälle](sicherheit.md#8-vorfälle).
 
 ## Wo was hingehört
 
-- **Betrieb** (alles außerhalb des Codes) → [Einrichtung](setup.md).
+- **Einmalige Einrichtung** (alles außerhalb des Codes) → [Einrichtung](setup.md); **laufender Betrieb** → [Betriebskonzept](betrieb.md).
 - **Tatsächlicher Aufbau des Codes** → [Architektur](architektur.md); **Planung und Entscheidungen** → [Umsetzungsplan](umsetzungsplan.md).
 - **Bedienung durch die Familie** → Hilfe in der App (`src/lib/help/`), nicht in diese Dokumente.
 - **Erklärungen zu einzelnen Funktionen im Code** → Kommentare im Code (z. B. Dateiköpfe von `sync.ts` oder `service-worker/index.ts`); die Dokumente verweisen darauf statt sie zu wiederholen.
