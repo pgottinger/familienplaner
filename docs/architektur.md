@@ -140,6 +140,7 @@ Abhängigkeiten zeigen nur nach unten: Routen kennen Fachmodule, Fachmodule kenn
 | `drizzle/` | SQL-Migrationen und Snapshots (eingecheckt) |
 | `caddy/`, `scripts/lan-cert.sh` | optionaler Heimnetz-Zugang |
 | `scripts/smoke-test.mjs`, `scripts/ci-summary.mjs`, `scripts/check-secrets.mjs` | Smoke-Test gegen den Build, Qualitätsbericht der CI, Geheimnissuche |
+| `scripts/update.sh`, `scripts/status.sh` | Update auf dem Pi mit Zurückrollen, Betriebsstatus |
 
 ### Fachmodule (`src/lib/server/`)
 
@@ -485,7 +486,7 @@ flowchart TB
 - **Image** (`Dockerfile`): mehrstufig auf `node:24-slim` (glibc, damit die vorgebauten `better-sqlite3`-Binaries passen). `npm ci --ignore-scripts`, Build, nur Produktions-Abhängigkeiten im Laufzeit-Image. Migrationen liegen in `/app/drizzle`.
 - **Konfiguration** über `.env`: `ORIGIN` (öffentliche Adresse, wichtig für die CSRF-Prüfung), `DATABASE_URL`, Google-Variablen, optional `COMPOSE_PROFILES=lan` und `LAN_IP`.
 - **Healthcheck:** `/healthz` führt `select 1` aus; Docker prüft alle 30 s.
-- **Updates:** `git pull && docker compose up -d --build`; Migrationen laufen beim Start. Logs sind auf 3 × 10 MB begrenzt (SD-Karte).
+- **Updates:** `scripts/update.sh` (Sicherung, Build mit aktuellem Basis-Image, Healthcheck, automatisches Zurückrollen); Migrationen laufen beim Start. Status: `scripts/status.sh`. Logs sind auf 3 × 10 MB begrenzt (SD-Karte). Betrieb im Alltag: [Betriebskonzept](betrieb.md).
 - **Backup:** konsistente Kopie per `sqlite3 .backup`, dann restic auf das NAS – Details in [setup.md](setup.md#7-backups-und-sd-karten-schutz).
 
 ## 13. Build, Tests und CI

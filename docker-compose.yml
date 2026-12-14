@@ -1,12 +1,15 @@
 services:
   familienplaner:
-    build: .
+    build:
+      context: .
+      args:
+        APP_REVISION: ${APP_REVISION:-unbekannt}
     image: familienplaner:latest
     container_name: familienplaner
     restart: unless-stopped
     # Nur lokal erreichbar; tailscale serve leitet HTTPS aus dem Tailnet hierher weiter.
     ports:
-      - '127.0.0.1:3000:3000'
+      - '127.0.0.1:${APP_PORT:-3000}:3000'
     env_file: .env
     # Härtung (docs/sicherheit.md): Dateisystem schreibgeschützt außer /data und /tmp,
     # keine Linux-Capabilities, keine Rechteausweitung.

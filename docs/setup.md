@@ -28,6 +28,13 @@ Ausgangslage: Raspberry Pi 5 mit SD-Karte, Docker läuft bereits, außerdem Home
 # System aktuell halten
 sudo apt update && sudo apt full-upgrade -y
 
+# Sicherheitsupdates künftig automatisch einspielen
+sudo apt install -y unattended-upgrades
+sudo dpkg-reconfigure -plow unattended-upgrades   # „Ja“ wählen
+
+# sqlite3 für Sicherungen und Status (scripts/update.sh, scripts/status.sh, Backup)
+sudo apt install -y sqlite3
+
 # Docker Compose v2 vorhanden?
 docker compose version
 
@@ -198,6 +205,7 @@ Einträge in `.env`:
 | `GOOGLE_CALENDAR_ID` | `…@group.calendar.google.com` | Familienkalender, siehe Schritt 8 | 2 |
 | `GOOGLE_SERVICE_ACCOUNT_FILE` | `/secrets/google-service-account.json` | Schlüssel des Service-Accounts | 2 |
 | `ANTHROPIC_API_KEY` | `sk-ant-…` | Claude API, siehe Schritt 9 | 6 |
+| `APP_PORT` | `3000` | Optional: Port auf `127.0.0.1`, falls 3000 belegt ist (auch von `scripts/update.sh` und `scripts/status.sh` genutzt) | – |
 
 `DATABASE_URL` (Pfad der SQLite-Datei) ist im Image auf `/data/familienplaner.db` gesetzt und gehört **nicht** in `.env` – ein Wert dort würde den Pfad im Container überschreiben. Ein Geheimnis für Sitzungen ist nicht nötig; Logins nutzen zufällige Tokens in der Datenbank.
 
@@ -442,6 +450,8 @@ crontab -e
 30 3 * * * $HOME/apps/backup-familienplaner.sh >> $HOME/apps/backup.log 2>&1
 ```
 
+Zurückspielen im Ernstfall: [Betriebskonzept – Datenbank wiederherstellen](betrieb.md#datenbank-wiederherstellen).
+
 **Wiederherstellung testen** (einmal nach der Einrichtung, dann halbjährlich):
 
 ```bash
@@ -516,12 +526,18 @@ Die Essensvorschläge laufen über einen eigenen API-Schlüssel und werden **nic
 
 ```bash
 cd ~/apps/familienplaner
-git pull
-docker compose up -d --build
-docker image prune -f      # alte Images aufräumen
+scripts/update.sh             # neuer Stand von main: sichern, bauen, starten, prüfen
+scripts/update.sh --rebuild   # monatlich: Sicherheitsupdates des Basis-Images
+scripts/status.sh             # Betriebsstatus
 ```
 
-Vor größeren Updates das Backup-Skript einmal von Hand ausführen.
+`update.sh` sichert vorher die Datenbank und rollt automatisch zurück, wenn die neue Version nicht startet. Ablauf, Zurückrollen von Hand und regelmäßige Aufgaben: [Betriebskonzept](betrieb.md#4-updates-einspielen-und-zurückrollen).
+
+Täglicher Status per Cron (`crontab -e`), Warnungen landen im Log:
+
+```bash
+0 7 * * * cd $HOME/apps/familienplaner && scripts/status.sh --quiet >> $HOME/apps/status.log 2>&1
+```
 
 ## Sicherheit
 

@@ -125,7 +125,7 @@ Die Schritte stehen in der [Einrichtung](setup.md); hier die Grundsätze.
 - **Geheimnisse:** `.env`, `secrets/` und `caddy/certs/` nur auf dem Pi, Rechte `600`, nie im Repository. Das restic-Passwort zusätzlich offline aufbewahren.
 - **Updates:**
   - Pi-Betriebssystem automatisch (unattended-upgrades), Tailscale mit `--auto-update`.
-  - App: `git pull && docker compose up -d --build` – baut auch das Basis-Image `node:24-slim` neu und holt damit dessen Sicherheitsupdates. Mindestens monatlich, auch ohne neue Funktionen.
+  - App: `scripts/update.sh`, monatlich `scripts/update.sh --rebuild` – baut mit aktuellem Basis-Image `node:24-slim` und holt damit dessen Sicherheitsupdates ([Betriebskonzept](betrieb.md#4-updates-einspielen-und-zurückrollen)).
   - Caddy-Image: `docker compose pull caddy` beim Update.
 - **Backups:** täglich mit restic, verschlüsselt, auf das NAS; Wiederherstellung einmal im Jahr probeweise.
 - **Überwachen:** Docker-Healthcheck, Kalender-Fehlerstatus in der App; halbjährlich Geräteliste in Tailscale und Familiengeräte in der App prüfen.

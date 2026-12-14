@@ -129,7 +129,8 @@ Fertig sind bisher Phase 0 (Grundlage, Logins, PWA), 1a (Todos und Einkauf), 1b 
 
 Die [Übersicht der Dokumentation](docs/README.md) beschreibt alle Dokumente und für wen sie gedacht sind. Die wichtigsten:
 
-- **[Einrichtung](docs/setup.md)** – Betrieb auf dem Raspberry Pi: Tailscale, Docker, Backups, Google-Kalender, Updates.
+- **[Einrichtung](docs/setup.md)** – den Raspberry Pi einrichten: Tailscale, Docker, Backups, Google-Kalender.
+- **[Betriebskonzept](docs/betrieb.md)** – Updates, Überwachung, Backup und Wiederherstellung, Störungen.
 - **[Architektur](docs/architektur.md)** – Aufbau des Codes, Datenmodell, Live-Abgleich, Offline-Einkauf, Sicherheit.
 - **[Qualität und Tests](docs/qualitaet.md)** – Testkonzept und Definition of Done.
 - **[Sicherheitskonzept](docs/sicherheit.md)** – Schutzmaßnahmen in App, Betrieb und Entwicklung, Regeln für neue Features.
@@ -179,4 +180,4 @@ docker compose up -d --build
 sudo tailscale serve --bg 3000
 ```
 
-Updates einspielen: `git pull && docker compose up -d --build` – neue Migrationen laufen beim Start automatisch. Für den Zugriff im Heimnetz ohne Tailscale siehe [Schritt 5a](docs/setup.md#5a-zugriff-im-heimnetz-ohne-tailscale-optional).
+Updates einspielen: `scripts/update.sh` – sichert die Datenbank, baut, startet und rollt bei Problemen automatisch zurück ([Betriebskonzept](docs/betrieb.md)). Für den Zugriff im Heimnetz ohne Tailscale siehe [Schritt 5a](docs/setup.md#5a-zugriff-im-heimnetz-ohne-tailscale-optional).

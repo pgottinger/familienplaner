@@ -1,0 +1,172 @@
+#!/usr/bin/env bash
+# Spielt ein Update des Familienplaners auf dem Pi ein (docs/betrieb.md, Abschnitt 4).
+#
+#   scripts/update.sh            neuen Stand von origin/main holen, bauen, starten, prüfen
+#   scripts/update.sh --rebuild  auch ohne neuen Code neu bauen (Sicherheitsupdates des
+#                                Basis-Images node:24-slim; monatlich)
+#
+# Ablauf: Arbeitsstand prüfen → Datenbank sichern → bisheriges Image merken → Code
+# aktualisieren → bauen (mit aktuellem Basis-Image) → starten → /healthz abwarten.
+# Wird die App nicht gesund, rollt das Skript automatisch zurück: alter Code, altes Image,
+# Datenbank aus der Sicherung (Migrationen der neuen Version werden so rückgängig gemacht).
+#
+# Umgebungsvariablen: APP_PORT (sonst aus .env bzw. 3000), HEALTH_TIMEOUT (Sekunden, 120),
+# KEEP_BACKUPS (Anzahl Sicherungen in backups/, 10).
+set -euo pipefail
+
+# Aus einer Kopie laufen: Das Update kann dieses Skript selbst ändern, und Bash liest
+# Skripte während der Ausführung nach.
+if [ -z "${FP_PROJECT_DIR:-}" ]; then
+	FP_PROJECT_DIR=$(cd "$(dirname "$0")/.." && pwd)
+	copy=$(mktemp)
+	cp "$0" "$copy"
+	FP_PROJECT_DIR=$FP_PROJECT_DIR exec bash "$copy" "$@"
+fi
+trap 'rm -f "$0"' EXIT
+cd "$FP_PROJECT_DIR"
+
+SERVICE=familienplaner
+IMAGE=familienplaner:latest
+PREVIOUS=familienplaner:vorher
+DB=data/familienplaner.db
+BACKUP_DIR=backups
+HEALTH_TIMEOUT=${HEALTH_TIMEOUT:-120}
+KEEP_BACKUPS=${KEEP_BACKUPS:-10}
+REBUILD=false
+
+for arg in "$@"; do
+	case "$arg" in
+		--rebuild) REBUILD=true ;;
+		-h | --help)
+			sed -n '2,15p' "$0" | sed 's/^# \{0,1\}//'
+			exit 0
+			;;
+		*)
+			echo "Unbekannte Option: $arg (siehe --help)" >&2
+			exit 2
+			;;
+	esac
+done
+
+log() { printf '\n==> %s\n' "$*"; }
+fail() {
+	printf '\nFEHLER: %s\n' "$*" >&2
+	exit 1
+}
+
+if [ -z "${APP_PORT:-}" ]; then
+	APP_PORT=$(grep -E '^APP_PORT=' .env 2>/dev/null | cut -d= -f2- || true)
+	APP_PORT=${APP_PORT:-3000}
+fi
+HEALTH_URL="http://127.0.0.1:${APP_PORT}/healthz"
+
+wait_healthy() {
+	local waited=0
+	while [ "$waited" -lt "$HEALTH_TIMEOUT" ]; do
+		if curl -fsS --max-time 3 "$HEALTH_URL" 2>/dev/null | grep -q '"ok"'; then
+			return 0
+		fi
+		sleep 3
+		waited=$((waited + 3))
+	done
+	return 1
+}
+
+# --- Voraussetzungen ---------------------------------------------------------------
+command -v docker >/dev/null || fail "docker fehlt"
+command -v sqlite3 >/dev/null || fail "sqlite3 fehlt (sudo apt install sqlite3)"
+command -v curl >/dev/null || fail "curl fehlt"
+[ -f .env ] || fail ".env fehlt (siehe docs/setup.md, Schritt 4)"
+if [ -n "$(git status --porcelain --untracked-files=no)" ]; then
+	git status --short --untracked-files=no
+	fail "Der Arbeitsstand hat lokale Änderungen. Auf dem Pi wird nicht von Hand am Code geändert – erst klären (git diff), dann erneut starten."
+fi
+
+# --- Neuer Stand -------------------------------------------------------------------
+OLD=$(git rev-parse HEAD)
+log "Neuen Stand holen"
+git fetch --quiet origin main
+NEW=$(git rev-parse origin/main)
+if [ "$OLD" = "$NEW" ] && [ "$REBUILD" = false ]; then
+	echo "Schon aktuell ($(git log -1 --format='%h %s' "$OLD"))."
+	echo "Für Sicherheitsupdates des Basis-Images: scripts/update.sh --rebuild"
+	exit 0
+fi
+if ! git merge-base --is-ancestor "$OLD" "$NEW"; then
+	fail "origin/main ist kein Nachfolger des aktuellen Stands – von Hand prüfen (git log)."
+fi
+if [ "$OLD" != "$NEW" ]; then
+	echo "Neu seit $(git rev-parse --short "$OLD"):"
+	git log --format='  %h %s' "$OLD..$NEW"
+fi
+
+# --- Sicherung ---------------------------------------------------------------------
+mkdir -p "$BACKUP_DIR"
+BACKUP=""
+if [ -f "$DB" ]; then
+	BACKUP="$BACKUP_DIR/familienplaner-$(date +%Y%m%d-%H%M%S)-$(git rev-parse --short "$OLD").db"
+	log "Datenbank sichern nach $BACKUP"
+	sqlite3 "$DB" ".backup '$BACKUP'"
+	# Sicherung als einzelne Datei (ohne -wal/-shm) und auf Fehler prüfen.
+	sqlite3 "$BACKUP" 'pragma journal_mode = delete' >/dev/null
+	[ "$(sqlite3 "$BACKUP" 'pragma integrity_check')" = "ok" ] || fail "Sicherung ist beschädigt – Update abgebrochen."
+	rm -f "$BACKUP-wal" "$BACKUP-shm"
+	# Nur die neuesten Sicherungen behalten.
+	ls -1t "$BACKUP_DIR"/familienplaner-*.db 2>/dev/null | tail -n +"$((KEEP_BACKUPS + 1))" | while read -r old; do rm -f "$old"; done
+else
+	echo "Noch keine Datenbank – nichts zu sichern."
+fi
+if docker image inspect "$IMAGE" >/dev/null 2>&1; then
+	docker tag "$IMAGE" "$PREVIOUS"
+	HAVE_PREVIOUS=true
+else
+	HAVE_PREVIOUS=false
+fi
+
+rollback() {
+	log "ZURÜCKROLLEN auf $(git rev-parse --short "$OLD")"
+	docker compose logs --tail 40 "$SERVICE" || true
+	docker compose stop "$SERVICE" || true
+	git reset --quiet --hard "$OLD"
+	if [ -n "$BACKUP" ]; then
+		echo "Datenbank aus $BACKUP wiederherstellen"
+		cp "$BACKUP" "$DB"
+		rm -f "$DB-wal" "$DB-shm"
+	fi
+	if [ "$HAVE_PREVIOUS" = true ]; then
+		docker tag "$PREVIOUS" "$IMAGE"
+	else
+		APP_REVISION=$(git rev-parse --short HEAD) docker compose build "$SERVICE"
+	fi
+	docker compose up -d
+	if wait_healthy; then
+		fail "Update fehlgeschlagen, alter Stand läuft wieder. Logs oben prüfen, Fehler als Issue erfassen."
+	fi
+	fail "Update fehlgeschlagen UND der alte Stand startet nicht. docs/betrieb.md, Abschnitt 7 (Störungen)."
+}
+
+# --- Aktualisieren, bauen, starten ---------------------------------------------------
+log "Code aktualisieren"
+git merge --quiet --ff-only "$NEW"
+REVISION=$(git rev-parse --short HEAD)
+
+log "Image bauen ($REVISION, mit aktuellem Basis-Image)"
+if ! APP_REVISION=$REVISION docker compose build --pull "$SERVICE"; then
+	# Nichts gestartet: nur den Code zurücksetzen, die laufende Version bleibt.
+	git reset --quiet --hard "$OLD"
+	[ "$HAVE_PREVIOUS" = true ] && docker tag "$PREVIOUS" "$IMAGE"
+	fail "Build fehlgeschlagen – die bisherige Version läuft weiter."
+fi
+
+log "Starten"
+APP_REVISION=$REVISION docker compose up -d
+if ! wait_healthy; then
+	rollback
+fi
+
+log "Aufräumen"
+docker image prune -f >/dev/null
+echo
+echo "Fertig: $(git log -1 --format='%h %s') läuft und ist gesund."
+[ -n "$BACKUP" ] && echo "Sicherung vor dem Update: $BACKUP"
+exit 0

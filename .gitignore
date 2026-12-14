@@ -25,8 +25,9 @@ vite.config.ts.timestamp-*
 # SQLite
 *.db
 
-# Lokale Daten (Docker-Volume)
+# Lokale Daten (Docker-Volume) und Sicherungen vor Updates (scripts/update.sh)
 /data/
+/backups/
 
 # Tailscale-Zertifikat für den Heimnetz-Zugriff (scripts/lan-cert.sh)
 /caddy/certs/

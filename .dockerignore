@@ -13,6 +13,9 @@ build
 # Daten und Geheimnisse
 data
 secrets
+backups
+coverage
+test-results
 *.db
 *.db-*
 .env

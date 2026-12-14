@@ -34,6 +34,10 @@ Qualitätsziele, Testebenen, Regeln für Tests und die **Definition of Done** st
 
 Schutzbedarf, Maßnahmen und die **Sicherheitsregeln für neue Features** stehen in `docs/sicherheit.md` – Teil der Definition of Done. Kurz: Seiten unter `(app)`, Endpunkte unter `/api` (zentrale Anmeldeprüfung), Admin-Funktionen mit `requireAdmin()` in `load` und Action, kein `{@html}`, keine fremden Quellen (CSP), neue Abhängigkeiten nur nach Prüfliste, Actions per Commit-SHA, nie Geheimnisse einchecken (`npm run check:secrets`).
 
+## Betrieb
+
+Updates auf dem Pi nur mit `scripts/update.sh` (sichert, baut, prüft, rollt zurück), Status mit `scripts/status.sh`. Ziele, regelmäßige Aufgaben, Backup/Wiederherstellung, Störungen und die **Betriebsregeln für neue Features** stehen in `docs/betrieb.md` – Teil der Definition of Done. Kurz: neue Umgebungsvariablen in `src/env.ts`, `.env.example` und `docs/setup.md`; persistente Daten nur unter `/data` (Container ist schreibgeschützt); Migrationen additiv; Hintergrundaufgaben nur über `init` mit Sperre; Logs mit `[bereich]`-Präfix ohne persönliche Daten.
+
 ## Konventionen
 
 - **Oberfläche auf Deutsch**, Code (Bezeichner) auf Englisch, Kommentare dürfen deutsch sein. Ausnahme: Felder mit fachlichen deutschen Namen aus dem Datenmodell (`kuerzel`, `farbe`).

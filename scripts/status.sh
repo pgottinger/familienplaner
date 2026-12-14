@@ -1,0 +1,142 @@
+#!/usr/bin/env bash
+# Betriebsstatus des Familienplaners auf dem Pi (docs/betrieb.md, Abschnitt 5).
+#
+#   scripts/status.sh            Übersicht mit ✅ / ⚠️
+#   scripts/status.sh --quiet    nur Warnungen ausgeben (für Cron und Benachrichtigungen)
+#
+# Endet mit 1, wenn etwas Aufmerksamkeit braucht – so lässt sich das Skript per Cron
+# laufen lassen und bei Warnungen eine Nachricht schicken.
+#
+# Umgebungsvariablen: APP_PORT (sonst aus .env bzw. 3000), BACKUP_LOG (Log des täglichen
+# Backups, Standard ~/apps/backup.log), BACKUP_MAX_HOURS (26), IMAGE_MAX_DAYS (35).
+set -uo pipefail
+cd "$(dirname "$0")/.."
+
+QUIET=false
+[ "${1:-}" = "--quiet" ] && QUIET=true
+
+SERVICE=familienplaner
+DB=data/familienplaner.db
+BACKUP_LOG=${BACKUP_LOG:-$HOME/apps/backup.log}
+BACKUP_MAX_HOURS=${BACKUP_MAX_HOURS:-26}
+IMAGE_MAX_DAYS=${IMAGE_MAX_DAYS:-35}
+if [ -z "${APP_PORT:-}" ]; then
+	APP_PORT=$(grep -E '^APP_PORT=' .env 2>/dev/null | cut -d= -f2- || true)
+	APP_PORT=${APP_PORT:-3000}
+fi
+
+WARNINGS=0
+ok() { [ "$QUIET" = true ] || printf '✅ %-16s %s\n' "$1" "$2"; }
+warn() {
+	printf '⚠️  %-16s %s\n' "$1" "$2"
+	WARNINGS=$((WARNINGS + 1))
+}
+info() { [ "$QUIET" = true ] || printf '   %-16s %s\n' "$1" "$2"; }
+# Rechnen mit Zeitpunkten über sqlite3 (gleich auf Linux und macOS).
+sq() { sqlite3 ':memory:' "$1"; }
+
+[ "$QUIET" = true ] || echo "Familienplaner – Betriebsstatus $(date '+%d.%m.%Y %H:%M')"
+[ "$QUIET" = true ] || echo
+
+# --- App ---------------------------------------------------------------------------
+health=$(curl -fsS --max-time 5 "http://127.0.0.1:${APP_PORT}/healthz" 2>/dev/null || true)
+if echo "$health" | grep -q '"ok"'; then
+	ok "App" "antwortet (/healthz ok)"
+else
+	warn "App" "antwortet nicht auf http://127.0.0.1:${APP_PORT}/healthz – docker compose logs --tail 100"
+fi
+
+state=$(docker inspect -f '{{.State.Status}} {{if .State.Health}}{{.State.Health.Status}}{{end}} {{.RestartCount}} {{.State.StartedAt}}' "$SERVICE" 2>/dev/null || true)
+if [ -n "$state" ]; then
+	read -r status health_status restarts started <<<"$state"
+	since=$(sq "select strftime('%d.%m.%Y %H:%M', '${started%%.*}', 'localtime')")
+	if [ "$status" = running ] && [ "$health_status" = healthy ]; then
+		ok "Container" "läuft, gesund, seit $since"
+	else
+		warn "Container" "$status/$health_status seit $since"
+	fi
+	[ "$restarts" -gt 0 ] && warn "Neustarts" "$restarts seit dem letzten Start – Logs prüfen"
+else
+	warn "Container" "„$SERVICE“ nicht gefunden – docker compose up -d"
+fi
+
+# --- Version und Updates -------------------------------------------------------------
+revision=$(docker inspect -f '{{index .Config.Labels "org.opencontainers.image.revision"}}' "$SERVICE" 2>/dev/null || true)
+image_created=$(docker image inspect -f '{{.Created}}' familienplaner:latest 2>/dev/null || true)
+info "Version" "Code $(git log -1 --format='%h %s' 2>/dev/null), im Container ${revision:-unbekannt}"
+if git fetch --quiet origin main 2>/dev/null; then
+	behind=$(git rev-list --count HEAD..origin/main)
+	if [ "$behind" -gt 0 ]; then
+		warn "Updates" "$behind neue Commits auf main – scripts/update.sh"
+	else
+		ok "Updates" "Code ist aktuell"
+	fi
+else
+	warn "Updates" "GitHub nicht erreichbar (git fetch)"
+fi
+if [ -n "$image_created" ]; then
+	age=$(sq "select cast(julianday('now') - julianday('${image_created%%.*}') as int)")
+	if [ "$age" -gt "$IMAGE_MAX_DAYS" ]; then
+		warn "Image" "vor $age Tagen gebaut – Sicherheitsupdates: scripts/update.sh --rebuild"
+	else
+		ok "Image" "vor $age Tagen gebaut"
+	fi
+fi
+
+# --- Daten -------------------------------------------------------------------------
+if [ -r "$DB" ]; then
+	size=$(du -ch "$DB" "$DB-wal" 2>/dev/null | tail -1 | cut -f1)
+	ok "Datenbank" "$size"
+	cal=$(sqlite3 -separator '|' "file:$DB?mode=ro" "select coalesce(strftime('%d.%m. %H:%M', last_sync_at/1000, 'unixepoch', 'localtime'), ''), cast((julianday('now') - julianday(last_sync_at/1000, 'unixepoch')) * 1440 as int), coalesce(last_error, '') from calendar_sync_state where id = 'google'" 2>/dev/null || true)
+	if [ -n "$cal" ]; then
+		IFS='|' read -r cal_at cal_min cal_err <<<"$cal"
+		if [ -n "$cal_err" ]; then
+			warn "Kalender" "Fehler: $cal_err"
+		elif [ -n "$cal_min" ] && [ "$cal_min" -gt 30 ]; then
+			warn "Kalender" "letzter Abgleich vor $cal_min Minuten ($cal_at)"
+		else
+			ok "Kalender" "abgeglichen $cal_at"
+		fi
+	else
+		info "Kalender" "nicht eingerichtet"
+	fi
+else
+	warn "Datenbank" "$DB nicht lesbar"
+fi
+
+if [ -f "$BACKUP_LOG" ]; then
+	if [ -n "$(find "$BACKUP_LOG" -mmin -$((BACKUP_MAX_HOURS * 60)) 2>/dev/null)" ]; then
+		if tail -n 30 "$BACKUP_LOG" | grep -qiE 'error|fatal|fehler'; then
+			warn "Backup" "Fehler im letzten Lauf – $BACKUP_LOG lesen"
+		else
+			ok "Backup" "letzter Lauf $(sq "select strftime('%d.%m. %H:%M', $(date -r "$BACKUP_LOG" +%s), 'unixepoch', 'localtime')")"
+		fi
+	else
+		warn "Backup" "seit über $BACKUP_MAX_HOURS Stunden kein Lauf ($BACKUP_LOG)"
+	fi
+else
+	warn "Backup" "kein Log unter $BACKUP_LOG – Backup eingerichtet? (docs/setup.md, 7.2)"
+fi
+
+# --- System ------------------------------------------------------------------------
+used=$(df -P . | awk 'NR==2 { gsub("%", "", $5); print $5 }')
+if [ "$used" -ge 85 ]; then
+	warn "Speicher" "${used} % belegt – docker system prune, alte Sicherungen in backups/"
+else
+	ok "Speicher" "${used} % belegt"
+fi
+
+if [ -f caddy/certs/site.crt ]; then
+	end=$(openssl x509 -enddate -noout -in caddy/certs/site.crt | cut -d= -f2)
+	if openssl x509 -checkend $((14 * 86400)) -noout -in caddy/certs/site.crt >/dev/null; then
+		ok "Zertifikat (LAN)" "gültig bis $end"
+	else
+		warn "Zertifikat (LAN)" "läuft bald ab ($end) – scripts/lan-cert.sh, Cron prüfen"
+	fi
+fi
+
+if [ "$QUIET" = false ]; then
+	echo
+	if [ "$WARNINGS" -eq 0 ]; then echo "Alles in Ordnung."; else echo "$WARNINGS Punkt(e) brauchen Aufmerksamkeit."; fi
+fi
+[ "$WARNINGS" -eq 0 ]
