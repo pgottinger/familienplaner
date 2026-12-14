@@ -76,6 +76,8 @@ TypeScript durchgängig – im Browser und auf dem Server – ist die beste Wahl
 
 ## Architektur & Datenmodell
 
+> Dieser Abschnitt zeigt die ursprüngliche Planung. Den tatsächlichen Aufbau beschreibt [architektur.md](architektur.md).
+
 Eine einzige SvelteKit-Anwendung auf dem Pi bedient Handys, Browser und das Wanddisplay; Termine liegen weiter in Google, alles andere in einer SQLite-Datei.
 
 ```mermaid

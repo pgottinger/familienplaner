@@ -1,0 +1,533 @@
+# Familienplaner – Architektur
+
+Dieses Dokument beschreibt, wie der Familienplaner **heute gebaut ist**: Bausteine, Datenfluss, Datenmodell, Querschnittsthemen und Betrieb. Es richtet sich an alle, die am Code arbeiten.
+
+Angrenzende Dokumente:
+
+- [Umsetzungsplan](umsetzungsplan.md) – Planung, Phasen, Technologie-Entscheidungen und künftige Module (KI-Vorschläge, E-Ink-Display).
+- [Einrichtung](setup.md) – Betrieb auf dem Raspberry Pi Schritt für Schritt.
+- [UX-Richtlinien](ux-richtlinien.md) – Bedienmuster der Oberfläche.
+- [CLAUDE.md](../CLAUDE.md) – Befehle und Code-Konventionen.
+
+Stand: Dezember 2026, Phasen 0–4 umgesetzt, dazu Familiengerät (Kioskmodus), Wertung und Statistik, Hilfe.
+
+## Inhalt
+
+1. [Überblick](#1-überblick)
+2. [Systemkontext](#2-systemkontext)
+3. [Bausteine](#3-bausteine)
+4. [Ablauf einer Anfrage](#4-ablauf-einer-anfrage)
+5. [Datenhaltung](#5-datenhaltung)
+6. [Live-Abgleich](#6-live-abgleich)
+7. [Google-Kalender](#7-google-kalender)
+8. [Offline-Einkauf und Service Worker](#8-offline-einkauf-und-service-worker)
+9. [Fachliche Bereiche](#9-fachliche-bereiche)
+10. [Anmeldung, Familiengerät und Sicherheit](#10-anmeldung-familiengerät-und-sicherheit)
+11. [Oberfläche](#11-oberfläche)
+12. [Betrieb und Verteilung](#12-betrieb-und-verteilung)
+13. [Build, Tests und CI](#13-build-tests-und-ci)
+14. [Architekturentscheidungen](#14-architekturentscheidungen)
+15. [Einen neuen Bereich hinzufügen](#15-einen-neuen-bereich-hinzufügen)
+16. [Grenzen und bekannte Kompromisse](#16-grenzen-und-bekannte-kompromisse)
+
+## 1. Überblick
+
+Der Familienplaner ist **eine einzige SvelteKit-Anwendung** (Node-Adapter) in **einem Node-Prozess** mit **einer SQLite-Datei**. Es gibt keinen getrennten API-Server, keine Message-Queue und keinen Datenbankserver. Das passt zum Einsatz: eine Familie, ein Raspberry Pi, wenige gleichzeitige Nutzer.
+
+Leitlinien, die sich durch den ganzen Code ziehen:
+
+- **Server rendert, Formulare funktionieren ohne JavaScript.** Daten kommen aus `load`-Funktionen, Änderungen laufen über SvelteKit Form Actions; `use:enhance` verbessert nur die Bedienung.
+- **Fachlogik liegt in `src/lib/server/<bereich>/`**, nicht in den Routen. Routen lesen Formulare, prüfen Rechte, rufen die Fachfunktion auf und melden die Änderung live.
+- **Abgeleitetes wird berechnet, nicht gespeichert:** Zuständigkeit bei Wochenaufgaben, Punkte der Wertung, Personenzuordnung von Terminen. Geänderte Regeln wirken so auch rückwirkend, und es braucht keine Hintergrundjobs.
+- **Wenige Abhängigkeiten.** Google-Anbindung, Live-Abgleich, Drag-and-drop und Diagramme sind selbst geschrieben; zur Laufzeit braucht die App nur `better-sqlite3` und `drizzle-orm`.
+
+## 2. Systemkontext
+
+```mermaid
+flowchart LR
+    subgraph clients["Geräte der Familie"]
+        phone["Handys, Browser<br/>PWA mit Service Worker"]
+        kiosk["Familiengerät<br/>Tablet im Kioskmodus"]
+    end
+
+    subgraph pi["Raspberry Pi 5"]
+        ts["tailscale serve<br/>HTTPS :443 (Tailnet)"]
+        subgraph docker["Docker"]
+            caddy["Caddy (optional)<br/>HTTPS im Heimnetz"]
+            app["Familienplaner<br/>SvelteKit, Node 24<br/>127.0.0.1:3000"]
+            db[("SQLite<br/>/data/familienplaner.db")]
+        end
+    end
+
+    google["Google Kalender<br/>Calendar API v3"]
+    backup["Backup (restic)<br/>NAS"]
+
+    phone -- "HTTPS über Tailscale" --> ts
+    kiosk -- "HTTPS" --> ts
+    phone -- "HTTPS im Heimnetz /<br/>WireGuard" --> caddy
+    ts --> app
+    caddy --> app
+    app --> db
+    app <-- "Service-Account (JWT)<br/>Abgleich alle 5 Min." --> google
+    db -. "täglich" .-> backup
+```
+
+| Nachbarsystem | Richtung | Zweck |
+| --- | --- | --- |
+| Browser/PWA | eingehend, HTTPS | Seiten, Form Actions, Server-Sent Events, Offline-Abgleich |
+| Tailscale (`tailscale serve`) | eingehend | TLS-Endpunkt im Tailnet, leitet auf `127.0.0.1:3000` |
+| Caddy (Profil `lan`) | eingehend | gleicher Name und gleiches Zertifikat im Heimnetz (Pi-hole löst auf) |
+| Google Calendar API | ausgehend | Termine lesen (inkrementell) und schreiben |
+| restic | außerhalb der App | tägliche Sicherung der SQLite-Datei (siehe [setup.md](setup.md#72-tägliches-backup-mit-restic)) |
+
+Die App selbst ist nie direkt aus dem Netz erreichbar; der Port ist an `127.0.0.1` gebunden.
+
+## 3. Bausteine
+
+### Schichten
+
+```mermaid
+flowchart TB
+    subgraph browser["Browser"]
+        pages["Svelte-Seiten und Komponenten<br/>src/routes/**/+page.svelte, src/lib/components"]
+        clientlib["Client-Bibliothek<br/>live.svelte.ts, connection.svelte.ts,<br/>shopping/ (IndexedDB, Outbox), sortable"]
+        sw["Service Worker<br/>src/service-worker"]
+    end
+
+    subgraph server["Node-Prozess"]
+        hooks["hooks.server.ts<br/>Sitzung, Familiengerät, Zugriff"]
+        routes["Routen<br/>+page.server.ts (load, actions)<br/>api/*/+server.ts"]
+        domain["Fachmodule src/lib/server/<br/>auth · todos · shopping · calendar ·<br/>meals · chores · score · stats"]
+        events["events.ts<br/>Ereignis-Bus"]
+        dbmod["db/index.ts + schema.ts<br/>Drizzle, Migrationen"]
+    end
+
+    shared["Gemeinsame reine Logik (Client + Server)<br/>src/lib/calendar, chores, meals, score, shopping/ops.ts, theme.ts"]
+
+    pages --> clientlib
+    pages -- "HTTP: Seiten, __data.json, Form Actions" --> hooks
+    clientlib -- "SSE /api/events, POST /api/einkauf/sync" --> hooks
+    sw -- "fetch, Background Sync" --> hooks
+    hooks --> routes --> domain --> dbmod
+    routes --> events
+    domain --> events
+    events -- "SSE" --> clientlib
+    pages -.-> shared
+    domain -.-> shared
+```
+
+Abhängigkeiten zeigen nur nach unten: Routen kennen Fachmodule, Fachmodule kennen die Datenbank, aber nie umgekehrt. Fachmodule bekommen die Datenbank als Parameter (`db: Db`), damit Tests eine In-Memory-Datenbank übergeben können (`src/lib/server/auth/test-db.ts`).
+
+### Verzeichnisse
+
+| Pfad | Inhalt |
+| --- | --- |
+| `src/hooks.server.ts` | Start des Kalender-Abgleichs (`init`), Sitzung und Familiengerät prüfen, zentrale Zugriffsregeln, Darstellung ins HTML, `cache-control` |
+| `src/env.ts` | Umgebungsvariablen (`DATABASE_URL`, `MIGRATIONS_DIR`, `GOOGLE_CALENDAR_ID`, `GOOGLE_SERVICE_ACCOUNT_FILE`) |
+| `src/app.d.ts` | `App.Locals` (`person`, `sessionId`, `device`, `actor`) und `CurrentPerson` |
+| `src/routes/(app)/` | alle geschützten Seiten; das Layout leitet ohne Anmeldung auf `/login` um |
+| `src/routes/api/` | `events` (Server-Sent Events), `einkauf/sync` (Offline-Abgleich) |
+| `src/routes/login`, `logout`, `einrichtung`, `geraet`, `healthz` | Anmeldung, Ersteinrichtung, Einstellungen des Familiengeräts, Healthcheck |
+| `src/lib/server/` | Fachlogik und Datenbank, nur auf dem Server |
+| `src/lib/components/` | gemeinsame Svelte-Komponenten (Listenzeilen, Formulare, Kalenderansichten, Kiosk) |
+| `src/lib/help/` | Hilfethemen je Seite (`topics.ts`, `Help<Bereich>.svelte`) |
+| `src/lib/calendar`, `chores`, `meals`, `score` | reine Funktionen für Client und Server (Raster, Zeiträume, Zutaten-Parser, Punkte) |
+| `src/lib/shopping/` | Offline-Einkauf im Browser und Service Worker: Operationen, IndexedDB, Outbox |
+| `src/service-worker/` | Caching und Background Sync |
+| `static/` | Manifest, Icons, Monatsbilder, `offline.html` |
+| `drizzle/` | SQL-Migrationen und Snapshots (eingecheckt) |
+| `caddy/`, `scripts/lan-cert.sh` | optionaler Heimnetz-Zugang |
+
+### Fachmodule (`src/lib/server/`)
+
+| Modul | Verantwortung | Wichtige Dateien |
+| --- | --- | --- |
+| `auth` | PIN-Hash, Anmeldung mit Sperre, Sitzungen, Personen, Familiengeräte | `pin.ts`, `login.ts`, `session.ts`, `persons.ts`, `devices.ts` |
+| `todos` | Todo-Listen, Einträge, Zuständige, Fälligkeiten | `lists.ts`, `items.ts`, `dates.ts`, `stats.ts` |
+| `shopping` | Einkaufslisten, Artikelkatalog, Stammartikel, Kaufhistorie, Offline-Abgleich, Ausgaben | `lists.ts`, `items.ts`, `articles.ts`, `sync.ts`, `spending.ts`, `stats.ts`, `text.ts` |
+| `calendar` | Google-Client, Abgleich in den Cache, Personenzuordnung, Termine schreiben | `google.ts`, `sync.ts`, `store.ts`, `assign.ts`, `write.ts`, `edit.ts`, `index.ts` |
+| `meals` | Rezepte, Tags, Bewertungen, Essensplan, Zutaten auf die Einkaufsliste | `recipes.ts`, `plan.ts`, `shopping.ts`, `stats.ts` |
+| `chores` | Wochenaufgaben, berechnete Zuständigkeit, Übernehmen und Abhaken | `index.ts`, `stats.ts` |
+| `score` | Protokoll erledigter Dinge, Punkte, Wochenwertung | `log.ts`, `index.ts` |
+| `stats` | gemeinsame Hilfen für Statistik-Zeiträume | `common.ts` |
+| `events.ts` | prozessweiter Ereignis-Bus für den Live-Abgleich | – |
+| `db` | Verbindung, Pragmas, Migrationen beim Start, Schema | `index.ts`, `schema.ts` |
+
+Jedes Modul exportiert seine öffentliche Schnittstelle über `index.ts`; Routen importieren nur von dort.
+
+## 4. Ablauf einer Anfrage
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant B as Browser
+    participant H as hooks.server.ts
+    participant R as Route (load / action)
+    participant F as Fachmodul
+    participant D as SQLite
+    participant E as events.ts
+
+    B->>H: POST /todos/<id>?/add (Cookie session)
+    H->>D: Sitzung prüfen (sha256(Token)), ggf. verlängern
+    H->>H: Zugriffsregeln (401 / 403 / 409)
+    H->>R: resolve(event)
+    R->>R: Formular lesen und prüfen (fail(400) bei Fehlern)
+    R->>F: addItem(db, …)
+    F->>D: INSERT (synchron, better-sqlite3)
+    R->>E: publish({ topic: 'todos', listId, personId })
+    R-->>B: ActionResult
+    Note over B: use:enhance lädt die Seite neu (invalidateAll)
+    E-->>B: SSE an alle anderen offenen Geräte
+```
+
+**`hooks.server.ts`** ist die einzige Stelle mit zentraler Zugriffsprüfung:
+
+1. Cookie `session` → `validateSessionToken`; gültig ⇒ `locals.person`, gleitende Verlängerung.
+2. Ohne Personen-Sitzung, mit Cookie `device` → Familiengerät (siehe [Abschnitt 10](#10-anmeldung-familiengerät-und-sicherheit)).
+3. Ohne Person: `/api/*` und schreibende Anfragen unter `(app)` → **401**. Seitenaufrufe leitet das Layout-`load` auf `/login?redirectTo=…` um.
+4. Die Darstellung (`system`/`light`/`dark`) wird per `transformPageChunk` ins HTML geschrieben (kein Aufblitzen beim Laden).
+5. HTML mit persönlichen Daten bekommt `cache-control: private, no-store`.
+
+**Routen** folgen einem festen Muster (Beispiel `src/routes/(app)/todos/[id]/+page.server.ts`):
+
+- `load` ruft `depends('live:<topic>')` und liefert schlanke, fertig aufbereitete Daten.
+- Jede Action holt die handelnde Person (`requirePerson(locals)`), prüft Eingaben über die Parser des Fachmoduls (`parseItemFields`, `parseChoreForm`, `parseEventForm` …), gibt bei Fehlern `fail(400, { values, errors })` zurück, ruft die Fachfunktion und danach `publish(...)`.
+- Was mehrere Seiten eines Bereichs brauchen, liegt in `shared.server.ts` bzw. `shared.ts` des Bereichs.
+
+## 5. Datenhaltung
+
+### Datenbank
+
+- **SQLite** über `better-sqlite3` (synchron) und **Drizzle ORM**. Eine Verbindung pro Prozess, angelegt in `src/lib/server/db/index.ts`.
+- Pragmas: `journal_mode = WAL` (weniger Schreiblast auf der SD-Karte, Lesen blockiert Schreiben nicht), `foreign_keys = ON`, `busy_timeout = 5000`.
+- **Migrationen** erzeugt `npm run db:generate` aus `schema.ts` in `drizzle/`; sie werden **beim Start** angewendet (`migrate(...)`). `db:push` wird nie verwendet.
+- Mehrschrittige Änderungen laufen in `db.transaction(...)`; weil `better-sqlite3` synchron ist, gibt es innerhalb eines Requests keine verschränkten Schreibvorgänge.
+
+### Konventionen im Schema
+
+| Konvention | Umsetzung |
+| --- | --- |
+| IDs | `text`, `crypto.randomUUID()`; Ausnahmen: `calendar_event.id` (Google-ID), `meal_plan_entry.date`, `session.id` (Token-Hash) |
+| Zeitpunkte | `integer` mit `mode: 'timestamp_ms'` |
+| Kalendertage | `text` `"YYYY-MM-DD"`, immer **Europe/Berlin** |
+| Reihenfolgen | `position REAL`; Einfügen zwischen zwei Einträgen = Mittelwert der Nachbarn |
+| Normalisierte Namen | `name_key` (klein, getrimmt) mit eindeutigem Index für Artikel, Tags, Rezepttitel |
+| Historie | Namen werden **kopiert** (`purchase.name`, `activity.title`, `meal_plan_entry.text`), damit Verläufe nach dem Löschen lesbar bleiben; Fremdschlüssel dort mit `on delete set null` |
+| Personenbezug | `…_by`-Spalten mit `on delete set null`; Zuordnungstabellen mit `on delete cascade` |
+
+### Datenmodell
+
+```mermaid
+erDiagram
+    person ||--o{ session : "hat"
+    person ||--o{ device : "legt an"
+    todo_list ||--o{ todo_item : "enthält"
+    todo_item ||--o{ todo_item_assignee : ""
+    person ||--o{ todo_item_assignee : "zuständig"
+    shopping_list ||--o{ shopping_item : "enthält"
+    article ||--o{ shopping_item : "Katalog"
+    shopping_list |o--o{ article : "Geschäft"
+    article |o--o{ purchase : ""
+    shopping_list |o--o{ purchase : ""
+    recipe ||--o{ recipe_ingredient : ""
+    article |o--o{ recipe_ingredient : ""
+    recipe ||--o{ recipe_tag : ""
+    tag ||--o{ recipe_tag : ""
+    recipe ||--o{ recipe_rating : ""
+    person ||--o{ recipe_rating : ""
+    recipe |o--o{ meal_plan_entry : ""
+    chore ||--o{ chore_person : ""
+    person ||--o{ chore_person : ""
+    chore ||--o{ chore_occurrence : ""
+    person |o--o{ activity : ""
+```
+
+Ohne Beziehungen im Bild: `calendar_event` und `calendar_sync_state` (Cache des Google-Kalenders), `shopping_sync_op` (Protokoll verarbeiteter Offline-Operationen).
+
+| Tabelle | Zweck | Bemerkung |
+| --- | --- | --- |
+| `person` | Familienmitglied, Login, Farbe, Kürzel, Darstellung | `pin_hash` (scrypt), Fehlversuche und Sperre, optional `google_email` |
+| `session` | Sitzung einer Person | `id` = SHA-256 des Tokens, 30 Tage gleitend |
+| `device` | Familiengerät (Kioskmodus) | `token_hash`, eigene Darstellung |
+| `todo_list`, `todo_item`, `todo_item_assignee` | Todos | Fälligkeit als Tag, `done_at`/`done_by` |
+| `shopping_list`, `shopping_item` | Einkaufslisten | `source`: manuell, stammartikel, essensplan; `checked_at`/`checked_by` |
+| `article` | Artikelkatalog und Stammartikel | `recurring`, `interval_days`, `last_bought_at`, `list_id` = Geschäft |
+| `purchase` | Kaufhistorie | eine Zeile je gekauftem Eintrag, sobald ein abgehakter Eintrag die Liste verlässt (Einkauf abschließen, Eintrag oder Liste löschen) |
+| `shopping_sync_op` | Idempotenz des Offline-Abgleichs | merkt Op-ID → Ergebnis, 60 Tage |
+| `calendar_event`, `calendar_sync_state` | Cache des Google-Kalenders | Rohwerte plus abgeleitete Berliner Tage und Uhrzeiten |
+| `recipe`, `recipe_ingredient`, `tag`, `recipe_tag`, `recipe_rating` | Rezepte | Zutaten mit Zahl und normierter Einheit, verknüpft mit `article` |
+| `meal_plan_entry` | Essensplan | ein Eintrag pro Tag (Primärschlüssel `date`), Rezept oder Freitext |
+| `chore`, `chore_person`, `chore_occurrence` | Wochenaufgaben | Vorkommen entstehen erst beim Übernehmen oder Abhaken |
+| `activity` | Protokoll erledigter Dinge | Grundlage für Wertung und Statistik, Punkte werden nicht gespeichert |
+
+Die Felder sind in `src/lib/server/db/schema.ts` ausführlich kommentiert; das Schema ist die maßgebliche Quelle.
+
+## 6. Live-Abgleich
+
+Änderungen erscheinen ohne Neuladen auf allen offenen Geräten – per **Server-Sent Events**, nicht WebSockets.
+
+```mermaid
+sequenceDiagram
+    participant A as Gerät A
+    participant S as Server
+    participant Bus as events.ts (EventEmitter)
+    participant B as Gerät B
+
+    B->>S: GET /api/events?topic=shopping (EventSource)
+    S->>Bus: subscribe()
+    A->>S: Form Action „abhaken“
+    S->>Bus: publish({ topic: 'shopping', listId, personId })
+    Bus-->>S: Ereignis
+    S-->>B: SSE-Nachricht mit topic shopping
+    Note over B: 150 ms entprellen, dann invalidate('live:shopping')
+    B->>S: GET …/__data.json (nur betroffene load-Funktionen)
+```
+
+- **Server:** `publish()` aus `src/lib/server/events.ts` nach jeder erfolgreichen Änderung. Der Bus ist ein `EventEmitter` im Prozess – das genügt, weil die App als einzelner Prozess läuft.
+- **Endpunkt** `src/routes/api/events/+server.ts`: Filter nach `topic`, `retry: 3000`, Kommentarzeile alle 25 s gegen Proxy-Timeouts, `x-accel-buffering: no`. Caddy reicht mit `flush_interval -1` sofort durch.
+- **Client:** `live('<topic>')` aus `src/lib/live.svelte.ts` im Komponenten-Skript; im `load` `depends('live:<topic>')`. Mehrere Ereignisse in 150 ms ergeben ein Neuladen. Beim Zurückkehren in die App (`visibilitychange`) wird ohnehin neu geladen, weil Ereignisse verpasst sein können.
+- **Topics** (`src/lib/live-topics.ts`): `todos`, `shopping`, `calendar`, `meals`, `chores`.
+
+## 7. Google-Kalender
+
+Google bleibt die Quelle der Termine; die App hält einen **Cache in SQLite** und liest nur daraus.
+
+```mermaid
+flowchart LR
+    subgraph app["Familienplaner"]
+        sched["Scheduler<br/>alle 5 Min. + beim Start"]
+        stale["syncIfStale<br/>beim Öffnen von Start und Kalender"]
+        sync["sync.ts<br/>inkrementell mit syncToken,<br/>täglich voll"]
+        cache[("calendar_event<br/>calendar_sync_state")]
+        store["store.ts + assign.ts<br/>Lesen, Personen zuordnen"]
+        write["index.ts / write.ts / edit.ts<br/>anlegen, ändern, löschen"]
+    end
+    google["Google Calendar API"]
+
+    sched --> sync
+    stale --> sync
+    sync <--> google
+    sync --> cache
+    cache --> store
+    write -- "insert / patch / delete" --> google
+    write -- "danach sofort abgleichen<br/>+ publish('calendar')" --> sync
+```
+
+- **Zugang:** Service-Account mit Schlüsseldatei; `google.ts` signiert das JWT selbst mit `node:crypto` und spricht REST per `fetch` (kein `googleapis`-Paket). Ohne `GOOGLE_CALENDAR_ID` und Schlüsseldatei ist der Kalender „nicht eingerichtet“ – keine Timer, keine Fehler.
+- **Abgleich** (`sync.ts`, Begründung im Dateikopf): inkrementell mit `syncToken`; einmal täglich Voll-Abgleich ab heute − 92 Tage ohne `timeMax`, gespeichert wird bis heute + 550 Tage. `410 Gone` ⇒ Token verwerfen, voll abgleichen. Ohne Änderungen wird nichts geschrieben. Fehler landen deutsch in `calendar_sync_state.last_error`, der Abgleich wirft nie.
+- **Nebenläufigkeit:** Eine Promise-Sperre (`running`) sorgt dafür, dass nie zwei Abgleiche gleichzeitig laufen. Der Scheduler-Timer hängt an `globalThis`, damit HMR im Dev-Server keinen zweiten startet.
+- **Seitenaufrufe** warten höchstens kurz auf einen fälligen Abgleich (`syncIfStale(maxAge, timeout)`, z. B. 1,5 s auf der Startseite).
+- **Personenzuordnung** (`assign.ts`) wird **beim Lesen** berechnet: zuerst ein Titel-Präfix (`PG+CG: …`, `[Anna, Ben] …`), sonst Gäste-E-Mails, die zu `person.google_email` passen; sonst „Familie“. Geänderte Kürzel wirken dadurch sofort.
+- **Schreiben:** Anlegen setzt die Personen als Präfix in den Titel. Ändern liest den Termin frisch aus Google und schickt ein `PATCH` (Gäste, Erinnerungen, Farbe bleiben erhalten); Serien wahlweise als Instanz oder ganze Serie. Nach jeder Änderung wird abgeglichen und `calendar` live gemeldet.
+
+## 8. Offline-Einkauf und Service Worker
+
+Einkaufslisten funktionieren im Funkloch: Abhaken, Hinzufügen und Vorschläge übernehmen werden auf dem Gerät gesammelt und später abgeglichen.
+
+```mermaid
+flowchart LR
+    subgraph device["Gerät"]
+        page["Einkaufsliste<br/>einkauf/[id]/+page.svelte"]
+        state["offline.svelte.ts<br/>Netzstatus, Auslöser"]
+        idb[("IndexedDB familienplaner-offline<br/>outbox · snapshots · meta")]
+        core["sync-core.ts<br/>flushOutbox()"]
+        sw["Service Worker<br/>Seiten-Cache, Background Sync"]
+    end
+    api["POST /api/einkauf/sync"]
+    srv["server/shopping/sync.ts<br/>applySyncOps"]
+    db[("SQLite<br/>shopping_item, shopping_sync_op")]
+
+    page -- "Operation (UUID)" --> state --> idb
+    page -- "zeigt Stand + wartende Ops" --> idb
+    state --> core
+    sw -- "sync: einkauf-sync" --> core
+    core -- "bis 100 Ops je Stapel" --> api --> srv --> db
+    srv -- "publish('shopping')" --> page
+```
+
+**Operationen** (`src/lib/shopping/ops.ts`, gemeinsam für Browser, Service Worker und Server): `check` (Zielzustand, nicht „umschalten“), `add` (Eintrags-ID vom Gerät), `suggest` (Stammartikel übernehmen). Jede Operation trägt eine UUID und den Zeitpunkt auf dem Gerät.
+
+**Abgleich auf dem Server** (`src/lib/server/shopping/sync.ts`):
+
+- **Idempotent:** `shopping_sync_op` merkt sich verarbeitete Op-IDs (60 Tage); doppelt gesendete Operationen liefern das gespeicherte Ergebnis. Deshalb dürfen Seite und Service Worker gleichzeitig senden.
+- **Reihenfolge und Isolation:** Operationen laufen in der gesendeten Reihenfolge, jede in eigener Transaktion; ein Fehler bricht den Rest nicht ab. Höchstens 500 je Anfrage.
+- **Konfliktregeln:** Abhaken gewinnt mit dem frühesten Zeitpunkt; Zurücknehmen nur, wenn der Haken nicht erst danach gesetzt wurde (sonst `stale`). Hinzufügen eines Artikels, der schon offen auf der Liste steht, nimmt den vorhandenen Eintrag (`duplicate`) und merkt die Zuordnung Geräte-ID → Server-ID.
+- Ergebnisse: `ok`, `duplicate`, `stale`, `gone`, `list_gone`, `invalid`; die Liste zeigt verworfene Operationen als kurze Meldung.
+
+**Auslöser** für den Abgleich (`offline.svelte.ts`): nach jeder neuen Operation, bei `online`, bei Rückkehr in die App, beim Laden, alle 30 s solange etwas wartet, und per Background Sync, wo der Browser es kann.
+
+**Service Worker** (`src/service-worker/index.ts`, Strategie im Dateikopf):
+
+| Anfrage | Strategie |
+| --- | --- |
+| Build-Dateien und `static/` | beim Installieren vorab gecacht, danach cache-first; Cache je Build-Version |
+| Startseite `/`, `/einkauf`, `/einkauf/<id>` (HTML und `__data.json`) | network-first, nach 4 s oder ohne Netz der letzte Stand aus dem Seiten-Cache |
+| andere Seiten offline | `offline.html` („offline nicht verfügbar“), Daten-Requests mit 503 |
+| POST, `/api/*`, fremde Origins | unverändert durch |
+
+Die Startseite lässt beim Öffnen alle Einkaufslisten vorab speichern. `connection.svelte.ts` fragt `/healthz` und graut Bereiche aus, die nur online gehen. Beim Abmelden werden IndexedDB und Seiten-Cache gelöscht.
+
+## 9. Fachliche Bereiche
+
+### Todos
+
+Listen sind sortierbar; Einträge innerhalb einer Liste sind nach Fälligkeit sortiert. Zuständige über `todo_item_assignee`. „Meine Todos“ und die Startseite filtern über alle Listen. Abhaken schreibt einen `activity`-Eintrag (für Wertung und Statistik), Zurücknehmen löscht ihn.
+
+### Einkauf
+
+- Jede Eingabe wird über den **Artikelkatalog** (`article`, eindeutig über `name_key`) geführt; „2 l Milch“ wird in Menge und Name zerlegt (`shopping/text.ts`).
+- **Stammartikel** sind Artikel mit `recurring` und `interval_days`; fällig, wenn `last_bought_at + interval_days` erreicht ist. Sie erscheinen als Vorschlag auf der Liste ihres Stammgeschäfts.
+- **Einkauf abschließen** entfernt die abgehakten Einträge, schreibt je Eintrag eine `purchase`-Zeile, setzt `last_bought_at` und protokolliert einen Einkauf in `activity` (optional mit Betrag in Cent).
+
+### Essensplan und Rezepte
+
+- Zutaten werden zeilenweise eingegeben und von `src/lib/meals/ingredients.ts` in Menge, normierte Einheit, Name und Zusatz zerlegt; jede Zutat ist mit einem Katalogartikel verknüpft.
+- Ein Eintrag pro Tag (`meal_plan_entry`, Primärschlüssel `date`). Verschieben fügt ein und rückt nachfolgende Tage weiter (siehe UX-Richtlinien).
+- Zufallsauswahl lässt kürzlich gekochte und mit „nicht wieder“ bewertete Rezepte aus.
+- „Zutaten einkaufen“ (`server/meals/shopping.ts`) summiert die Zutaten eines Zeitraums (g/kg, ml/l werden umgerechnet) und schlägt je Zutat das Geschäft vor: Geschäft des Artikels, sonst Liste des letzten Kaufs, sonst zuletzt benutzte Liste.
+
+### Wochenaufgaben
+
+- Eine Aufgabe fällt einmal pro Zeitraum an (`frequency_unit` × `frequency_count` ab `start_date`). Zeiträume und Rotation sind **reine Funktionen** in `src/lib/chores/periods.ts`.
+- **Zuständigkeit wird aus dem Datum berechnet** (offen, fest oder reihum mit Anker und Wechselintervall) – kein Job, keine vorab erzeugten Zeilen.
+- `chore_occurrence` entsteht erst, wenn jemand ein einzelnes Mal übernimmt oder abhakt; das übersteuert die berechnete Zuständigkeit nur für dieses Mal.
+
+### Wertung und Statistik
+
+- `activity` ist ein **Ereignisprotokoll**: eine Zeile je Erledigung (Aufgabe, Todo, Einkauf, erste Bewertung eines Gerichts), beim Zurücknehmen wieder gelöscht. Titel und Listennamen sind Kopien.
+- **Punkte werden beim Lesen berechnet** (`src/lib/score/points.ts`: Aufgabe 10, übernommen +5, Todo 3, Einkauf 10, Bewertung 1). Regeländerungen gelten so auch für vergangene Wochen. Woche = Montag bis Sonntag, Europe/Berlin.
+- Die Statistikseiten (`/statistik/*`) werten `activity`, `purchase` und `meal_plan_entry` mit SQL-Aggregaten aus; Diagramme sind eigene Svelte-Komponenten (`BucketChart`, `StatsColumns`).
+
+## 10. Anmeldung, Familiengerät und Sicherheit
+
+### Personen-Anmeldung
+
+```mermaid
+sequenceDiagram
+    participant B as Browser
+    participant L as /login (Action)
+    participant D as SQLite
+
+    B->>L: Person + PIN
+    L->>D: Person laden (Sperre? Fehlversuche?)
+    L->>L: verifyPin (scrypt, timingSafeEqual)
+    alt PIN falsch
+        L->>D: failed_attempts + 1, ab 5 → 15 Min. gesperrt
+        L-->>B: Fehler
+    else PIN richtig
+        L->>D: Zähler zurücksetzen, session(id = sha256(token))
+        L-->>B: Set-Cookie session=token (httpOnly, secure, sameSite=lax), Umleitung
+    end
+```
+
+- **PIN:** 4–8 Ziffern, gespeichert als `scrypt$N$r$p$salt$hash` (N = 2^14).
+- **Sitzung:** 30 Tage, wird verlängert, wenn weniger als 15 Tage übrig sind. Gespeichert ist nur der SHA-256 des Tokens.
+- **Ersteinrichtung:** `/einrichtung` legt die erste Person als Admin an, solange es keine gibt. Personen und Geräte verwalten nur Admins (`einstellungen/+layout.server.ts`, `admin.ts`).
+
+### Familiengerät (Kioskmodus)
+
+Ein Tablet in der Küche ist **ohne Person** angemeldet, über das Cookie `device` (400 Tage, Token-Hash in `device`). Admins richten es unter Einstellungen → Geräte ein.
+
+- Seitenaufrufe sehen eine Platzhalter-Person (nichts ist „meins“); die Startseite zeigt die Kiosk-Ansicht (`KioskHome`, `KioskShell`).
+- Vor jeder Änderung fragt die Oberfläche „Wer bist du?“ und setzt das kurzlebige Cookie `fp_actor` (15 s). Der Hook übernimmt diese Person **nur für genau diese schreibende Anfrage** und löscht das Cookie sofort.
+- Schreiben ohne Auswahl ⇒ **409**, außer beim Offline-Einkaufsabgleich (speichert dann ohne Person). Einstellungen sind am Gerät gesperrt (**403**). Ein vorhandenes `session`-Cookie hat Vorrang vor `device`.
+
+### Sicherheitsmaßnahmen im Überblick
+
+| Bedrohung | Maßnahme |
+| --- | --- |
+| Zugriff aus dem Internet | App lauscht nur auf `127.0.0.1`; Zugang nur über Tailnet (ACLs) oder Heimnetz |
+| Mitlesen | durchgehend HTTPS (Tailscale-Zertifikat, auch für Caddy) |
+| PIN-Raten | Sperre nach 5 Fehlversuchen für 15 Minuten, scrypt |
+| Gestohlene Datenbank | nur Hashes von PINs, Sitzungs- und Geräte-Tokens |
+| CSRF | SvelteKit-Origin-Prüfung für Formulare (`ORIGIN`), Cookies `sameSite=lax` |
+| Offene Weiterleitung | `safeRedirectTarget` für `redirectTo` |
+| Daten im Browser-Cache | `cache-control: private, no-store` für HTML; beim Abmelden Offline-Daten löschen |
+| Container | läuft als Nutzer `node`, Code root-eigen und schreibgeschützt, Geheimnisse nur lesend gemountet |
+| Geheimnisse | `.env`, `secrets/` nicht im Repository |
+
+## 11. Oberfläche
+
+- **Svelte 5 mit Runes**, Tailwind CSS 4; gemeinsame Klassen (`ui-card`, `ui-input`, `ui-list`, `ui-chip` …) in `src/routes/layout.css`, immer mit `dark:`-Varianten.
+- **Layout:** `src/routes/(app)/+layout.svelte` mit Tab-Leiste (Handy), Seitenleiste (Tablet, Desktop) oder Kiosk-Leiste; Menüeinträge in `src/lib/components/nav.ts`.
+- **Gemeinsame Bausteine:** `Sortable` (`src/lib/sortable.svelte.ts`) mit `DragHandle` für Ziehen per Maus, Finger und Tastatur; `Toast` für Rückmeldungen mit „Rückgängig“; `PageHeader`, `BackLink`, `Avatar`.
+- **Hilfe:** `HELP_TOPICS` in `src/lib/help/topics.ts` ordnet jeder Route-ID ein Thema zu; `help.spec.ts` schlägt fehl, wenn eine Seite keins hat.
+- **Darstellung:** `theme.ts` (`system`/`light`/`dark`) je Person bzw. Gerät, serverseitig ins HTML geschrieben.
+- Bedienregeln: [UX-Richtlinien](ux-richtlinien.md).
+
+## 12. Betrieb und Verteilung
+
+```mermaid
+flowchart TB
+    subgraph host["Raspberry Pi 5 (Raspberry Pi OS, arm64)"]
+        tsd["tailscaled<br/>tailscale serve --bg 3000"]
+        subgraph compose["docker compose"]
+            c1["familienplaner<br/>node build, Nutzer node<br/>127.0.0.1:3000"]
+            c2["caddy (Profil lan)<br/>LAN-IP:443"]
+        end
+        vol1[("./data → /data")]
+        vol2[("./secrets → /secrets (ro)")]
+        cron["cron: restic-Backup 03:30"]
+    end
+    tsd --> c1
+    c2 --> c1
+    c1 --- vol1
+    c1 --- vol2
+    cron --> vol1
+```
+
+- **Image** (`Dockerfile`): mehrstufig auf `node:24-slim` (glibc, damit die vorgebauten `better-sqlite3`-Binaries passen). `npm ci --ignore-scripts`, Build, nur Produktions-Abhängigkeiten im Laufzeit-Image. Migrationen liegen in `/app/drizzle`.
+- **Konfiguration** über `.env`: `ORIGIN` (öffentliche Adresse, wichtig für die CSRF-Prüfung), `DATABASE_URL`, Google-Variablen, optional `COMPOSE_PROFILES=lan` und `LAN_IP`.
+- **Healthcheck:** `/healthz` führt `select 1` aus; Docker prüft alle 30 s.
+- **Updates:** `git pull && docker compose up -d --build`; Migrationen laufen beim Start. Logs sind auf 3 × 10 MB begrenzt (SD-Karte).
+- **Backup:** konsistente Kopie per `sqlite3 .backup`, dann restic auf das NAS – Details in [setup.md](setup.md#7-backups-und-sd-karten-schutz).
+
+## 13. Build, Tests und CI
+
+- **Build:** `vite build` mit `@sveltejs/adapter-node` nach `build/`; der Service Worker wird von SvelteKit mitgebaut und hat ein eigenes `tsconfig`.
+- **Typen und Stil:** `npm run check` (svelte-check und Service Worker), `npm run lint` (Prettier und ESLint).
+- **Tests:** Vitest, Spec-Dateien neben dem Code (`*.spec.ts`). Fachmodule werden gegen eine **In-Memory-SQLite mit allen Migrationen** getestet (`createTestDb()`); reine Funktionen (Zeiträume, Parser, Raster, Konfliktregeln) direkt. Google wird über austauschbare Funktionen (`ListEvents`, `GoogleClient`) ersetzt. Oberflächen werden bei Bedarf mit headless Chrome gegen eine Kopie der Datenbank geprüft; End-to-End-Tests im Repository gibt es nicht.
+- **CI** (`.github/workflows/ci.yml`) für Pull Requests und `main`: Job „Lint, Typen, Tests, Build“ und Job „Docker-Image“ (arm64 und amd64 über QEMU, ohne Push). Das Repository nutzt das SHA-256-Objektformat, deshalb holt die CI den Code von Hand statt mit `actions/checkout`.
+- **Abhängigkeiten:** Dependabot (`.github/dependabot.yml`) wöchentlich für npm und GitHub Actions.
+
+## 14. Architekturentscheidungen
+
+| Entscheidung | Begründung | Folge |
+| --- | --- | --- |
+| Monolith: eine SvelteKit-App, ein Prozess | eine Familie, ein Pi; einfachster Betrieb | Ereignis-Bus im Speicher genügt; mehrere Instanzen bräuchten einen externen Bus |
+| SQLite statt Datenbankserver | eine Datei, Backup = Datei kopieren | synchrone Zugriffe, kein Netzwerk-Overhead; WAL für die SD-Karte |
+| Form Actions statt JSON-API | funktioniert ohne JavaScript, wenig Code | nur zwei echte API-Endpunkte (SSE, Offline-Abgleich) |
+| Server-Sent Events statt WebSockets | nur Server → Client nötig, läuft über normale HTTP-Proxys | Änderungen laufen weiter über Form Actions |
+| Live-Meldung lädt Daten neu statt Diffs zu senden | eine Quelle der Wahrheit (`load`), keine Client-Zustandslogik | etwas mehr Datenverkehr, für eine Familie unerheblich |
+| Google-Kalender als Quelle, SQLite als Cache | Familie nutzt Google Kalender weiter am Handy | Seiten schnell und unabhängig von Google; Zuordnung beim Lesen |
+| Google-Anbindung ohne `googleapis` | kleines Image, wenig Abhängigkeiten | JWT und REST selbst gepflegt (`google.ts`) |
+| Offline nur für den Einkauf | dort fehlt Empfang tatsächlich; begrenzt die Komplexität | andere Bereiche zeigen offline den letzten Stand bzw. „nicht verfügbar“ |
+| Idempotente Offline-Operationen mit Geräte-UUIDs | doppeltes Senden ist harmlos | Protokolltabelle `shopping_sync_op` mit Aufräumen |
+| Abgeleitetes berechnen (Zuständigkeit, Punkte, Personen) | keine Jobs, Regeländerungen wirken sofort | Berechnung bei jedem Lesen, bei den Datenmengen billig |
+| Namen in Historientabellen kopieren | Verläufe überleben Löschungen | etwas Redundanz |
+| `position REAL` für Reihenfolgen | Einfügen ohne Umnummerieren | bei sehr vielen Einfügungen an derselben Stelle theoretisch Genauigkeitsgrenze |
+| Personen-PIN statt OAuth | auch Kinder ohne Google-Konto; Netz ist ohnehin abgeschottet | Sperre gegen Raten nötig |
+| Zugang nur über Tailscale bzw. Heimnetz | keine öffentliche Angriffsfläche | Geräte brauchen Tailscale oder WireGuard |
+
+Weitere, planerische Entscheidungen stehen im [Umsetzungsplan](umsetzungsplan.md#entscheidungen).
+
+## 15. Einen neuen Bereich hinzufügen
+
+1. **Schema** in `src/lib/server/db/schema.ts` ergänzen, `npm run db:generate`, Migration einchecken.
+2. **Fachmodul** `src/lib/server/<bereich>/` mit `index.ts`; Funktionen nehmen `db: Db`, Eingaben werden dort geprüft. Tests mit `createTestDb()`.
+3. **Live-Topic** in `src/lib/live-topics.ts` und in `TOPICS` von `src/routes/api/events/+server.ts` eintragen.
+4. **Routen** unter `src/routes/(app)/<bereich>/`: `load` mit `depends('live:<topic>')`, Actions mit `publish(...)`; Komponente ruft `live('<topic>')`.
+5. **Oberfläche** nach den [UX-Richtlinien](ux-richtlinien.md) mit den gemeinsamen Bausteinen; Menüeintrag in `nav.ts`.
+6. **Hilfe**: Thema in `src/lib/help/topics.ts` und Text in `Help<Bereich>.svelte`.
+7. Wenn Erledigungen zählen sollen: in `activity` protokollieren (`server/score/log.ts`) und Punkte in `score/points.ts`.
+8. Am Familiengerät prüfen: Schreibt die Seite, braucht sie die „Wer bist du?“-Auswahl.
+
+## 16. Grenzen und bekannte Kompromisse
+
+- **Ein Prozess:** Ereignis-Bus, Kalender-Scheduler und Abgleich-Sperre leben im Speicher. Mehrere Instanzen würden sich gegenseitig keine Live-Ereignisse melden und doppelt abgleichen.
+- **Zeitzone fest Europe/Berlin** für Kalendertage, Wochen und Statistiken.
+- **Kalender-Horizont:** Termine älter als 92 Tage oder weiter als 550 Tage in der Zukunft sind nicht im Cache.
+- **Serientermine:** Nur die in der App einstellbaren Wiederholungen lassen sich als Serie bearbeiten; andere Regeln aus Google bleiben unangetastet (Hinweis in der Oberfläche).
+- **Offline** gilt nur für Einkaufslisten (abhaken, hinzufügen, Vorschläge); Umbenennen, Sortieren und Löschen brauchen Verbindung.
+- **Keine End-to-End-Tests** im Repository; Oberflächen werden manuell bzw. per Skript gegen eine Datenbankkopie geprüft.
+- **Geplant, aber noch nicht gebaut:** KI-Essensvorschläge (Phase 6, Claude API) und E-Ink-Wanddisplay (zurückgestellt) – siehe [Umsetzungsplan](umsetzungsplan.md#umsetzungsphasen).
