@@ -43,10 +43,17 @@ export function unlogTodoDone(db: Db, todoId: string) {
 		.run();
 }
 
-/** Ein Mal einer Wochenaufgabe erledigt. */
+/** Ein Mal einer Wochenaufgabe erledigt (`points` = Punkte der Aufgabe, ohne Bonus). */
 export function logChoreDone(
 	db: Db,
-	entry: { choreId: string; period: string; title: string; personId: string; at: Date },
+	entry: {
+		choreId: string;
+		period: string;
+		title: string;
+		points: number;
+		personId: string;
+		at: Date;
+	},
 	takenOver: boolean
 ) {
 	unlogChoreDone(db, entry.choreId, entry.period);
@@ -58,6 +65,7 @@ export function logChoreDone(
 			refId: entry.choreId,
 			period: entry.period,
 			title: entry.title,
+			points: entry.points,
 			takenOver
 		})
 		.run();

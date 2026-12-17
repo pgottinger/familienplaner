@@ -1,5 +1,6 @@
 <script lang="ts">
 	import Icon from '#lib/components/Icon.svelte';
+	import { CHORE_POINTS_MAX, CHORE_POINTS_MIN, POINTS } from '#lib/score/points.ts';
 
 	let { key }: { key: string } = $props();
 </script>
@@ -25,12 +26,19 @@
 			<strong>Als Nächstes</strong> listet die kommenden Male. Auch dort lässt sich ein Termin im Voraus
 			übernehmen.
 		</li>
+		<li>Unter dem Namen stehen Häufigkeit, Einteilung und die Punkte je Erledigung.</li>
 		<li><strong>Bearbeiten</strong> oben rechts ändert oder löscht die Aufgabe.</li>
 	</ul>
 {:else if key === 'formular'}
-	<p>Name, Häufigkeit und Einteilung einer Wochenaufgabe.</p>
+	<p>Name, Häufigkeit, Punkte und Einteilung einer Wochenaufgabe.</p>
 	<ul>
 		<li><strong>Wie oft?</strong> – täglich, wöchentlich, alle 2 Wochen oder monatlich.</li>
+		<li>
+			<strong>Punkte</strong> – so viele Punkte gibt es in der Familienwertung, wenn jemand die
+			Aufgabe erledigt ({CHORE_POINTS_MIN}–{CHORE_POINTS_MAX}, Standard {POINTS.chore}). Große
+			Aufgaben wie „Bad putzen“ bekommen mehr als kleine wie „Spülmaschine ausräumen“. Eine Änderung
+			gilt ab dem nächsten Abhaken; schon Erledigtes behält seine Punkte.
+		</li>
 		<li><strong>Notiz</strong> – jede Zeile wird in der Übersicht ein eigener Punkt.</li>
 	</ul>
 	<h3>Wer macht es?</h3>

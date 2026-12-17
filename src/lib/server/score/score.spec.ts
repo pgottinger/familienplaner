@@ -86,6 +86,31 @@ describe('Protokoll', () => {
 		expect(again).toMatchObject({ personId: anna, takenOver: false, title: 'Müll' });
 	});
 
+	it('Aufgabe: merkt sich beim Abhaken die Punkte der Aufgabe, spätere Änderungen gelten erst danach', () => {
+		const values = {
+			...newChoreValues(db),
+			name: 'Bad putzen',
+			mode: 'open' as const,
+			frequency: 'day:1',
+			points: '25'
+		};
+		const id = saveChore(db, null, values, TODAY);
+		setOccurrenceDone(db, id, '2026-12-12', true, anna, NOW);
+		saveChore(db, id, { ...values, points: '5' }, TODAY);
+		setOccurrenceDone(db, id, TODAY, true, anna, NOW);
+		expect(
+			db
+				.select({ period: activity.period, points: activity.points })
+				.from(activity)
+				.orderBy(activity.period)
+				.all()
+		).toEqual([
+			{ period: '2026-12-12', points: 25 },
+			{ period: TODAY, points: 5 }
+		]);
+		expect(leaderboard(db, TODAY).current.standings[0]).toMatchObject({ points: 30 });
+	});
+
 	it('Einkauf: ein Eintrag pro abgeschlossenem Wagen, leerer Wagen zählt nicht', () => {
 		const list = createShoppingList(db, 'Supermarkt').id;
 		for (const name of ['Milch', 'Brot']) {
@@ -151,6 +176,7 @@ describe('Wertung', () => {
 		listName: null,
 		dueDate: null,
 		amountCents: null,
+		points: null,
 		...extra
 	});
 
@@ -184,6 +210,21 @@ describe('Wertung', () => {
 			['Einkaufsprofi', ['Clara']],
 			['Feinschmecker', ['Clara']]
 		]);
+	});
+
+	it('Aufgaben zählen mit ihren eigenen Punkten, ältere Einträge ohne Punkte mit dem Standard', () => {
+		const rows = [
+			row('chore', 'a', '2026-12-08T10:00:00Z', { points: 20 }),
+			row('chore', 'a', '2026-12-08T11:00:00Z', { points: 3, takenOver: true }),
+			row('chore', 'b', '2026-12-08T12:00:00Z') // vor Issue #81 protokolliert
+		];
+		const b = computeLeaderboard(rows, persons, TODAY, 1);
+		expect(b.current.standings.map((s) => [s.person.name, s.points])).toEqual([
+			['Anna', 20 + 3 + POINTS.takenOver],
+			['Ben', POINTS.chore],
+			['Clara', 0]
+		]);
+		expect(b.feed.map((f) => f.points)).toEqual([POINTS.chore, 3 + POINTS.takenOver, 20]);
 	});
 
 	it('Gleichstand: gleicher Platz, mehrere Sieger; ohne Punkte kein Sieger', () => {
