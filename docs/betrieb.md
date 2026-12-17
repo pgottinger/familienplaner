@@ -46,14 +46,16 @@ Der Familienplaner ist ein Familiendienst auf einem Raspberry Pi, betrieben von 
 
 Auf demselben Pi laufen weitere Dienste (Pi-hole, Home Assistant, evcc, Portainer). Sie teilen sich Speicher, Rechenzeit und SD-Karte – der Familienplaner braucht im Betrieb etwa 50–100 MB Arbeitsspeicher und wenig Rechenzeit; Builds bei Updates sind kurz rechenintensiv.
 
-**Verzeichnisse auf dem Pi** (`~/apps/familienplaner`):
+**Verzeichnisse auf dem Pi** (`~/apps/familienplaner`) – alles für den Betrieb liegt hier, nichts verstreut im Home-Verzeichnis:
 
 | Pfad | Inhalt | Im Backup |
 | --- | --- | --- |
 | `data/` | SQLite-Datenbank (`familienplaner.db`, dazu `-wal`/`-shm`) | ja (konsistente Kopie) |
 | `.env` | Konfiguration | ja |
 | `secrets/` | Schlüssel des Google-Dienstkontos | nein – zusätzlich im Passwort-Manager ablegen; sonst neuen Schlüssel erzeugen |
-| `backups/` | Sicherungen vor Updates (die letzten 10) | nein (lokal, für schnelles Zurückrollen) |
+| `backups/` | Sicherungen vor Updates (die letzten 10); `backups/restic/` kurz während des Backups | nein (lokal, für schnelles Zurückrollen) |
+| `logs/` | Logs von Backup, Status und Zertifikat (`backup.log`, `status.log`, `lan-cert.log`) | nein |
+| `backup.env`, `.restic-password` | Ziel und Passwort des restic-Backups (Rechte `600`, nicht im Container) | `backup.env` ja; das Passwort nur im Passwort-Manager |
 | `caddy/certs/` | Zertifikat für den Heimnetz-Zugang | nein (wird neu geholt) |
 
 ## 3. Regelmäßige Aufgaben
@@ -150,7 +152,7 @@ prüft: App antwortet (`/healthz`), Container läuft und ist gesund, Neustarts, 
 ```bash
 crontab -e
 # täglich 07:00: nur bei Warnungen eine Zeile ins Log
-0 7 * * * cd $HOME/apps/familienplaner && scripts/status.sh --quiet >> $HOME/apps/status.log 2>&1
+0 7 * * * cd $HOME/apps/familienplaner && scripts/status.sh --quiet >> logs/status.log 2>&1
 ```
 
 Im Cron kann `sudo` kein Passwort abfragen: `status.sh --quiet` nutzt dann `sudo -n` und lässt die Container-Prüfungen weg, wenn das nicht geht – die Prüfung der App über `/healthz` und alle übrigen Punkte laufen trotzdem.
@@ -169,7 +171,7 @@ Für eine Benachrichtigung aufs Handy statt ins Log lässt sich hinter `||` ein 
 
 | Sicherung | Inhalt | Wann | Aufbewahrung | Wo |
 | --- | --- | --- | --- | --- |
-| restic (verschlüsselt) | konsistente Kopie der Datenbank, `.env` | täglich 03:30 | 14 täglich, 8 wöchentlich, 12 monatlich | NAS |
+| restic (verschlüsselt, `scripts/backup.sh`) | konsistente Kopie der Datenbank, `.env`, `backup.env` | täglich 03:30 | 14 täglich, 8 wöchentlich, 12 monatlich | NAS |
 | Vor dem Update | Kopie der Datenbank | bei jedem `scripts/update.sh` | die letzten 10 | `backups/` auf dem Pi |
 | Passwort-Manager | restic-Passwort, Google-Schlüssel (JSON), PIN des ersten Admins | bei Änderung | – | außerhalb des Pi |
 
@@ -181,18 +183,16 @@ Bei defekter Datenbank (`integrity_check` meldet Fehler, App startet mit Datenba
 
 ```bash
 cd ~/apps/familienplaner
-export RESTIC_REPOSITORY="sftp:backup@nas.local:/backups/familienplaner"
-export RESTIC_PASSWORD_FILE="$HOME/.restic-password"
-restic snapshots                                   # passenden Stand wählen
-restic restore <snapshot-id> --target /tmp/restore
-DB_NEU=$(find /tmp/restore -name familienplaner.db) && sqlite3 "$DB_NEU" 'pragma integrity_check'   # erwartet: ok
+scripts/backup.sh restic snapshots                 # passenden Stand wählen
+scripts/backup.sh restic restore <snapshot-id> --target backups/restore
+DB_NEU=$(find backups/restore -name familienplaner.db) && sqlite3 "$DB_NEU" 'pragma integrity_check'   # erwartet: ok
 
 sudo docker compose stop familienplaner
 mv data/familienplaner.db data/familienplaner.db.defekt-$(date +%Y%m%d)   # zur Analyse behalten
 rm -f data/familienplaner.db-wal data/familienplaner.db-shm
 cp "$DB_NEU" data/familienplaner.db && sudo chown 1000:1000 data/familienplaner.db
 sudo docker compose up -d && scripts/status.sh
-rm -rf /tmp/restore
+rm -rf backups/restore
 ```
 
 Für einen Stand von kurz vor einem Update statt restic die passende Datei aus `backups/` nehmen.
@@ -202,8 +202,8 @@ Was seit dem Backup geändert wurde, ist verloren – außer Einkaufs-Änderunge
 ### Pi komplett ersetzen
 
 1. Neuen Pi bzw. neue SD-Karte nach [Einrichtung](setup.md) Schritte 1–5 aufsetzen (Tailscale: altes Gerät in der Admin-Konsole entfernen, neues mit `tag:server`).
-2. Vor dem ersten Start `.env` und die Datenbank aus dem restic-Backup zurückspielen (wie oben), Google-Schlüssel aus dem Passwort-Manager nach `secrets/`.
-3. `sudo docker compose up -d --build`, `scripts/status.sh`, Backup-Cron und Status-Cron wieder einrichten.
+2. Vor dem ersten Start ins Repo-Verzeichnis legen: `.restic-password` aus dem Passwort-Manager, `backup.env` aus `backup.env.example` mit dem Ziel des Backups; dann `.env`, `backup.env` und die Datenbank aus dem restic-Backup zurückspielen (wie oben), Google-Schlüssel aus dem Passwort-Manager nach `secrets/`.
+3. `mkdir -p logs`, `sudo docker compose up -d --build`, `scripts/status.sh`, Backup-Cron und Status-Cron wieder einrichten.
 4. Familiengeräte bleiben angemeldet (ihre Tokens stehen in der Datenbank); Handys ebenso.
 
 ### Wiederherstellung üben
@@ -211,11 +211,12 @@ Was seit dem Backup geändert wurde, ist verloren – außer Einkaufs-Änderunge
 Halbjährlich, ohne die laufende App anzufassen:
 
 ```bash
-restic restore latest --target /tmp/restore-test
-DB=$(find /tmp/restore-test -name familienplaner.db)
-sqlite3 "$DB" 'pragma integrity_check'                                       # ok
+cd ~/apps/familienplaner
+scripts/backup.sh restic restore latest --target backups/restore-test
+DB=$(find backups/restore-test -name familienplaner.db)
+sqlite3 "$DB" 'pragma integrity_check'                                            # ok
 sqlite3 "$DB" 'select count(*) from person; select max(bought_at) from purchase'  # plausibel?
-rm -rf /tmp/restore-test
+rm -rf backups/restore-test
 ```
 
 ## 7. Störungen
@@ -235,7 +236,7 @@ Für Probleme bei der Einrichtung (DNS, Zertifikate, Tailscale) siehe [Fehlersuc
 | Kalender zeigt Fehler | Kalenderseite, `scripts/status.sh` | Fehlertext beachten: Freigabe des Kalenders, Schlüssel gültig?, Google erreichbar? |
 | Handy zeigt nach einem Update Fehler oder alte Seiten | – | App einmal schließen und neu öffnen bzw. Seite neu laden (Service Worker holt die neue Version) |
 | Offline-Änderungen kommen nicht an | Einkaufsliste zeigt wartende Änderungen | App mit Verbindung öffnen; abgemeldet? Neu anmelden (die Warteschlange bleibt erhalten) |
-| Backup schlägt fehl | `~/apps/backup.log`, `restic snapshots` | NAS erreichbar? Passwortdatei vorhanden? |
+| Backup schlägt fehl | `logs/backup.log`, `scripts/backup.sh restic snapshots` | NAS erreichbar? `backup.env` und `.restic-password` vorhanden? |
 
 Nach jeder größeren Störung: kurz als Issue festhalten (Ursache, Behebung) und, wenn sinnvoll, dieses Dokument oder `status.sh` ergänzen.
 

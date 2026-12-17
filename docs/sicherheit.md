@@ -122,7 +122,7 @@ Die Schritte stehen in der [Einrichtung](setup.md); hier die Grundsätze.
   - App: läuft als Nutzer `node`, **Dateisystem schreibgeschützt** (schreibbar nur `/data` und `/tmp`), **keine Linux-Capabilities**, `no-new-privileges`, Code im Image root-eigen.
   - Caddy: nur die Capability für Port 443, `no-new-privileges`, Zertifikat nur lesend.
   - Ports nur an `127.0.0.1` bzw. die LAN-IP gebunden.
-- **Geheimnisse:** `.env`, `secrets/` und `caddy/certs/` nur auf dem Pi, Rechte `600`, nie im Repository. Das restic-Passwort zusätzlich offline aufbewahren.
+- **Geheimnisse:** `.env`, `secrets/`, `caddy/certs/`, `backup.env` und `.restic-password` nur auf dem Pi im Repo-Verzeichnis, Rechte `600`, nie eingecheckt (`.gitignore`, Geheimnissuche) und nicht im Docker-Image (`.dockerignore`). `backup.env` und `.restic-password` sind bewusst nicht in `.env` bzw. `secrets/`, weil beides in den App-Container gelangt. Das restic-Passwort zusätzlich offline aufbewahren.
 - **Updates:**
   - Pi-Betriebssystem automatisch (unattended-upgrades), Tailscale mit `--auto-update`.
   - App: `scripts/update.sh`, monatlich `scripts/update.sh --rebuild` – baut mit aktuellem Basis-Image `node:24-slim` und holt damit dessen Sicherheitsupdates ([Betriebskonzept](betrieb.md#4-updates-einspielen-und-zurückrollen)).

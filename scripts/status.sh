@@ -12,7 +12,7 @@
 # das nicht, entfallen die Container-Prüfungen (die App selbst prüft /healthz trotzdem).
 #
 # Umgebungsvariablen: APP_PORT (sonst aus .env bzw. 3000), BACKUP_LOG (Log des täglichen
-# Backups, Standard ~/apps/backup.log), BACKUP_MAX_HOURS (26), IMAGE_MAX_DAYS (35).
+# Backups, Standard logs/backup.log im Repo), BACKUP_MAX_HOURS (26), IMAGE_MAX_DAYS (35).
 set -uo pipefail
 cd "$(dirname "$0")/.."
 
@@ -21,7 +21,7 @@ QUIET=false
 
 SERVICE=familienplaner
 DB=data/familienplaner.db
-BACKUP_LOG=${BACKUP_LOG:-$HOME/apps/backup.log}
+BACKUP_LOG=${BACKUP_LOG:-logs/backup.log}
 BACKUP_MAX_HOURS=${BACKUP_MAX_HOURS:-26}
 IMAGE_MAX_DAYS=${IMAGE_MAX_DAYS:-35}
 if [ -z "${APP_PORT:-}" ]; then
@@ -76,7 +76,7 @@ elif [ -n "$state" ]; then
 	fi
 	[ "$restarts" -gt 0 ] && warn "Neustarts" "$restarts seit dem letzten Start – Logs prüfen"
 else
-	warn "Container" "„$SERVICE“ nicht gefunden – docker compose up -d"
+	warn "Container" "„${SERVICE}“ nicht gefunden – sudo docker compose up -d"
 fi
 
 # --- Version und Updates -------------------------------------------------------------

@@ -21,7 +21,10 @@ const FORBIDDEN_FILES = [
 	/^data\//,
 	/\.(db|sqlite|sqlite3|db-wal|db-shm)$/,
 	/\.(pem|key|p12|pfx)$/,
-	/^caddy\/certs\//
+	/^caddy\/certs\//,
+	/(^|\/)\.restic-password$/,
+	/(^|\/)backup\.env$/,
+	/^logs\//
 ];
 
 /** Muster für Geheimnisse im Inhalt. */
