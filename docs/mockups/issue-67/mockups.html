@@ -1,0 +1,313 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8" />
+<title>Mockups Issue #67 – Anhänge</title>
+<style>
+	* { box-sizing: border-box; margin: 0; padding: 0; }
+	body {
+		font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+		color: #0f172a; background: #e2e8f0; -webkit-font-smoothing: antialiased;
+	}
+	.board { display: flex; gap: 32px; padding: 32px; align-items: flex-start; }
+	.shot { display: flex; flex-direction: column; gap: 12px; }
+	.caption { width: 390px; font-size: 15px; color: #334155; line-height: 1.4; }
+	.caption b { display: block; font-size: 17px; color: #0f172a; margin-bottom: 2px; }
+	body.single { background: #f8fafc; }
+	body.single .board { padding: 0; gap: 0; }
+	body.single .caption { display: none; }
+	body.single .phone { border-radius: 0; box-shadow: none; }
+
+	.phone {
+		position: relative; width: 390px; height: 844px; overflow: hidden; background: #f8fafc;
+		border-radius: 28px; box-shadow: 0 10px 30px rgba(15, 23, 42, .18);
+	}
+	.topbar {
+		height: 60px; display: flex; align-items: center; justify-content: space-between;
+		padding: 0 18px; background: #fff; border-bottom: 1px solid #e2e8f0;
+	}
+	.topbar h1 { font-size: 20px; font-weight: 700; }
+	.topbar .right { display: flex; gap: 12px; align-items: center; }
+	.help { width: 32px; height: 32px; border-radius: 999px; border: 1.5px solid #94a3b8; color: #64748b;
+		display: grid; place-items: center; font-weight: 700; font-size: 16px; }
+	.avatar { width: 32px; height: 32px; border-radius: 999px; display: grid; place-items: center;
+		color: #fff; font-weight: 600; font-size: 14px; }
+	.avatar.lg { width: 38px; height: 38px; font-size: 15px; }
+	.avatar.sm { width: 22px; height: 22px; font-size: 11px; }
+	.a { background: #2563eb; } .m { background: #db2777; }
+
+	.content { padding: 18px 18px 100px; display: flex; flex-direction: column; gap: 18px; }
+	.back { color: #0f766e; font-weight: 500; font-size: 15px; display: flex; align-items: center; gap: 4px; }
+	h2 { font-size: 24px; font-weight: 700; margin-top: 4px; }
+	.card { background: #fff; border: 1px solid #e2e8f0; border-radius: 16px; padding: 16px;
+		box-shadow: 0 1px 2px rgba(0, 0, 0, .05); }
+	.label { font-size: 14px; font-weight: 500; color: #334155; }
+	.hint { font-size: 14px; color: #64748b; }
+	.input { margin-top: 4px; border: 1px solid #cbd5e1; border-radius: 8px; padding: 10px 12px; font-size: 16px;
+		background: #fff; box-shadow: 0 1px 2px rgba(0, 0, 0, .05); }
+	.check { width: 26px; height: 26px; border-radius: 999px; border: 2px solid #94a3b8; flex: none; }
+	.row { display: flex; align-items: center; gap: 12px; }
+	.card-head { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 10px; }
+	.count { color: #64748b; font-weight: 400; }
+
+	.thumbs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+	.thumb { position: relative; aspect-ratio: 3 / 4; border-radius: 12px; overflow: hidden;
+		border: 1px solid #e2e8f0; background: #e7e5e4; }
+	.thumb.add { border: 1.5px dashed #94a3b8; background: #fff; display: flex; flex-direction: column;
+		align-items: center; justify-content: center; gap: 6px; color: #0f766e; font-weight: 600; font-size: 14px; }
+	.badge { position: absolute; top: 6px; right: 6px; width: 26px; height: 26px; border-radius: 999px;
+		background: rgba(15, 118, 110, .92); color: #fff; display: grid; place-items: center; }
+
+	/* Papier-„Foto“ */
+	.paper { position: absolute; inset: 7% 9%; background: #fffdf7; transform: rotate(-2deg);
+		box-shadow: 0 2px 6px rgba(0, 0, 0, .25); padding: 10% 9%; overflow: hidden; }
+	.paper.alt { transform: rotate(1.5deg); background: #fbfbf9; }
+	.paper .t { font-family: 'Marker Felt', 'Comic Sans MS', cursive; color: #be185d; font-weight: 700;
+		font-size: 13px; line-height: 1.15; }
+	.paper .l { height: 4px; border-radius: 2px; background: #a8a29e; margin-top: 7px; }
+	.paper .l.s { width: 60%; }
+	.paper .bal { position: absolute; bottom: 9%; right: 10%; width: 18px; height: 22px; border-radius: 50%; background: #f59e0b; }
+	.paper .bal.b2 { right: 26%; background: #38bdf8; bottom: 13%; }
+	.paper .hdr { height: 7px; width: 45%; background: #1e3a8a; border-radius: 2px; }
+	.paper .tb { margin-top: 10px; border: 1px solid #cbd5e1; height: 28%; }
+
+	.btn { display: flex; align-items: center; justify-content: center; gap: 8px; border-radius: 8px;
+		padding: 12px 16px; font-size: 16px; font-weight: 600; }
+	.btn.primary { background: #0f766e; color: #fff; }
+	.btn.secondary { border: 1px solid #cbd5e1; background: #fff; color: #334155; }
+	.btn.danger { border: 1px solid #fca5a5; background: #fff; color: #b91c1c; }
+
+	.tabbar { position: absolute; bottom: 0; left: 0; right: 0; height: 74px; background: #fff;
+		border-top: 1px solid #e2e8f0; display: flex; justify-content: space-around; padding-top: 8px; }
+	.tab { display: flex; flex-direction: column; align-items: center; gap: 3px; font-size: 11px; color: #475569; width: 60px; }
+	.tab.on { color: #0f766e; font-weight: 600; }
+	.tab .ic { width: 44px; height: 28px; display: grid; place-items: center; border-radius: 999px; }
+	.tab.on .ic { background: #ccfbf1; }
+
+	/* Kalender im Hintergrund */
+	.cal { padding: 14px 18px; display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; }
+	.cal div { height: 78px; background: #fff; border-radius: 6px; border: 1px solid #e2e8f0; }
+	.dim { position: absolute; inset: 0; background: rgba(15, 23, 42, .4); }
+	.sheet { position: absolute; left: 0; right: 0; bottom: 0; background: #fff; border-radius: 16px 16px 0 0;
+		box-shadow: 0 -10px 30px rgba(0, 0, 0, .2); overflow: hidden; }
+	.stripe { height: 6px; background: #db2777; }
+	.sheet .inner { padding: 20px; display: flex; flex-direction: column; gap: 16px; }
+	.dl { display: flex; flex-direction: column; gap: 12px; font-size: 15px; }
+	.dl .row { align-items: flex-start; gap: 12px; }
+	.desc { background: #f8fafc; border-radius: 8px; padding: 12px; font-size: 14px; color: #334155; }
+	.strip { display: flex; gap: 8px; }
+	.strip .thumb { width: 64px; flex: none; border-radius: 10px; }
+	.strip .thumb.add { width: 64px; font-size: 12px; gap: 2px; }
+	.strip .paper .t { font-size: 8px; }
+	.strip .paper .bal { width: 10px; height: 12px; }
+
+	/* Vollbild */
+	.viewer { background: #020617; color: #fff; }
+	.vbar { position: absolute; top: 0; left: 0; right: 0; height: 60px; display: flex; align-items: center;
+		justify-content: space-between; padding: 0 16px; }
+	.vbar .x { width: 40px; height: 40px; border-radius: 999px; background: rgba(255, 255, 255, .12); display: grid; place-items: center; }
+	.vphoto { position: absolute; top: 74px; left: 18px; right: 18px; height: 520px; background: #57534e; border-radius: 4px; overflow: hidden; }
+	.vphoto .paper { inset: 6% 8%; padding: 9% 9%; }
+	.vphoto .paper .t { font-size: 30px; }
+	.vphoto .paper .l { height: 7px; margin-top: 16px; }
+	.vphoto .paper .bal { width: 44px; height: 54px; }
+	.dots { position: absolute; top: 606px; left: 0; right: 0; display: flex; justify-content: center; gap: 6px; }
+	.dots span { width: 7px; height: 7px; border-radius: 999px; background: #475569; }
+	.dots span.on { background: #fff; }
+	.vinfo { position: absolute; left: 0; right: 0; bottom: 0; padding: 16px 18px 30px; background: #0f172a;
+		display: flex; flex-direction: column; gap: 14px; border-top: 1px solid #1e293b; }
+	.vinfo .meta { font-size: 14px; color: #cbd5e1; display: flex; align-items: center; gap: 8px; }
+	.vinfo .meta2 { font-size: 14px; color: #94a3b8; }
+	.vbtns { display: flex; gap: 10px; }
+	.vbtns .btn { flex: 1; }
+	.chip-on { background: #0d9488; color: #fff; border: 1px solid #0d9488; }
+	.chip-off { background: transparent; color: #e2e8f0; border: 1px solid #475569; }
+	.vdanger { background: transparent; color: #f87171; border: 1px solid #7f1d1d; }
+
+	/* Zustände */
+	.spinner { position: absolute; inset: 0; background: rgba(255, 255, 255, .7); display: grid; place-items: center; }
+	.spin { width: 30px; height: 30px; border-radius: 999px; border: 3px solid #99f6e4; border-top-color: #0f766e; }
+	.prog { position: absolute; left: 8px; right: 8px; bottom: 8px; height: 5px; border-radius: 3px; background: #e2e8f0; }
+	.prog i { display: block; height: 100%; width: 62%; border-radius: 3px; background: #0f766e; }
+	.alert-err { background: #fef2f2; color: #b91c1c; border-radius: 8px; padding: 12px; font-size: 14px; margin-top: 12px; }
+	.toast { position: absolute; left: 14px; right: 14px; bottom: 90px; background: #1e293b; color: #fff;
+		border-radius: 12px; padding: 14px 16px; display: flex; justify-content: space-between; align-items: center;
+		font-size: 15px; box-shadow: 0 8px 20px rgba(0, 0, 0, .25); }
+	.toast b { color: #5eead4; }
+	.thumb.ghost { opacity: .35; }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute">
+	<symbol id="i-cam" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13.5" r="3.5"/></symbol>
+	<symbol id="i-pin" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4h6l-1 6 3 3H7l3-3-1-6z"/><path d="M12 13v7"/></symbol>
+	<symbol id="i-x" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+	<symbol id="i-trash" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></symbol>
+	<symbol id="i-back" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></symbol>
+	<symbol id="i-clock" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+	<symbol id="i-map" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></symbol>
+	<symbol id="i-users" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><circle cx="17" cy="9" r="2.5"/><path d="M17 14.5a5 5 0 0 1 4.5 5"/></symbol>
+	<symbol id="i-clip" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11.5l-7.8 7.8a5 5 0 0 1-7.1-7.1l8.5-8.5a3.3 3.3 0 0 1 4.7 4.7l-8.5 8.5a1.7 1.7 0 0 1-2.4-2.4l7.8-7.8"/></symbol>
+	<symbol id="i-home" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M4 10l8-6 8 6v10h-5v-6H9v6H4z"/></symbol>
+	<symbol id="i-cal" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4"/></symbol>
+	<symbol id="i-list" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M10 6h10M10 12h10M10 18h10M4 6l1.5 1.5L7.5 5M4 12h3M4 18h3"/></symbol>
+	<symbol id="i-cart" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M3 5h2l2 10h11l2-7H6.5"/><circle cx="9" cy="19" r="1.3"/><circle cx="17" cy="19" r="1.3"/></symbol>
+	<symbol id="i-food" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M7 3v8M5 3v5a2 2 0 0 0 4 0V3M7 11v10M17 3c-2 0-3 3-3 7h3v11"/></symbol>
+	<symbol id="i-task" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="13" r="8"/><path d="M8.5 13l2.5 2.5 5-5M15 3l4 2"/></symbol>
+</svg>
+
+<template id="tabbar">
+	<nav class="tabbar">
+		<div class="tab"><span class="ic"><svg width="24" height="24"><use href="#i-home"/></svg></span>Start</div>
+		<div class="tab KAL"><span class="ic"><svg width="24" height="24"><use href="#i-cal"/></svg></span>Kalender</div>
+		<div class="tab TOD"><span class="ic"><svg width="24" height="24"><use href="#i-list"/></svg></span>Todos</div>
+		<div class="tab"><span class="ic"><svg width="24" height="24"><use href="#i-cart"/></svg></span>Einkauf</div>
+		<div class="tab"><span class="ic"><svg width="24" height="24"><use href="#i-food"/></svg></span>Essen</div>
+		<div class="tab"><span class="ic"><svg width="24" height="24"><use href="#i-task"/></svg></span>Aufgaben</div>
+	</nav>
+</template>
+
+<template id="invite">
+	<div class="paper"><div class="t">Einladung!<br>Lena wird 8</div><div class="l"></div><div class="l s"></div><div class="l"></div><div class="l s"></div><div class="bal"></div><div class="bal b2"></div></div>
+</template>
+<template id="letter">
+	<div class="paper alt"><div class="hdr"></div><div class="l"></div><div class="l"></div><div class="l s"></div><div class="tb"></div><div class="l s"></div></div>
+</template>
+
+<div class="board">
+
+	<!-- 1: Todo-Detail -->
+	<section class="shot" id="s1">
+		<div class="phone">
+			<header class="topbar"><h1>Todos</h1><div class="right"><span class="help">?</span><span class="avatar a">A</span></div></header>
+			<div class="content">
+				<div>
+					<div class="back"><svg width="18" height="18"><use href="#i-back"/></svg>Schule</div>
+					<h2>Todo bearbeiten</h2>
+				</div>
+				<div class="card row"><span class="check"></span><div><div style="font-weight:500">Offen</div><div class="hint">Antippen zum Abhaken</div></div></div>
+
+				<div class="card">
+					<div class="card-head"><span class="label">Anhänge <span class="count">(2)</span></span></div>
+					<div class="thumbs">
+						<div class="thumb" data-fill="invite"></div>
+						<div class="thumb" data-fill="letter"><span class="badge"><svg width="15" height="15"><use href="#i-pin"/></svg></span></div>
+						<div class="thumb add"><svg width="30" height="30"><use href="#i-cam"/></svg>Foto</div>
+					</div>
+				</div>
+
+				<div class="card" style="display:flex;flex-direction:column;gap:14px">
+					<div><div class="label">Titel</div><div class="input">Geschenk für Lena besorgen</div></div>
+					<div><div class="label">Fällig am</div><div class="input">08.01.2027</div></div>
+				</div>
+			</div>
+			<div data-tabbar="TOD"></div>
+		</div>
+		<div class="caption"><b>1 · Todo mit Anhängen</b>Neue Karte „Anhänge“ zwischen Status und Formular. Vorschaubilder im festen Format 3:4, die letzte Kachel öffnet Kamera oder Fotoauswahl. Das Pin-Symbol zeigt „Behalten“.</div>
+	</section>
+
+	<!-- 2: Termin-Detail -->
+	<section class="shot" id="s2">
+		<div class="phone">
+			<header class="topbar"><h1>Kalender</h1><div class="right"><span class="help">?</span><span class="avatar a">A</span></div></header>
+			<div class="cal"><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div></div>
+			<div data-tabbar="KAL"></div>
+			<div class="dim"></div>
+			<div class="sheet">
+				<div class="stripe"></div>
+				<div class="inner">
+					<div class="row" style="justify-content:space-between;align-items:flex-start"><div style="font-size:20px;font-weight:700">Kindergeburtstag Lena</div><svg width="22" height="22" style="color:#64748b"><use href="#i-x"/></svg></div>
+					<div class="dl">
+						<div class="row"><svg width="20" height="20" style="color:#64748b;flex:none"><use href="#i-clock"/></svg>Sa, 9. Januar · 14:00–17:00</div>
+						<div class="row"><svg width="20" height="20" style="color:#64748b;flex:none"><use href="#i-map"/></svg>Kletterhalle Nord</div>
+						<div class="row"><svg width="20" height="20" style="color:#64748b;flex:none"><use href="#i-users"/></svg><span class="row" style="gap:6px"><span class="avatar sm m">M</span>Mia</span></div>
+						<div class="row"><svg width="20" height="20" style="color:#64748b;flex:none"><use href="#i-clip"/></svg>
+							<div class="strip">
+								<div class="thumb" data-fill="invite"></div>
+								<div class="thumb add"><svg width="22" height="22"><use href="#i-cam"/></svg>Foto</div>
+							</div>
+						</div>
+					</div>
+					<div class="desc">Bitte Kletterschuhe oder Turnschuhe mitbringen.</div>
+					<div style="display:flex;flex-direction:column;gap:8px;padding-bottom:20px">
+						<div class="btn secondary">Bearbeiten</div>
+						<div class="btn danger"><svg width="20" height="20"><use href="#i-trash"/></svg>Termin löschen</div>
+					</div>
+				</div>
+			</div>
+		</div>
+		<div class="caption"><b>2 · Termin mit Anhang</b>Im Termin-Fenster kommt eine Zeile mit Büroklammer und kleinen Vorschaubildern dazu. Die Fotos liegen nur in der App, nicht in Google Kalender.</div>
+	</section>
+
+	<!-- 3: Vollbild -->
+	<section class="shot" id="s3">
+		<div class="phone viewer">
+			<div class="vbar">
+				<span class="x"><svg width="22" height="22"><use href="#i-x"/></svg></span>
+				<span style="font-size:15px;color:#cbd5e1">1 / 2</span>
+				<span style="width:40px"></span>
+			</div>
+			<div class="vphoto" data-fill="invite"></div>
+			<div class="dots"><span class="on"></span><span></span></div>
+			<div class="vinfo">
+				<div class="meta"><span class="avatar sm a">A</span>Anna · 12.12.2026</div>
+				<div class="meta2">Wird am 08.02.2027 gelöscht</div>
+				<div class="vbtns">
+					<div class="btn chip-off"><svg width="18" height="18"><use href="#i-pin"/></svg>Behalten</div>
+					<div class="btn vdanger"><svg width="18" height="18"><use href="#i-trash"/></svg>Löschen</div>
+				</div>
+			</div>
+		</div>
+		<div class="caption"><b>3 · Vollbild</b>Antippen eines Vorschaubilds öffnet diese Ansicht: Wischen blättert, Zoomen mit zwei Fingern. Unten stehen, wer das Foto wann hochgeladen hat, und das Löschdatum. Mit „Behalten“ wird es nicht automatisch gelöscht.</div>
+	</section>
+
+	<!-- 4: Zustände -->
+	<section class="shot" id="s4">
+		<div class="phone">
+			<header class="topbar"><h1>Todos</h1><div class="right"><span class="help">?</span><span class="avatar a">A</span></div></header>
+			<div class="content">
+				<div>
+					<div class="back"><svg width="18" height="18"><use href="#i-back"/></svg>Schule</div>
+					<h2>Todo bearbeiten</h2>
+				</div>
+				<div class="card">
+					<div class="card-head"><span class="label">Anhänge <span class="count">(2)</span></span></div>
+					<div class="thumbs">
+						<div class="thumb" data-fill="invite"></div>
+						<div class="thumb" data-fill="letter"><div class="spinner"><span class="spin"></span></div><div class="prog"><i></i></div></div>
+						<div class="thumb add" style="opacity:.5"><svg width="30" height="30"><use href="#i-cam"/></svg>Foto</div>
+					</div>
+					<div class="alert-err">Das Foto „IMG_2041“ konnte nicht hochgeladen werden: Die Datei ist größer als 5 MB.</div>
+				</div>
+				<div class="card">
+					<div class="card-head"><span class="label">Anhänge <span class="count">(1)</span></span></div>
+					<div class="thumbs">
+						<div class="thumb" data-fill="invite"></div>
+						<div class="thumb add"><svg width="30" height="30"><use href="#i-cam"/></svg>Foto</div>
+						<div></div>
+					</div>
+				</div>
+			</div>
+			<div class="toast"><span>Foto gelöscht</span><b>Rückgängig</b></div>
+			<div data-tabbar="TOD"></div>
+		</div>
+		<div class="caption"><b>4 · Zustände</b>Oben: Ein Upload läuft. Die Kachel zeigt das verkleinerte Bild mit Fortschrittsbalken und behält ihre Größe, nichts springt. Fehler erscheinen unter den Bildern. Unten: Nach dem Löschen erscheint 8 s lang „Rückgängig“, die Datei entfernt erst der Aufräumjob.</div>
+	</section>
+</div>
+
+<script>
+	const tpl = (id) => document.getElementById(id).content.cloneNode(true);
+	document.querySelectorAll('[data-fill]').forEach((el) => el.prepend(tpl(el.dataset.fill)));
+	document.querySelectorAll('[data-tabbar]').forEach((el) => {
+		const nav = tpl('tabbar');
+		nav.querySelector('.' + el.dataset.tabbar).classList.add('on');
+		el.replaceWith(nav);
+	});
+	const only = location.hash.slice(1);
+	if (only) {
+		document.body.classList.add('single');
+		document.querySelectorAll('.shot').forEach((s) => { if (s.id !== only) s.remove(); });
+	}
+</script>
+</body>
+</html>
