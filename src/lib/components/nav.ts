@@ -11,7 +11,8 @@ export interface NavItem {
 		| '/(app)/einkauf'
 		| '/(app)/essen'
 		| '/(app)/aufgaben'
-		| '/(app)/statistik';
+		| '/(app)/statistik'
+		| '/(app)/einstellungen';
 	/** Kurzer Name für Tab-Leiste und Seitenleiste. */
 	label: string;
 	/** Seitentitel in der Kopfzeile. */
@@ -23,6 +24,8 @@ export interface NavItem {
 	phase: number | null;
 	/** Auch ohne Verbindung nutzbar (Startseite, Einkauf); sonst offline ausgegraut. */
 	offline: boolean;
+	/** Nur für Admins sichtbar (nie am Familiengerät). */
+	adminOnly?: boolean;
 }
 
 /** Hauptnavigation – Reihenfolge = Reihenfolge in Tab-Leiste und Seitenleiste. */
@@ -96,8 +99,36 @@ export const navItems: NavItem[] = [
 		description: 'Familienwertung und Statistiken',
 		phase: null,
 		offline: false
+	},
+	{
+		href: '/einstellungen',
+		route: '/(app)/einstellungen',
+		label: 'Einstellungen',
+		title: 'Einstellungen',
+		icon: 'settings',
+		description: 'Personen, Familiengeräte, Google Kalender',
+		phase: null,
+		offline: false,
+		adminOnly: true
 	}
 ];
+
+/** Menüpunkte, die eine Person sieht (Einstellungen nur für Admins, Issue #57). */
+export function visibleNavItems(isAdmin: boolean): NavItem[] {
+	return navItems.filter((item) => isAdmin || !item.adminOnly);
+}
+
+/** So viele Punkte zeigt die Tab-Leiste am Handy; der Rest steht unter „Mehr“. */
+export const MAX_TABS = 6;
+
+/**
+ * Teilt die Menüpunkte für die Tab-Leiste auf: bis `MAX_TABS` direkt, sonst die ersten
+ * `MAX_TABS` plus Sammelpunkt „Mehr“ mit dem Rest.
+ */
+export function splitTabs(items: NavItem[]): { tabs: NavItem[]; more: NavItem[] } {
+	if (items.length <= MAX_TABS) return { tabs: items, more: [] };
+	return { tabs: items.slice(0, MAX_TABS), more: items.slice(MAX_TABS) };
+}
 
 /** Ist `href` für den aktuellen Pfad aktiv? Start nur bei exaktem Treffer. */
 export function isActive(href: string, pathname: string): boolean {
@@ -107,9 +138,7 @@ export function isActive(href: string, pathname: string): boolean {
 
 /** Titel für die Kopfzeile anhand des Pfads. */
 export function titleFor(pathname: string): string {
-	if (pathname === '/einstellungen' || pathname.startsWith('/einstellungen/')) {
-		return 'Einstellungen';
-	}
+	if (isActive('/konto', pathname)) return 'Mein Konto';
 	const item = navItems.find((i) => i.href !== '/' && isActive(i.href, pathname));
 	return item?.title ?? 'Familienplaner';
 }

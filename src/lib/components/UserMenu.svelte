@@ -46,11 +46,11 @@
 			<p class="truncate font-medium">{person.name}</p>
 		</div>
 		<a
-			href={resolve('/(app)/einstellungen')}
+			href={resolve('/(app)/konto')}
 			class="flex items-center gap-3 px-4 py-3 hover:bg-slate-100 dark:hover:bg-slate-700"
 		>
-			<Icon name="settings" class="size-5 text-slate-500 dark:text-slate-400" />
-			Einstellungen
+			<Icon name="user" class="size-5 text-slate-500 dark:text-slate-400" />
+			Mein Konto
 		</a>
 		<form method="POST" action="/logout">
 			<button

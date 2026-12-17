@@ -1,7 +1,4 @@
 import { generateKeyPairSync } from 'node:crypto';
-import { mkdtempSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
 import { eq } from 'drizzle-orm';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createTestDb } from '../auth/test-db.ts';
@@ -349,16 +346,11 @@ describe('Lesen aus dem Cache', () => {
 
 describe('Google-Client (gemocktes fetch)', () => {
 	const { privateKey } = generateKeyPairSync('rsa', { modulusLength: 2048 });
-	const dir = mkdtempSync(join(tmpdir(), 'gcal-'));
-	const keyFile = join(dir, 'key.json');
-	writeFileSync(
-		keyFile,
-		JSON.stringify({
-			client_email: 'sa@projekt.iam.gserviceaccount.com',
-			private_key: privateKey.export({ type: 'pkcs8', format: 'pem' }),
-			token_uri: 'https://oauth2.googleapis.com/token'
-		})
-	);
+	const key = {
+		client_email: 'sa@projekt.iam.gserviceaccount.com',
+		private_key: privateKey.export({ type: 'pkcs8', format: 'pem' }) as string,
+		token_uri: 'https://oauth2.googleapis.com/token'
+	};
 
 	function mockFetch(handler: (url: string, init?: RequestInit) => Response) {
 		const calls: { url: string; init?: RequestInit }[] = [];
@@ -383,7 +375,7 @@ describe('Google-Client (gemocktes fetch)', () => {
 			}
 			return Response.json({ items: [], nextSyncToken: 's' });
 		});
-		const client = createGoogleClient({ calendarId: CAL, keyFile, fetch: f.fn, now: () => t });
+		const client = createGoogleClient({ calendarId: CAL, key, fetch: f.fn, now: () => t });
 		await client.listEvents({ singleEvents: 'true' });
 		await client.listEvents({ singleEvents: 'true' });
 		expect(f.calls.filter((c) => c.url.includes('oauth2'))).toHaveLength(1);
@@ -411,7 +403,7 @@ describe('Google-Client (gemocktes fetch)', () => {
 					? Response.json({ access_token: 'AT', expires_in: 3600 })
 					: new Response('{}', { status })
 			);
-			const client = createGoogleClient({ calendarId: CAL, keyFile, fetch: f.fn });
+			const client = createGoogleClient({ calendarId: CAL, key, fetch: f.fn });
 			const err = await client.listEvents({}).catch((e: unknown) => e);
 			expect(err).toBeInstanceOf(CalendarApiError);
 			expect((err as CalendarApiError).status).toBe(status);
@@ -425,7 +417,7 @@ describe('Google-Client (gemocktes fetch)', () => {
 				? Response.json({ access_token: 'AT', expires_in: 3600 })
 				: Response.json({ id: 'neu123', status: 'confirmed' })
 		);
-		const client = createGoogleClient({ calendarId: CAL, keyFile, fetch: f.fn });
+		const client = createGoogleClient({ calendarId: CAL, key, fetch: f.fn });
 		const body = {
 			summary: 'PG: Test',
 			start: { date: '2026-12-15' },
@@ -454,7 +446,7 @@ describe('Google-Client (gemocktes fetch)', () => {
 					? Response.json({ access_token: 'AT', expires_in: 3600 })
 					: Response.json({ error: { errors: [{ reason }] } }, { status })
 			);
-			const client = createGoogleClient({ calendarId: CAL, keyFile, fetch: f.fn });
+			const client = createGoogleClient({ calendarId: CAL, key, fetch: f.fn });
 			await expect(
 				client.insertEvent({
 					summary: 'x',
@@ -471,7 +463,7 @@ describe('Google-Client (gemocktes fetch)', () => {
 			if (init?.method === 'DELETE') return new Response(null, { status: 204 });
 			return Response.json({ id: 'a/b', status: 'confirmed' });
 		});
-		const client = createGoogleClient({ calendarId: CAL, keyFile, fetch: f.fn });
+		const client = createGoogleClient({ calendarId: CAL, key, fetch: f.fn });
 		const base = `https://www.googleapis.com/calendar/v3/calendars/${encodeURIComponent(CAL)}/events`;
 		expect((await client.getEvent('a/b')).id).toBe('a/b');
 		expect(f.calls[1].url).toBe(`${base}/a%2Fb`);
@@ -489,7 +481,7 @@ describe('Google-Client (gemocktes fetch)', () => {
 		const respond = (status: number, reason = 'x') =>
 			createGoogleClient({
 				calendarId: CAL,
-				keyFile,
+				key,
 				fetch: mockFetch((url) =>
 					url.includes('oauth2')
 						? Response.json({ access_token: 'AT', expires_in: 3600 })
@@ -517,19 +509,22 @@ describe('Google-Client (gemocktes fetch)', () => {
 		);
 	});
 
-	it('Netzwerkfehler, fehlende Schlüsseldatei, abgelehntes Token', async () => {
+	it('Netzwerkfehler, ungültiger Schlüssel, abgelehntes Token', async () => {
 		const offline = createGoogleClient({
 			calendarId: CAL,
-			keyFile,
+			key,
 			fetch: () => Promise.reject(new DOMException('timeout', 'TimeoutError'))
 		});
 		await expect(offline.listEvents({})).rejects.toThrow('nicht erreichbar');
 
-		const noKey = createGoogleClient({ calendarId: CAL, keyFile: join(dir, 'fehlt.json') });
-		await expect(noKey.listEvents({})).rejects.toThrow('nicht lesbar');
+		const badKey = createGoogleClient({
+			calendarId: CAL,
+			key: { ...key, private_key: 'kaputt' }
+		});
+		await expect(badKey.listEvents({})).rejects.toThrow('privat');
 
 		const f = mockFetch(() => Response.json({ error: 'invalid_grant' }, { status: 400 }));
-		const denied = createGoogleClient({ calendarId: CAL, keyFile, fetch: f.fn });
+		const denied = createGoogleClient({ calendarId: CAL, key, fetch: f.fn });
 		await expect(denied.listEvents({})).rejects.toThrow('Anmeldung bei Google fehlgeschlagen');
 	});
 });

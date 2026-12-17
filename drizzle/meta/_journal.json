@@ -99,6 +99,13 @@
       "when": 1797190853021,
       "tag": "0013_einkaufsbetrag",
       "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "6",
+      "when": 1797512635060,
+      "tag": "0014_einstellungen",
+      "breakpoints": true
     }
   ]
 }

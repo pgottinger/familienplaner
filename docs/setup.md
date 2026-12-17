@@ -204,10 +204,10 @@ Einträge in `.env`:
 | Variable | Beispiel | Zweck | Ab Phase |
 | --- | --- | --- | --- |
 | `ORIGIN` | `https://pi5.<tailnet>.ts.net` | Öffentliche Adresse der App; SvelteKit prüft damit Formular-Anfragen (Schutz gegen CSRF). Falscher Wert: Formulare schlagen mit 403 fehl | 0 |
-| `GOOGLE_CALENDAR_ID` | `…@group.calendar.google.com` | Familienkalender, siehe Schritt 8 | 2 |
-| `GOOGLE_SERVICE_ACCOUNT_FILE` | `/secrets/google-service-account.json` | Schlüssel des Service-Accounts | 2 |
 | `ANTHROPIC_API_KEY` | `sk-ant-…` | Claude API, siehe Schritt 9 | 6 |
 | `APP_PORT` | `3000` | Optional: Port auf `127.0.0.1`, falls 3000 belegt ist (auch von `scripts/update.sh` und `scripts/status.sh` genutzt) | – |
+
+Den Google Kalender richtet ein Admin in der App ein (Schritt 8), nicht über `.env`.
 
 `DATABASE_URL` (Pfad der SQLite-Datei) ist im Image auf `/data/familienplaner.db` gesetzt und gehört **nicht** in `.env` – ein Wert dort würde den Pfad im Container überschreiben. Ein Geheimnis für Sitzungen ist nicht nötig; Logins nutzen zufällige Tokens in der Datenbank.
 
@@ -469,33 +469,26 @@ Die JSON-Datei ist ein Passwort: nicht ins Git-Repository legen, nicht per Messe
 2. **Für bestimmte Personen freigeben → Personen hinzufügen**: die E-Mail-Adresse des Dienstkontos eintragen, Berechtigung **„Änderungen an Terminen vornehmen“** – die App liest den Kalender und legt neue Termine an. („Änderungen vornehmen und Freigabe verwalten“ ist nicht nötig.) Mit nur „Alle Termindetails sehen“ funktioniert die Anzeige weiter, beim Anlegen erscheint dann „Keine Schreibrechte …“.
 3. Weiter unten unter **Kalender integrieren** die **Kalender-ID** kopieren.
 
-### 8.3 Auf den Pi übertragen
+### 8.3 In der App eintragen
 
-```bash
-# vom Rechner aus, auf dem die JSON-Datei liegt – Zielname genau so, wie in .env angegeben
-mkdir -p ~/apps/familienplaner/secrets   # (auf dem Pi, falls noch nicht vorhanden)
-scp ~/Downloads/familienplaner-*.json pi5:~/apps/familienplaner/secrets/google-service-account.json
+Als Admin in der App: **Einstellungen** (am Handy unter **Mehr**) → **Google Kalender**.
 
-# auf dem Pi: Die App läuft im Container als Benutzer `node` (uid 1000) und muss die Datei lesen können
-sudo chown 1000:1000 ~/apps/familienplaner/secrets/google-service-account.json
-chmod 600 ~/apps/familienplaner/secrets/google-service-account.json
-```
+1. **Kalender-ID** einfügen.
+2. Bei **Schlüsseldatei des Dienstkontos** die heruntergeladene JSON-Datei auswählen.
+3. **Speichern** – die App gleicht sofort ab und zeigt oben, ob es geklappt hat.
 
-Der Ordner `secrets/` wird nur lesend unter `/secrets` in den Container eingebunden. In `.env` setzen:
+Gespeichert werden nur E-Mail, privater Schlüssel und Token-Adresse aus der Datei, in der Datenbank unter `/data` (und damit im verschlüsselten Backup). Der Schlüssel wird nie wieder angezeigt; zum Wechseln eine neue Datei auswählen. Danach die JSON-Datei auf dem Rechner löschen oder in den Passwort-Manager legen. **Entfernen** löscht Kalender-ID, Schlüssel und die zwischengespeicherten Termine aus der App, in Google bleibt alles.
 
-```bash
-GOOGLE_CALENDAR_ID=…@group.calendar.google.com
-GOOGLE_SERVICE_ACCOUNT_FILE=/secrets/google-service-account.json
-```
+Die App gleicht den Kalender beim Start, alle 5 Minuten und beim Öffnen der Kalenderseite ab. Klappt der Zugriff nicht, zeigen die Einstellungsseite und die Kalenderseite den Grund an (z. B. „Kein Zugriff auf den Kalender – ist er für das Dienstkonto freigegeben?“); Details mit `sudo docker compose logs familienplaner`.
 
-Dann `sudo docker compose up -d`. Die App gleicht den Kalender beim Start, alle 5 Minuten und beim Öffnen der Kalenderseite ab. Klappt der Zugriff nicht, zeigt die Kalenderseite den Grund an (z. B. „Kein Zugriff auf den Kalender – ist er für das Dienstkonto freigegeben?“); Details mit `sudo docker compose logs familienplaner`.
+**Umstellung von älteren Versionen (bis Dezember 2026):** Früher kamen Kalender-ID und Schlüssel aus `.env` (`GOOGLE_CALENDAR_ID`, `GOOGLE_SERVICE_ACCOUNT_FILE`) und dem Ordner `secrets/`. Nach dem Update ist der Kalender zunächst „nicht eingerichtet“: einmal wie oben eintragen (die Datei aus `secrets/` lässt sich dafür vom Pi holen: `scp pi5:~/apps/familienplaner/secrets/google-service-account.json .`). Danach die beiden Zeilen aus `.env` und den Ordner `secrets/` auf dem Pi löschen.
 
 ### 8.4 Termine den Personen zuordnen
 
 Neue Termine lassen sich in der App anlegen (Kalender → „+“); die ausgewählten Personen schreibt die App als Präfix in den Titel. Gäste kann das Dienstkonto nicht einladen. Bearbeiten und Löschen geht in der Termin-Ansicht (bei Serien „nur dieser Termin“ oder „ganze Serie“); Serien mit Regeln, die die App nicht anbietet (z. B. „Mo und Mi“), werden als Ganzes weiter in Google Kalender geändert. Die Spalte im Monatsplaner ergibt sich so:
 
 1. **Präfix im Titel** mit Kürzeln oder Namen: `A+B: Zahnarzt`, `A: Training`, `[Anna, Ben] Kino`. Das Präfix wird in der App ausgeblendet. Es zählt nur, wenn alle Teile bekannte Personen sind – „Info: Elternabend“ bleibt unverändert.
-2. **Eingeladene Gäste:** Ist eine Person mit ihrer Google-E-Mail als Gast eingetragen (Einstellungen → Personen → „Google-E-Mail“), erscheint der Termin bei ihr.
+2. **Eingeladene Gäste:** Ist eine Person mit ihrer Google-E-Mail als Gast eingetragen (Einstellungen → Personen → „Google-E-Mail“, nur Admins), erscheint der Termin bei ihr.
 3. Sonst steht der Termin in der Spalte **„Familie“**.
 
 ## 9. Claude-API-Schlüssel für Essensvorschläge (ab Phase 6)

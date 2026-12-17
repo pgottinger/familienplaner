@@ -120,9 +120,14 @@
 			<h2 class="text-lg font-semibold">Kalender ist noch nicht eingerichtet</h2>
 			<p class="text-sm text-slate-600 dark:text-slate-400">
 				Hier erscheinen die Termine aus dem Google-Familienkalender – ein Monatsplan mit einer
-				Spalte pro Person. Zum Einrichten den Google-Kalender anbinden, wie in der
-				Einrichtungsanleitung (<code>docs/setup.md</code>, Schritt 8 „Google Kalender anbinden“)
-				beschrieben.
+				Spalte pro Person.
+				{#if data.person?.isAdmin}
+					Zum Einrichten unter <a href={resolve('/(app)/einstellungen/kalender')} class="ui-link">
+						Einstellungen → Google Kalender
+					</a> Kalender-ID und Schlüssel des Dienstkontos eintragen.
+				{:else}
+					Einrichten kann ihn ein Admin unter Einstellungen → Google Kalender.
+				{/if}
 			</p>
 		</div>
 	</div>

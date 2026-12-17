@@ -15,7 +15,7 @@
 	import Avatar from './Avatar.svelte';
 	import Icon from './Icon.svelte';
 	import HelpButton from '#lib/help/HelpButton.svelte';
-	import { isActive, navItems } from './nav.ts';
+	import { isActive, visibleNavItems } from './nav.ts';
 	import { enhance } from '$app/forms';
 	import { needsActor, writeActorCookie } from '#lib/kiosk.ts';
 	import { OFFLINE_OFF, connection } from '#lib/connection.svelte.ts';
@@ -98,7 +98,7 @@
 	>
 		<div class="mx-auto flex h-14 max-w-3xl items-stretch gap-0.5 px-1 py-1 sm:gap-1 sm:px-2">
 			<ul class="flex min-w-0 flex-1 items-stretch justify-around">
-				{#each navItems as item (item.href)}
+				{#each visibleNavItems(false) as item (item.href)}
 					{@const active = isActive(item.href, page.url.pathname)}
 					{@const off = !connection.reachable && !item.offline}
 					<li

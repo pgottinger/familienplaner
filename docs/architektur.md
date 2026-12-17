@@ -125,7 +125,7 @@ Abhängigkeiten zeigen nur nach unten: Routen kennen Fachmodule, Fachmodule kenn
 | Pfad | Inhalt |
 | --- | --- |
 | `src/hooks.server.ts` | Start des Kalender-Abgleichs (`init`), Sitzung und Familiengerät prüfen, zentrale Zugriffsregeln, Darstellung ins HTML, `cache-control` |
-| `src/env.ts` | Umgebungsvariablen (`DATABASE_URL`, `MIGRATIONS_DIR`, `GOOGLE_CALENDAR_ID`, `GOOGLE_SERVICE_ACCOUNT_FILE`) |
+| `src/env.ts` | Umgebungsvariablen (`DATABASE_URL`, `MIGRATIONS_DIR`); Einstellungen wie der Google Kalender stehen in der Datenbank (`app_setting`) |
 | `src/app.d.ts` | `App.Locals` (`person`, `sessionId`, `device`, `actor`) und `CurrentPerson` |
 | `src/routes/(app)/` | alle geschützten Seiten; das Layout leitet ohne Anmeldung auf `/login` um |
 | `src/routes/api/` | `events` (Server-Sent Events), `einkauf/sync` (Offline-Abgleich) |
@@ -149,7 +149,7 @@ Abhängigkeiten zeigen nur nach unten: Routen kennen Fachmodule, Fachmodule kenn
 | `auth` | PIN-Hash, Anmeldung mit Sperre, Sitzungen, Personen, Familiengeräte | `pin.ts`, `login.ts`, `session.ts`, `persons.ts`, `devices.ts` |
 | `todos` | Todo-Listen, Einträge, Zuständige, Fälligkeiten | `lists.ts`, `items.ts`, `dates.ts`, `stats.ts` |
 | `shopping` | Einkaufslisten, Artikelkatalog, Stammartikel, Kaufhistorie, Offline-Abgleich, Ausgaben | `lists.ts`, `items.ts`, `articles.ts`, `sync.ts`, `spending.ts`, `stats.ts`, `text.ts` |
-| `calendar` | Google-Client, Abgleich in den Cache, Personenzuordnung, Termine schreiben | `google.ts`, `sync.ts`, `store.ts`, `assign.ts`, `write.ts`, `edit.ts`, `index.ts` |
+| `calendar` | Zugangsdaten (Einstellungen), Google-Client, Abgleich in den Cache, Personenzuordnung, Termine schreiben | `settings.ts`, `google.ts`, `sync.ts`, `store.ts`, `assign.ts`, `write.ts`, `edit.ts`, `index.ts` |
 | `meals` | Rezepte, Tags, Bewertungen, Essensplan, Zutaten auf die Einkaufsliste | `recipes.ts`, `plan.ts`, `shopping.ts`, `stats.ts` |
 | `chores` | Wochenaufgaben, berechnete Zuständigkeit, Übernehmen und Abhaken | `index.ts`, `stats.ts` |
 | `score` | Protokoll erledigter Dinge, Punkte, Wochenwertung | `log.ts`, `index.ts` |
@@ -253,6 +253,7 @@ Ohne Beziehungen im Bild: `calendar_event` und `calendar_sync_state` (Cache des 
 | `person` | Familienmitglied, Login, Farbe, Kürzel, Darstellung | `pin_hash` (scrypt), Fehlversuche und Sperre, optional `google_email` |
 | `session` | Sitzung einer Person | `id` = SHA-256 des Tokens, 30 Tage gleitend |
 | `device` | Familiengerät (Kioskmodus) | `token_hash`, eigene Darstellung |
+| `app_setting` | Einstellungen der App (Schlüssel → Wert) | heute nur Google Kalender: `google.calendarId`, `google.serviceAccountKey` (Geheimnis, verlässt den Server nie) |
 | `todo_list`, `todo_item`, `todo_item_assignee` | Todos | Fälligkeit als Tag, `done_at`/`done_by` |
 | `shopping_list`, `shopping_item` | Einkaufslisten | `source`: manuell, stammartikel, essensplan; `checked_at`/`checked_by` |
 | `article` | Artikelkatalog und Stammartikel | `recurring`, `interval_days`, `last_bought_at`, `list_id` = Geschäft |
@@ -317,7 +318,7 @@ flowchart LR
     write -- "danach sofort abgleichen<br/>+ publish('calendar')" --> sync
 ```
 
-- **Zugang:** Service-Account mit Schlüsseldatei; `google.ts` signiert das JWT selbst mit `node:crypto` und spricht REST per `fetch` (kein `googleapis`-Paket). Ohne `GOOGLE_CALENDAR_ID` und Schlüsseldatei ist der Kalender „nicht eingerichtet“ – keine Timer, keine Fehler.
+- **Zugang:** Service-Account; Kalender-ID und Schlüssel tragen Admins unter Einstellungen → Google Kalender ein (`settings.ts` prüft die JSON-Datei und speichert nur `client_email`, `private_key`, `token_uri` in `app_setting`; die Seite sieht nur die E-Mail). `index.ts` liest die Zugangsdaten einmal und verwirft sie samt Client beim Speichern, ein Neustart ist nicht nötig. `google.ts` signiert das JWT selbst mit `node:crypto` und spricht REST per `fetch` (kein `googleapis`-Paket). Ohne Zugangsdaten ist der Kalender „nicht eingerichtet“ – der Timer läuft, tut aber nichts. „Entfernen“ löscht Zugangsdaten, Cache und Abgleich-Stand.
 - **Abgleich** (`sync.ts`, Begründung im Dateikopf): inkrementell mit `syncToken`; einmal täglich Voll-Abgleich ab heute − 92 Tage ohne `timeMax`, gespeichert wird bis heute + 550 Tage. `410 Gone` ⇒ Token verwerfen, voll abgleichen. Ohne Änderungen wird nichts geschrieben. Fehler landen deutsch in `calendar_sync_state.last_error`, der Abgleich wirft nie.
 - **Nebenläufigkeit:** Eine Promise-Sperre (`running`) sorgt dafür, dass nie zwei Abgleiche gleichzeitig laufen. Der Scheduler-Timer hängt an `globalThis`, damit HMR im Dev-Server keinen zweiten startet.
 - **Seitenaufrufe** warten höchstens kurz auf einen fälligen Abgleich (`syncIfStale(maxAge, timeout)`, z. B. 1,5 s auf der Startseite).
@@ -431,7 +432,7 @@ sequenceDiagram
 
 - **PIN:** 4–8 Ziffern, gespeichert als `scrypt$N$r$p$salt$hash` (N = 2^14).
 - **Sitzung:** 30 Tage, wird verlängert, wenn weniger als 15 Tage übrig sind. Gespeichert ist nur der SHA-256 des Tokens.
-- **Ersteinrichtung:** `/einrichtung` legt die erste Person als Admin an, solange es keine gibt. Personen und Geräte verwalten nur Admins (`einstellungen/+layout.server.ts`, `admin.ts`).
+- **Ersteinrichtung:** `/einrichtung` legt die erste Person als Admin an, solange es keine gibt. Alles unter `/einstellungen` (Personen, Geräte, Google Kalender) ist nur für Admins (`einstellungen/+layout.server.ts`, dazu `requireAdmin()` aus `admin.ts` in jedem `load` und jeder Action); Darstellung und PIN ändert jede Person unter `/konto`.
 
 ### Familiengerät (Kioskmodus)
 
@@ -439,7 +440,7 @@ Ein Tablet in der Küche ist **ohne Person** angemeldet, über das Cookie `devic
 
 - Seitenaufrufe sehen eine Platzhalter-Person (nichts ist „meins“); die Startseite zeigt die Kiosk-Ansicht (`KioskHome`, `KioskShell`).
 - Bei Änderungen, bei denen die Person zählt (Liste `ACTOR_ACTIONS` in `src/lib/kiosk.ts`: Todo abhaken, Aufgabe erledigt/übernehmen, Einkauf abschließen, Bewerten), fragt die Oberfläche „Wer bist du?“ und setzt das kurzlebige Cookie `fp_actor` (15 s). Der Hook übernimmt diese Person **nur für genau diese schreibende Anfrage** und löscht das Cookie sofort. Alle anderen Änderungen laufen ohne Nachfrage und speichern über `actingPersonId(locals)` keine Person (Issue #65).
-- Schreiben ohne Auswahl ⇒ **409** nur bei den Actions aus `ACTOR_ACTIONS`; der Rest und der Offline-Einkaufsabgleich speichern ohne Person – außer „Einkauf abschließen“, das die gewählte Person in der Operation mitbringt (Abschnitt 8). Einstellungen sind am Gerät gesperrt (**403**). Ein vorhandenes `session`-Cookie hat Vorrang vor `device`.
+- Schreiben ohne Auswahl ⇒ **409** nur bei den Actions aus `ACTOR_ACTIONS`; der Rest und der Offline-Einkaufsabgleich speichern ohne Person – außer „Einkauf abschließen“, das die gewählte Person in der Operation mitbringt (Abschnitt 8). Einstellungen und `/konto` sind am Gerät gesperrt (**403**). Ein vorhandenes `session`-Cookie hat Vorrang vor `device`.
 
 ### Sicherheitsmaßnahmen im Überblick
 
@@ -453,7 +454,7 @@ Ein Tablet in der Küche ist **ohne Person** angemeldet, über das Cookie `devic
 | Offene Weiterleitung | `safeRedirectTarget` für `redirectTo` |
 | Daten im Browser-Cache | `cache-control: private, no-store` für HTML; beim Abmelden Offline-Daten löschen |
 | Container | läuft als Nutzer `node`, Dateisystem schreibgeschützt (außer `/data`, `/tmp`), keine Capabilities, Geheimnisse nur lesend gemountet |
-| Geheimnisse | `.env`, `secrets/` nicht im Repository; Geheimnissuche in der CI |
+| Geheimnisse | `.env` nicht im Repository; Google-Schlüssel nur in der Datenbank (`app_setting`); Geheimnissuche in der CI |
 | Eingeschleuster Code (XSS) | Svelte maskiert Ausgaben, kein `{@html}`, Content Security Policy und Sicherheits-Header |
 
 Das vollständige Konzept mit Bedrohungen, Betrieb, Lieferkette und Regeln für neue Features: [Sicherheitskonzept](sicherheit.md).
@@ -461,7 +462,7 @@ Das vollständige Konzept mit Bedrohungen, Betrieb, Lieferkette und Regeln für 
 ## 11. Oberfläche
 
 - **Svelte 5 mit Runes**, Tailwind CSS 4; gemeinsame Klassen (`ui-card`, `ui-input`, `ui-list`, `ui-chip` …) in `src/routes/layout.css`, immer mit `dark:`-Varianten.
-- **Layout:** `src/routes/(app)/+layout.svelte` mit Tab-Leiste (Handy), Seitenleiste (Tablet, Desktop) oder Kiosk-Leiste; Menüeinträge in `src/lib/components/nav.ts`.
+- **Layout:** `src/routes/(app)/+layout.svelte` mit Tab-Leiste (Handy), Seitenleiste (Tablet, Desktop) oder Kiosk-Leiste; Menüeinträge in `src/lib/components/nav.ts`. `adminOnly`-Einträge (Einstellungen) sehen nur Admins, nie das Familiengerät. Die Tab-Leiste zeigt höchstens 6 Punkte (`MAX_TABS`), der Rest steht unter „Mehr“ (`TabBarMore.svelte`). Das Benutzermenü führt zu „Mein Konto“ (`/konto`) und Abmelden.
 - **Gemeinsame Bausteine:** `Sortable` (`src/lib/sortable.svelte.ts`) mit `DragHandle` für Ziehen per Maus, Finger und Tastatur; `Toast` für Rückmeldungen mit „Rückgängig“; `PageHeader`, `BackLink`, `Avatar`.
 - **Hilfe:** `HELP_TOPICS` in `src/lib/help/topics.ts` ordnet jeder Route-ID ein Thema zu; `help.spec.ts` schlägt fehl, wenn eine Seite keins hat.
 - **Darstellung:** `theme.ts` (`system`/`light`/`dark`) je Person bzw. Gerät, serverseitig ins HTML geschrieben.
@@ -478,13 +479,11 @@ flowchart TB
             c2["caddy (Profil lan)<br/>LAN-IP:443"]
         end
         vol1[("./data → /data")]
-        vol2[("./secrets → /secrets (ro)")]
         cron["cron: restic-Backup 03:30"]
     end
     tsd --> c1
     c2 --> c1
     c1 --- vol1
-    c1 --- vol2
     cron --> vol1
 ```
 
