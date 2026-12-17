@@ -1,5 +1,5 @@
-import { beforeEach, describe, expect, it } from 'vitest';
-import { eq } from 'drizzle-orm';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { eq, sql } from 'drizzle-orm';
 import { activity, person, purchase, shoppingItem, shoppingSyncOp } from '../db/schema.ts';
 import { createTestDb } from '../auth/test-db.ts';
 import type { Db } from '../auth/db-type.ts';
@@ -7,7 +7,7 @@ import type { SyncOp } from '../../shopping/ops.ts';
 import { getArticle, listCatalog, saveRecurringArticle } from './articles.ts';
 import { addItem, deleteItem, finishShopping, getItem, listItems } from './items.ts';
 import { createList, deleteList } from './lists.ts';
-import { applySyncOps, parseSyncOp, pruneSyncOps } from './sync.ts';
+import { applySyncOps, needsLegacyRetry, parseSyncOp, pruneSyncOps } from './sync.ts';
 
 const NOW = new Date('2026-12-10T10:00:00Z');
 const MIN = 60_000;
@@ -217,6 +217,98 @@ describe('Abgleich: Konflikte', () => {
 		expect(
 			statuses(sync(anna, [{ ...op, id: uuid(), itemId: uuid(), articleId: uuid() }]))
 		).toEqual(['gone']);
+	});
+});
+
+describe('Abgleich: unerwartete Serverfehler (Issue #105)', () => {
+	/** Lässt Schreibzugriffe auf Einträge mit diesem Namen scheitern (wie ein Programmfehler). */
+	function failWrites(name: string) {
+		db.run(
+			sql.raw(`CREATE TRIGGER fail_insert BEFORE INSERT ON shopping_item WHEN NEW.name = '${name}'
+				BEGIN SELECT RAISE(ABORT, 'kaputt'); END`)
+		);
+		db.run(
+			sql.raw(`CREATE TRIGGER fail_update BEFORE UPDATE ON shopping_item WHEN NEW.name = '${name}'
+				BEGIN SELECT RAISE(ABORT, 'kaputt'); END`)
+		);
+	}
+	function repair() {
+		db.run(sql`DROP TRIGGER fail_insert`);
+		db.run(sql`DROP TRIGGER fail_update`);
+	}
+	const logged = vi.spyOn(console, 'error');
+	beforeEach(() => logged.mockImplementation(() => {}));
+	afterEach(() => logged.mockReset());
+	const stored = (opId: string) =>
+		db.select().from(shoppingSyncOp).where(eq(shoppingSyncOp.id, opId)).get();
+
+	it('Fehler in einer Operation: error statt invalid, nichts gespeichert, Rest läuft weiter', () => {
+		failWrites('Gift');
+		const milk = add('Milch');
+		const poison = add('Gift');
+		const bread = add('Brot');
+		const r = sync(anna, [milk, poison, bread]);
+		expect(statuses(r)).toEqual(['ok', 'error', 'ok']);
+		expect(listItems(db, listId).map((i) => i.name)).toEqual(['Milch', 'Brot']);
+		expect(stored(poison.id)).toBeUndefined();
+		expect(logged).toHaveBeenCalledOnce();
+		expect(String(logged.mock.calls[0][0])).toContain(`[einkauf] Abgleich: Operation ${poison.id}`);
+
+		// Erneut gesendet, nachdem der Fehler behoben ist: wird übernommen.
+		repair();
+		const again = sync(anna, [milk, poison, bread]);
+		expect(statuses(again)).toEqual(['ok', 'ok', 'ok']);
+		expect(listItems(db, listId).map((i) => i.name)).toEqual(['Milch', 'Brot', 'Gift']);
+		expect(stored(poison.id)?.status).toBe('ok');
+	});
+
+	it('spätere Operationen auf denselben Eintrag warten (blocked), damit die Reihenfolge stimmt', () => {
+		const milk = addItem(db, { listId, name: 'Milch', quantity: null, personId: anna }).item;
+		const bread = addItem(db, { listId, name: 'Brot', quantity: null, personId: anna }).item;
+		const cheese = addItem(db, { listId, name: 'Käse', quantity: null, personId: anna }).item;
+		failWrites('Milch');
+		const batch: SyncOp[] = [
+			check(milk.id, true, 20),
+			check(milk.id, false, 19),
+			check(milk.id, true, 18),
+			{
+				id: uuid(),
+				type: 'finish',
+				listId,
+				itemIds: [milk.id, bread.id],
+				amountCents: 500,
+				personId: null,
+				at: at(15)
+			},
+			// Brot hängt über den Abschluss mit am gescheiterten Eintrag.
+			check(bread.id, false, 14),
+			check(cheese.id, true, 10)
+		];
+		const r = sync(anna, batch);
+		expect(statuses(r)).toEqual(['error', 'blocked', 'blocked', 'blocked', 'blocked', 'ok']);
+		for (const op of batch.slice(0, 5)) expect(stored(op.id)).toBeUndefined();
+		expect(getItem(db, listId, cheese.id)!.checkedAt).toEqual(new Date(at(10)));
+		expect(db.select().from(activity).where(eq(activity.kind, 'shopping')).all()).toEqual([]);
+
+		// Erneut in derselben Reihenfolge: alles übernommen, Abschluss mit Milch (Brot war
+		// nicht im Wagen und bleibt offen, Käse im Wagen).
+		repair();
+		const again = sync(anna, batch);
+		expect(statuses(again)).toEqual(['ok', 'ok', 'ok', 'ok', 'ok', 'ok']);
+		expect(listItems(db, listId).map((i) => i.name)).toEqual(['Brot', 'Käse']);
+		const trips = db.select().from(activity).where(eq(activity.kind, 'shopping')).all();
+		expect(trips.map((t) => [t.count, t.amountCents])).toEqual([[1, 500]]);
+	});
+
+	it('ältere Geräte (ohne Protokollversion 2) bekommen bei error/blocked eine 503', () => {
+		const results = [
+			{ id: '1', status: 'ok' as const },
+			{ id: '2', status: 'error' as const }
+		];
+		expect(needsLegacyRetry(results, undefined)).toBe(true);
+		expect(needsLegacyRetry([{ id: '1', status: 'blocked' }], 1)).toBe(true);
+		expect(needsLegacyRetry(results, 2)).toBe(false);
+		expect(needsLegacyRetry([{ id: '1', status: 'invalid' }], undefined)).toBe(false);
 	});
 });
 

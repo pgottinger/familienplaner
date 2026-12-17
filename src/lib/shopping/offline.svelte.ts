@@ -79,7 +79,8 @@ export async function syncNow(): Promise<boolean> {
 		const outcome = await flushOutbox();
 		offline.authRequired = outcome.status === 'auth';
 		if (outcome.status === 'offline') offline.online = false;
-		if (outcome.status === 'done') offline.online = true;
+		// Auch bei `retry` hat der Server geantwortet – die Warteschlange zeigt, was noch wartet.
+		if (outcome.status === 'done' || outcome.status === 'retry') offline.online = true;
 		const message = failureMessage(outcome.results);
 		if (message) offline.problem = message;
 		if (outcome.sent > 0) {

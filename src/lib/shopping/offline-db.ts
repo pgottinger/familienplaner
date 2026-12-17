@@ -29,7 +29,17 @@ export interface ListSnapshot<T = unknown> {
 	state: T;
 }
 
-type StoredOp = SyncOp & { seq?: number };
+/** Fehlversuche einer Operation (Server meldete `error`, Issue #105). */
+export interface RetryInfo {
+	attempts: number;
+	/** Erster Fehlversuch (ms seit 1970). */
+	firstErrorAt: number;
+}
+
+/** Operation in der Warteschlange, ggf. mit bisherigen Fehlversuchen. */
+export type OutboxEntry = SyncOp & { retry?: RetryInfo };
+
+type StoredOp = OutboxEntry & { seq?: number };
 
 let dbPromise: Promise<IDBDatabase> | null = null;
 
@@ -92,7 +102,7 @@ export async function outboxAdd(op: SyncOp): Promise<void> {
 }
 
 /** Alle wartenden Operationen in Reihenfolge. */
-export async function outboxAll(): Promise<SyncOp[]> {
+export async function outboxAll(): Promise<OutboxEntry[]> {
 	const { store: s } = await store(OUTBOX, 'readonly');
 	const rows = await request(s.getAll() as IDBRequest<StoredOp[]>);
 	return rows.map((row) => {
@@ -102,16 +112,25 @@ export async function outboxAll(): Promise<SyncOp[]> {
 	});
 }
 
-/** Entfernt Operationen anhand ihrer ID. */
-export async function outboxDelete(ids: Iterable<string>): Promise<void> {
-	const wanted = new Set(ids);
-	if (wanted.size === 0) return;
+/**
+ * Nach einem Abgleich in einer Transaktion: erledigte Operationen entfernen und bei
+ * den übrigen die Fehlversuche speichern (Reihenfolge bleibt erhalten).
+ */
+export async function outboxSettle(
+	remove: Iterable<string>,
+	retry: ReadonlyMap<string, RetryInfo> = new Map()
+): Promise<void> {
+	const wanted = new Set(remove);
+	if (wanted.size === 0 && retry.size === 0) return;
 	const { tx, store: s } = await store(OUTBOX, 'readwrite');
 	const req = s.openCursor();
 	req.onsuccess = () => {
 		const cursor = req.result;
 		if (!cursor) return;
-		if (wanted.has((cursor.value as StoredOp).id)) cursor.delete();
+		const row = cursor.value as StoredOp;
+		const info = retry.get(row.id);
+		if (wanted.has(row.id)) cursor.delete();
+		else if (info) cursor.update({ ...row, retry: info });
 		cursor.continue();
 	};
 	await done(tx);

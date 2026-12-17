@@ -3,24 +3,47 @@
  * Browser und im Service Worker (Background Sync). Doppeltes Senden – etwa wenn
  * beide gleichzeitig abgleichen – ist harmlos, weil der Server Op-IDs kennt.
  */
-import { outboxAll, outboxDelete } from './offline-db.ts';
-import type { SyncResult } from './ops.ts';
+import { outboxAll, outboxSettle, type OutboxEntry, type RetryInfo } from './offline-db.ts';
+import { RETRY_STATUSES, SYNC_PROTOCOL_VERSION, type SyncOp, type SyncResult } from './ops.ts';
 
 export const SYNC_URL = '/api/einkauf/sync';
 export const SYNC_TAG = 'einkauf-sync';
 const BATCH = 100;
 const TIMEOUT_MS = 15_000;
 
+/**
+ * Gegen „Giftoperationen“, an denen der Server immer wieder scheitert (Issue #105):
+ * Erst wenn eine Operation mindestens so oft mit `error` zurückkam **und** der erste
+ * Fehlversuch so lange her ist, gibt das Gerät sie auf und meldet sie. Beides, weil
+ * schnelles Abhaken viele Versuche in kurzer Zeit auslöst und vorübergehende Fehler
+ * (Datenbank gesperrt, Update mit Rücksprung) nach Minuten vorbei sind.
+ */
+export const MAX_ERROR_ATTEMPTS = 10;
+export const MIN_RETRY_MS = 60 * 60_000;
+
+/** Nächster Stand der Fehlversuche nach einem weiteren `error`. */
+export function nextRetry(previous: RetryInfo | undefined, now: number): RetryInfo {
+	return { attempts: (previous?.attempts ?? 0) + 1, firstErrorAt: previous?.firstErrorAt ?? now };
+}
+
+/** Operation aufgeben (verwerfen und melden)? */
+export function shouldGiveUp(retry: RetryInfo, now: number): boolean {
+	return retry.attempts >= MAX_ERROR_ATTEMPTS && now - retry.firstErrorAt >= MIN_RETRY_MS;
+}
+
 export interface FlushOutcome {
 	/**
 	 * - `done`: Warteschlange leer (ggf. nach Senden)
+	 * - `retry`: Server erreichbar, aber einzelne Operationen scheiterten dort
+	 *   vorübergehend und warten auf einen erneuten Versuch
 	 * - `offline`: kein Netz/Server nicht erreichbar
 	 * - `auth`: nicht (mehr) angemeldet
 	 * - `error`: anderer Serverfehler
 	 */
-	status: 'done' | 'offline' | 'auth' | 'error';
-	/** Anzahl übertragener Operationen. */
+	status: 'done' | 'retry' | 'offline' | 'auth' | 'error';
+	/** Anzahl erledigter (aus der Warteschlange entfernter) Operationen. */
 	sent: number;
+	/** Endgültige Ergebnisse; aufgegebene Operationen als `error`. */
 	results: SyncResult[];
 	/** Betroffene Listen (für Neuladen). */
 	listIds: string[];
@@ -34,6 +57,13 @@ export function flushOutbox(): Promise<FlushOutcome> {
 		running = null;
 	});
 	return running;
+}
+
+/** Ohne die lokalen Fehlversuche – der Server bekommt nur die Operation. */
+function toWire(entry: OutboxEntry): SyncOp {
+	const op = { ...entry };
+	delete op.retry;
+	return op;
 }
 
 async function run(): Promise<FlushOutcome> {
@@ -52,7 +82,7 @@ async function run(): Promise<FlushOutcome> {
 				method: 'POST',
 				headers: { 'content-type': 'application/json' },
 				credentials: 'same-origin',
-				body: JSON.stringify({ ops }),
+				body: JSON.stringify({ ops: ops.map(toWire), version: SYNC_PROTOCOL_VERSION }),
 				signal: controller.signal
 			});
 		} catch {
@@ -70,11 +100,40 @@ async function run(): Promise<FlushOutcome> {
 			break;
 		}
 		const { results } = (await response.json()) as { results: SyncResult[] };
-		// Alle gesendeten Operationen sind erledigt – auch verworfene (Ergebnis wird gemeldet).
-		await outboxDelete(ops.map((o) => o.id));
-		outcome.sent += ops.length;
-		outcome.results.push(...results);
-		for (const op of ops) lists.add(op.listId);
+		const byId = new Map(results.map((r) => [r.id, r]));
+		const now = Date.now();
+		const remove: string[] = [];
+		const retry = new Map<string, RetryInfo>();
+		let waiting = 0;
+		for (const op of ops) {
+			const result = byId.get(op.id);
+			lists.add(op.listId);
+			if (result?.status === 'error') {
+				const next = nextRetry(op.retry, now);
+				if (shouldGiveUp(next, now)) {
+					remove.push(op.id);
+					outcome.results.push(result);
+				} else {
+					retry.set(op.id, next);
+					waiting++;
+				}
+			} else if (result && RETRY_STATUSES.has(result.status)) {
+				// `blocked`: wartet auf eine frühere Operation, zählt nicht als Fehlversuch.
+				waiting++;
+			} else {
+				// Erledigt – auch verworfene (Ergebnis wird gemeldet) und solche ohne Ergebnis
+				// (unbrauchbare ID, der Server kann sie nie verarbeiten).
+				remove.push(op.id);
+				if (result) outcome.results.push(result);
+			}
+		}
+		await outboxSettle(remove, retry);
+		outcome.sent += remove.length;
+		if (waiting > 0) {
+			// Nicht sofort erneut senden: die Auslöser (alle 30 s, online, Rückkehr) versuchen es später.
+			outcome.status = 'retry';
+			break;
+		}
 	}
 	outcome.listIds = [...lists];
 	return outcome;
