@@ -293,7 +293,7 @@ sudo docker compose ps        # familienplaner und familienplaner-caddy laufen
 Das Zertifikat ist 90 Tage gültig. Wöchentliche Erneuerung per Cron (`crontab -e`):
 
 ```bash
-0 4 * * 1 $HOME/apps/familienplaner/scripts/lan-cert.sh >> $HOME/apps/lan-cert.log 2>&1
+0 4 * * 1 cd $HOME/apps/familienplaner && scripts/lan-cert.sh >> logs/lan-cert.log 2>&1
 ```
 
 Das Skript ruft `sudo tailscale cert` auf. Damit das per Cron ohne Passwort klappt, entweder den Cron-Eintrag in der Crontab von root anlegen (`sudo crontab -e`, Pfad zum Projekt absolut angeben) oder für `tailscale cert` eine passende sudoers-Regel setzen.
@@ -413,54 +413,38 @@ Nach dem Neustart prüfen: `df -h | grep log2ram`.
 
 ### 7.2 Tägliches Backup mit restic
 
-Beispiel mit einem NAS per SFTP; andere Ziele (S3, Backblaze B2, USB-Platte) funktionieren genauso.
+Beispiel mit einem NAS per SFTP; andere Ziele (S3, Backblaze B2, USB-Platte) funktionieren genauso. Alles dafür liegt im Repo-Verzeichnis: das Skript `scripts/backup.sh` (kommt mit jedem Update), die Konfiguration `backup.env`, die Passwortdatei `.restic-password` und das Log `logs/backup.log`. `backup.env` und `.restic-password` sind weder eingecheckt noch im Docker-Image oder im Container.
 
 ```bash
 sudo apt install -y restic sqlite3
+cd ~/apps/familienplaner
+mkdir -p logs
 
-# Repository auf dem NAS anlegen; Passwort sicher aufbewahren (ohne Passwort ist das Backup verloren)
-export RESTIC_REPOSITORY="sftp:backup@nas.local:/backups/familienplaner"
-export RESTIC_PASSWORD_FILE="$HOME/.restic-password"
-openssl rand -base64 32 > "$RESTIC_PASSWORD_FILE" && chmod 600 "$RESTIC_PASSWORD_FILE"
-restic init
+# Konfiguration: Ziel eintragen (RESTIC_REPOSITORY)
+cp backup.env.example backup.env && chmod 600 backup.env
+nano backup.env
+
+# Passwort erzeugen – zusätzlich im Passwort-Manager ablegen, ohne Passwort ist das Backup verloren
+openssl rand -base64 32 > .restic-password && chmod 600 .restic-password
+
+# Repository auf dem NAS anlegen und ersten Lauf von Hand starten
+scripts/backup.sh restic init
+scripts/backup.sh
+scripts/backup.sh restic snapshots
 ```
 
-Backup-Skript `~/apps/backup-familienplaner.sh`:
+`scripts/backup.sh` erstellt eine konsistente Kopie der laufenden Datenbank (`sqlite3 .backup`, mit `integrity_check`), sichert sie zusammen mit `.env` und `backup.env` und räumt alte Stände auf (14 tägliche, 8 wöchentliche, 12 monatliche). Mit `scripts/backup.sh restic <befehl>` läuft jeder restic-Befehl mit dieser Konfiguration.
+
+Täglich per Cron (`crontab -e`, als eigener Nutzer, ohne `sudo`):
 
 ```bash
-#!/usr/bin/env bash
-set -euo pipefail
-export RESTIC_REPOSITORY="sftp:backup@nas.local:/backups/familienplaner"
-export RESTIC_PASSWORD_FILE="$HOME/.restic-password"
-
-DATA=~/apps/familienplaner/data
-SNAP=$(mktemp -d)
-
-# Konsistente Kopie der laufenden Datenbank
-sqlite3 "$DATA/familienplaner.db" ".backup '$SNAP/familienplaner.db'"
-cp ~/apps/familienplaner/.env "$SNAP/"
-
-restic backup "$SNAP" --tag familienplaner
-restic forget --keep-daily 14 --keep-weekly 8 --keep-monthly 12 --prune
-rm -rf "$SNAP"
-```
-
-```bash
-chmod +x ~/apps/backup-familienplaner.sh
-crontab -e
-# Zeile ergänzen: täglich 03:30 Uhr
-30 3 * * * $HOME/apps/backup-familienplaner.sh >> $HOME/apps/backup.log 2>&1
+# täglich 03:30 Uhr
+30 3 * * * cd $HOME/apps/familienplaner && scripts/backup.sh >> logs/backup.log 2>&1
 ```
 
 Zurückspielen im Ernstfall: [Betriebskonzept – Datenbank wiederherstellen](betrieb.md#datenbank-wiederherstellen).
 
-**Wiederherstellung testen** (einmal nach der Einrichtung, dann halbjährlich):
-
-```bash
-restic snapshots
-restic restore latest --target /tmp/restore-test
-ls /tmp/restore-test
-```
+**Wiederherstellung testen** (einmal nach der Einrichtung, dann halbjährlich): [Betriebskonzept – Wiederherstellung üben](betrieb.md#wiederherstellung-üben).
 
 ### 7.3 Später: NVMe-SSD
 
@@ -538,7 +522,7 @@ scripts/status.sh             # Betriebsstatus
 Täglicher Status per Cron (`crontab -e`), Warnungen landen im Log:
 
 ```bash
-0 7 * * * cd $HOME/apps/familienplaner && scripts/status.sh --quiet >> $HOME/apps/status.log 2>&1
+0 7 * * * cd $HOME/apps/familienplaner && scripts/status.sh --quiet >> logs/status.log 2>&1
 ```
 
 ## Sicherheit
@@ -584,4 +568,4 @@ Unabhängig von Tailscale:
 | Kinderhandy erreicht den Familienplaner nicht | Konto in `group:kinder` eingetragen? Pi mit `tag:server` markiert? Vorschau in **Access controls** |
 | `--advertise-tags` wird abgelehnt | Zugriffsregeln mit `tagOwners` zuerst speichern; Befehl von einem Elternkonto aus bestätigen |
 | Kalender bleibt leer | Kalender für das Dienstkonto freigegeben? Kalender-ID korrekt? Logs nach `403` durchsuchen |
-| Backup schlägt fehl | `~/apps/backup.log` lesen; NAS erreichbar? `restic snapshots` |
+| Backup schlägt fehl | `logs/backup.log` lesen; NAS erreichbar? `scripts/backup.sh restic snapshots` |

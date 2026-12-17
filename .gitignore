@@ -29,6 +29,11 @@ vite.config.ts.timestamp-*
 /data/
 /backups/
 
+# Betrieb auf dem Pi: Logs, Backup-Konfiguration und restic-Passwort (scripts/backup.sh)
+/logs/
+/backup.env
+/.restic-password
+
 # Tailscale-Zertifikat für den Heimnetz-Zugriff (scripts/lan-cert.sh)
 /caddy/certs/
 

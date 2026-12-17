@@ -140,7 +140,7 @@ Abhängigkeiten zeigen nur nach unten: Routen kennen Fachmodule, Fachmodule kenn
 | `drizzle/` | SQL-Migrationen und Snapshots (eingecheckt) |
 | `caddy/`, `scripts/lan-cert.sh` | optionaler Heimnetz-Zugang |
 | `scripts/smoke-test.mjs`, `scripts/ci-summary.mjs`, `scripts/check-secrets.mjs` | Smoke-Test gegen den Build, Qualitätsbericht der CI, Geheimnissuche |
-| `scripts/update.sh`, `scripts/status.sh` | Update auf dem Pi mit Zurückrollen, Betriebsstatus |
+| `scripts/update.sh`, `scripts/status.sh`, `scripts/backup.sh` | Update auf dem Pi mit Zurückrollen, Betriebsstatus, tägliches Backup (restic) |
 
 ### Fachmodule (`src/lib/server/`)
 

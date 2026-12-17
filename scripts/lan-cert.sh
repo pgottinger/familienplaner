@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Holt bzw. erneuert das Tailscale-HTTPS-Zertifikat für den Zugriff aus dem Heimnetz
 # und lädt Caddy neu. Auf dem Pi im Projektordner ausführen, z. B. wöchentlich per Cron:
-#   0 4 * * 1 $HOME/apps/familienplaner/scripts/lan-cert.sh >> $HOME/apps/lan-cert.log 2>&1
+#   0 4 * * 1 cd $HOME/apps/familienplaner && scripts/lan-cert.sh >> logs/lan-cert.log 2>&1
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
