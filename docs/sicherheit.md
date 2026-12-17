@@ -126,9 +126,10 @@ Die Schritte stehen in der [Einrichtung](setup.md); hier die Grundsätze.
 - **Updates:**
   - Pi-Betriebssystem automatisch (unattended-upgrades), Tailscale mit `--auto-update`.
   - App: `scripts/update.sh`, monatlich `scripts/update.sh --rebuild` – baut mit aktuellem Basis-Image `node:24-slim` und holt damit dessen Sicherheitsupdates ([Betriebskonzept](betrieb.md#4-updates-einspielen-und-zurückrollen)).
-  - Caddy-Image: `docker compose pull caddy` beim Update.
+  - Caddy-Image: `sudo docker compose pull caddy` beim Update.
 - **Backups:** täglich mit restic, verschlüsselt, auf das NAS; Wiederherstellung einmal im Jahr probeweise.
 - **Überwachen:** Docker-Healthcheck, Kalender-Fehlerstatus in der App; halbjährlich Geräteliste in Tailscale und Familiengeräte in der App prüfen.
+- **Docker nur mit `sudo`:** Der eigene Nutzer ist nicht in der Gruppe `docker` (die Gruppe entspricht root-Rechten). Die Betriebsskripte laufen als Nutzer und rufen nur `docker` mit `sudo` auf; mit `sudo` gestartet brechen sie ab.
 - **Pi selbst:** SSH nur mit Schlüssel, kein Passwort-Login; Portainer und Home Assistant mit eigenen starken Passwörtern (sie laufen auf demselben Pi).
 
 ## 5. Sicherheit in der Entwicklung

@@ -67,7 +67,7 @@ Auf demselben Pi laufen weitere Dienste (Pi-hole, Home Assistant, evcc, Portaine
 | wöchentlich (Mo) | Zertifikat für den Heimnetz-Zugang erneuern | Cron, `scripts/lan-cert.sh` | ✅ |
 | wöchentlich (Mo) | Dependabot-PRs prüfen und mergen | GitHub, nach [Qualität](qualitaet.md#9-checklisten-für-typische-änderungen) | – |
 | nach jedem Merge, mindestens monatlich | Update einspielen, auch das Basis-Image | `scripts/update.sh` bzw. `scripts/update.sh --rebuild` | – |
-| monatlich | Status ansehen, Caddy-Image aktualisieren | `scripts/status.sh`; `docker compose pull caddy && docker compose up -d` | – |
+| monatlich | Status ansehen, Caddy-Image aktualisieren | `scripts/status.sh`; `sudo docker compose pull caddy && sudo docker compose up -d` | – |
 | halbjährlich | Wiederherstellung üben, Geräte prüfen | [Abschnitt 6](#wiederherstellung-üben); Tailscale-Geräteliste, Familiengeräte in der App, Zugriffsregeln | – |
 | jährlich | Konzepte und GitHub-Einstellungen prüfen, Node-Version planen | [Sicherheitskonzept](sicherheit.md#6-github-repository), [Abschnitt 8](#8-kapazität-und-lebenszyklus) | – |
 | jährlich (Herbst) | Schulferien des nächsten Schuljahrs nachtragen, sobald veröffentlicht (hinterlegt bis Sommerferien 2030) | Tabelle `src/lib/calendar/school-holidays.ts` nach [km.baden-wuerttemberg.de/de/service/ferien](https://km.baden-wuerttemberg.de/de/service/ferien) ergänzen, PR | – |
@@ -88,6 +88,8 @@ flowchart LR
     start -- "gesund" --> ok["fertig,<br/>am Handy prüfen"]
     start -- "nicht gesund" --> rb["automatisch zurück:<br/>Code, Image, Datenbank"]
 ```
+
+Das Skript wird **ohne `sudo`** gestartet: Git, Sicherung und Prüfungen laufen als eigener Nutzer, nur die Docker-Befehle mit `sudo` (einmal Passwort eingeben). Mit `sudo` gestartet, bricht es ab – sonst gehörten Dateien im Repository root.
 
 Auf dem Pi wird **nie von Hand am Code geändert**; der Stand kommt ausschließlich aus `main`. Das Skript bricht ab, wenn der Arbeitsstand lokale Änderungen hat.
 
@@ -118,12 +120,12 @@ Fällt ein Fehler erst später auf (die App ist gesund, aber eine Funktion falsc
 cd ~/apps/familienplaner
 git log --oneline -5                       # Stand vor dem Update finden
 ls -t backups/                             # Sicherung vor dem Update (Name enthält den alten Commit)
-docker compose stop familienplaner
+sudo docker compose stop familienplaner
 git reset --hard <alter-commit>
-docker tag familienplaner:vorher familienplaner:latest
+sudo docker tag familienplaner:vorher familienplaner:latest
 # Nur wenn das Update die Datenbank geändert hat (neue Migration) – Änderungen seit dem Update gehen verloren:
 cp backups/<sicherung>.db data/familienplaner.db && rm -f data/familienplaner.db-wal data/familienplaner.db-shm
-docker compose up -d && scripts/status.sh
+sudo docker compose up -d && scripts/status.sh
 ```
 
 Danach den Fehler als Issue erfassen und über einen normalen PR beheben; das nächste `scripts/update.sh` bringt den Pi wieder auf `main`.
@@ -151,13 +153,15 @@ crontab -e
 0 7 * * * cd $HOME/apps/familienplaner && scripts/status.sh --quiet >> $HOME/apps/status.log 2>&1
 ```
 
+Im Cron kann `sudo` kein Passwort abfragen: `status.sh --quiet` nutzt dann `sudo -n` und lässt die Container-Prüfungen weg, wenn das nicht geht – die Prüfung der App über `/healthz` und alle übrigen Punkte laufen trotzdem.
+
 Für eine Benachrichtigung aufs Handy statt ins Log lässt sich hinter `||` ein Befehl anhängen, z. B. ein Webhook an Home Assistant (läuft auf demselben Pi) – siehe [offene Punkte](#11-offene-punkte).
 
 ### Weitere Quellen
 
-- `docker compose logs --tail 100 familienplaner` – Fehler der App (Präfixe wie `[kalender]`).
+- `sudo docker compose logs --tail 100 familienplaner` – Fehler der App (Präfixe wie `[kalender]`).
 - Kalender-Status in der App (Kalenderseite zeigt den letzten Fehler).
-- `docker compose ps` – Healthcheck alle 30 s. **Hinweis:** Docker startet einen als „unhealthy“ markierten Container nicht von selbst neu, nur einen beendeten. Deshalb prüft `status.sh` den Gesundheitszustand.
+- `sudo docker compose ps` – Healthcheck alle 30 s. **Hinweis:** Docker startet einen als „unhealthy“ markierten Container nicht von selbst neu, nur einen beendeten. Deshalb prüft `status.sh` den Gesundheitszustand.
 
 ## 6. Backup und Wiederherstellung
 
@@ -183,11 +187,11 @@ restic snapshots                                   # passenden Stand wählen
 restic restore <snapshot-id> --target /tmp/restore
 DB_NEU=$(find /tmp/restore -name familienplaner.db) && sqlite3 "$DB_NEU" 'pragma integrity_check'   # erwartet: ok
 
-docker compose stop familienplaner
+sudo docker compose stop familienplaner
 mv data/familienplaner.db data/familienplaner.db.defekt-$(date +%Y%m%d)   # zur Analyse behalten
 rm -f data/familienplaner.db-wal data/familienplaner.db-shm
 cp "$DB_NEU" data/familienplaner.db && sudo chown 1000:1000 data/familienplaner.db
-docker compose up -d && scripts/status.sh
+sudo docker compose up -d && scripts/status.sh
 rm -rf /tmp/restore
 ```
 
@@ -199,7 +203,7 @@ Was seit dem Backup geändert wurde, ist verloren – außer Einkaufs-Änderunge
 
 1. Neuen Pi bzw. neue SD-Karte nach [Einrichtung](setup.md) Schritte 1–5 aufsetzen (Tailscale: altes Gerät in der Admin-Konsole entfernen, neues mit `tag:server`).
 2. Vor dem ersten Start `.env` und die Datenbank aus dem restic-Backup zurückspielen (wie oben), Google-Schlüssel aus dem Passwort-Manager nach `secrets/`.
-3. `docker compose up -d --build`, `scripts/status.sh`, Backup-Cron und Status-Cron wieder einrichten.
+3. `sudo docker compose up -d --build`, `scripts/status.sh`, Backup-Cron und Status-Cron wieder einrichten.
 4. Familiengeräte bleiben angemeldet (ihre Tokens stehen in der Datenbank); Handys ebenso.
 
 ### Wiederherstellung üben
@@ -220,14 +224,14 @@ Für Probleme bei der Einrichtung (DNS, Zertifikate, Tailscale) siehe [Fehlersuc
 
 | Symptom | Prüfen | Beheben |
 | --- | --- | --- |
-| App nicht erreichbar | `scripts/status.sh`, `docker compose ps`, `tailscale status` | `docker compose up -d`; Logs lesen; Pi neu starten |
-| Container „unhealthy“ oder startet immer wieder | `docker compose logs --tail 100 familienplaner` | nach einem Update: [von Hand zurückrollen](#von-hand-zurückrollen); bei Datenbankfehlern: [wiederherstellen](#datenbank-wiederherstellen) |
+| App nicht erreichbar | `scripts/status.sh`, `sudo docker compose ps`, `tailscale status` | `sudo docker compose up -d`; Logs lesen; Pi neu starten |
+| Container „unhealthy“ oder startet immer wieder | `sudo docker compose logs --tail 100 familienplaner` | nach einem Update: [von Hand zurückrollen](#von-hand-zurückrollen); bei Datenbankfehlern: [wiederherstellen](#datenbank-wiederherstellen) |
 | `scripts/update.sh` meldet „alter Stand läuft wieder“ | Logs in der Ausgabe | Fehler als Issue erfassen, im Code beheben |
-| `scripts/update.sh` meldet „alter Stand startet nicht“ | `docker compose logs` | Datenbank aus `backups/` prüfen (`integrity_check`), sonst aus restic wiederherstellen |
+| `scripts/update.sh` meldet „alter Stand startet nicht“ | `sudo docker compose logs` | Datenbank aus `backups/` prüfen (`integrity_check`), sonst aus restic wiederherstellen |
 | `database is locked` im Log | läuft ein zweiter Prozess auf der Datei (z. B. `sqlite3` ohne `.backup`)? | anderen Zugriff beenden; die App wartet bis zu 5 s |
 | `SQLITE_CORRUPT`, `integrity_check` nicht `ok` | SD-Karte (`dmesg \| grep -i mmc`) | [Datenbank wiederherstellen](#datenbank-wiederherstellen); SD-Karte tauschen |
 | Dateisystem plötzlich schreibgeschützt | `dmesg`, `mount \| grep ' / '` | SD-Karte stirbt: sofort Backup prüfen, Pi auf neuer Karte aufsetzen |
-| Speicher voll | `df -h`, `docker system df` | `docker image prune -a` (nicht laufende Images), alte Sicherungen in `backups/` löschen, Logs prüfen |
+| Speicher voll | `df -h`, `sudo docker system df` | `sudo docker image prune -a` (nicht laufende Images), alte Sicherungen in `backups/` löschen, Logs prüfen |
 | Kalender zeigt Fehler | Kalenderseite, `scripts/status.sh` | Fehlertext beachten: Freigabe des Kalenders, Schlüssel gültig?, Google erreichbar? |
 | Handy zeigt nach einem Update Fehler oder alte Seiten | – | App einmal schließen und neu öffnen bzw. Seite neu laden (Service Worker holt die neue Version) |
 | Offline-Änderungen kommen nicht an | Einkaufsliste zeigt wartende Änderungen | App mit Verbindung öffnen; abgemeldet? Neu anmelden (die Warteschlange bleibt erhalten) |
