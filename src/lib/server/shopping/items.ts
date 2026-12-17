@@ -344,26 +344,28 @@ export function restoreItem(
  * `article.lastBoughtAt` und entfernt sie von der Liste. Gibt die Anzahl zurück.
  * Mit Wageninhalt zählt das als ein Einkauf der Person (`personId`) für die
  * Familienwertung; `amountCents` ist der optional angegebene Betrag (Issue #30).
+ * Mit `onlyItemIds` (Offline-Abschluss, Issue #62) nur diese Einträge – und nur,
+ * wenn sie noch abgehakt sind; was andere inzwischen abgehakt haben, bleibt im Wagen.
  */
 export function finishShopping(
 	db: Db,
 	listId: string,
 	personId: string | null = null,
 	now = new Date(),
-	amountCents: number | null = null
+	amountCents: number | null = null,
+	onlyItemIds?: ReadonlySet<string>
 ): number {
 	return db.transaction((tx) => {
 		const checked = tx
 			.select()
 			.from(shoppingItem)
 			.where(and(eq(shoppingItem.listId, listId), isNotNull(shoppingItem.checkedAt)))
-			.all();
+			.all()
+			.filter((item) => !onlyItemIds || onlyItemIds.has(item.id));
 		for (const item of checked) {
 			recordItemPurchase(tx, item);
+			tx.delete(shoppingItem).where(eq(shoppingItem.id, item.id)).run();
 		}
-		tx.delete(shoppingItem)
-			.where(and(eq(shoppingItem.listId, listId), isNotNull(shoppingItem.checkedAt)))
-			.run();
 		if (checked.length > 0) {
 			const list = tx
 				.select({ name: shoppingList.name })

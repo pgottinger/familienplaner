@@ -22,6 +22,8 @@
 	} from '#lib/shopping/offline-db.ts';
 	import { enqueue, offline, startOfflineSync, syncNow } from '#lib/shopping/offline.svelte.ts';
 	import { applyOutbox, newId, type ViewItem } from '#lib/shopping/ops.ts';
+	import { parseAmount } from '#lib/shopping/amount.ts';
+	import { takeActorCookie } from '#lib/kiosk.ts';
 	import { cleanText, LIMITS, nameKey, splitQuantity } from '#lib/shopping/text.ts';
 	import type { PageProps } from './$types';
 
@@ -109,9 +111,11 @@
 	/** Katalognamen nach Schlüssel – für Mengen-Erkennung und Schreibweise wie online. */
 	const articleByKey = $derived(new Map(base.articleNames.map((n) => [nameKey(n), n])));
 
-	/** Bearbeiten, Sortieren, Löschen, Abschließen brauchen den Server. */
+	/** Bearbeiten, Sortieren und Löschen brauchen den Server. */
 	const canEdit = $derived(offline.online);
 	const useOutbox = $derived(!offline.storageUnavailable);
+	/** Abschließen geht offline über die Warteschlange (Issue #62). */
+	const canFinish = $derived(canEdit || useOutbox);
 
 	let nameInput: HTMLInputElement | undefined = $state();
 	let addError = $state<string | null>(null);
@@ -338,14 +342,52 @@
 		if (await ensureSynced(cancel)) return keepForm;
 	};
 
-	const finishError = $derived(form && 'finish' in form ? (form.finish ?? null) : null);
+	// --- Einkauf abschließen (auch offline, Issue #62) -------------------------
 
-	const finishSubmit: SubmitFunction = async ({ cancel }) => {
-		if (!confirm(`${cartItems.length} Artikel aus dem Wagen von der Liste nehmen?`)) {
+	/** Fehler beim Betrag aus der Prüfung im Browser (sonst aus der Form Action). */
+	let finishLocalError = $state<{ amount: string; error: string } | null>(null);
+	const finishError = $derived(
+		finishLocalError ?? (form && 'finish' in form ? (form.finish ?? null) : null)
+	);
+
+	/**
+	 * Mit JavaScript über die Warteschlange: nimmt genau die Artikel, die jetzt im Wagen
+	 * zu sehen sind – auch ohne Verbindung. Am Familiengerät hat `KioskShell` vorher
+	 * „Wer bist du?“ gefragt; die Person geht mit der Operation mit.
+	 */
+	const finishSubmit: SubmitFunction = async ({ formData, formElement, cancel }) => {
+		// Auswahl am Familiengerät gilt nur für diese eine Änderung.
+		const personId = useOutbox ? takeActorCookie() : null;
+		finishLocalError = null;
+		const raw = formValue(formData, 'amount');
+		const amountCents = parseAmount(raw);
+		if (amountCents === undefined) {
+			cancel();
+			finishLocalError = { amount: raw, error: 'Bitte einen Betrag wie 42,50 angeben.' };
+			return;
+		}
+		const itemIds = cartItems.map((i) => i.id);
+		if (!confirm(`${itemIds.length} Artikel aus dem Wagen von der Liste nehmen?`)) {
 			cancel();
 			return;
 		}
-		if (await ensureSynced(cancel)) return keepForm;
+		// „… im Wagen – Rückgängig“ passt nicht mehr: der Artikel ist von der Liste.
+		lastChecked = null;
+		if (!useOutbox) {
+			if (await ensureSynced(cancel)) return keepForm;
+			return;
+		}
+		cancel();
+		formElement.reset();
+		void enqueue({
+			id: newId(),
+			type: 'finish',
+			listId: data.list.id,
+			itemIds,
+			amountCents,
+			personId,
+			at: Date.now()
+		}).catch(() => (offline.storageUnavailable = true));
 	};
 </script>
 
@@ -692,7 +734,7 @@
 									value={finishError?.amount ?? ''}
 									aria-invalid={finishError ? 'true' : undefined}
 									aria-describedby={finishError ? 'finish-amount-error' : undefined}
-									disabled={!canEdit}
+									disabled={!canFinish}
 									class="ui-input pr-7 text-right tabular-nums"
 								/>
 								<span
@@ -702,18 +744,18 @@
 								</span>
 							</div>
 						</div>
-						<button type="submit" disabled={!canEdit} class="ui-btn-secondary min-w-0 flex-1">
+						<button
+							type="submit"
+							disabled={!canFinish}
+							title={canFinish ? undefined : 'Offline nicht möglich'}
+							class="ui-btn-secondary min-w-0 flex-1"
+						>
 							<Icon name="check" class="size-5" />
 							Einkauf abschließen
 						</button>
 					</form>
 					{#if finishError}
 						<p id="finish-amount-error" class="px-1 ui-field-error">{finishError.error}</p>
-					{/if}
-					{#if !canEdit}
-						<p class="px-1 ui-hint">
-							Offline nicht möglich – geht wieder, sobald Verbindung besteht.
-						</p>
 					{/if}
 				</details>
 			{/if}

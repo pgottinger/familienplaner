@@ -1,9 +1,16 @@
 import { and, eq, isNotNull, lt } from 'drizzle-orm';
-import { shoppingItem, shoppingSyncOp } from '../db/schema.ts';
+import { person, shoppingItem, shoppingSyncOp } from '../db/schema.ts';
 import type { Db } from '../auth/db-type.ts';
-import type { SyncOp, SyncResult, SyncStatus } from '../../shopping/ops.ts';
+import { isAmountCents } from '../../shopping/amount.ts';
+import {
+	MAX_FINISH_ITEMS,
+	type FinishOp,
+	type SyncOp,
+	type SyncResult,
+	type SyncStatus
+} from '../../shopping/ops.ts';
 import { getArticle } from './articles.ts';
-import { addItem, addSuggestion, getItem } from './items.ts';
+import { addItem, addSuggestion, finishShopping, getItem } from './items.ts';
 import { getList } from './lists.ts';
 import { cleanText, LIMITS } from './text.ts';
 
@@ -33,8 +40,27 @@ export function parseSyncOp(raw: unknown): SyncOp | { id: string; invalid: true 
 	const o = raw as Record<string, unknown>;
 	if (!isUuid(o.id)) return null;
 	const invalid = { id: o.id, invalid: true as const };
-	if (!isUuid(o.listId) || !isUuid(o.itemId)) return invalid;
+	if (!isUuid(o.listId)) return invalid;
 	if (typeof o.at !== 'number' || !Number.isFinite(o.at) || o.at <= 0) return invalid;
+	if (o.type === 'finish') {
+		const ids = o.itemIds;
+		if (!Array.isArray(ids) || ids.length === 0 || ids.length > MAX_FINISH_ITEMS) return invalid;
+		if (!ids.every(isUuid)) return invalid;
+		const amountCents = o.amountCents ?? null;
+		if (amountCents !== null && !isAmountCents(amountCents)) return invalid;
+		const personId = o.personId ?? null;
+		if (personId !== null && !isUuid(personId)) return invalid;
+		return {
+			id: o.id,
+			type: 'finish',
+			listId: o.listId,
+			at: o.at,
+			itemIds: [...new Set(ids)],
+			amountCents,
+			personId
+		};
+	}
+	if (!isUuid(o.itemId)) return invalid;
 	const base = { id: o.id, listId: o.listId, itemId: o.itemId, at: o.at };
 	if (o.type === 'check') {
 		if (typeof o.checked !== 'boolean') return invalid;
@@ -105,13 +131,53 @@ function applyCheck(
 	return { status: 'ok', itemId: item.id };
 }
 
+export interface SyncOptions {
+	/**
+	 * Abgleich vom Familiengerät: Einkauf abschließen zählt für die Person aus der
+	 * Operation („Wer bist du?“), sofern es sie gibt – sonst für niemanden.
+	 */
+	device?: boolean;
+}
+
+/**
+ * Einkauf abschließen (Issue #62) mit Konfliktregeln:
+ * - Es zählen nur die Einträge, die auf dem Gerät im Wagen lagen und auf dem Server
+ *   noch abgehakt sind. Was ein anderes Gerät inzwischen zurückgenommen hat, bleibt
+ *   offen auf der Liste; was andere zusätzlich abgehakt haben, bleibt im Wagen.
+ * - Ist davon nichts mehr da (z. B. schon auf einem anderen Gerät abgeschlossen), wird
+ *   nichts protokolliert: `empty` – keine doppelten Punkte, kein doppelter Betrag.
+ * - Zeitpunkt (Protokoll, Punkte) = Abschluss auf dem Gerät, höchstens „jetzt“.
+ * - Wer abschließt: die angemeldete Person; am Familiengerät die Person aus der Operation.
+ */
+function applyFinish(
+	db: Db,
+	op: FinishOp,
+	personId: string | null,
+	now: Date,
+	options: SyncOptions
+): { status: SyncStatus } {
+	let finisher = personId;
+	if (options.device) {
+		finisher = op.personId
+			? (db.select({ id: person.id }).from(person).where(eq(person.id, op.personId)).get()?.id ??
+				null)
+			: null;
+	}
+	const itemIds = new Set(op.itemIds.map((id) => resolveItemId(db, id)));
+	const at = new Date(Math.min(op.at, now.getTime()));
+	const removed = finishShopping(db, op.listId, finisher, at, op.amountCents, itemIds);
+	return { status: removed > 0 ? 'ok' : 'empty' };
+}
+
 function applyOp(
 	db: Db,
 	op: SyncOp,
 	personId: string | null,
-	now: Date
+	now: Date,
+	options: SyncOptions
 ): { status: SyncStatus; itemId?: string } {
 	if (!getList(db, op.listId)) return { status: 'list_gone' };
+	if (op.type === 'finish') return applyFinish(db, op, personId, now, options);
 	if (op.type !== 'check') {
 		// Eintrag mit dieser Geräte-ID gibt es schon (z. B. Op-Protokoll bereits aufgeräumt).
 		const existing = getItem(db, op.listId, resolveItemId(db, op.itemId));
@@ -148,7 +214,8 @@ export function applySyncOps(
 	db: Db,
 	personId: string | null,
 	rawOps: unknown[],
-	now = new Date()
+	now = new Date(),
+	options: SyncOptions = {}
 ): { results: SyncResult[]; listIds: Set<string> } {
 	const results: SyncResult[] = [];
 	const listIds = new Set<string>();
@@ -171,11 +238,11 @@ export function applySyncOps(
 						fresh: false
 					};
 				}
-				const r = applyOp(tx, op, personId, now);
+				const r = applyOp(tx, op, personId, now, options);
 				tx.insert(shoppingSyncOp)
 					.values({
 						id: op.id,
-						clientItemId: op.type === 'check' ? null : op.itemId,
+						clientItemId: op.type === 'add' || op.type === 'suggest' ? op.itemId : null,
 						itemId: r.itemId ?? null,
 						status: r.status,
 						processedAt: now
