@@ -280,10 +280,10 @@ Eine Änderung ist fertig, wenn alle zutreffenden Punkte erfüllt sind. Diese Li
 
 ## 11. Bekannte Lücken und nächste Schritte
 
-| Lücke | Warum noch offen | Möglicher Schritt |
-| --- | --- | --- |
-| Keine automatisierten End-to-End-Tests im Browser | Playwright brächte eine große Abhängigkeit und Browser-Downloads in die CI; Ebene 5 wird bisher per Skript erledigt | Wenn Oberflächenfehler zunehmen: Playwright für wenige Kernabläufe (Einkauf offline, Termin anlegen, Kiosk) |
-| Offline-Client (`offline.svelte.ts`, `sync-core.ts`, IndexedDB) und Service Worker ohne automatische Tests | brauchen Browser-APIs | mit `fake-indexeddb` oder im Rahmen von Playwright |
-| Svelte-Komponenten ohne Tests | Logik steckt bewusst in `.ts`-Dateien | Komponenten-Logik weiter in testbare Funktionen auslagern |
-| Familiengerät nicht im Smoke-Test | Einrichtung braucht einen Admin-Ablauf mit Geräte-Token | Smoke-Test um Gerät einrichten, 409 ohne Auswahl und 403 für Einstellungen erweitern |
-| Seiten mit Parametern (`[id]`) nicht im Smoke-Test | brauchen vorher angelegte Daten | nach dem Anlegen von Testdaten die Detailseiten mit abrufen |
+| Lücke | Warum noch offen | Möglicher Schritt | Issue |
+| --- | --- | --- | --- |
+| Keine automatisierten End-to-End-Tests im Browser | Playwright brächte eine große Abhängigkeit und Browser-Downloads in die CI; Ebene 5 wird bisher per Skript erledigt | Wenn Oberflächenfehler zunehmen: Playwright für wenige Kernabläufe (Einkauf offline, Termin anlegen, Kiosk) | #70 |
+| Offline-Client (`offline.svelte.ts`, `sync-core.ts`, IndexedDB) und Service Worker ohne automatische Tests | brauchen Browser-APIs | mit `fake-indexeddb` oder im Rahmen von Playwright | #71 |
+| Svelte-Komponenten ohne Tests | Logik steckt bewusst in `.ts`-Dateien | Komponenten-Logik weiter in testbare Funktionen auslagern | #72 |
+| Familiengerät nicht im Smoke-Test | Einrichtung braucht einen Admin-Ablauf mit Geräte-Token | Smoke-Test um Gerät einrichten, 409 ohne Auswahl und 403 für Einstellungen erweitern | #69 |
+| Seiten mit Parametern (`[id]`) nicht im Smoke-Test | brauchen vorher angelegte Daten | nach dem Anlegen von Testdaten die Detailseiten mit abrufen | #69 |

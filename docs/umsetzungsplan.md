@@ -286,7 +286,7 @@ Mit Claude Code verkürzt sich die Umsetzung von 3–4 Monaten auf etwa **3–6 
 - [x] Phase 2 auf dem Pi abgenommen (13.12.2026)
 - [x] Phase 3 abgenommen (13.12.2026)
 - [x] Phase 4 abgeschlossen (13.12.2026)
-- [ ] Phase 6 starten: KI-Essensvorschläge (Phase 5 Wanddisplay bleibt zurückgestellt)
+- [ ] Phase 6 starten: KI-Essensvorschläge (#77; Phase 5 Wanddisplay bleibt zurückgestellt, #78)
 
 Umsetzung Phase 2: Google-Zugriff ohne `googleapis`-Paket (JWT mit `node:crypto`, REST per `fetch`). Abgleich alle 5 Minuten und beim Öffnen inkrementell per `syncToken`, einmal täglich voll (ab heute − 92 Tage, gespeichert bis heute + 550 Tage), weil Google Zeitgrenzen zusammen mit `syncToken` nicht erlaubt. Personenzuordnung beim Lesen, damit geänderte Kürzel und E-Mails sofort wirken. Feiertage: Baden-Württemberg.
 
