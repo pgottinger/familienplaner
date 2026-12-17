@@ -6,6 +6,7 @@ import {
 	periodEnd,
 	periodStart,
 	rotationIndex,
+	sortByFrequency,
 	startOfUnit
 } from './periods';
 
@@ -75,5 +76,38 @@ describe('Formularwerte', () => {
 		expect(parsePeriod('week:2')).toEqual(twoWeeks);
 		expect(parsePeriod('week:3')).toBeNull();
 		expect(parsePeriod('')).toBeNull();
+	});
+});
+
+describe('Sortieren nach Wiederholung', () => {
+	it('stellt tägliche vor wöchentliche, zweiwöchentliche und monatliche Aufgaben', () => {
+		const items = [
+			{ name: 'Fenster', frequency: month },
+			{ name: 'Bad', frequency: twoWeeks },
+			{ name: 'Müll', frequency: week },
+			{ name: 'Spülmaschine', frequency: day }
+		];
+		expect(sortByFrequency(items).map((i) => i.name)).toEqual([
+			'Spülmaschine',
+			'Müll',
+			'Bad',
+			'Fenster'
+		]);
+	});
+
+	it('behält bei gleicher Wiederholung die eigene Reihenfolge und ändert die Eingabe nicht', () => {
+		const items = [
+			{ name: 'Staubsaugen', frequency: week },
+			{ name: 'Tisch decken', frequency: day },
+			{ name: 'Müll', frequency: week },
+			{ name: 'Blumen', frequency: day }
+		];
+		expect(sortByFrequency(items).map((i) => i.name)).toEqual([
+			'Tisch decken',
+			'Blumen',
+			'Staubsaugen',
+			'Müll'
+		]);
+		expect(items[0].name).toBe('Staubsaugen');
 	});
 });

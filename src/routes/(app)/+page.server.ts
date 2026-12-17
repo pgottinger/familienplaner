@@ -11,7 +11,7 @@ import {
 import { listPlan } from '#lib/server/meals/index.ts';
 import { listCurrent, myChores } from '#lib/server/chores/index.ts';
 import { groupUpcoming } from '#lib/calendar/upcoming.ts';
-import { addDays } from '#lib/chores/periods.ts';
+import { addDays, sortByFrequency } from '#lib/chores/periods.ts';
 import { requirePerson, toggleAction } from './todos/shared';
 import { choreDoneAction } from './aufgaben/shared.server.ts';
 import type { Actions, PageServerLoad } from './$types';
@@ -51,7 +51,8 @@ function loadKiosk(today: string, viewerId: string, hasCalendar: boolean) {
 			: null,
 		meals: listPlan(db, today, KIOSK_MEAL_DAYS),
 		todos: familyTodos(db, today, TODO_HORIZON_DAYS),
-		chores: listCurrent(db, today, viewerId).map(({ occurrences, ...c }) => ({
+		// Nach Wiederholung sortiert: täglich, wöchentlich, monatlich …
+		chores: sortByFrequency(listCurrent(db, today, viewerId)).map(({ occurrences, ...c }) => ({
 			id: c.id,
 			name: c.name,
 			frequency: c.frequency,

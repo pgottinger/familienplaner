@@ -19,6 +19,7 @@ import {
 	periodValue,
 	rotationIndex,
 	rotationLabel,
+	sortByFrequency,
 	startOfUnit,
 	type Period
 } from '../../chores/periods.ts';
@@ -535,13 +536,19 @@ export function getChoreDetail(
 	return toView(loaded, c, starts, rows, me);
 }
 
-/** Startseite: eigene offene Aufgaben jetzt und wie viele noch niemand übernommen hat. */
+/**
+ * Startseite: eigene offene Aufgaben jetzt (nach Wiederholung sortiert: täglich, wöchentlich,
+ * monatlich …) und wie viele noch niemand übernommen hat.
+ */
 export function myChores(
 	db: Db,
 	today: string,
 	me: string
 ): { mine: (ChoreView & { occurrence: OccurrenceView })[]; unassigned: number } {
-	const current = listCurrent(db, today, me).map((c) => ({ ...c, occurrence: c.occurrences[0] }));
+	const current = sortByFrequency(listCurrent(db, today, me)).map((c) => ({
+		...c,
+		occurrence: c.occurrences[0]
+	}));
 	return {
 		mine: current.filter((c) => c.occurrence.mine && !c.occurrence.done),
 		unassigned: current.filter((c) => c.occurrence.assignees.length === 0 && !c.occurrence.done)
