@@ -6,6 +6,8 @@ Angrenzende Dokumente: [Architektur](architektur.md#10-anmeldung-familiengerät-
 
 Stand: 14.12.2026 (Issue #24).
 
+Wo diese Maßnahmen im aktuellen Stand Lücken haben, steht im [Bedrohungsmodell](bedrohungsmodell.md) (STRIDE-Analyse mit Befundliste und Issue-Vorschlägen, Issue #49).
+
 ## Inhalt
 
 1. [Schutzbedarf](#1-schutzbedarf)
