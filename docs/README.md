@@ -14,6 +14,7 @@ Hier steht alles, was über den Familienplaner aufgeschrieben ist, und für wen 
 | Wie sollen Seiten und Listen bedient werden? | [UX-Richtlinien](ux-richtlinien.md) |
 | Wie wird getestet, wann ist ein Feature fertig? | [Qualität und Tests](qualitaet.md) |
 | Wovor wird die App geschützt, welche Sicherheitsregeln gelten? | [Sicherheitskonzept](sicherheit.md) |
+| Wo hat der Schutz heute Lücken, welche Sicherheits-Issues stehen an? | [Bedrohungsmodell](bedrohungsmodell.md) |
 | Welche Befehle und Code-Konventionen gelten? | [CLAUDE.md](../CLAUDE.md) |
 | Warum wurde etwas so entschieden, was kommt als Nächstes? | [Umsetzungsplan](umsetzungsplan.md) |
 
@@ -37,6 +38,9 @@ Hier steht alles, was über den Familienplaner aufgeschrieben ist, und für wen 
 
 **[Sicherheitskonzept](sicherheit.md)** – Schutzbedarf und Bedrohungen, Sicherheit von Anwendung (Anmeldung, Rechte, Header, CSP), Betrieb (Container-Härtung, Updates, Backups) und Entwicklung (Lieferkette, Actions, Geheimnisse), Befund der GitHub-Einstellungen, **Sicherheitsregeln für neue Features** und Vorgehen bei Vorfällen.
 *Für:* jede Änderung und den Betrieb. *Pflegen bei:* neuen Daten, Diensten, Endpunkten, Rollen oder Abhängigkeiten; nach Vorfällen.
+
+**[Bedrohungsmodell](bedrohungsmodell.md)** – Threat Modelling nach STRIDE (Issue #49): Vertrauensgrenzen und Datenflüsse, Angreifermodell, Analyse je Grenze, **Befundliste** mit Schweregrad und Beleg (TM-01 …), vorbereitete Issue-Vorschläge, akzeptierte Restrisiken.
+*Für:* Sicherheitsarbeit und Planung von Sicherheits-Issues. *Pflegen bei:* neuen Vertrauensgrenzen oder Rollen, Änderungen an Anmeldung, Familiengerät oder Betriebsweg; behobenen Befunden; einmal im Jahr.
 
 **[UX-Richtlinien](ux-richtlinien.md)** – verbindliche Bedienmuster: Aufbau von Listen und Zeilen, Sortieren per Ziehen, Bearbeiten, Anlegen, Löschen mit Rückgängig, Seitenkopf, Rückmeldungen, Hilfe, Filter.
 *Für:* jede neue oder geänderte Seite. *Pflegen bei:* neuen Bedienmustern, nachdem sie abgestimmt sind.
