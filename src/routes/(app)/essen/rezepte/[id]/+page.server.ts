@@ -3,9 +3,15 @@ import { and, asc, eq, gte } from 'drizzle-orm';
 import { db } from '#lib/server/db/index.ts';
 import { actingPersonId } from '#lib/server/auth/index.ts';
 import { mealPlanEntry } from '#lib/server/db/schema.ts';
-import { formDate, lastCookedByRecipe, setEntry, setRating } from '#lib/server/meals/index.ts';
-import { parseRating } from '#lib/meals/ratings.ts';
-import { notify, planChoices, planUrl, requirePerson, requireRecipe } from '../../shared.server.ts';
+import { formDate, lastCookedByRecipe, setEntry } from '#lib/server/meals/index.ts';
+import {
+	notify,
+	planChoices,
+	planUrl,
+	rateRecipe,
+	requirePerson,
+	requireRecipe
+} from '../../shared.server.ts';
 import type { Actions, PageServerLoad } from './$types';
 
 export const load: PageServerLoad = ({ params, locals, depends }) => {
@@ -19,10 +25,12 @@ export const load: PageServerLoad = ({ params, locals, depends }) => {
 		.orderBy(asc(mealPlanEntry.date))
 		.all()
 		.map((e) => e.date);
+	// Am Familiengerät ist nichts „meins“: alle Bewertungen stehen in der Liste (Issue #68).
+	const me = locals.device ? null : (locals.person?.id ?? null);
 	return {
 		recipe,
-		myRating: recipe.ratings.find((r) => r.personId === locals.person?.id)?.rating ?? null,
-		others: recipe.ratings.filter((r) => r.personId !== locals.person?.id),
+		myRating: recipe.ratings.find((r) => r.personId === me)?.rating ?? null,
+		others: recipe.ratings.filter((r) => r.personId !== me),
 		today,
 		days,
 		upcoming,
@@ -31,14 +39,8 @@ export const load: PageServerLoad = ({ params, locals, depends }) => {
 };
 
 export const actions: Actions = {
-	rate: async ({ request, locals, params }) => {
-		const me = requirePerson(locals);
-		const form = await request.formData();
-		const rating = parseRating(form.get('rating'));
-		if (!setRating(db, params.id, me.id, rating)) error(404, 'Rezept nicht gefunden.');
-		notify(me);
-		return { rated: true };
-	},
+	rate: async ({ request, locals, params }) =>
+		rateRecipe(locals, await request.formData(), params.id),
 	/** Auf einen Tag des Plans setzen (ersetzt, was dort steht). */
 	plan: async ({ request, locals, params }) => {
 		const me = requirePerson(locals);

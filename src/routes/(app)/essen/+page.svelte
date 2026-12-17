@@ -12,6 +12,7 @@
 	import EssenTabs from '#lib/components/EssenTabs.svelte';
 	import Icon from '#lib/components/Icon.svelte';
 	import RatingButtons from '#lib/components/RatingButtons.svelte';
+	import RatingList from '#lib/components/RatingList.svelte';
 	import Toast from '#lib/components/Toast.svelte';
 	import { dayMonth, WEEKDAYS_SHORT } from '#lib/calendar/format.ts';
 	import { isoWeek, weekdayMon } from '#lib/calendar/month-view.ts';
@@ -151,7 +152,14 @@
 						„{data.yesterday.title}“
 					</a>?
 				</h3>
-				<RatingButtons action="?/rate" current={null} recipeId={data.yesterday.recipeId} compact />
+				<RatingButtons
+					action="?/rate"
+					current={null}
+					recipeId={data.yesterday.recipeId}
+					compact
+					device={!!data.device}
+				/>
+				<RatingList ratings={data.yesterday.ratings} />
 			</section>
 		{/if}
 

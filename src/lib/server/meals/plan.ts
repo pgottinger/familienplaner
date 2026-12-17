@@ -1,11 +1,19 @@
-import { and, asc, eq, gte, inArray, isNotNull, lte, sql } from 'drizzle-orm';
-import { article, mealPlanEntry, recipe, recipeIngredient, recipeTag, tag } from '../db/schema.ts';
+import { and, asc, count, eq, gte, inArray, isNotNull, lte, sql } from 'drizzle-orm';
+import {
+	article,
+	mealPlanEntry,
+	person,
+	recipe,
+	recipeIngredient,
+	recipeTag,
+	tag
+} from '../db/schema.ts';
 import type { Db } from '../auth/db-type.ts';
 import { addDays } from '../../calendar/month-view.ts';
 import type { PlannedIngredient } from '../../meals/ingredients.ts';
 import { cleanText, nameKey } from '../shopping/text.ts';
 import { daysBetween } from '../todos/dates.ts';
-import { getRecipe, ratingScores } from './recipes.ts';
+import { getRecipe, getRecipeDetail, ratingScores, type RecipeRatingView } from './recipes.ts';
 
 /** Der Plan zeigt heute und die folgenden Tage. */
 export const PLAN_DAYS = 14;
@@ -71,6 +79,36 @@ export function listPlan(db: Db, from: string, days = PLAN_DAYS): PlanDay[] {
 
 export function getEntry(db: Db, date: string) {
 	return db.select().from(mealPlanEntry).where(eq(mealPlanEntry.date, date)).get();
+}
+
+export interface YesterdayToRate {
+	recipeId: string;
+	title: string;
+	date: string;
+	/** Bisherige Bewertungen (wer wie). */
+	ratings: RecipeRatingView[];
+}
+
+/**
+ * „Wie war gestern …?“ auf dem Essensplan: das gestrige Gericht, solange es noch zu
+ * bewerten ist – für eine Person, bis sie selbst bewertet hat; am Familiengerät
+ * (`personId` null, dort ist nichts „meins“), bis alle Personen bewertet haben.
+ */
+export function yesterdayToRate(
+	db: Db,
+	today: string,
+	personId: string | null
+): YesterdayToRate | null {
+	const date = addDays(today, -1);
+	const entry = getEntry(db, date);
+	if (!entry?.recipeId) return null;
+	const r = getRecipeDetail(db, entry.recipeId);
+	if (!r) return null;
+	const done = personId
+		? r.ratings.some((x) => x.personId === personId)
+		: r.ratings.length >= (db.select({ n: count() }).from(person).get()?.n ?? 0);
+	if (done) return null;
+	return { recipeId: r.id, title: r.title, date, ratings: r.ratings };
 }
 
 /** Setzt ein Rezept oder einen Freitext für einen Tag (ersetzt Vorhandenes). */

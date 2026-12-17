@@ -1,16 +1,15 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
-	import Avatar from '#lib/components/Avatar.svelte';
 	import BackLink from '#lib/components/BackLink.svelte';
 	import Icon from '#lib/components/Icon.svelte';
 	import Toast from '#lib/components/Toast.svelte';
 	import RatingButtons from '#lib/components/RatingButtons.svelte';
+	import RatingList from '#lib/components/RatingList.svelte';
 	import { relativeDay, shortDate } from '#lib/calendar/format.ts';
 	import { live } from '#lib/live.svelte.ts';
 	import { planDayLabel } from '#lib/meals/format.ts';
 	import { formatQuantity } from '#lib/meals/ingredients.ts';
-	import { RATING_LABELS } from '#lib/meals/ratings.ts';
 	import { splitSteps } from '#lib/meals/steps.ts';
 	import type { PageProps } from './$types';
 
@@ -36,11 +35,6 @@
 	);
 	// Standard für „Auf den Plan“: erster freier Tag.
 	const firstFree = $derived(data.days.find((d) => !d.title)?.date ?? data.days[0]?.date);
-	const ratingTone = {
-		gern: 'text-green-700 dark:text-green-400',
-		geht: 'text-slate-600 dark:text-slate-300',
-		nicht: 'text-red-700 dark:text-red-400'
-	} as const;
 	const sectionTitle = 'text-lg font-semibold';
 </script>
 
@@ -121,19 +115,17 @@
 		</form>
 
 		<section class="order-3 space-y-3 ui-card" aria-labelledby="rating-heading">
-			<h3 id="rating-heading" class={sectionTitle}>Wie fandest du es?</h3>
-			<RatingButtons action="?/rate" current={data.myRating} recipeId={r.id} />
-			{#if data.others.length > 0}
-				<ul class="space-y-1.5">
-					{#each data.others as o (o.personId)}
-						<li class="flex items-center gap-2 text-sm">
-							<Avatar person={o} size="sm" />
-							<span class="min-w-0 flex-1 truncate">{o.name}</span>
-							<span class={['font-medium', ratingTone[o.rating]]}>{RATING_LABELS[o.rating]}</span>
-						</li>
-					{/each}
-				</ul>
-			{/if}
+			<!-- Am Familiengerät ist nichts „meins“: alle Bewertungen, „Wer bist du?“ beim Tippen. -->
+			<h3 id="rating-heading" class={sectionTitle}>
+				{data.device ? 'Wie war’s?' : 'Wie fandest du es?'}
+			</h3>
+			<RatingButtons
+				action="?/rate"
+				current={data.myRating}
+				recipeId={r.id}
+				device={!!data.device}
+			/>
+			<RatingList ratings={data.others} />
 		</section>
 
 		<section class="order-4 space-y-2 ui-card lg:order-first" aria-labelledby="ingredients-heading">
