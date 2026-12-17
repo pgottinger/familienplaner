@@ -538,4 +538,4 @@ Weitere, planerische Entscheidungen stehen im [Umsetzungsplan](umsetzungsplan.md
 - **Serientermine:** Nur die in der App einstellbaren Wiederholungen lassen sich als Serie bearbeiten; andere Regeln aus Google bleiben unangetastet (Hinweis in der Oberfläche).
 - **Offline** gilt nur für Einkaufslisten (abhaken, hinzufügen, Vorschläge); Umbenennen, Sortieren und Löschen brauchen Verbindung.
 - **Keine End-to-End-Tests im Browser** im Repository; Oberflächen werden per Skript gegen eine Datenbankkopie geprüft (siehe [Qualität und Tests](qualitaet.md#11-bekannte-lücken-und-nächste-schritte)).
-- **Geplant, aber noch nicht gebaut:** KI-Essensvorschläge (Phase 6, Claude API) und E-Ink-Wanddisplay (zurückgestellt) – siehe [Umsetzungsplan](umsetzungsplan.md#umsetzungsphasen).
+- **Geplant, aber noch nicht gebaut:** KI-Essensvorschläge (Phase 6, Claude API, #77) und E-Ink-Wanddisplay (zurückgestellt, #78) – siehe [Umsetzungsplan](umsetzungsplan.md#umsetzungsphasen).

@@ -293,8 +293,10 @@ Diese Regeln gelten für jede Änderung. Sie sind Teil der [Definition of Done](
 
 ## 11. Offene Punkte
 
-| Punkt | Vorschlag |
-| --- | --- |
-| Benachrichtigung bei Warnungen | Kanal festlegen (Home Assistant auf demselben Pi, ntfy oder E-Mail) und an den Status-Cron hängen |
-| Zweite Backup-Kopie außer Haus | NAS steht im selben Haus (Brand, Diebstahl): zweites restic-Ziel in der Cloud (verschlüsselt), z. B. wöchentlich |
-| SD-Karte | NVMe-SSD nachrüsten, wenn die Karte Fehler zeigt oder spätestens nach 2–3 Jahren |
+| Punkt | Vorschlag | Issue |
+| --- | --- | --- |
+| Benachrichtigung bei Warnungen | Kanal festlegen (Home Assistant auf demselben Pi, ntfy oder E-Mail) und an den Status-Cron hängen | #61 |
+| Zweite Backup-Kopie außer Haus | NAS steht im selben Haus (Brand, Diebstahl): zweites restic-Ziel in der Cloud (verschlüsselt), z. B. wöchentlich | #73 |
+| SD-Karte | NVMe-SSD nachrüsten, wenn die Karte Fehler zeigt oder spätestens nach 2–3 Jahren | #74 |
+| Plattform-Lebenszyklus | Node 26 LTS 2027, Debian-Version des Pi festhalten ([Abschnitt 8](#8-kapazität-und-lebenszyklus)) | #75 |
+| Bestehenden Pi nachrüsten | unattended-upgrades, sqlite3, erstes `scripts/update.sh`, Status-Cron | #76 |
