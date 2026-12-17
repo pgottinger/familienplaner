@@ -12,7 +12,7 @@ import { listPlan } from '#lib/server/meals/index.ts';
 import { listCurrent, myChores } from '#lib/server/chores/index.ts';
 import { groupUpcoming } from '#lib/calendar/upcoming.ts';
 import { addDays, sortByFrequency } from '#lib/chores/periods.ts';
-import { requirePerson, toggleAction } from './todos/shared';
+import { requirePerson, toggleAction } from './todos/shared.server.ts';
 import { choreDoneAction } from './aufgaben/shared.server.ts';
 import type { Actions, PageServerLoad } from './$types';
 

@@ -1,8 +1,7 @@
 import { error } from '@sveltejs/kit';
 import { subscribe, type LiveEvent, type LiveTopic } from '#lib/server/events.ts';
+import { LIVE_TOPICS } from '#lib/live-topics.ts';
 import type { RequestHandler } from './$types';
-
-const TOPICS: readonly LiveTopic[] = ['todos', 'shopping', 'calendar', 'meals', 'chores'];
 
 /**
  * Server-Sent Events: meldet Änderungen an Listen live an alle offenen Geräte.
@@ -13,8 +12,8 @@ export const GET: RequestHandler = ({ locals, url, request }) => {
 
 	const wanted = url.searchParams
 		.getAll('topic')
-		.filter((t): t is LiveTopic => (TOPICS as readonly string[]).includes(t));
-	const topics = new Set<LiveTopic>(wanted.length ? wanted : TOPICS);
+		.filter((t): t is LiveTopic => (LIVE_TOPICS as readonly string[]).includes(t));
+	const topics = new Set<LiveTopic>(wanted.length ? wanted : LIVE_TOPICS);
 
 	const encoder = new TextEncoder();
 	let cleanup = () => {};

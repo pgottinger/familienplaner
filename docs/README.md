@@ -48,6 +48,9 @@ Hier steht alles, was über den Familienplaner aufgeschrieben ist, und für wen 
 **[CLAUDE.md](../CLAUDE.md)** – Kurzreferenz für die Arbeit am Code: Umgebung (Node 24), Befehle, Code-Konventionen, Verweise auf die Dokumente oben. Wird von Claude Code automatisch gelesen.
 *Für:* tägliche Arbeit am Code. *Pflegen bei:* neuen Befehlen und Konventionen.
 
+**[Code Review 12/2026](code-review-2026-12.md)** – Durchsicht des gesamten Codes (Issue #55): Befunde nach Priorität mit Datei und Zeile, was direkt behoben wurde und welche Issues daraus entstanden sind.
+*Für:* Planung von Aufräum- und Qualitätsarbeit. *Pflegen bei:* erledigten Befunden (abhaken); ein neues Review bekommt ein eigenes Dokument.
+
 ### Planung
 
 **[Umsetzungsplan](umsetzungsplan.md)** – wie das Projekt geplant wurde und weitergeht: Funktionsumfang, Hosting-Optionen, Technologie-Entscheidungen, geplantes Datenmodell, Konzepte für E-Ink-Display und KI-Essensvorschläge, Phasen mit Abnahmekriterien, Arbeitsweise mit Claude Code, offene Entscheidungen.

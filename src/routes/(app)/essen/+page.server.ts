@@ -10,6 +10,7 @@ import {
 	listTags,
 	moveEntry,
 	PLAN_DAYS,
+	parsePlanText,
 	planRandom,
 	restoreEntry,
 	yesterdayToRate
@@ -108,9 +109,10 @@ export const actions: Actions = {
 		const form = await request.formData();
 		const date = formDate(form, 'date');
 		const recipeId = formText(form, 'recipeId');
-		const text = formText(form, 'text');
-		if (!date || (!recipeId && !text)) return fail(400, { moveError: 'Unbekannter Tag.' });
-		const value = recipeId ? { recipeId } : { text };
+		// Freitext wie beim Eintragen prüfen (Länge), damit „Rückgängig“ keine Grenze umgeht.
+		const plan = recipeId ? null : parsePlanText(form);
+		if (!date || plan?.error) return fail(400, { moveError: 'Unbekannter Tag.' });
+		const value = plan ? { text: plan.text } : { recipeId };
 		if (!restoreEntry(db, date, value, actingPersonId(locals))) {
 			return fail(409, { moveError: 'An diesem Tag ist inzwischen etwas anderes geplant.' });
 		}

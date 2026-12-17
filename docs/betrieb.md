@@ -109,7 +109,7 @@ Das Skript
 3. merkt sich das laufende Image als `familienplaner:vorher`,
 4. aktualisiert den Code (nur Fast-Forward) und baut mit `--pull` (aktuelles `node:24-slim`),
 5. startet und wartet bis zu 2 Minuten auf `/healthz`,
-6. **rollt automatisch zurück**, wenn die App nicht gesund wird: alter Code, altes Image, Datenbank aus der Sicherung. Ein fehlgeschlagener Build ändert nichts an der laufenden Version.
+6. **rollt automatisch zurück**, wenn die App nicht gesund wird: alter Code, altes Image, Datenbank aus der Sicherung. Ein fehlgeschlagener Build ändert nichts an der laufenden Version. Weil die Sicherung vor dem Bauen entsteht, gehen beim Zurückrollen Änderungen verloren, die während des Builds gemacht wurden (einige Minuten; Verbesserung: #110).
 
 Danach die App am Handy öffnen und kurz prüfen. Neue Migrationen laufen beim Start automatisch.
 

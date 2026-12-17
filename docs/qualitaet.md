@@ -287,3 +287,5 @@ Eine Änderung ist fertig, wenn alle zutreffenden Punkte erfüllt sind. Diese Li
 | Svelte-Komponenten ohne Tests | Logik steckt bewusst in `.ts`-Dateien | Komponenten-Logik weiter in testbare Funktionen auslagern | #72 |
 | Familiengerät nicht im Smoke-Test | Einrichtung braucht einen Admin-Ablauf mit Geräte-Token | Smoke-Test um Gerät einrichten, 409 ohne Auswahl und 403 für Einstellungen erweitern | #69 |
 | Seiten mit Parametern (`[id]`) nicht im Smoke-Test | brauchen vorher angelegte Daten | nach dem Anlegen von Testdaten die Detailseiten mit abrufen | #69 |
+| Kalender-Steuerung (`src/lib/server/calendar/index.ts`) ohne Tests (0 %) | holt die echte DB per `import()` und hält Zustand auf Modulebene; der Mindestwert gilt für `src/lib/server/**` nur zusammen | Dienst mit austauschbarer DB und Google-Client, Tests mit `createTestDb()` | #109 |
+| Fehlerpfade des Offline-Abgleichs (Serverfehler, IndexedDB voll) | – | Serverfehler erneut senden statt verwerfen, Regressionstests | #105 |

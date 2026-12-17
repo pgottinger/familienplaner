@@ -1,0 +1,140 @@
+# Code Review – Stand Dezember 2026
+
+Durchsicht des gesamten Codes (Issue #55): Server, Client, Datenbankschema und Migrationen, Tests, CI, Docker und Skripte sowie die Übereinstimmung mit der Dokumentation. Grundlage ist `main` vom 17.12.2026 (nach PR #104). Jeder Befund ist am Code geprüft; Zeilenangaben beziehen sich auf diesen Stand, bei direkt behobenen Befunden auf den Stand **vor** der Korrektur.
+
+Nicht wiederholt sind die Sicherheitsbefunde aus dem [Bedrohungsmodell](bedrohungsmodell.md) (TM-01 bis TM-11, Issues #93–#103) und die bekannten Testlücken aus [Qualität und Tests](qualitaet.md#11-bekannte-lücken-und-nächste-schritte) (#69–#72); wo ein Befund dazu passt, steht der Verweis dabei.
+
+## Inhalt
+
+1. [Zusammenfassung](#1-zusammenfassung)
+2. [Kritisch](#2-kritisch)
+3. [Wichtig](#3-wichtig)
+4. [Verbesserungen](#4-verbesserungen)
+5. [Direkt behoben](#5-direkt-behoben)
+6. [Was gut ist](#6-was-gut-ist)
+7. [Geprüft, ohne Befund](#7-geprüft-ohne-befund)
+
+## 1. Zusammenfassung
+
+Der Code ist in gutem Zustand: Typprüfung, Lint und 516 Tests laufen fehlerfrei, die Fachlogik ist sauber von den Routen getrennt und durchgängig deutsch kommentiert, Zugriffsregeln sind zentral. Gefunden wurden vor allem Stellen, an denen Regeln **nicht ganz durchgezogen** sind (eine Action am Familiengerät, ein Validierungsweg, Imports an den Fachmodulen vorbei), **Fehlerpfade des Offline-Einkaufs**, die Daten verwerfen können, eine **ungetestete Steuerdatei des Kalenders** und **mehrfach vorhandene Hilfsfunktionen** (Datum, Personen, Routen).
+
+| Priorität | Befunde | davon direkt behoben | Issues |
+| --- | --- | --- | --- |
+| Kritisch | 1 | 1 | – (Smoke-Test-Fall in #69 ergänzt) |
+| Wichtig | 5 | 2 | #105, #107, #109 |
+| Verbesserung | 8 | 4 | #108, #110 |
+
+Neue Issues: [#105](https://github.com/pgottinger/familienplaner/issues/105) Offline-Datenverlust bei Fehlern · [#107](https://github.com/pgottinger/familienplaner/issues/107) Personenverwaltung ins Fachmodul · [#108](https://github.com/pgottinger/familienplaner/issues/108) Hilfen zentralisieren, Enums typisieren · [#109](https://github.com/pgottinger/familienplaner/issues/109) Tests für `calendar/index.ts` · [#110](https://github.com/pgottinger/familienplaner/issues/110) `update.sh` sichert erst nach dem Build.
+
+## 2. Kritisch
+
+### K-1 Familiengerät: „Vorschlag übernehmen“ endet mit Fehler 500 – behoben
+
+- **Wo:** `src/routes/(app)/einkauf/[id]/+page.server.ts:102` (vorher): `addSuggestion(db, list.id, …, me.id)`.
+- **Was:** Am Familiengerät ohne „Wer bist du?“ ist `locals.person` ein Platzhalter mit der **Geräte-ID** (`devicePlaceholder`, `src/lib/server/auth/devices.ts:123`). Die Action `suggest` steht nicht in `ACTOR_ACTIONS` und ist dort ohne Auswahl erlaubt; sie schrieb die Geräte-ID in `shopping_item.added_by` (Fremdschlüssel auf `person`, `foreign_keys = ON`) → `FOREIGN KEY constraint failed`, die Seite zeigt einen Fehler. Alle anderen Actions nutzen dafür `actingPersonId(locals)`. Betroffen ist der Weg über die Form Action: ohne JavaScript oder wenn IndexedDB nicht nutzbar ist (mit JavaScript läuft „Vorschlag übernehmen“ über die Offline-Warteschlange, die ohne Person speichert).
+- **Behoben:** `actingPersonId(locals)`; Regressionstest in `src/lib/server/shopping/shopping.spec.ts` („übernimmt einen Vorschlag am Familiengerät ohne Person …“) belegt den Fremdschlüsselfehler und den richtigen Aufruf. Ein Test auf Routenebene gehört in den Smoke-Test für das Familiengerät – als Fall in #69 ergänzt.
+- **Geprüft:** Alle übrigen Actions, die am Gerät ohne Auswahl laufen, speichern über `actingPersonId` oder gar keine Person.
+
+## 3. Wichtig
+
+### W-1 Offline-Einkauf: Operationen gehen bei Fehlern verloren → #105
+
+- `src/lib/server/shopping/sync.ts:253-257`: Wirft eine Operation unerwartet (z. B. `SQLITE_BUSY`, Programmfehler), meldet der Server `invalid`, ohne sie zu speichern. `src/lib/shopping/sync-core.ts:72-74` löscht danach alle gesendeten Operationen aus der Outbox, `src/lib/shopping/ops.ts:87` zeigt „ungültige Eingabe“. Ein vorübergehender Fehler führt so zu stillem Datenverlust – gegen Qualitätsziel 1.
+- `src/routes/(app)/einkauf/[id]/+page.svelte:155, 182, 200, 242, 390`: Scheitert `enqueue()` (IndexedDB voll oder weg), ist der Submit schon abgebrochen; der `catch` setzt nur `storageUnavailable`. Die erste Aktion danach fehlt.
+- **Vorschlag:** eigener Status `error` (erneut senden statt löschen), im `catch` über die Form Action nachholen; Tests in `sync.spec.ts` und (mit #71) für `sync-core.ts`.
+
+### W-2 Personenverwaltung steckt in den Routen → #107
+
+- Personen werden direkt in Routen geschrieben: `einstellungen/personen/neu/+page.server.ts:25`, `einstellungen/personen/[id]/+page.server.ts:60, 74, 92`, `konto/+page.server.ts:21, 42`, `einrichtung/+page.server.ts:36`. Das widerspricht der Architektur (Fachlogik in `src/lib/server/<bereich>/`), die Regeln („mindestens ein Admin“, `[id]/+page.server.ts:51` und `:89`) sind nur über den Smoke-Test abgesichert.
+- **Löschen einer Person verschiebt die Rotation:** `chore_person` fällt per Kaskade weg, `rotationIndex` rechnet mit der kleineren Zahl weiter (`src/lib/server/chores/index.ts:152-156`) – bei allen Reihum-Aufgaben ist ab sofort jemand anderes dran; eine Reihum-Aufgabe kann mit einer Person übrig bleiben.
+- Nach Ändern oder Löschen einer Person gibt es kein `publish(...)`; andere Geräte zeigen alte Namen und Farben bis zum Neuladen.
+
+### W-3 `calendar/index.ts` ohne Tests → #109
+
+- 0 % Abdeckung für 365 Zeilen mit Abgleich-Sperre, Zeitlimit, Speichern/Entfernen der Zugangsdaten und Serien-Logik beim Bearbeiten und Löschen. Ursache: `await import('../db/index.ts')` (Zeilen 55, 135, 157, 210, 276, 323) öffnet die echte Datenbank, Zustand liegt auf Modulebene (Zeilen 44–47).
+- Der Mindestwert für `src/lib/server/**` fällt nicht auf, weil Vitest Glob-Mindestwerte über alle Dateien zusammen rechnet (`vite.config.ts:60`); ein zusätzlicher Mindestwert je Datei würde solche Lücken zeigen.
+
+### W-4 Doku weicht vom Code ab – behoben
+
+| Stelle | Abweichung | Korrektur |
+| --- | --- | --- |
+| `docs/architektur.md` §12 (Konfiguration) | nannte „Google-Variablen“ in `.env` – seit #57 steht der Kalender in der Datenbank | Text an `.env.example` angepasst |
+| `docs/architektur.md` §10 (Container) | „Geheimnisse nur lesend gemountet“ – es gibt keinen `secrets/`-Mount mehr (`docker-compose.yml`) | „keine Geheimnisse als Datei im Container“ |
+| `docs/architektur.md` §5 (Schema) | „eindeutiger Index für … Rezepttitel“ – `recipe.title_key` hat keinen Index (`schema.ts:358-376`), gleiche Titel sind erlaubt | richtiggestellt |
+| `docs/architektur.md` §16 | Offline ohne „Einkauf abschließen“ (seit #62 offline möglich) | ergänzt |
+| `docs/architektur.md` §3 | „Routen importieren nur über `index.ts`“ – sieben Routen nutzen `db/schema.ts` direkt, dazu `*/stats.ts`, `event-form.ts`, `settings.ts` | als Regel mit Ausnahmen beschrieben, Abbau in #107/#108 |
+| `.env.example` | Verweis auf „docs/setup.md, Schritt 6a“ für den Heimnetz-Zugang – der Abschnitt heißt 5a | korrigiert |
+
+### W-5 „Rückgängig“ im Essensplan umgeht die Längenprüfung – behoben
+
+- `src/routes/(app)/essen/+page.server.ts:106-114` (vorher): Die Action `restore` übernahm den Freitext ungeprüft, während `setText` auf 60 Zeichen begrenzt (`parsePlanText`, `src/lib/server/meals/validate.ts:84`). Über ein selbst gebautes Formular ließ sich beliebig langer Text eintragen.
+- **Behoben:** `restore` nutzt `parsePlanText`; Test für die Grenzen in `meals.spec.ts`.
+
+## 4. Verbesserungen
+
+### V-1 Datums- und Zeitzonen-Hilfen mehrfach → #108
+
+`addDays` gibt es viermal (`src/lib/chores/periods.ts:31`, `src/lib/calendar/month-view.ts:31`, `src/lib/server/calendar/time.ts:72`, `src/lib/calendar/event-defaults.ts:29`), den Berliner Kalendertag fünfmal (`server/todos/dates.ts:21`, `server/stats/common.ts:36`, `server/shopping/dates.ts:12`, `chores/done.ts:43`, `server/calendar/time.ts`), `TIME_ZONE` zweimal. Module holen sie quer aus fachfremden Bereichen (`server/meals/plan.ts:12` aus der Monatsansicht des Kalenders, `server/score/index.ts:10` aus der Einkaufsstatistik, rund 20 Routen `todayInBerlin` aus dem Todo-Modul). Vorschlag: ein Modul `src/lib/dates.ts`.
+
+### V-2 Personen-Referenzen mehrfach → #108
+
+`PersonRef` in `server/todos/items.ts:22` und `server/calendar/assign.ts:13`, `PersonInfo` in `server/score/index.ts:50`; Abfragen `listPersonRefs`, `loadPersonRefs`, `listActorChoices` und dreimal `listPersons(db).map(({ id, name, kuerzel, farbe }) => …)` in Routen.
+
+### V-3 Routen-Hilfen mehrfach → #108
+
+`requirePerson` viermal mit verschiedenen Fehlertexten (`todos/`, `aufgaben/`, `essen/`, `einkauf/shared.server.ts`); `ensureDefaultList` mit gleichem Namen, aber anderem Rückgabewert in Todos (`boolean`) und Einkauf (`{ lists, created }`); `createTestDb()` liegt im Modul `auth`, wird aber überall genutzt.
+
+### V-4 Enum-Spalten untypisiert → #108
+
+`assign_mode`, `rotation_unit`, `status`, `kind`, `rating` sind im Schema `string` und werden beim Lesen gecastet (`chores/index.ts:137, 167, 432`, `shopping/sync.ts:236`, `score/index.ts:118, 191`, `meals/stats.ts:156`). `text(…, { enum: [...] })` in Drizzle typisiert ohne Migration.
+
+### V-5 Live-Topics doppelt gepflegt – behoben
+
+`src/routes/api/events/+server.ts:5` führte die Topics als eigene Liste neben dem Typ in `src/lib/live-topics.ts`. Jetzt gibt es `LIVE_TOPICS` als einzige Quelle, der Typ wird daraus abgeleitet (Architektur §15 angepasst).
+
+### V-6 Server-Modul ohne `.server` im Namen – behoben
+
+`src/routes/(app)/todos/shared.ts` importiert die Datenbank, hieß aber als einzige Bereichshilfe nicht `shared.server.ts`. Umbenannt, damit SvelteKit einen versehentlichen Import im Browser verhindert.
+
+### V-7 Toter Code und Stolperfallen – behoben
+
+- `snapshotDelete` in `src/lib/shopping/offline-db.ts:133` wurde nirgends benutzt → entfernt.
+- Das npm-Skript `db:push` (`package.json`) widersprach der Regel „nie `db:push`“ (CLAUDE.md, Architektur §5) → entfernt.
+- Doppelter Doku-Kommentar an `addItem` in `src/lib/server/todos/items.ts:113-114` → zusammengeführt.
+
+### V-8 `update.sh` sichert vor dem Build → #110
+
+`scripts/update.sh:120-135` sichert die Datenbank, bevor mehrere Minuten gebaut wird (Zeile 172); die App nimmt währenddessen Änderungen an, die ein Zurückrollen (`rollback`, Zeile 151) verwirft. Sicherung direkt vor dem Neustart verkleinert das Fenster. In `docs/betrieb.md` Abschnitt 4 ist das jetzt erwähnt.
+
+## 5. Direkt behoben
+
+Alle in diesem PR, ohne Verhaltensänderung außer K-1 und W-5:
+
+- K-1: `suggest` speichert am Familiengerät ohne Auswahl keine Geräte-ID mehr (`actingPersonId`), Regressionstest
+- W-4: Abweichungen in `docs/architektur.md` und `.env.example`
+- W-5: `restore` im Essensplan prüft den Freitext wie `setText`, Test für `parsePlanText`
+- V-5: `LIVE_TOPICS` als einzige Quelle der Live-Topics
+- V-6: `todos/shared.ts` → `todos/shared.server.ts`
+- V-7: `snapshotDelete` und `db:push` entfernt, Doku-Kommentar zusammengeführt
+- `docs/qualitaet.md` Abschnitt 11 um #105 und #109 ergänzt, `docs/betrieb.md` um das Verlustfenster beim Zurückrollen
+
+## 6. Was gut ist
+
+- **Klare Schichten:** Fachmodule bekommen `db: Db` als Parameter und sind dadurch mit `createTestDb()` gut testbar; die Abdeckung von `src/lib/server` liegt außer bei `calendar/index.ts` fast überall über 90 %.
+- **Zentrale Zugriffsregeln** in `hooks.server.ts` (401/403/409) zusätzlich zu `requireAdmin` in jeder Admin-Action; Sicherheits-Header und CSP.
+- **Robuste Nebenläufigkeit:** Zielzustand statt Umschalten beim Abhaken, Transaktionen für Mehrschritt-Änderungen, idempotenter Offline-Abgleich mit Op-Protokoll, Promise-Sperre für den Kalender-Abgleich.
+- **Durchdachter Kalender-Abgleich** mit dokumentierter Begründung (Sync-Token, täglicher Voll-Abgleich, Horizont), Schlüssel nie im Log oder Browser.
+- **Betrieb:** `update.sh` mit Rückfall, Sicherungen mit `integrity_check`, Container schreibgeschützt ohne Capabilities, Actions per SHA gepinnt, Qualitätsbericht in der CI.
+- **Kaum Altlasten:** keine `any`, kein `{@html}`, kein `console.log`, keine TODO-Kommentare; ESLint-Ausnahmen jeweils mit Begründung.
+
+## 7. Geprüft, ohne Befund
+
+- `npm run check` (svelte-check, Service Worker): 0 Fehler, 0 Warnungen
+- `npm run lint` (Prettier, ESLint): sauber
+- `npm run test:coverage`: alle Tests grün, Mindestwerte erfüllt
+- Sitzungen und PIN (`server/auth/session.ts`, `pin.ts`, `login.ts`): Token nur als Hash, `timingSafeEqual`, Sperre (Umgehung per Parallel-Login ist TM-01/#93)
+- Offene Weiterleitung (`safeRedirectTarget`), Datei-Upload des Google-Schlüssels (Größe, Format, nur `client_email` an den Browser)
+- Migrationen `drizzle/0000`–`0014`: additiv, Snapshots vollständig
+- Service Worker: Seiten-Cache nur für Offline-Seiten, Versionsabgleich nach Updates, keine POSTs oder API-Antworten im Cache
+- Live-Abgleich: Abmelden des Listeners bei Verbindungsende, Heartbeat, Entprellung im Client
+- CI (`.github/workflows/ci.yml`): minimale Rechte, gepinnte Actions, alle Prüfungen laufen auch nach einem Fehler weiter
