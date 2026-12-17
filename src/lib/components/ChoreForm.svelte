@@ -1,5 +1,5 @@
 <!--
-	Formular für eine Wochenaufgabe: Name, Häufigkeit und Zuständigkeit
+	Formular für eine Wochenaufgabe: Name, Häufigkeit, Punkte und Zuständigkeit
 	(reihum mit Reihenfolge und Wechsel, fest oder offen).
 	Ohne JavaScript nutzbar: welche Zusatzfelder sichtbar sind, steuert CSS über die
 	gewählte Zuständigkeit; nur das Umsortieren der Reihenfolge (Ziehen am Griff)
@@ -13,6 +13,7 @@
 	import DragHandle from './DragHandle.svelte';
 	import TodoPersonPicker from './TodoPersonPicker.svelte';
 	import { PERIOD_OPTIONS, approxDays, parsePeriod } from '#lib/chores/periods.ts';
+	import { CHORE_POINTS_MAX, CHORE_POINTS_MIN, POINTS } from '#lib/score/points.ts';
 	import { DRAGGING_CLASS, Sortable } from '#lib/sortable.svelte.ts';
 
 	type PersonRef = { id: string; name: string; kuerzel: string; farbe: string };
@@ -21,6 +22,7 @@
 		name: string;
 		note: string;
 		frequency: string;
+		points: string;
 		mode: 'rotation' | 'fixed' | 'open';
 		rotation: string;
 		rotationPersonIds: string[];
@@ -105,20 +107,43 @@
 			/>
 			{#if errors.name}<p class="mt-1 ui-field-error">{errors.name}</p>{/if}
 		</div>
-		<div>
-			<label for="chore-frequency" class="ui-label">Wie oft?</label>
-			<select
-				id="chore-frequency"
-				name="frequency"
-				bind:value={frequency}
-				onchange={onFrequencyChange}
-				class="ui-input"
-			>
-				{#each PERIOD_OPTIONS as o (o.value)}
-					<option value={o.value}>{o.frequency}</option>
-				{/each}
-			</select>
-			{#if errors.frequency}<p class="mt-1 ui-field-error">{errors.frequency}</p>{/if}
+		<div class="grid grid-cols-[1fr_6rem] gap-3">
+			<div>
+				<label for="chore-frequency" class="ui-label">Wie oft?</label>
+				<select
+					id="chore-frequency"
+					name="frequency"
+					bind:value={frequency}
+					onchange={onFrequencyChange}
+					class="ui-input"
+				>
+					{#each PERIOD_OPTIONS as o (o.value)}
+						<option value={o.value}>{o.frequency}</option>
+					{/each}
+				</select>
+			</div>
+			<div>
+				<label for="chore-points" class="ui-label">Punkte</label>
+				<input
+					id="chore-points"
+					name="points"
+					type="number"
+					inputmode="numeric"
+					required
+					min={CHORE_POINTS_MIN}
+					max={CHORE_POINTS_MAX}
+					step="1"
+					value={values.points}
+					aria-describedby="chore-points-hint"
+					aria-invalid={errors.points ? 'true' : undefined}
+					class="ui-input tabular-nums"
+				/>
+			</div>
+			<p id="chore-points-hint" class="col-span-2 -mt-2 ui-hint">
+				Punkte je Erledigung – Standard {POINTS.chore}, große Aufgaben mehr.
+			</p>
+			{#if errors.frequency}<p class="col-span-2 ui-field-error">{errors.frequency}</p>{/if}
+			{#if errors.points}<p class="col-span-2 ui-field-error">{errors.points}</p>{/if}
 		</div>
 		<div>
 			<label for="chore-note" class="ui-label">Notiz <span class="ui-hint">(optional)</span></label>

@@ -8,6 +8,7 @@ import {
 	primaryKey
 } from 'drizzle-orm/sqlite-core';
 import { sql } from 'drizzle-orm';
+import { POINTS } from '../../score/points.ts';
 
 export const person = sqliteTable(
 	'person',
@@ -505,6 +506,8 @@ export const chore = sqliteTable('chore', {
 	rotationCount: integer('rotation_count'),
 	rotationAnchor: text('rotation_anchor'),
 	rotationAnchorIndex: integer('rotation_anchor_index'),
+	/** Punkte für die Familienwertung je Erledigung (Issue #81; Standard wie bisher `POINTS.chore`). */
+	points: integer('points').notNull().default(POINTS.chore),
 	position: real('position').notNull().default(0),
 	createdAt: integer('created_at', { mode: 'timestamp_ms' })
 		.notNull()
@@ -574,10 +577,13 @@ export type MealPlanEntry = typeof mealPlanEntry.$inferSelect;
  * Aufgabe, Liste oder Rezept lesbar bleibt (deshalb keine Fremdschlüssel auf diese).
  * Punkte werden nicht gespeichert, sondern beim Lesen aus `kind` berechnet
  * (src/lib/server/score), damit geänderte Regeln auch für alte Wochen gelten.
+ * Ausnahme: Wochenaufgaben haben eigene Punkte (Issue #81); deren Wert beim Abhaken
+ * steht in `points` (wie der Titel eine Kopie, null = Standard aus `POINTS.chore`).
  *
  * `kind`:
  * - "chore": Wochenaufgabe erledigt; `refId` = Aufgabe, `period` = Beginn des Zeitraums,
- *   `takenOver` = die Person hatte das Mal vorher übernommen;
+ *   `takenOver` = die Person hatte das Mal vorher übernommen, `points` = Punkte der
+ *   Aufgabe beim Abhaken (ohne Bonus);
  * - "todo": Todo erledigt; `refId` = Todo, dazu Liste und Fälligkeit;
  * - "shopping": Einkauf abgeschlossen; `refId` = Liste, `count` = Artikel im Wagen,
  *   `amountCents` = ausgegebener Betrag (optional, auch nachträglich);
@@ -603,7 +609,9 @@ export const activity = sqliteTable(
 		/** Todo: Fälligkeit beim Abhaken ("YYYY-MM-DD"), für „pünktlich erledigt“. */
 		dueDate: text('due_date'),
 		/** Einkauf: ausgegebener Betrag in Cent (optional, Issue #30). */
-		amountCents: integer('amount_cents')
+		amountCents: integer('amount_cents'),
+		/** Wochenaufgabe: Punkte der Aufgabe beim Abhaken (Issue #81; null = `POINTS.chore`). */
+		points: integer('points')
 	},
 	(t) => [index('activity_at_idx').on(t.at), index('activity_ref_idx').on(t.kind, t.refId)]
 );

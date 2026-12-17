@@ -91,6 +91,7 @@ Der bestehende Google-Familienkalender bleibt die gemeinsame Quelle – die App 
 ### Wochenaufgaben
 
 - **Haushaltsaufgaben** wie Müll, Bad oder Spülmaschine – täglich, wöchentlich, alle 2 Wochen oder monatlich.
+- **Punkte je Aufgabe** für die Familienwertung: große Aufgaben wie „Bad putzen“ bringen mehr als kleine (Standard 10).
 - **Pro Aufgabe einstellbar, wer sie macht**: *reihum* (Personen und Reihenfolge wählen, Wechsel jeden Tag, jede Woche, alle 2 Wochen oder jeden Monat, „wer ist jetzt dran“ festlegen), *fest* für eine oder mehrere Personen oder *offen* – wer Zeit hat, übernimmt.
 - **Wochenansicht** mit Blättern und Filter „Meine“; tägliche Aufgaben zeigen alle sieben Tage auf einen Blick zum Abhaken. Reihenfolge per Ziehen am Griff (oder Pfeiltasten) – die anderen Aufgaben rücken nach.
 - **Übernehmen und tauschen**: jedes einzelne Mal kann jemand anderes übernehmen, ohne die Reihenfolge durcheinanderzubringen.

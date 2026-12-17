@@ -2,6 +2,8 @@
  * Familienwertung (Issue #28): Punkte aus dem Protokoll `activity`, Rangliste der
  * Woche (Montag–Sonntag, Europe/Berlin), Wochensieger und Pokale.
  * Punkte werden nur berechnet, nie gespeichert – geänderte Regeln gelten rückwirkend.
+ * Ausnahme: die Punkte einer Wochenaufgabe stehen beim Abhaken im Protokoll (Issue #81),
+ * damit spätere Änderungen an der Aufgabe abgeschlossene Wochen nicht verschieben.
  */
 import { asc, gte } from 'drizzle-orm';
 import { activity, person, type Activity } from '../db/schema.ts';
@@ -32,10 +34,14 @@ export const KIND_TITLES: Record<ActivityKind, string> = {
 
 const KINDS: ActivityKind[] = ['chore', 'todo', 'shopping', 'rating'];
 
-export function pointsOf(a: Pick<Activity, 'kind' | 'takenOver'>): number {
+/**
+ * Punkte einer Erledigung. Wochenaufgaben zählen mit den Punkten, die die Aufgabe beim
+ * Abhaken hatte (`points`, ältere Zeilen ohne Wert: Standard), der Übernahme-Bonus ist fest.
+ */
+export function pointsOf(a: Pick<Activity, 'kind' | 'takenOver' | 'points'>): number {
 	switch (a.kind) {
 		case 'chore':
-			return POINTS.chore + (a.takenOver ? POINTS.takenOver : 0);
+			return (a.points ?? POINTS.chore) + (a.takenOver ? POINTS.takenOver : 0);
 		case 'todo':
 			return POINTS.todo;
 		case 'shopping':

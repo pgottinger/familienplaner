@@ -65,7 +65,7 @@
 			<div class="min-w-0 flex-1">
 				<h2 class="text-2xl font-bold break-words">{c.name}</h2>
 				<p class="mt-1 text-slate-600 dark:text-slate-400">
-					{c.frequencyLabel} · {c.modeLabel}
+					{c.frequencyLabel} · {c.modeLabel} · {c.points}&nbsp;{c.points === 1 ? 'Punkt' : 'Punkte'}
 				</p>
 			</div>
 			<a

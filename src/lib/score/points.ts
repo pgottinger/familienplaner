@@ -3,6 +3,7 @@
  * die Hilfe (Statistik → Wertung) die Regeln anzeigt.
  */
 export const POINTS = {
+	/** Wochenaufgabe: Standard für neue Aufgaben; je Aufgabe einstellbar (Issue #81). */
 	chore: 10,
 	/** Zusätzlich, wenn man eine Aufgabe übernommen und dann erledigt hat. */
 	takenOver: 5,
@@ -11,3 +12,7 @@ export const POINTS = {
 	shopping: 10,
 	rating: 1
 } as const;
+
+/** Erlaubte Punkte je Wochenaufgabe (ganze Zahlen). */
+export const CHORE_POINTS_MIN = 1;
+export const CHORE_POINTS_MAX = 50;

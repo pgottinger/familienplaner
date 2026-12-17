@@ -262,8 +262,8 @@ Ohne Beziehungen im Bild: `calendar_event` und `calendar_sync_state` (Cache des 
 | `calendar_event`, `calendar_sync_state` | Cache des Google-Kalenders | Rohwerte plus abgeleitete Berliner Tage und Uhrzeiten |
 | `recipe`, `recipe_ingredient`, `tag`, `recipe_tag`, `recipe_rating` | Rezepte | Zutaten mit Zahl und normierter Einheit, verknüpft mit `article` |
 | `meal_plan_entry` | Essensplan | ein Eintrag pro Tag (Primärschlüssel `date`), Rezept oder Freitext |
-| `chore`, `chore_person`, `chore_occurrence` | Wochenaufgaben | Vorkommen entstehen erst beim Übernehmen oder Abhaken |
-| `activity` | Protokoll erledigter Dinge | Grundlage für Wertung und Statistik, Punkte werden nicht gespeichert |
+| `chore`, `chore_person`, `chore_occurrence` | Wochenaufgaben | Vorkommen entstehen erst beim Übernehmen oder Abhaken; `chore.points` = Punkte je Erledigung (Standard 10) |
+| `activity` | Protokoll erledigter Dinge | Grundlage für Wertung und Statistik, Punkte werden berechnet; nur bei Aufgaben steht deren Punktwert beim Abhaken in `points` |
 
 Die Felder sind in `src/lib/server/db/schema.ts` ausführlich kommentiert; das Schema ist die maßgebliche Quelle.
 
@@ -406,6 +406,7 @@ Listen sind sortierbar; Einträge innerhalb einer Liste sind nach Fälligkeit so
 
 - `activity` ist ein **Ereignisprotokoll**: eine Zeile je Erledigung (Aufgabe, Todo, Einkauf, erste Bewertung eines Gerichts), beim Zurücknehmen wieder gelöscht. Titel und Listennamen sind Kopien.
 - **Punkte werden beim Lesen berechnet** (`src/lib/score/points.ts`: Aufgabe 10, übernommen +5, Todo 3, Einkauf 10, Bewertung 1). Regeländerungen gelten so auch für vergangene Wochen. Woche = Montag bis Sonntag, Europe/Berlin.
+- **Ausnahme Wochenaufgaben** (Issue #81): Jede Aufgabe hat eigene Punkte (`chore.points`, 1–50, Standard 10, im Aufgabenformular einstellbar). Beim Abhaken wird der Wert wie der Titel nach `activity.points` kopiert; `pointsOf` rechnet damit plus festem Übernahme-Bonus. So verschiebt eine spätere Änderung an der Aufgabe keine abgeschlossenen Wochen und Pokale. Ältere Zeilen ohne Wert zählen mit `POINTS.chore`.
 - Die Statistikseiten (`/statistik/*`) werten `activity`, `purchase` und `meal_plan_entry` mit SQL-Aggregaten aus; Diagramme sind eigene Svelte-Komponenten (`BucketChart`, `StatsColumns`).
 
 ## 10. Anmeldung, Familiengerät und Sicherheit

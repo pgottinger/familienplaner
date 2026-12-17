@@ -10,6 +10,7 @@ import {
 	myChores,
 	newChoreValues,
 	parseChoreForm,
+	parsePoints,
 	reorderChore,
 	saveChore,
 	setOccurrenceDone,
@@ -73,6 +74,25 @@ describe('Wochenaufgaben', () => {
 			expect(r2.errors.fixedPersons).toBeDefined();
 			const r3 = parseChoreForm(db, fd({ name: 'Bad', frequency: 'month:1', mode: 'open' }));
 			expect(r3.errors).toEqual({});
+		});
+
+		it('nimmt Punkte von 1 bis 50 an, leer gilt der Standard', () => {
+			const points = (value?: string) => {
+				const f = fd({ name: 'Bad', frequency: 'week:1', mode: 'open' });
+				if (value !== undefined) f.set('points', value);
+				return parseChoreForm(db, f);
+			};
+			expect(points('1').errors).toEqual({});
+			expect(points(' 50 ').values.points).toBe('50');
+			expect(points('').values.points).toBe('10');
+			expect(points().values.points).toBe('10');
+			for (const bad of ['0', '51', '2.5', '-3', 'viel', '1e1']) {
+				const r = points(bad);
+				expect(r.errors.points, bad).toBe('Bitte eine ganze Zahl von 1 bis 50 eingeben.');
+				expect(r.values.points).toBe(bad);
+			}
+			expect(parsePoints('007')).toBe(7);
+			expect(parsePoints('1000')).toBeNull();
 		});
 
 		it('lehnt einen Wechsel ab, der öfter ist als die Aufgabe', () => {
@@ -160,6 +180,27 @@ describe('Wochenaufgaben', () => {
 			saveChore(db, id, { ...edit, currentId: ben }, later);
 			expect(listCurrent(db, later, anna)[0].occurrences[0].assignees[0].id).toBe(ben);
 			expect(listCurrent(db, '2026-12-22', anna)[0].occurrences[0].assignees[0].id).toBe(anna);
+		});
+	});
+
+	describe('Punkte', () => {
+		it('neue Aufgaben haben 10 Punkte; geänderte Punkte werden gespeichert und angezeigt', () => {
+			expect(newChoreValues(db).points).toBe('10');
+			const id = saveChore(db, null, values({ rotationPersonIds: [anna, ben] }), TODAY);
+			expect(getChoreDetail(db, id, TODAY, anna)!.points).toBe(10);
+
+			const edit = getChoreValues(db, id, TODAY)!.values;
+			expect(edit.points).toBe('10');
+			saveChore(db, id, { ...edit, points: '30' }, TODAY);
+			expect(getChoreValues(db, id, TODAY)!.values.points).toBe('30');
+			expect(listWeek(db, MONDAY, anna)[0].points).toBe(30);
+			// Punkte ändern verschiebt nicht, wer dran ist.
+			expect(listCurrent(db, TODAY, anna)[0].occurrences[0].assignees[0].id).toBe(anna);
+		});
+
+		it('speichert keine ungültigen Punkte', () => {
+			expect(() => saveChore(db, null, values({ points: '0' }), TODAY)).toThrow(/Punkte/);
+			expect(db.select().from(chore).all()).toHaveLength(0);
 		});
 	});
 

@@ -4,7 +4,7 @@
 	let { key }: { key: string } = $props();
 
 	const rules = [
-		{ label: 'Wochenaufgabe erledigt', points: `${POINTS.chore}` },
+		{ label: 'Wochenaufgabe erledigt', points: 'je Aufgabe' },
 		{ label: '… vorher übernommen (Bonus)', points: `+${POINTS.takenOver}` },
 		{ label: 'Einkauf abgeschlossen', points: `${POINTS.shopping}` },
 		{ label: 'Todo erledigt', points: `${POINTS.todo}` },
@@ -102,6 +102,10 @@
 		</tbody>
 	</table>
 	<ul>
+		<li>
+			Wie viele Punkte eine Wochenaufgabe bringt, steht bei der Aufgabe (Standard {POINTS.chore}).
+			Große Aufgaben bekommen mehr – einstellbar beim Bearbeiten der Aufgabe.
+		</li>
 		<li>Wer zurücknimmt (Haken weg), verliert die Punkte wieder.</li>
 		<li>Einkaufen zählt für die Person, die den Einkauf abschließt.</li>
 		<li>Bei Gleichstand gibt es mehrere Sieger.</li>

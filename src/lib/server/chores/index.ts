@@ -7,6 +7,7 @@ import { chore, choreOccurrence, chorePerson, type Chore } from '../db/schema.ts
 import type { Db } from '../auth/db-type.ts';
 import { formString } from '../auth/persons.ts';
 import { logChoreDone, unlogChoreDone } from '../score/log.ts';
+import { CHORE_POINTS_MAX, CHORE_POINTS_MIN, POINTS } from '../../score/points.ts';
 import { listPersonRefs, type PersonRef } from '../todos/items.ts';
 import {
 	addDays,
@@ -40,6 +41,8 @@ export interface ChoreFormValues {
 	note: string;
 	/** Wie oft, z. B. "week:1". */
 	frequency: string;
+	/** Punkte je Erledigung (als Text, damit Fehleingaben wieder angezeigt werden). */
+	points: string;
 	mode: AssignMode;
 	/** Wechsel bei „Reihum“, z. B. "week:1". */
 	rotation: string;
@@ -52,7 +55,14 @@ export interface ChoreFormValues {
 
 export type ChoreErrors = Partial<
 	Record<
-		'name' | 'note' | 'frequency' | 'mode' | 'rotation' | 'rotationPersons' | 'fixedPersons',
+		| 'name'
+		| 'note'
+		| 'frequency'
+		| 'points'
+		| 'mode'
+		| 'rotation'
+		| 'rotationPersons'
+		| 'fixedPersons',
 		string
 	>
 >;
@@ -70,6 +80,7 @@ export function newChoreValues(db: Db): ChoreFormValues {
 		name: '',
 		note: '',
 		frequency: 'week:1',
+		points: String(POINTS.chore),
 		mode: 'rotation',
 		rotation: 'week:1',
 		rotationPersonIds: ids,
@@ -79,7 +90,7 @@ export function newChoreValues(db: Db): ChoreFormValues {
 }
 
 /**
- * Liest und prüft das Aufgaben-Formular: `name`, `note`, `frequency`, `mode`,
+ * Liest und prüft das Aufgaben-Formular: `name`, `note`, `frequency`, `points`, `mode`,
  * `rotation`, mehrfach `rotationPerson` (in Reihenfolge), `current`, mehrfach `fixedPerson`.
  */
 export function parseChoreForm(
@@ -91,6 +102,8 @@ export function parseChoreForm(
 		name: formString(form, 'name'),
 		note: formString(form, 'note'),
 		frequency: formString(form, 'frequency'),
+		// Leer (oder Formular ohne das Feld, z. B. noch alte Seite im Browser): Standard.
+		points: formString(form, 'points') || String(POINTS.chore),
 		mode: (MODES as string[]).includes(modeRaw) ? (modeRaw as AssignMode) : 'rotation',
 		rotation: formString(form, 'rotation'),
 		rotationPersonIds: uniqueValues(form, 'rotationPerson'),
@@ -106,6 +119,8 @@ export function parseChoreForm(
 		errors.note = `Die Notiz darf höchstens ${NOTE_MAX} Zeichen haben.`;
 	const frequency = parsePeriod(values.frequency);
 	if (!frequency) errors.frequency = 'Bitte auswählen, wie oft die Aufgabe anfällt.';
+	if (parsePoints(values.points) === null)
+		errors.points = `Bitte eine ganze Zahl von ${CHORE_POINTS_MIN} bis ${CHORE_POINTS_MAX} eingeben.`;
 	if (!(MODES as string[]).includes(modeRaw)) errors.mode = 'Bitte die Zuständigkeit auswählen.';
 
 	const knownIds = new Set(listPersonRefs(db).map((p) => p.id));
@@ -126,6 +141,13 @@ export function parseChoreForm(
 		else if (ids.length === 0) errors.fixedPersons = 'Bitte mindestens eine Person auswählen.';
 	}
 	return { values, errors };
+}
+
+/** Punkte aus dem Formular; null, wenn keine ganze Zahl im erlaubten Bereich. */
+export function parsePoints(value: string): number | null {
+	if (!/^\d{1,3}$/.test(value)) return null;
+	const n = Number(value);
+	return n >= CHORE_POINTS_MIN && n <= CHORE_POINTS_MAX ? n : null;
 }
 
 export function choreFrequency(c: Chore): Period {
@@ -172,6 +194,7 @@ export function getChoreValues(
 			name: c.name,
 			note: c.note ?? '',
 			frequency: periodValue(choreFrequency(c)),
+			points: String(c.points),
 			mode,
 			rotation: rotation ? periodValue(rotation) : periodValue(choreFrequency(c)),
 			rotationPersonIds: mode === 'rotation' ? ids : listPersonRefs(db).map((p) => p.id),
@@ -194,6 +217,8 @@ export function saveChore(
 ): string {
 	const frequency = parsePeriod(values.frequency);
 	if (!frequency) throw new Error(`Ungültige Häufigkeit: ${values.frequency}`);
+	const points = parsePoints(values.points);
+	if (points === null) throw new Error(`Ungültige Punkte: ${values.points}`);
 	return db.transaction((tx) => {
 		const existing = id ? tx.select().from(chore).where(eq(chore.id, id)).get() : undefined;
 		const oldIds = existing ? personIdsOf(tx, existing.id) : [];
@@ -243,6 +268,7 @@ export function saveChore(
 			note: values.note || null,
 			frequencyUnit: frequency.unit,
 			frequencyCount: frequency.count,
+			points,
 			startDate,
 			assignMode: values.mode,
 			rotationUnit: rotation.rotationUnit,
@@ -368,6 +394,8 @@ export interface ChoreView {
 	note: string | null;
 	frequency: Period;
 	frequencyLabel: string;
+	/** Punkte je Erledigung (ohne Übernahme-Bonus). */
+	points: number;
 	mode: AssignMode;
 	/** z. B. „reihum, Wechsel jede Woche“. */
 	modeLabel: string;
@@ -429,6 +457,7 @@ function toView(
 		note: c.note,
 		frequency,
 		frequencyLabel: frequencyLabel(frequency),
+		points: c.points,
 		mode: c.assignMode as AssignMode,
 		modeLabel: modeLabel(c),
 		persons: ids.map(ref).filter((p) => p !== null),
@@ -610,7 +639,7 @@ export function setOccurrenceDone(
 		upsert(tx, choreId, start, { doneAt: now, doneBy: personId });
 		logChoreDone(
 			tx,
-			{ choreId, period: start, title: c.name, personId, at: now },
+			{ choreId, period: start, title: c.name, points: c.points, personId, at: now },
 			already?.takenBy === personId
 		);
 	});
