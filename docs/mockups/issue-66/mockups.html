@@ -1,0 +1,643 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8" />
+<title>Mockups Issue #66 – Stundenpläne</title>
+<style>
+	* { box-sizing: border-box; margin: 0; padding: 0; }
+	body {
+		font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+		color: #0f172a; background: #e2e8f0; -webkit-font-smoothing: antialiased;
+	}
+	.board { display: flex; flex-wrap: wrap; gap: 32px; padding: 32px; align-items: flex-start; }
+	.shot { display: flex; flex-direction: column; gap: 12px; }
+	.caption { width: 390px; font-size: 15px; color: #334155; line-height: 1.4; }
+	.caption b { display: block; font-size: 17px; color: #0f172a; margin-bottom: 2px; }
+	body.single { background: #f8fafc; }
+	body.single .board { padding: 0; gap: 0; }
+	body.single .caption { display: none; }
+	body.single .phone, body.single .tablet, body.single .desk { border-radius: 0; box-shadow: none; }
+
+	.phone { position: relative; width: 390px; height: 844px; overflow: hidden; background: #f8fafc;
+		border-radius: 28px; box-shadow: 0 10px 30px rgba(15, 23, 42, .18); }
+	.tablet { position: relative; width: 1180px; height: 820px; overflow: hidden; background: #f8fafc;
+		border-radius: 24px; box-shadow: 0 10px 30px rgba(15, 23, 42, .18); }
+	.desk { position: relative; width: 1280px; height: 800px; overflow: hidden; background: #f8fafc;
+		border-radius: 12px; box-shadow: 0 10px 30px rgba(15, 23, 42, .18); display: flex; }
+
+	.topbar { height: 60px; display: flex; align-items: center; justify-content: space-between;
+		padding: 0 18px; background: #fff; border-bottom: 1px solid #e2e8f0; }
+	.topbar h1 { font-size: 20px; font-weight: 700; }
+	.topbar .right { display: flex; gap: 12px; align-items: center; }
+	.help { width: 32px; height: 32px; border-radius: 999px; border: 1.5px solid #94a3b8; color: #64748b;
+		display: grid; place-items: center; font-weight: 700; font-size: 16px; }
+	.avatar { width: 32px; height: 32px; border-radius: 999px; display: grid; place-items: center;
+		color: #fff; font-weight: 600; font-size: 14px; flex: none; }
+	.avatar.sm { width: 24px; height: 24px; font-size: 12px; }
+	.avatar.lg { width: 40px; height: 40px; font-size: 16px; }
+	.a { background: #2563eb; } .m { background: #db2777; } .t { background: #ea580c; } .b { background: #16a34a; }
+
+	.content { padding: 16px 16px 100px; display: flex; flex-direction: column; gap: 16px; }
+	.back { color: #0f766e; font-weight: 500; font-size: 15px; display: flex; align-items: center; gap: 4px; }
+	h2 { font-size: 24px; font-weight: 700; }
+	h3 { font-size: 18px; font-weight: 700; }
+	.head { display: flex; justify-content: space-between; align-items: center; }
+	.link { color: #0f766e; font-size: 14px; font-weight: 500; }
+	.card { background: #fff; border: 1px solid #e2e8f0; border-radius: 16px; padding: 16px;
+		box-shadow: 0 1px 2px rgba(0, 0, 0, .05); }
+	.list { background: #fff; border: 1px solid #e2e8f0; border-radius: 16px; overflow: hidden;
+		box-shadow: 0 1px 2px rgba(0, 0, 0, .05); }
+	.list > * + * { border-top: 1px solid #f1f5f9; }
+	.sec { font-size: 12px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: #64748b; }
+	.list .sec { background: #f8fafc; padding: 8px 16px; }
+	.label { font-size: 14px; font-weight: 500; color: #334155; }
+	.hint { font-size: 13px; color: #64748b; }
+	.muted { color: #64748b; }
+	.input { margin-top: 4px; border: 1px solid #cbd5e1; border-radius: 8px; padding: 10px 12px; font-size: 16px;
+		background: #fff; box-shadow: 0 1px 2px rgba(0, 0, 0, .05); display: flex; justify-content: space-between; align-items: center; }
+	.input.ph { color: #94a3b8; }
+	.btn { display: flex; align-items: center; justify-content: center; gap: 8px; border-radius: 8px;
+		padding: 12px 16px; font-size: 16px; font-weight: 600; }
+	.btn.primary { background: #0f766e; color: #fff; }
+	.btn.sm { padding: 8px 12px; font-size: 14px; }
+	.btn.secondary { border: 1px solid #cbd5e1; background: #fff; color: #334155; }
+	.btn.danger { border: 1px solid #fca5a5; background: #fff; color: #b91c1c; }
+	.plus { width: 44px; height: 44px; border-radius: 8px; background: #0f766e; color: #fff; display: grid; place-items: center; font-size: 24px; flex: none; }
+
+	.chips { display: flex; gap: 8px; flex-wrap: wrap; }
+	.chip { min-height: 36px; padding: 0 14px; border-radius: 999px; display: inline-flex; align-items: center; gap: 6px;
+		font-size: 14px; font-weight: 500; }
+	.chip.on { background: #0f766e; color: #fff; border: 1px solid #0f766e; }
+	.chip.off { background: #fff; color: #334155; border: 1px solid #cbd5e1; }
+	.chip .avatar { width: 22px; height: 22px; font-size: 11px; margin-left: -8px; }
+	.seg { display: grid; grid-template-columns: 1fr 1fr; background: #f1f5f9; border-radius: 10px; padding: 3px; font-size: 14px; font-weight: 600; }
+	.seg span { text-align: center; padding: 7px; border-radius: 8px; color: #475569; }
+	.seg span.on { background: #fff; color: #0f172a; box-shadow: 0 1px 2px rgba(0,0,0,.1); }
+
+	.daynav { display: flex; align-items: center; justify-content: space-between; }
+	.arrow { width: 40px; height: 40px; border-radius: 999px; display: grid; place-items: center; color: #475569; border: 1px solid #e2e8f0; background: #fff; font-size: 18px; }
+	.daytitle { text-align: center; }
+	.daytitle b { display: block; font-size: 17px; }
+	.ab { display: inline-block; font-size: 12px; font-weight: 700; padding: 2px 8px; border-radius: 999px; background: #ede9fe; color: #6d28d9; }
+
+	/* Stunden */
+	.lesson { display: flex; align-items: center; gap: 12px; padding: 10px 16px 10px 0; position: relative; min-height: 56px; }
+	.lesson .bar { width: 6px; align-self: stretch; border-radius: 0 3px 3px 0; flex: none; }
+	.lesson .no { width: 22px; font-size: 13px; font-weight: 700; color: #64748b; text-align: right; flex: none; }
+	.lesson .time { width: 48px; font-size: 13px; color: #475569; font-variant-numeric: tabular-nums; line-height: 1.25; flex: none; }
+	.lesson .what { flex: 1; min-width: 0; }
+	.lesson .what b { display: block; font-size: 16px; font-weight: 600; }
+	.lesson .what span { font-size: 13px; color: #64748b; }
+	.lesson .bag { font-size: 12px; font-weight: 600; color: #0f766e; background: #f0fdfa; border: 1px solid #99f6e4; padding: 3px 8px; border-radius: 999px; white-space: nowrap; }
+	.lesson.off .what b { text-decoration: line-through; color: #94a3b8; }
+	.lesson.off .tag { font-size: 12px; font-weight: 600; color: #b45309; }
+	.lesson.care { background: repeating-linear-gradient(135deg, #fff, #fff 8px, #f8fafc 8px, #f8fafc 16px); }
+	.pause { padding: 2px 16px 2px 92px; font-size: 12px; color: #94a3b8; background: #fff; }
+
+	.pack { display: flex; flex-direction: column; gap: 8px; }
+	.pack .item { display: flex; gap: 10px; align-items: center; font-size: 15px; }
+	.pack .ic { width: 28px; height: 28px; border-radius: 8px; background: #f0fdfa; color: #0f766e; display: grid; place-items: center; flex: none; font-size: 15px; }
+	.pack .src { font-size: 13px; color: #64748b; }
+	.note { background: #fffbeb; border: 1px solid #fde68a; color: #92400e; border-radius: 10px; padding: 10px 12px; font-size: 14px; display: flex; justify-content: space-between; gap: 8px; align-items: center; }
+	.endline { display: flex; justify-content: space-between; align-items: center; font-size: 15px; }
+	.endline b { font-size: 18px; font-variant-numeric: tabular-nums; }
+
+	/* Woche */
+	.wk { display: grid; grid-template-columns: 30px repeat(5, 1fr); gap: 3px; }
+	.wk .h { font-size: 12px; font-weight: 700; color: #475569; text-align: center; padding: 4px 0; }
+	.wk .h.today { color: #0f766e; }
+	.wk .n { font-size: 11px; color: #64748b; display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1.1; }
+	.wk .c { height: 44px; border-radius: 6px; display: flex; flex-direction: column; align-items: center; justify-content: center; font-size: 13px; font-weight: 700; color: #0f172a; }
+	.wk .c small { font-size: 10px; font-weight: 500; color: #475569; }
+	.wk .c.e { background: transparent; border: 1px dashed #e2e8f0; }
+	.wk .c.x { text-decoration: line-through; opacity: .45; }
+	.wk .gap { grid-column: 1 / -1; height: 4px; }
+	.wk .care { height: 44px; border-radius: 6px; background: repeating-linear-gradient(135deg, #f1f5f9, #f1f5f9 6px, #e2e8f0 6px, #e2e8f0 12px); font-size: 11px; color: #334155; display: grid; place-items: center; text-align: center; line-height: 1.15; }
+	.todaycol { box-shadow: inset 0 0 0 2px #14b8a6; }
+
+	.de { background: #fecaca; } .ma { background: #bfdbfe; } .en { background: #fde68a; } .sp { background: #bbf7d0; }
+	.mu { background: #e9d5ff; } .bi { background: #a7f3d0; } .ge { background: #fed7aa; } .re { background: #e2e8f0; }
+	.ku { background: #fbcfe8; } .fr { background: #c7d2fe; } .te { background: #d9f99d; } .su { background: #99f6e4; }
+
+	.dot { width: 14px; height: 14px; border-radius: 999px; flex: none; }
+	.row { display: flex; align-items: center; gap: 12px; }
+	.lrow { display: flex; align-items: center; gap: 12px; padding: 12px 16px; min-height: 56px; }
+	.lrow .grow { flex: 1; min-width: 0; }
+	.lrow .grow b { display: block; font-weight: 600; }
+	.lrow .grow span { font-size: 13px; color: #64748b; }
+	.chev { color: #94a3b8; font-size: 18px; }
+	.kz { font-size: 12px; font-weight: 700; padding: 3px 7px; border-radius: 6px; }
+
+	.empty { border: 2px dashed #cbd5e1; border-radius: 16px; padding: 28px 16px; text-align: center; color: #475569; font-size: 15px; display: flex; flex-direction: column; gap: 6px; }
+	.holi { background: #fefce8; border: 1px solid #fde047; border-radius: 16px; padding: 18px 16px; display: flex; gap: 12px; }
+	.holi b { display: block; font-size: 17px; color: #713f12; }
+	.holi span { color: #854d0e; font-size: 14px; }
+
+	.toast { position: absolute; left: 14px; right: 14px; bottom: 90px; background: #1e293b; color: #fff;
+		border-radius: 12px; padding: 14px 16px; display: flex; justify-content: space-between; align-items: center;
+		font-size: 15px; box-shadow: 0 8px 20px rgba(0, 0, 0, .25); }
+	.toast b { color: #5eead4; }
+
+	.tabbar { position: absolute; bottom: 0; left: 0; right: 0; height: 74px; background: #fff;
+		border-top: 1px solid #e2e8f0; display: flex; justify-content: space-around; padding-top: 8px; }
+	.tab { display: flex; flex-direction: column; align-items: center; gap: 3px; font-size: 10.5px; color: #475569; width: 54px; }
+	.tab.on { color: #0f766e; font-weight: 600; }
+	.tab .ic { width: 40px; height: 28px; display: grid; place-items: center; border-radius: 999px; }
+	.tab.on .ic { background: #ccfbf1; }
+	svg.i { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+
+	/* Bearbeiten */
+	.erow { display: flex; align-items: center; gap: 10px; padding: 8px 12px; min-height: 58px; }
+	.erow .no { width: 20px; font-weight: 700; color: #64748b; font-size: 14px; text-align: right; }
+	.erow .time { width: 44px; font-size: 12px; color: #64748b; line-height: 1.2; }
+	.erow .sel { flex: 1; border: 1px solid #cbd5e1; border-radius: 8px; padding: 9px 10px; font-size: 15px; display: flex; align-items: center; gap: 8px; background: #fff; }
+	.erow .sel.empty2 { color: #94a3b8; border-style: dashed; }
+	.erow .sel .dot { width: 12px; height: 12px; }
+	.erow .wkab { font-size: 12px; font-weight: 600; border: 1px solid #cbd5e1; border-radius: 8px; padding: 9px 8px; color: #475569; width: 58px; text-align: center; }
+	.erow .wkab.set { border-color: #c4b5fd; background: #f5f3ff; color: #6d28d9; }
+	.picker { border-top: 1px solid #e2e8f0; padding: 12px; background: #f8fafc; display: flex; flex-wrap: wrap; gap: 6px; }
+	.picker .p { padding: 7px 10px; border-radius: 999px; font-size: 13px; font-weight: 600; border: 1px solid rgba(0,0,0,.06); }
+	.picker .p.cur { outline: 2px solid #0f766e; outline-offset: 1px; }
+	.radio { display: flex; flex-direction: column; gap: 2px; }
+	.ropt { display: flex; gap: 12px; align-items: center; padding: 12px; border: 1px solid #e2e8f0; border-radius: 10px; font-size: 15px; }
+	.ropt .r { width: 20px; height: 20px; border-radius: 999px; border: 2px solid #94a3b8; flex: none; }
+	.ropt.on { border-color: #0f766e; background: #f0fdfa; }
+	.ropt.on .r { border: 6px solid #0f766e; }
+	.cb { width: 22px; height: 22px; border-radius: 6px; border: 2px solid #94a3b8; flex: none; display: grid; place-items: center; color: #fff; font-size: 14px; }
+	.cb.on { background: #0f766e; border-color: #0f766e; }
+
+	/* Tablet / Desktop */
+	.kmain { padding: 24px 28px 90px; }
+	.kgrid { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 28px; margin-top: 20px; align-items: start; }
+	.kcol { display: flex; flex-direction: column; gap: 22px; }
+	.kbar { position: absolute; bottom: 0; left: 0; right: 0; height: 64px; background: #fff; border-top: 1px solid #e2e8f0; display: flex; justify-content: center; align-items: center; gap: 6px; }
+	.kbar .k { width: 60px; height: 48px; border-radius: 12px; display: grid; place-items: center; color: #64748b; }
+	.kbar .k.on { background: #f0fdfa; color: #0f766e; }
+	.kbar .sep { width: 1px; height: 32px; background: #e2e8f0; margin: 0 6px; }
+	.kid { padding: 12px 16px; display: flex; flex-direction: column; gap: 6px; }
+	.kid .top { display: flex; align-items: center; gap: 10px; }
+	.kid .top b { font-size: 16px; }
+	.kid .top .end { margin-left: auto; font-size: 15px; font-variant-numeric: tabular-nums; }
+	.kid .sub { font-size: 14px; color: #475569; padding-left: 42px; }
+	.kid .bags { display: flex; gap: 6px; flex-wrap: wrap; padding-left: 42px; }
+	.bagchip { font-size: 13px; font-weight: 600; color: #0f766e; background: #f0fdfa; border: 1px solid #99f6e4; padding: 3px 9px; border-radius: 999px; }
+	.ev { display: flex; gap: 12px; align-items: center; padding: 10px 16px 10px 20px; position: relative; }
+	.ev:before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 6px; background: var(--c); }
+	.ev .tm { width: 50px; font-weight: 600; font-size: 14px; color: #334155; }
+	.rail { width: 76px; background: #fff; border-right: 1px solid #e2e8f0; display: flex; flex-direction: column; align-items: center; gap: 8px; padding-top: 16px; flex: none; }
+	.rail .k { width: 48px; height: 44px; border-radius: 12px; display: grid; place-items: center; color: #64748b; }
+	.rail .k.on { background: #f0fdfa; color: #0f766e; }
+	.dmain { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+	.dwk { display: grid; grid-template-columns: 70px repeat(5, 1fr); gap: 4px; }
+	.dwk .h { font-weight: 700; font-size: 14px; color: #334155; padding: 6px 8px; }
+	.dwk .h.today { color: #0f766e; }
+	.dwk .n { font-size: 12px; color: #64748b; line-height: 1.2; padding: 4px; }
+	.dwk .c { border-radius: 8px; padding: 6px 10px; font-size: 14px; font-weight: 600; height: 46px; display: flex; flex-direction: column; justify-content: center; }
+	.dwk .c small { font-size: 11px; font-weight: 500; color: #475569; }
+	.dwk .c.e { border: 1px dashed #e2e8f0; }
+	.dwk .care { border-radius: 8px; height: 46px; background: repeating-linear-gradient(135deg, #f1f5f9, #f1f5f9 6px, #e2e8f0 6px, #e2e8f0 12px); font-size: 12px; color: #334155; padding: 6px 10px; display: flex; align-items: center; }
+</style>
+</head>
+<body>
+
+<template id="tabbar">
+	<nav class="tabbar">
+		<div class="tab t-start"><span class="ic"><svg class="i" viewBox="0 0 24 24"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg></span>Start</div>
+		<div class="tab t-kal"><span class="ic"><svg class="i" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg></span>Kalender</div>
+		<div class="tab t-todo"><span class="ic"><svg class="i" viewBox="0 0 24 24"><path d="M9 6h11M9 12h11M9 18h11M4 6l1 1 2-2M4 12l1 1 2-2M4 18l1 1 2-2"/></svg></span>Todos</div>
+		<div class="tab t-ein"><span class="ic"><svg class="i" viewBox="0 0 24 24"><path d="M3 4h2l2.5 11h11L21 8H6.2"/><circle cx="9" cy="19" r="1.5"/><circle cx="17" cy="19" r="1.5"/></svg></span>Einkauf</div>
+		<div class="tab t-ess"><span class="ic"><svg class="i" viewBox="0 0 24 24"><path d="M7 3v8M5 3v5a2 2 0 0 0 4 0V3M7 11v10M17 3c-2 2-3 4-3 7h3v11"/></svg></span>Essen</div>
+		<div class="tab t-auf"><span class="ic"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="13" r="8"/><path d="M8.5 13l2.5 2.5 4.5-5M12 3v2"/></svg></span>Aufgaben</div>
+		<div class="tab t-mehr"><span class="ic"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="5" r="1.2"/><circle cx="12" cy="12" r="1.2"/><circle cx="12" cy="19" r="1.2"/></svg></span>Mehr</div>
+	</nav>
+</template>
+
+<template id="top-plan">
+	<header class="topbar"><h1>Stundenplan</h1><div class="right"><span class="help">?</span><span class="avatar a">A</span></div></header>
+</template>
+
+<div class="board">
+
+<!-- s1: Tagesansicht -->
+<section class="shot" id="s1">
+	<div class="phone">
+		<div data-fill="top-plan"></div>
+		<div class="content">
+			<div class="head"><div class="chips">
+				<span class="chip on"><span class="avatar sm t" style="margin-left:-8px">T</span>Tom</span>
+				<span class="chip off"><span class="avatar sm m" style="margin-left:-8px">M</span>Mia</span>
+			</div><a class="link">Bearbeiten</a></div>
+			<div class="row"><div class="seg" style="flex:1"><span class="on">Tag</span><span>Woche</span></div><span class="btn primary sm">＋ Änderung</span></div>
+			<div class="daynav">
+				<span class="arrow">‹</span>
+				<div class="daytitle"><b>Morgen, Fr 18.12.</b><span class="ab">B-Woche</span></div>
+				<span class="arrow">›</span>
+			</div>
+
+			<div class="card" style="padding:14px 16px">
+				<div class="endline"><span>Aus um</span><b>13:05</b></div>
+				<div class="hint" style="margin-top:2px">7./8. Stunde fällt aus</div>
+				<div style="border-top:1px solid #f1f5f9;margin:10px 0 8px"></div>
+				<div class="row" style="gap:8px;flex-wrap:wrap"><span class="label">Mitnehmen</span><span class="bagchip">Sportbeutel</span><span class="bagchip">Flöte</span></div>
+			</div>
+
+			<div class="list">
+				<div class="lesson"><span class="bar" style="background:#f87171"></span><span class="no">1</span><span class="time">7:45<br>8:30</span><span class="what"><b>Deutsch</b><span>R 112</span></span></div>
+				<div class="lesson"><span class="bar" style="background:#60a5fa"></span><span class="no">2</span><span class="time">8:35<br>9:20</span><span class="what"><b>Mathe</b><span>R 112</span></span></div>
+				<div class="pause">Pause</div>
+				<div class="lesson"><span class="bar" style="background:#4ade80"></span><span class="no">3</span><span class="time">9:40<br>10:25</span><span class="what"><b>Sport</b><span>Halle 2</span></span><span class="bag">Sportbeutel</span></div>
+				<div class="lesson"><span class="bar" style="background:#4ade80"></span><span class="no">4</span><span class="time">10:30<br>11:15</span><span class="what"><b>Sport</b><span>Halle 2</span></span></div>
+				<div class="lesson"><span class="bar" style="background:#c084fc"></span><span class="no">5</span><span class="time">11:35<br>12:20</span><span class="what"><b>Musik</b><span>R 020</span></span><span class="bag">Flöte</span></div>
+				<div class="lesson"><span class="bar" style="background:#fbbf24"></span><span class="no">6</span><span class="time">12:20<br>13:05</span><span class="what"><b>Englisch</b><span>R 112</span></span></div>
+				<div class="lesson off"><span class="bar" style="background:#cbd5e1"></span><span class="no">7</span><span class="time">13:50<br>14:35</span><span class="what"><b>Biologie</b><span class="tag">fällt aus</span></span></div>
+				<div class="lesson off"><span class="bar" style="background:#cbd5e1"></span><span class="no">8</span><span class="time">14:35<br>15:20</span><span class="what"><b>Biologie</b><span class="tag">fällt aus</span></span></div>
+			</div>
+		</div>
+		<div data-tabbar="t-mehr"></div>
+	</div>
+	<p class="caption"><b>1 · Tag (Handy)</b>Kind-Chips, Tag/Woche, Tag blättern. Ausfall durchgestrichen, „Aus um“ schon korrigiert.</p>
+</section>
+
+<!-- s1b: Tagesansicht unten (Mitnehmen + Änderung) -->
+<section class="shot" id="s2">
+	<div class="phone">
+		<div data-fill="top-plan"></div>
+		<div class="content">
+			<div class="head"><div class="chips">
+				<span class="chip off"><span class="avatar sm t" style="margin-left:-8px">T</span>Tom</span>
+				<span class="chip on"><span class="avatar sm m" style="margin-left:-8px">M</span>Mia</span>
+			</div><a class="link">Bearbeiten</a></div>
+			<div class="row"><div class="seg" style="flex:1"><span class="on">Tag</span><span>Woche</span></div><span class="btn primary sm">＋ Änderung</span></div>
+			<div class="daynav">
+				<span class="arrow">‹</span>
+				<div class="daytitle"><b>Morgen, Fr 18.12.</b></div>
+				<span class="arrow">›</span>
+			</div>
+			<div class="card">
+				<div class="endline"><span>Aus um</span><b>14:00</b></div>
+				<div class="hint" style="margin-top:2px">Unterricht bis 11:30, danach Kernzeit</div>
+				<div style="border-top:1px solid #f1f5f9;margin:12px 0"></div>
+				<div class="label" style="margin-bottom:8px">Mitnehmen</div>
+				<div class="pack">
+					<div class="item"><span class="ic">✓</span><span style="flex:1">Schwimmsachen</span><span class="src">Schwimmen</span></div>
+					<div class="item"><span class="ic">✓</span><span style="flex:1">Malkittel</span><span class="src">Kunst</span></div>
+					<div class="item"><span class="ic">✓</span><span style="flex:1">Plätzchen für die Klassenfeier</span><span class="src">Änderung</span></div>
+				</div>
+			</div>
+			<div class="note"><span><b>Änderung:</b> Weihnachtsfeier, Schluss 11:30</span><span class="chev">›</span></div>
+			<div class="list">
+				<div class="lesson"><span class="bar" style="background:#f87171"></span><span class="no">1</span><span class="time">7:50<br>8:35</span><span class="what"><b>Deutsch</b></span></div>
+				<div class="lesson"><span class="bar" style="background:#2dd4bf"></span><span class="no">2</span><span class="time">8:35<br>9:20</span><span class="what"><b>Sachunterricht</b></span></div>
+				<div class="lesson"><span class="bar" style="background:#4ade80"></span><span class="no">3</span><span class="time">9:40<br>10:25</span><span class="what"><b>Schwimmen</b><span>Hallenbad</span></span><span class="bag">Schwimmsachen</span></div>
+				<div class="lesson"><span class="bar" style="background:#f472b6"></span><span class="no">4</span><span class="time">10:45<br>11:30</span><span class="what"><b>Kunst</b></span><span class="bag">Malkittel</span></div>
+				<div class="lesson off"><span class="bar" style="background:#cbd5e1"></span><span class="no">5</span><span class="time">11:35<br>12:20</span><span class="what"><b>Mathe</b><span class="tag">fällt aus</span></span></div>
+				<div class="lesson care"><span class="bar" style="background:#94a3b8"></span><span class="no"></span><span class="time">11:30<br>14:00</span><span class="what"><b>Kernzeit</b><span>Betreuung</span></span></div>
+			</div>
+					</div>
+		<div data-tabbar="t-mehr"></div>
+	</div>
+	<p class="caption"><b>2 · Tag mit Mitnehmen und Änderung</b>Mitnehmen oben, weil man den Tag dafür öffnet. Die Änderung ist ein Hinweis, Betreuung schraffiert.</p>
+</section>
+
+<!-- s3: Woche -->
+<section class="shot" id="s3">
+	<div class="phone">
+		<div data-fill="top-plan"></div>
+		<div class="content">
+			<div class="head"><div class="chips">
+				<span class="chip on"><span class="avatar sm t" style="margin-left:-8px">T</span>Tom</span>
+				<span class="chip off"><span class="avatar sm m" style="margin-left:-8px">M</span>Mia</span>
+			</div><a class="link">Bearbeiten</a></div>
+			<div class="row"><div class="seg" style="flex:1"><span>Tag</span><span class="on">Woche</span></div><span class="btn primary sm">＋ Änderung</span></div>
+			<div class="daynav">
+				<span class="arrow">‹</span>
+				<div class="daytitle"><b>14.–18.12.</b><span class="ab">B-Woche</span></div>
+				<span class="arrow">›</span>
+			</div>
+			<div class="wk">
+				<span></span><span class="h">Mo</span><span class="h">Di</span><span class="h">Mi</span><span class="h today">Do</span><span class="h">Fr</span>
+				<span class="n"><b>1</b>7:45</span><span class="c de">D</span><span class="c ma">M</span><span class="c en">E</span><span class="c todaycol ge">G</span><span class="c de">D</span>
+				<span class="n"><b>2</b>8:35</span><span class="c de">D</span><span class="c bi">Bio</span><span class="c en">E</span><span class="c todaycol ma">M</span><span class="c ma">M</span>
+				<span class="n"><b>3</b>9:40</span><span class="c ma">M</span><span class="c fr">F</span><span class="c re">Rel</span><span class="c todaycol de">D</span><span class="c sp">Sp</span>
+				<span class="n"><b>4</b>10:30</span><span class="c en">E</span><span class="c fr">F</span><span class="c mu">Mu</span><span class="c todaycol en">E</span><span class="c sp">Sp</span>
+				<span class="n"><b>5</b>11:35</span><span class="c ge">G</span><span class="c ku">BK</span><span class="c ma">M</span><span class="c todaycol fr">F</span><span class="c mu">Mu</span>
+				<span class="n"><b>6</b>12:20</span><span class="c re">Rel</span><span class="c ku">BK</span><span class="c e"></span><span class="c todaycol te">Te</span><span class="c en">E</span>
+				<span class="gap"></span>
+				<span class="n"><b>7</b>13:50</span><span class="c e"></span><span class="c ma">M<small>B</small></span><span class="c e"></span><span class="c todaycol te">Te</span><span class="c bi x">Bio</span>
+				<span class="n"><b>8</b>14:35</span><span class="c e"></span><span class="c ma">M<small>B</small></span><span class="c e"></span><span class="c e todaycol"></span><span class="c bi x">Bio</span>
+				<span class="n"></span><span class="e"></span><span class="e"></span><span class="care">Theater-AG<br>bis 15:30</span><span class="e"></span><span class="e"></span>
+			</div>
+					</div>
+		<div data-tabbar="t-mehr"></div>
+	</div>
+	<p class="caption"><b>3 · Woche (Handy)</b>Raster mit Kürzeln und Farben, heute umrandet. Nur Stunden der aktuellen Woche (A/B), „B“ markiert B-Wochen-Stunden.</p>
+</section>
+
+<!-- s4: Plan bearbeiten -->
+<section class="shot" id="s4">
+	<div class="phone">
+		<div data-fill="top-plan"></div>
+		<div class="content" style="gap:14px">
+			<span class="back">‹ Stundenplan</span>
+			<h2>Plan von Tom bearbeiten</h2>
+			<div class="list">
+				<div class="lrow"><span class="grow"><b>Gilt ab</b><span>Mo, 14.09.2026 · A/B-Wochen</span></span><span class="chev">›</span></div>
+				<div class="lrow"><span class="grow"><b>Zeitraster</b><span>8 Stunden, 7:45–15:20</span></span><span class="chev">›</span></div>
+				<div class="lrow"><span class="grow"><b>Fächer</b><span>11 Fächer</span></span><span class="chev">›</span></div>
+			</div>
+			<div class="chips">
+				<span class="chip off">Mo</span><span class="chip on">Di</span><span class="chip off">Mi</span><span class="chip off">Do</span><span class="chip off">Fr</span>
+			</div>
+			<div class="list">
+				<div class="erow"><span class="no">1</span><span class="time">7:45<br>8:30</span><span class="sel"><span class="dot" style="background:#60a5fa"></span>Mathe</span><span class="wkab">beide</span></div>
+				<div class="erow"><span class="no">2</span><span class="time">8:35<br>9:20</span><span class="sel"><span class="dot" style="background:#34d399"></span>Biologie</span><span class="wkab">beide</span></div>
+				<div class="erow"><span class="no">3</span><span class="time">9:40<br>10:25</span><span class="sel"><span class="dot" style="background:#818cf8"></span>Französisch</span><span class="wkab">beide</span></div>
+				<div style="border-top:0">
+					<div class="erow" style="background:#f0fdfa"><span class="no">4</span><span class="time">10:30<br>11:15</span><span class="sel" style="border-color:#0f766e"><span class="dot" style="background:#818cf8"></span>Französisch</span><span class="wkab">beide</span></div>
+					<div class="picker">
+						<span class="p de">Deutsch</span><span class="p ma">Mathe</span><span class="p en">Englisch</span><span class="p fr cur">Französisch</span><span class="p bi">Biologie</span><span class="p ge">Geschichte</span><span class="p sp">Sport</span><span class="p mu">Musik</span><span class="p ku">BK</span><span class="p te">Technik</span><span class="p re">Religion</span><span class="p" style="background:#fff;border:1px dashed #94a3b8;color:#64748b">frei</span>
+					</div>
+				</div>
+				<div class="erow"><span class="no">5</span><span class="time">11:35<br>12:20</span><span class="sel"><span class="dot" style="background:#f472b6"></span>BK</span><span class="wkab">beide</span></div>
+				<div class="erow"><span class="no">6</span><span class="time">12:20<br>13:05</span><span class="sel"><span class="dot" style="background:#f472b6"></span>BK</span><span class="wkab">beide</span></div>
+				<div class="erow"><span class="no">7</span><span class="time">13:50<br>14:35</span><span class="sel"><span class="dot" style="background:#60a5fa"></span>Mathe</span><span class="wkab set">B</span></div>
+			</div>
+		</div>
+		<div data-tabbar="t-mehr"></div>
+	</div>
+	<p class="caption"><b>4 · Plan bearbeiten</b>Eigene Seite, ein Wochentag nach dem anderen. Tipp auf eine Stunde zeigt die Fächer als Chips, ein Tipp wählt. Rechts A/B/beide.</p>
+</section>
+
+<!-- s5: Fächer -->
+<section class="shot" id="s5">
+	<div class="phone">
+		<div data-fill="top-plan"></div>
+		<div class="content" style="gap:14px">
+			<span class="back">‹ Plan bearbeiten</span>
+			<h2>Fächer</h2>
+			<div class="row" style="gap:8px">
+				<div class="input ph" style="flex:1;margin:0">Neues Fach, z. B. Chemie</div><span class="plus">＋</span>
+			</div>
+			<div class="list">
+				<div class="lrow"><span class="kz de">D</span><span class="grow"><b>Deutsch</b></span><span class="chev">›</span></div>
+				<div class="lrow"><span class="kz ma">M</span><span class="grow"><b>Mathe</b><span>Geodreieck, Zirkel</span></span><span class="chev">›</span></div>
+				<div class="lrow"><span class="kz en">E</span><span class="grow"><b>Englisch</b></span><span class="chev">›</span></div>
+				<div class="lrow"><span class="kz fr">F</span><span class="grow"><b>Französisch</b></span><span class="chev">›</span></div>
+				<div class="lrow"><span class="kz sp">Sp</span><span class="grow"><b>Sport</b><span>Sportbeutel</span></span><span class="chev">›</span></div>
+				<div class="lrow"><span class="kz mu">Mu</span><span class="grow"><b>Musik</b><span>Flöte</span></span><span class="chev">›</span></div>
+				<div class="lrow"><span class="kz ku">BK</span><span class="grow"><b>Bildende Kunst</b><span>Malkasten, Kittel</span></span><span class="chev">›</span></div>
+				<div class="lrow"><span class="kz te">Te</span><span class="grow"><b>Technik</b><span>Schutzbrille</span></span><span class="chev">›</span></div>
+				<div class="lrow"><span class="kz bi">Bio</span><span class="grow"><b>Biologie</b></span><span class="chev">›</span></div>
+				<div class="lrow"><span class="kz ge">G</span><span class="grow"><b>Geschichte</b></span><span class="chev">›</span></div>
+				<div class="lrow"><span class="kz re">Rel</span><span class="grow"><b>Religion</b></span><span class="chev">›</span></div>
+			</div>
+		</div>
+		<div data-tabbar="t-mehr"></div>
+	</div>
+	<p class="caption"><b>5 · Fächer</b>Eingabezeile über der Liste, Name genügt (Kürzel und Farbe werden vorgeschlagen). Mitnehmen als Unterzeile, Details auf eigener Seite.</p>
+</section>
+
+<!-- s6: Änderung für einen Tag -->
+<section class="shot" id="s6">
+	<div class="phone">
+		<div data-fill="top-plan"></div>
+		<div class="content" style="gap:14px">
+			<span class="back">‹ Stundenplan</span>
+			<h2>Änderung für Tom</h2>
+			<div class="card" style="display:flex;flex-direction:column;gap:14px">
+				<div><span class="label">Tag</span><div class="input">Fr, 18.12.2026</div></div>
+				<div class="radio" style="gap:8px">
+					<span class="label">Was ändert sich?</span>
+					<div class="ropt on"><span class="r"></span>Stunden fallen aus</div>
+					<div class="ropt"><span class="r"></span>Schluss früher</div>
+					<div class="ropt"><span class="r"></span>Schulfrei</div>
+				</div>
+				<div>
+					<span class="label">Welche Stunden?</span>
+					<div class="chips" style="margin-top:6px">
+						<span class="chip off">1 D</span><span class="chip off">2 M</span><span class="chip off">3 Sp</span><span class="chip off">4 Sp</span><span class="chip off">5 Mu</span><span class="chip off">6 E</span><span class="chip on">✓ 7 Bio</span><span class="chip on">✓ 8 Bio</span>
+					</div>
+				</div>
+				<div><span class="label">Zusätzlich mitnehmen</span><div class="input ph">optional</div></div>
+				<div><span class="label">Notiz</span><div class="input ph">optional</div></div>
+				<div class="btn primary">Speichern</div>
+			</div>
+		</div>
+		<div data-tabbar="t-mehr"></div>
+	</div>
+	<p class="caption"><b>6 · Änderung für einen Tag</b>Eigene Seite, drei Arten. Bei „Schluss früher“ eine Uhrzeit, bei „Schulfrei“ ein Grund. Kein Abbrechen, der Zurück-Link genügt.</p>
+</section>
+
+<!-- s7: Startseite Eltern -->
+<section class="shot" id="s7">
+	<div class="phone">
+		<header class="topbar"><h1>Familienplaner</h1><div class="right"><span class="help">?</span><span class="avatar a">A</span></div></header>
+		<div class="content">
+			<div><h2>Hallo Anna!</h2><p class="muted" style="margin-top:4px">Donnerstag, 17. Dezember</p></div>
+			<div class="head"><h3>Schule heute</h3><a class="link">Stundenplan</a></div>
+			<div class="list">
+				<div class="kid">
+					<div class="top"><span class="avatar t">T</span><b>Tom</b><span class="end">aus <b>14:35</b></span></div>
+					<div class="sub">7 Stunden · Technik bis 14:35</div>
+				</div>
+				<div class="kid">
+					<div class="top"><span class="avatar m">M</span><b>Mia</b><span class="end">aus <b>14:00</b></span></div>
+					<div class="sub">Unterricht bis 12:20 · Kernzeit</div>
+				</div>
+			</div>
+			<div class="head"><h3>Meine Termine</h3><a class="link">Kalender</a></div>
+			<div class="list">
+				<div class="sec">Heute</div>
+				<div class="ev" style="--c:#2563eb"><span class="tm">19:30</span><span><b style="font-weight:600">Yoga</b></span></div>
+				<div class="sec">Morgen</div>
+				<div class="ev" style="--c:#2563eb"><span class="tm">14:00</span><span><b style="font-weight:600">Plätzchen backen</b><br><span class="hint">mit Ben, Mia, Tom</span></span></div>
+			</div>
+		</div>
+		<div data-tabbar="t-start"></div>
+	</div>
+	<p class="caption"><b>7 · Startseite (Eltern)</b>Karte „Schule heute“ oben, eine Zeile je Kind mit „aus um“. Ab 15 Uhr „Schule morgen“ mit Mitnehmen.</p>
+</section>
+
+<!-- s8: Zustände -->
+<section class="shot" id="s8">
+	<div class="phone">
+		<div data-fill="top-plan"></div>
+		<div class="content">
+			<div class="head"><div class="chips">
+				<span class="chip on"><span class="avatar sm t" style="margin-left:-8px">T</span>Tom</span>
+				<span class="chip off"><span class="avatar sm m" style="margin-left:-8px">M</span>Mia</span>
+				<span class="chip off"><span class="avatar sm b" style="margin-left:-8px">B</span>Ben</span>
+			</div><a class="link">Bearbeiten</a></div>
+			<div class="row"><div class="seg" style="flex:1"><span class="on">Tag</span><span>Woche</span></div><span class="btn primary sm">＋ Änderung</span></div>
+			<div class="daynav">
+				<span class="arrow">‹</span>
+				<div class="daytitle"><b>Mi, 23.12.</b></div>
+				<span class="arrow">›</span>
+			</div>
+			<div class="holi"><span style="font-size:22px">☀</span><div><b>Weihnachtsferien</b><span>bis Sa, 09.01. – wieder Schule am Mo, 11.01.</span></div></div>
+			<p class="sec" style="margin-top:12px">Ben (ohne Plan)</p>
+			<div class="empty">
+				<span>Ben hat noch keinen Stundenplan.</span>
+				<a class="link" style="font-size:15px">Plan anlegen</a>
+			</div>
+			<p class="sec" style="margin-top:12px">Nach dem Löschen einer Änderung</p>
+		</div>
+		<div class="toast"><span>Änderung gelöscht</span><b>Rückgängig</b></div>
+		<div data-tabbar="t-mehr"></div>
+	</div>
+	<p class="caption"><b>8 · Zustände</b>Ferien dezent gelb wie im Kalender (#64). Leerer Zustand <code>ui-empty</code>. Änderung löschen mit Rückgängig-Leiste.</p>
+</section>
+
+<!-- s9: Familiengerät -->
+<section class="shot" id="s9">
+	<div class="tablet">
+		<div class="kmain">
+			<h2 style="font-size:30px">Donnerstag, 17. Dezember</h2>
+			<div class="kgrid">
+				<div class="kcol">
+					<div>
+						<div class="head" style="margin-bottom:10px"><h3>Termine</h3><a class="link">Kalender</a></div>
+						<div class="list">
+							<div class="sec">Heute</div>
+							<div class="ev" style="--c:#16a34a"><span class="tm">17:00</span><span><b style="font-weight:600">Fußballtraining</b></span></div>
+							<div class="ev" style="--c:#2563eb"><span class="tm">19:30</span><span><b style="font-weight:600">Yoga</b></span></div>
+							<div class="sec">Morgen</div>
+							<div class="ev" style="--c:#db2777"><span class="tm">14:00</span><span><b style="font-weight:600">Plätzchen backen</b></span></div>
+							<div class="ev" style="--c:#ea580c"><span class="tm">16:00</span><span><b style="font-weight:600">Schwimmkurs</b></span></div>
+						</div>
+					</div>
+				</div>
+				<div class="kcol">
+					<div>
+						<div class="head" style="margin-bottom:10px"><h3>Schule morgen</h3><a class="link">Stundenplan</a></div>
+						<div class="list">
+							<div class="kid">
+								<div class="top"><span class="avatar lg t">T</span><b>Tom</b><span class="end">aus <b>13:05</b></span></div>
+								<div class="sub">Bio 7./8. fällt aus</div>
+								<div class="bags"><span class="bagchip">Sportbeutel</span><span class="bagchip">Flöte</span></div>
+							</div>
+							<div class="kid">
+								<div class="top"><span class="avatar lg m">M</span><b>Mia</b><span class="end">aus <b>14:00</b></span></div>
+								<div class="sub">Weihnachtsfeier, Unterricht bis 11:30 · Kernzeit</div>
+								<div class="bags"><span class="bagchip">Schwimmsachen</span><span class="bagchip">Malkittel</span><span class="bagchip">Plätzchen</span></div>
+							</div>
+						</div>
+					</div>
+					<div>
+						<div class="head" style="margin-bottom:10px"><h3>Wochenaufgaben</h3><a class="link">Wochenaufgaben</a></div>
+						<div class="list">
+							<div class="lrow"><span class="grow"><b>Spülmaschine ausräumen</b><span>heute</span></span><span class="avatar t">T</span></div>
+							<div class="lrow"><span class="grow"><b>Müll rausbringen</b><span>diese Woche</span></span><span class="avatar m">M</span></div>
+						</div>
+					</div>
+				</div>
+				<div class="kcol">
+					<div>
+						<div class="head" style="margin-bottom:10px"><h3>Essen</h3><a class="link">Essensplan</a></div>
+						<div class="list">
+							<div class="lrow"><span class="grow"><span>Heute</span><b>Linsensuppe</b></span></div>
+							<div class="lrow"><span class="grow"><span>Morgen</span><b>Pizza</b></span></div>
+						</div>
+					</div>
+					<div>
+						<div class="head" style="margin-bottom:10px"><h3>Einkauf</h3></div>
+						<div class="list"><div class="lrow"><span class="grow"><b>Supermarkt</b></span><span class="muted">7</span><span class="chev">›</span></div></div>
+					</div>
+				</div>
+			</div>
+		</div>
+		<div class="kbar">
+			<span class="k"><svg class="i" viewBox="0 0 24 24"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg></span>
+			<span class="k"><svg class="i" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg></span>
+			<span class="k"><svg class="i" viewBox="0 0 24 24"><path d="M9 6h11M9 12h11M9 18h11M4 6l1 1 2-2M4 12l1 1 2-2M4 18l1 1 2-2"/></svg></span>
+			<span class="k"><svg class="i" viewBox="0 0 24 24"><path d="M3 4h2l2.5 11h11L21 8H6.2"/><circle cx="9" cy="19" r="1.5"/><circle cx="17" cy="19" r="1.5"/></svg></span>
+			<span class="k"><svg class="i" viewBox="0 0 24 24"><path d="M7 3v8M5 3v5a2 2 0 0 0 4 0V3M7 11v10M17 3c-2 2-3 4-3 7h3v11"/></svg></span>
+			<span class="k"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="13" r="8"/><path d="M8.5 13l2.5 2.5 4.5-5M12 3v2"/></svg></span>
+			<span class="k"><svg class="i" viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg></span>
+			<span class="k"><svg class="i" viewBox="0 0 24 24"><path d="M4 6l8-3 8 3v4c0 5-3.5 9-8 11-4.5-2-8-6-8-11z"/><path d="M9 11h6M9 14h4"/></svg></span>
+			<span class="sep"></span>
+			<span class="k" style="font-weight:700;font-size:18px">?</span>
+			<span class="k"><svg class="i" viewBox="0 0 24 24"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M11 18h2"/></svg></span>
+		</div>
+	</div>
+	<p class="caption"><b>9 · Familiengerät (Tablet quer)</b>Nach 15 Uhr „Schule morgen“ in der Mitte: je Kind Schluss, Abweichung, Mitnehmen als Chips. Nur ansehen.</p>
+</section>
+
+<!-- s10: Desktop Woche beide Kinder -->
+<section class="shot" id="s10">
+	<div class="desk">
+		<div class="rail">
+			<span class="k"><svg class="i" viewBox="0 0 24 24"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg></span>
+			<span class="k"><svg class="i" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg></span>
+			<span class="k"><svg class="i" viewBox="0 0 24 24"><path d="M9 6h11M9 12h11M9 18h11M4 6l1 1 2-2M4 12l1 1 2-2M4 18l1 1 2-2"/></svg></span>
+			<span class="k"><svg class="i" viewBox="0 0 24 24"><path d="M3 4h2l2.5 11h11L21 8H6.2"/><circle cx="9" cy="19" r="1.5"/><circle cx="17" cy="19" r="1.5"/></svg></span>
+			<span class="k"><svg class="i" viewBox="0 0 24 24"><path d="M7 3v8M5 3v5a2 2 0 0 0 4 0V3M7 11v10M17 3c-2 2-3 4-3 7h3v11"/></svg></span>
+			<span class="k"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="13" r="8"/><path d="M8.5 13l2.5 2.5 4.5-5M12 3v2"/></svg></span>
+			<span class="k"><svg class="i" viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg></span>
+			<span class="k on"><svg class="i" viewBox="0 0 24 24"><path d="M4 6l8-3 8 3v4c0 5-3.5 9-8 11-4.5-2-8-6-8-11z"/><path d="M9 11h6M9 14h4"/></svg></span>
+		</div>
+		<div class="dmain">
+			<header class="topbar"><h1>Stundenplan</h1><div class="right"><span class="help">?</span><span class="avatar a">A</span></div></header>
+			<div style="padding:20px 28px;display:flex;flex-direction:column;gap:16px">
+				<div class="head">
+					<div class="row" style="gap:12px">
+						<div class="chips"><span class="chip on"><span class="avatar sm t" style="margin-left:-8px">T</span>Tom</span><span class="chip off"><span class="avatar sm m" style="margin-left:-8px">M</span>Mia</span></div>
+						<div class="seg" style="width:180px"><span>Tag</span><span class="on">Woche</span></div>
+					</div>
+					<div class="row" style="gap:10px">
+						<span class="arrow">‹</span><b>14.–18.12.</b><span class="ab">B-Woche</span><span class="arrow">›</span>
+						<span class="btn primary sm" style="margin-left:12px">＋ Änderung</span>
+						<span class="btn secondary sm">Bearbeiten</span>
+					</div>
+				</div>
+				<div style="display:grid;grid-template-columns:1fr 300px;gap:24px;align-items:start">
+					<div class="dwk">
+						<span></span><span class="h">Mo 14.</span><span class="h">Di 15.</span><span class="h">Mi 16.</span><span class="h today">Do 17. · heute</span><span class="h">Fr 18.</span>
+						<span class="n"><b>1</b><br>7:45–8:30</span><span class="c de">Deutsch<small>R 112</small></span><span class="c ma">Mathe<small>R 112</small></span><span class="c en">Englisch<small>R 112</small></span><span class="c ge todaycol">Geschichte<small>R 108</small></span><span class="c de">Deutsch<small>R 112</small></span>
+						<span class="n"><b>2</b><br>8:35–9:20</span><span class="c de">Deutsch</span><span class="c bi">Biologie</span><span class="c en">Englisch</span><span class="c ma todaycol">Mathe</span><span class="c ma">Mathe</span>
+						<span class="n"><b>3</b><br>9:40–10:25</span><span class="c ma">Mathe</span><span class="c fr">Französisch</span><span class="c re">Religion</span><span class="c de todaycol">Deutsch</span><span class="c sp">Sport<small>Halle 2</small></span>
+						<span class="n"><b>4</b><br>10:30–11:15</span><span class="c en">Englisch</span><span class="c fr">Französisch</span><span class="c mu">Musik</span><span class="c en todaycol">Englisch</span><span class="c sp">Sport<small>Halle 2</small></span>
+						<span class="n"><b>5</b><br>11:35–12:20</span><span class="c ge">Geschichte</span><span class="c ku">BK</span><span class="c ma">Mathe</span><span class="c fr todaycol">Französisch</span><span class="c mu">Musik</span>
+						<span class="n"><b>6</b><br>12:20–13:05</span><span class="c re">Religion</span><span class="c ku">BK</span><span class="c e"></span><span class="c te todaycol">Technik</span><span class="c en">Englisch</span>
+						<span class="n"><b>7</b><br>13:50–14:35</span><span class="c e"></span><span class="c ma">Mathe<small>nur B-Woche</small></span><span class="c e"></span><span class="c te todaycol">Technik</span><span class="c bi" style="opacity:.45;text-decoration:line-through">Biologie</span>
+						<span class="n"><b>8</b><br>14:35–15:20</span><span class="c e"></span><span class="c ma">Mathe<small>nur B-Woche</small></span><span class="c e"></span><span class="c e"></span><span class="c bi" style="opacity:.45;text-decoration:line-through">Biologie</span>
+						<span class="n">AG</span><span></span><span></span><span class="care">Theater-AG 13:50–15:30</span><span></span><span></span>
+					</div>
+					<div style="display:flex;flex-direction:column;gap:16px">
+						<div class="card">
+							<h3 style="margin-bottom:10px">Morgen mitnehmen</h3>
+							<div class="pack">
+								<div class="item"><span class="ic">✓</span><span style="flex:1">Sportbeutel</span><span class="src">Sport</span></div>
+								<div class="item"><span class="ic">✓</span><span style="flex:1">Flöte</span><span class="src">Musik</span></div>
+							</div>
+						</div>
+						<div class="card">
+							<h3 style="margin-bottom:10px">Änderungen</h3>
+							<div class="note"><span><b>Fr 18.12.</b> 7./8. Stunde fällt aus</span><span class="chev">›</span></div>
+						</div>
+					</div>
+				</div>
+			</div>
+		</div>
+	</div>
+	<p class="caption"><b>10 · Desktop/Tablet: Woche</b>Volle Fachnamen und Räume, rechts Mitnehmen und Änderungen der Woche. Primärknöpfe oben rechts.</p>
+</section>
+
+</div>
+
+<script>
+	const tpl = (id) => document.getElementById(id).content.cloneNode(true);
+	document.querySelectorAll('[data-fill]').forEach((el) => el.replaceWith(tpl(el.dataset.fill)));
+	document.querySelectorAll('[data-tabbar]').forEach((el) => {
+		const nav = tpl('tabbar');
+		nav.querySelector('.' + el.dataset.tabbar).classList.add('on');
+		el.replaceWith(nav);
+	});
+	const only = location.hash.slice(1);
+	if (only) {
+		document.body.classList.add('single');
+		document.querySelectorAll('.shot').forEach((s) => { if (s.id !== only) s.remove(); });
+	}
+</script>
+</body>
+</html>
