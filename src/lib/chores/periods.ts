@@ -108,6 +108,14 @@ export function approxDays(period: Period): number {
 	return period.count * (period.unit === 'day' ? 1 : period.unit === 'week' ? 7 : 30);
 }
 
+/**
+ * Sortiert nach Wiederholung: tägliche zuerst, dann wöchentliche, alle 2 Wochen, monatliche.
+ * Bei gleicher Wiederholung bleibt die bisherige Reihenfolge (eigene Sortierung) erhalten.
+ */
+export function sortByFrequency<T extends { frequency: Period }>(items: T[]): T[] {
+	return [...items].sort((a, b) => approxDays(a.frequency) - approxDays(b.frequency));
+}
+
 // ---------------------------------------------------------------------------
 // Auswahl im Formular
 // ---------------------------------------------------------------------------

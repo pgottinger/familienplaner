@@ -184,6 +184,26 @@ describe('Wochenaufgaben', () => {
 			expect(myChores(db, TODAY, anna).unassigned).toBe(1);
 		});
 
+		it('Startseite zeigt eigene Aufgaben nach Wiederholung sortiert', () => {
+			const fixed = (name: string, frequency: string) =>
+				saveChore(
+					db,
+					null,
+					values({ name, frequency, mode: 'fixed', fixedPersonIds: [anna] }),
+					TODAY
+				);
+			fixed('Fenster', 'month:1');
+			fixed('Müll', 'week:1');
+			fixed('Bad', 'week:2');
+			fixed('Tisch decken', 'day:1');
+			expect(myChores(db, TODAY, anna).mine.map((c) => c.name)).toEqual([
+				'Tisch decken',
+				'Müll',
+				'Bad',
+				'Fenster'
+			]);
+		});
+
 		it('Übernehmen gilt nur für dieses eine Mal', () => {
 			const id = saveChore(
 				db,

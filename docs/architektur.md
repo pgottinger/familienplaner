@@ -399,6 +399,7 @@ Listen sind sortierbar; Einträge innerhalb einer Liste sind nach Fälligkeit so
 - Eine Aufgabe fällt einmal pro Zeitraum an (`frequency_unit` × `frequency_count` ab `start_date`). Zeiträume und Rotation sind **reine Funktionen** in `src/lib/chores/periods.ts`.
 - **Zuständigkeit wird aus dem Datum berechnet** (offen, fest oder reihum mit Anker und Wechselintervall) – kein Job, keine vorab erzeugten Zeilen.
 - `chore_occurrence` entsteht erst, wenn jemand ein einzelnes Mal übernimmt oder abhakt; das übersteuert die berechnete Zuständigkeit nur für dieses Mal.
+- Auf der Startseite (auch am Familiengerät) stehen die Aufgaben nach Wiederholung sortiert (`sortByFrequency`: täglich, wöchentlich, alle 2 Wochen, monatlich); innerhalb gleicher Wiederholung gilt die eigene Reihenfolge (`chore.position`).
 
 ### Wertung und Statistik
 
