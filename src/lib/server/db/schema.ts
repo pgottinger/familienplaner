@@ -76,6 +76,20 @@ export const device = sqliteTable('device', {
 		.$defaultFn(() => new Date())
 });
 
+/**
+ * Einstellungen der App, die Admins in der Oberfläche pflegen (Schlüssel → Wert).
+ * Enthält auch Geheimnisse (Schlüssel des Google-Dienstkontos): Werte nie loggen und
+ * nie an den Browser geben – Zugriff nur über die Module, die sie brauchen.
+ */
+export const appSetting = sqliteTable('app_setting', {
+	key: text('key').primaryKey(),
+	value: text('value').notNull(),
+	updatedAt: integer('updated_at', { mode: 'timestamp_ms' })
+		.notNull()
+		.$defaultFn(() => new Date()),
+	updatedBy: text('updated_by').references(() => person.id, { onDelete: 'set null' })
+});
+
 export type Person = typeof person.$inferSelect;
 export type Device = typeof device.$inferSelect;
 export type Session = typeof session.$inferSelect;

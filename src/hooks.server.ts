@@ -81,8 +81,11 @@ export const handle: Handle = async ({ event, resolve }) => {
 			event.locals.device = result.device;
 			if (result.touched) setDeviceCookie(event.cookies, deviceToken, !dev);
 
-			// Einstellungen sind am Gerät gesperrt (Seiten leitet ihr Layout um).
-			if (routeId.startsWith('/(app)/einstellungen') && isWrite) {
+			// Einstellungen und „Mein Konto“ sind am Gerät gesperrt (Seiten leitet ihr Layout um).
+			if (
+				(routeId.startsWith('/(app)/einstellungen') || routeId.startsWith('/(app)/konto')) &&
+				isWrite
+			) {
 				return new Response('Am Familiengerät nicht möglich', { status: 403 });
 			}
 

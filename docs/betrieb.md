@@ -50,9 +50,8 @@ Auf demselben Pi laufen weitere Dienste (Pi-hole, Home Assistant, evcc, Portaine
 
 | Pfad | Inhalt | Im Backup |
 | --- | --- | --- |
-| `data/` | SQLite-Datenbank (`familienplaner.db`, dazu `-wal`/`-shm`) | ja (konsistente Kopie) |
+| `data/` | SQLite-Datenbank (`familienplaner.db`, dazu `-wal`/`-shm`), enthält auch Kalender-ID und Schlüssel des Google-Dienstkontos | ja (konsistente Kopie) |
 | `.env` | Konfiguration | ja |
-| `secrets/` | Schlüssel des Google-Dienstkontos | nein – zusätzlich im Passwort-Manager ablegen; sonst neuen Schlüssel erzeugen |
 | `backups/` | Sicherungen vor Updates (die letzten 10); `backups/restic/` kurz während des Backups | nein (lokal, für schnelles Zurückrollen) |
 | `logs/` | Logs von Backup, Status und Zertifikat (`backup.log`, `status.log`, `lan-cert.log`) | nein |
 | `backup.env`, `.restic-password` | Ziel und Passwort des restic-Backups (Rechte `600`, nicht im Container) | `backup.env` ja; das Passwort nur im Passwort-Manager |
@@ -202,7 +201,7 @@ Was seit dem Backup geändert wurde, ist verloren – außer Einkaufs-Änderunge
 ### Pi komplett ersetzen
 
 1. Neuen Pi bzw. neue SD-Karte nach [Einrichtung](setup.md) Schritte 1–5 aufsetzen (Tailscale: altes Gerät in der Admin-Konsole entfernen, neues mit `tag:server`).
-2. Vor dem ersten Start ins Repo-Verzeichnis legen: `.restic-password` aus dem Passwort-Manager, `backup.env` aus `backup.env.example` mit dem Ziel des Backups; dann `.env`, `backup.env` und die Datenbank aus dem restic-Backup zurückspielen (wie oben), Google-Schlüssel aus dem Passwort-Manager nach `secrets/`.
+2. Vor dem ersten Start ins Repo-Verzeichnis legen: `.restic-password` aus dem Passwort-Manager, `backup.env` aus `backup.env.example` mit dem Ziel des Backups; dann `.env`, `backup.env` und die Datenbank aus dem restic-Backup zurückspielen (wie oben). Der Google-Schlüssel steckt in der Datenbank und ist damit wieder da.
 3. `mkdir -p logs`, `sudo docker compose up -d --build`, `scripts/status.sh`, Backup-Cron und Status-Cron wieder einrichten.
 4. Familiengeräte bleiben angemeldet (ihre Tokens stehen in der Datenbank); Handys ebenso.
 

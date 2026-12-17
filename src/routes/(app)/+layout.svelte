@@ -5,9 +5,10 @@
 	import Icon from '#lib/components/Icon.svelte';
 	import KioskShell from '#lib/components/KioskShell.svelte';
 	import PageHeader from '#lib/components/PageHeader.svelte';
+	import TabBarMore from '#lib/components/TabBarMore.svelte';
 	import UserMenu from '#lib/components/UserMenu.svelte';
 	import HelpButton from '#lib/help/HelpButton.svelte';
-	import { isActive, navItems, titleFor } from '#lib/components/nav.ts';
+	import { isActive, splitTabs, titleFor, visibleNavItems } from '#lib/components/nav.ts';
 	import { THEME_COLOR_DARK, themeColorMedia } from '#lib/theme.ts';
 	import { prepareLogout } from '#lib/shopping/offline.svelte.ts';
 	import { OFFLINE_OFF, connection, watchConnection } from '#lib/connection.svelte.ts';
@@ -27,6 +28,10 @@
 	let { data, children }: Props = $props();
 
 	const title = $derived(titleFor(page.url.pathname));
+
+	// Einstellungen nur für Admins; am Handy höchstens 6 Tabs, der Rest unter „Mehr“ (Issue #57).
+	const items = $derived(visibleNavItems(data.person?.isAdmin ?? false));
+	const tabBar = $derived(splitTabs(items));
 
 	// Darstellung ohne Neuladen übernehmen (z. B. nach dem Umschalten in den Einstellungen).
 	// Beim ersten Laden setzt hooks.server.ts das Attribut bereits serverseitig.
@@ -89,7 +94,7 @@
 				<span class="short:sr-only">Familienplaner</span>
 			</div>
 			<ul class="flex flex-col gap-1 p-3 short:gap-0.5 short:p-2">
-				{#each navItems as item (item.href)}
+				{#each items as item (item.href)}
 					{@const active = isActive(item.href, page.url.pathname)}
 					{@const off = !connection.reachable && !item.offline}
 					<li
@@ -140,8 +145,12 @@
 			aria-label="Hauptnavigation"
 			class="fixed inset-x-0 bottom-0 z-20 border-t border-slate-200 bg-white/95 pb-safe backdrop-blur md:hidden dark:border-slate-800 dark:bg-slate-900/95"
 		>
-			<ul class="grid h-16 grid-cols-7 short:h-12">
-				{#each navItems as item (item.href)}
+			<ul
+				class="grid h-16 short:h-12"
+				style:grid-template-columns="repeat({tabBar.tabs.length + (tabBar.more.length > 0 ? 1 : 0)},
+				minmax(0, 1fr))"
+			>
+				{#each tabBar.tabs as item (item.href)}
 					{@const active = isActive(item.href, page.url.pathname)}
 					{@const off = !connection.reachable && !item.offline}
 					<li
@@ -169,6 +178,9 @@
 						</a>
 					</li>
 				{/each}
+				{#if tabBar.more.length > 0}
+					<li><TabBarMore items={tabBar.more} /></li>
+				{/if}
 			</ul>
 		</nav>
 	</div>

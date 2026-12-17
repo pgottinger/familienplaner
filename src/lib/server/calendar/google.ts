@@ -1,10 +1,10 @@
 /**
  * Schlanker Google-Calendar-Client ohne `googleapis`-Paket:
  * Service-Account-JWT (RS256, node:crypto) → Access-Token (gecacht) → REST per fetch.
- * Der Inhalt der Schlüsseldatei wird nie geloggt oder in Fehlermeldungen übernommen.
+ * Der Schlüssel des Dienstkontos wird nie geloggt oder in Fehlermeldungen übernommen.
  */
 import { createSign } from 'node:crypto';
-import { readFile } from 'node:fs/promises';
+import type { ServiceAccountKey } from './settings.ts';
 import type { GoogleTime } from './time.ts';
 
 /**
@@ -95,17 +95,12 @@ export type WriteAction = 'create' | 'read' | 'update' | 'delete';
 
 export interface GoogleClientOptions {
 	calendarId: string;
-	keyFile: string;
+	/** Geprüfter Schlüssel des Dienstkontos (siehe settings.ts). */
+	key: ServiceAccountKey;
 	fetch?: typeof globalThis.fetch;
 	/** Zeitlimit je HTTP-Anfrage. */
 	timeoutMs?: number;
 	now?: () => number;
-}
-
-interface ServiceAccountKey {
-	client_email: string;
-	private_key: string;
-	token_uri?: string;
 }
 
 const b64url = (value: string | object) =>
@@ -202,35 +197,16 @@ export function createGoogleClient(options: GoogleClientOptions): GoogleClient {
 		}
 	}
 
-	async function loadKey(): Promise<ServiceAccountKey> {
-		let parsed: Partial<ServiceAccountKey>;
-		try {
-			parsed = JSON.parse(await readFile(options.keyFile, 'utf8')) as Partial<ServiceAccountKey>;
-		} catch {
-			throw new CalendarApiError(
-				`Die Schlüsseldatei des Dienstkontos ist nicht lesbar (${options.keyFile}).`,
-				0
-			);
-		}
-		if (typeof parsed.client_email !== 'string' || typeof parsed.private_key !== 'string') {
-			throw new CalendarApiError(
-				'Die Schlüsseldatei des Dienstkontos ist unvollständig (client_email/private_key fehlen).',
-				0
-			);
-		}
-		return parsed as ServiceAccountKey;
-	}
-
 	async function accessToken(): Promise<string> {
 		// 60 s Puffer vor Ablauf
 		if (token && token.expiresAt - 60_000 > now()) return token.value;
-		const key = await loadKey();
+		const key = options.key;
 		let assertion: string;
 		try {
 			assertion = createJwt(key, Math.floor(now() / 1000));
 		} catch {
 			throw new CalendarApiError(
-				'Der private Schlüssel des Dienstkontos ist ungültig (Schlüsseldatei prüfen).',
+				'Der private Schlüssel des Dienstkontos ist ungültig (Schlüsseldatei in den Einstellungen ersetzen).',
 				0
 			);
 		}

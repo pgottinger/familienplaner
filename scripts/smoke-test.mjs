@@ -104,10 +104,8 @@ const server = spawn(process.execPath, ['build'], {
 		HOST: '127.0.0.1',
 		ORIGIN: BASE,
 		DATABASE_URL: join(tmp, 'smoke.db'),
-		MIGRATIONS_DIR: join(ROOT, 'drizzle'),
-		// Kalender bewusst aus: kein Zugriff auf Google im Test.
-		GOOGLE_CALENDAR_ID: '',
-		GOOGLE_SERVICE_ACCOUNT_FILE: ''
+		// Kalender bleibt aus (leere DB, keine Zugangsdaten): kein Zugriff auf Google im Test.
+		MIGRATIONS_DIR: join(ROOT, 'drizzle')
 	},
 	stdio: ['ignore', 'pipe', 'pipe']
 });
@@ -335,11 +333,22 @@ try {
 		const login = await request('/login', { form: { personId: childId, pin: '5678' } });
 		expect(login.status === 303 && jar.has('session'), `Login: Status ${login.status}`);
 	});
+	await check('Sicherheit', 'Ohne Admin-Rechte: eigenes Konto erreichbar', async () => {
+		const res = await request('/konto');
+		expect(res.status === 200, `Status ${res.status}`);
+		const html = await (await request('/')).text();
+		expect(!html.includes('href="/einstellungen"'), 'Menüpunkt Einstellungen sichtbar');
+	});
 	for (const [method, path] of [
+		['GET', '/einstellungen'],
+		['GET', '/einstellungen/personen'],
 		['GET', '/einstellungen/personen/neu'],
 		['POST', '/einstellungen/personen/neu'],
 		['GET', '/einstellungen/geraete'],
-		['POST', '/einstellungen/geraete?/setup']
+		['POST', '/einstellungen/geraete?/setup'],
+		['GET', '/einstellungen/kalender'],
+		['POST', '/einstellungen/kalender?/save'],
+		['POST', '/einstellungen/kalender?/remove']
 	]) {
 		await check('Sicherheit', `Ohne Admin-Rechte: ${method} ${path} → 403`, async () => {
 			expect(childId, 'keine Person ohne Admin-Rechte');

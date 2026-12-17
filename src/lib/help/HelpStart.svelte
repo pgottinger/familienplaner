@@ -58,9 +58,17 @@
 	<p>Der Link rechts neben jeder Überschrift führt zum ganzen Bereich.</p>
 	<h3>Navigation</h3>
 	<ul>
-		<li>Die Bereiche findest du am Handy unten, auf größeren Bildschirmen links.</li>
 		<li>
-			Dein Bild oben rechts öffnet das Menü mit <strong>Einstellungen</strong> und
+			Die Bereiche findest du am Handy unten, auf größeren Bildschirmen links. Am Handy stehen dort
+			sechs Bereiche; die übrigen (z. B. <strong>Statistik</strong>) öffnest du über
+			<strong>Mehr</strong>
+			<Icon name="more" class="inline size-4" />.
+		</li>
+		<li>
+			<strong>Einstellungen</strong> (Personen, Familiengeräte, Google Kalender) sehen nur Admins im Menü.
+		</li>
+		<li>
+			Dein Bild oben rechts öffnet das Menü mit <strong>Mein Konto</strong> (Darstellung, PIN) und
 			<strong>Abmelden</strong>. Das Fragezeichen <Icon name="help" class="inline size-4" /> daneben zeigt
 			zu jeder Seite diese Hilfe.
 		</li>

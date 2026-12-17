@@ -110,7 +110,7 @@ Die CSP steht in `vite.config.ts` (`csp`), die übrigen Header in `src/hooks.ser
 
 ### Externe Dienste
 
-- **Google Kalender:** Dienstkonto mit Scope `calendar.events`, nur für den freigegebenen Familienkalender. Der Schlüssel liegt nur auf dem Pi (`secrets/`, Rechte `600`, im Container nur lesend). Die App lädt keine Google-Skripte im Browser.
+- **Google Kalender:** Dienstkonto mit Scope `calendar.events`, nur für den freigegebenen Familienkalender. Den Schlüssel laden Admins unter Einstellungen → Google Kalender hoch (Issue #57). Er liegt nur in der Datenbank (`app_setting`, unter `/data` auf dem Pi und im verschlüsselten restic-Backup); gespeichert werden nur `client_email`, `private_key` und `token_uri`. Er geht nie an den Browser (die Seite zeigt nur die E-Mail des Dienstkontos), wird nicht geloggt und steht in keiner Fehlermeldung. Seite und Actions prüfen `requireAdmin()`, am Familiengerät gesperrt. Die App lädt keine Google-Skripte im Browser.
 - **Claude API** (Phase 6, geplant): nur Gerichte und Vorlieben senden, Personen pseudonymisiert („Person A“), Schlüssel wie oben.
 
 ## 4. Sicherheit im Betrieb
@@ -122,7 +122,7 @@ Die Schritte stehen in der [Einrichtung](setup.md); hier die Grundsätze.
   - App: läuft als Nutzer `node`, **Dateisystem schreibgeschützt** (schreibbar nur `/data` und `/tmp`), **keine Linux-Capabilities**, `no-new-privileges`, Code im Image root-eigen.
   - Caddy: nur die Capability für Port 443, `no-new-privileges`, Zertifikat nur lesend.
   - Ports nur an `127.0.0.1` bzw. die LAN-IP gebunden.
-- **Geheimnisse:** `.env`, `secrets/`, `caddy/certs/`, `backup.env` und `.restic-password` nur auf dem Pi im Repo-Verzeichnis, Rechte `600`, nie eingecheckt (`.gitignore`, Geheimnissuche) und nicht im Docker-Image (`.dockerignore`). `backup.env` und `.restic-password` sind bewusst nicht in `.env` bzw. `secrets/`, weil beides in den App-Container gelangt. Das restic-Passwort zusätzlich offline aufbewahren.
+- **Geheimnisse:** `.env`, `caddy/certs/`, `backup.env` und `.restic-password` nur auf dem Pi im Repo-Verzeichnis, Rechte `600`, nie eingecheckt (`.gitignore`, Geheimnissuche) und nicht im Docker-Image (`.dockerignore`). `backup.env` und `.restic-password` sind bewusst nicht in `.env`, weil diese Datei in den App-Container gelangt. Wer die Datenbank liest, hat auch den Google-Schlüssel – deshalb gehören Datenbank-Kopien (`data/`, `backups/`) wie Geheimnisse behandelt. Das restic-Passwort zusätzlich offline aufbewahren.
 - **Updates:**
   - Pi-Betriebssystem automatisch (unattended-upgrades), Tailscale mit `--auto-update`.
   - App: `scripts/update.sh`, monatlich `scripts/update.sh --rebuild` – baut mit aktuellem Basis-Image `node:24-slim` und holt damit dessen Sicherheitsupdates ([Betriebskonzept](betrieb.md#4-updates-einspielen-und-zurückrollen)).
@@ -164,7 +164,7 @@ Die Schritte stehen in der [Einrichtung](setup.md); hier die Grundsätze.
 
 - Jede Änderung über einen Pull Request gegen `main`, Merge nur bei grüner CI ([Qualität und Tests](qualitaet.md#7-ci-und-qualitätsbericht)).
 - Sicherheitsrelevante Stellen bekommen besondere Aufmerksamkeit im Review: `hooks.server.ts`, `src/lib/server/auth/`, `src/routes/api/`, Service Worker, `docker-compose.yml`, `Dockerfile`, Workflows.
-- **Arbeit mit Claude Code:** Diffs lesen, bevor sie gemergt werden; keine Geheimnisse in Prompts oder Chat; Claude erhält keinen Zugang zu `.env` oder `secrets/` auf dem Pi.
+- **Arbeit mit Claude Code:** Diffs lesen, bevor sie gemergt werden; keine Geheimnisse in Prompts oder Chat; Claude erhält keinen Zugang zu `.env` oder der Datenbank auf dem Pi.
 
 ### Entwicklungsrechner
 
@@ -221,7 +221,7 @@ Diese Regeln gelten für jede Änderung. Sie sind Teil der [Definition of Done](
 **Daten und Dienste**
 
 - [ ] Neue personenbezogene Daten im Schutzbedarf ([Abschnitt 1](#1-schutzbedarf)) einordnen; nur speichern, was gebraucht wird.
-- [ ] Neue externe Dienste: Schlüssel nur in `.env`/`secrets/` auf dem Pi, minimale Rechte, keine Personennamen übertragen, wenn es nicht nötig ist; im Konzept ergänzen.
+- [ ] Neue externe Dienste: Schlüssel nur in `.env` auf dem Pi oder – wenn Admins sie in der App pflegen – in `app_setting` (nie an den Browser, nie loggen), minimale Rechte, keine Personennamen übertragen, wenn es nicht nötig ist; im Konzept ergänzen.
 - [ ] Keine Geheimnisse und keine persönlichen Daten in Logs.
 
 **Entwicklung**
@@ -237,7 +237,7 @@ Diese Regeln gelten für jede Änderung. Sie sind Teil der [Definition of Done](
 | Handy verloren oder gestohlen | Gerät in der Tailscale-Admin-Konsole entfernen | PIN der Person zurücksetzen (beendet alle ihre Sitzungen) |
 | PIN bekannt geworden | PIN ändern (beendet andere Sitzungen) | – |
 | Familiengerät verloren | Gerät unter Einstellungen → Familiengeräte entfernen, in Tailscale entfernen | – |
-| Google-Schlüssel kompromittiert | Schlüssel in der Google Cloud Console löschen, neuen anlegen, auf dem Pi tauschen | Kalender auf fremde Änderungen prüfen |
+| Google-Schlüssel kompromittiert | Schlüssel in der Google Cloud Console löschen, neuen anlegen und unter Einstellungen → Google Kalender hochladen | Kalender auf fremde Änderungen prüfen |
 | Geheimnis im Repository | Geheimnis austauschen | aus dem Repository entfernen, Ursache klären |
 | Verdächtige Abhängigkeit oder Action | Dependabot-PR nicht mergen bzw. Version zurücksetzen | Lockfile prüfen, Pi mit sauberem Stand neu bauen |
 | Pi kompromittiert vermutet | Pi vom Netz, Tailscale-Gerät entfernen | neu aufsetzen, alle Schlüssel und PINs tauschen, Daten aus dem Backup |

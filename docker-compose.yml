@@ -21,9 +21,8 @@ services:
     security_opt:
       - no-new-privileges:true
     volumes:
+      # Datenbank – enthält auch die Zugangsdaten des Google Kalenders (Einstellungen)
       - ./data:/data
-      # Schlüsseldatei des Google-Dienstkontos (Phase 2), nur lesend
-      - ./secrets:/secrets:ro
     healthcheck:
       test:
         - CMD

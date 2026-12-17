@@ -93,7 +93,14 @@ export const HELP_TOPICS: Record<string, HelpTopic> = {
 		area: 'einstellungen',
 		key: 'geraete',
 		title: 'Familiengeräte'
-	}
+	},
+	'/(app)/einstellungen/kalender': {
+		area: 'einstellungen',
+		key: 'kalender',
+		title: 'Google Kalender'
+	},
+
+	'/(app)/konto': { area: 'einstellungen', key: 'konto', title: 'Mein Konto' }
 };
 
 /** Startseite am Familiengerät sieht anders aus als die persönliche. */

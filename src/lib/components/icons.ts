@@ -122,6 +122,8 @@ export const icons = {
 		'M16 16h.01'
 	],
 	search: ['M11 19a8 8 0 1 0 0-16 8 8 0 0 0 0 16z', 'm21 21-4.3-4.3'],
+	/** Drei Punkte übereinander – Sammelpunkt „Mehr“ in der Tab-Leiste. */
+	more: ['M12 5h.01', 'M12 12h.01', 'M12 19h.01'],
 	grip: ['M9 5h.01', 'M9 12h.01', 'M9 19h.01', 'M15 5h.01', 'M15 12h.01', 'M15 19h.01'],
 	thumbUp: [
 		'M7 10v11',

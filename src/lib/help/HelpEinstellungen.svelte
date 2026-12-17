@@ -26,7 +26,10 @@
 			<strong>Google-E-Mail</strong> (optional): Termine, zu denen die Person in Google Kalender eingeladen
 			ist, stehen dann bei ihr.
 		</li>
-		<li><strong>Admin</strong> – darf Personen und Familiengeräte verwalten.</li>
+		<li>
+			<strong>Admin</strong> – sieht den Menüpunkt <strong>Einstellungen</strong> und darf Personen, Familiengeräte
+			und den Google Kalender verwalten.
+		</li>
 		<li>
 			<strong>PIN zurücksetzen</strong> vergibt eine neue PIN, hebt eine Sperre auf und meldet die Person
 			auf allen Geräten ab.
@@ -58,16 +61,42 @@
 		Unter <strong>Eingerichtete Geräte</strong> entfernst du ein Gerät mit dem Mülleimer – es ist dann
 		sofort abgemeldet.
 	</p>
-{:else}
-	<p>Deine persönlichen Einstellungen.</p>
+{:else if key === 'kalender'}
+	<p>
+		Hier bindest du den Google-Familienkalender an. Die App liest und schreibt seine Termine über
+		ein Google-Dienstkonto.
+	</p>
+	<ol>
+		<li>
+			In der Google Cloud Console ein Dienstkonto anlegen, die Google Calendar API aktivieren und
+			einen Schlüssel als <strong>JSON</strong> herunterladen.
+		</li>
+		<li>
+			In Google Kalender den Familienkalender für die E-Mail des Dienstkontos freigeben – mit
+			„Änderungen an Terminen vornehmen“.
+		</li>
+		<li>
+			Die <strong>Kalender-ID</strong> steht in Google Kalender unter Einstellungen des Kalenders → „Kalender
+			integrieren“.
+		</li>
+		<li>
+			Kalender-ID eintragen, die Schlüsseldatei auswählen und <strong>Speichern</strong>. Danach
+			gleicht die App sofort ab; klappt das nicht, steht der Grund oben auf der Seite.
+		</li>
+	</ol>
 	<ul>
 		<li>
-			<strong>Personen</strong> – wer zur Familie gehört. Admins legen hier Personen an und setzen PINs
-			zurück.
+			Der Schlüssel wird nie wieder angezeigt, nur die E-Mail des Dienstkontos. Um ihn zu ersetzen,
+			einfach eine neue Datei auswählen; ohne Datei bleibt der gespeicherte.
 		</li>
 		<li>
-			<strong>Familiengeräte</strong> (nur für Admins) – ein Tablet als gemeinsamen Bildschirm einrichten.
+			<strong>Entfernen</strong> löscht Kalender-ID und Schlüssel aus der App. Im Google Kalender selbst
+			bleibt alles erhalten.
 		</li>
+	</ul>
+{:else if key === 'konto'}
+	<p>Deine persönlichen Einstellungen.</p>
+	<ul>
 		<li>
 			<strong>Darstellung</strong> – Hell, Dunkel oder System. „System“ folgt der Einstellung des Geräts.
 		</li>
@@ -75,4 +104,18 @@
 			<strong>PIN ändern</strong> – 4 bis 8 Ziffern. Danach wirst du auf allen anderen Geräten abgemeldet.
 		</li>
 	</ul>
+{:else}
+	<p>Einstellungen für die ganze Familie – nur für Admins.</p>
+	<ul>
+		<li>
+			<strong>Personen</strong> – wer zur Familie gehört. Personen anlegen, PINs zurücksetzen.
+		</li>
+		<li><strong>Familiengeräte</strong> – ein Tablet als gemeinsamen Bildschirm einrichten.</li>
+		<li>
+			<strong>Google Kalender</strong> – Kalender-ID und Schlüssel des Dienstkontos für den Familienkalender.
+		</li>
+	</ul>
+	<p>
+		Darstellung und PIN ändert jede Person selbst unter <strong>Mein Konto</strong> (Bild oben rechts).
+	</p>
 {/if}
