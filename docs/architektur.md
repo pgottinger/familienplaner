@@ -388,6 +388,7 @@ Listen sind sortierbar; Einträge innerhalb einer Liste sind nach Fälligkeit so
 - Zutaten werden zeilenweise eingegeben und von `src/lib/meals/ingredients.ts` in Menge, normierte Einheit, Name und Zusatz zerlegt; jede Zutat ist mit einem Katalogartikel verknüpft.
 - Ein Eintrag pro Tag (`meal_plan_entry`, Primärschlüssel `date`). Verschieben fügt ein und rückt nachfolgende Tage weiter (siehe UX-Richtlinien).
 - Zufallsauswahl lässt kürzlich gekochte und mit „nicht wieder“ bewertete Rezepte aus.
+- **Bewertungen** je Person in `recipe_rating` (eine Zeile je Rezept und Person). Die Rezeptseite und „Wie war gestern …?“ (`yesterdayToRate`) zeigen, wer wie bewertet hat. Am Familiengerät gibt es keine eigene Bewertung: Das Formular schickt `toggle`, der Server setzt die Stufe für die bei „Wer bist du?“ gewählte Person bzw. nimmt sie zurück, wenn sie diese schon hat (`toggleRating`); „Wie war gestern“ bleibt dort, bis alle bewertet haben (Issue #68).
 - „Zutaten einkaufen“ (`server/meals/shopping.ts`) summiert die Zutaten eines Zeitraums (g/kg, ml/l werden umgerechnet) und schlägt je Zutat das Geschäft vor: Geschäft des Artikels, sonst Liste des letzten Kaufs, sonst zuletzt benutzte Liste.
 
 ### Wochenaufgaben

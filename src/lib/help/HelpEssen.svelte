@@ -75,8 +75,13 @@
 		</li>
 		<li>
 			<strong>Wie fandest du es?</strong> – „Gern wieder“, „Geht so“ oder „Nicht wieder“. Noch einmal
-			antippen nimmt die Bewertung zurück. Gerichte mit „Nicht wieder“ kommen beim Würfeln nicht mehr
-			dran.
+			antippen nimmt die Bewertung zurück. Darunter steht, wie die anderen es fanden. Gerichte mit „Nicht
+			wieder“ kommen beim Würfeln nicht mehr dran.
+		</li>
+		<li>
+			Am Familiengerät heißt es <strong>Wie war’s?</strong> und zeigt alle Bewertungen. Nach dem Antippen
+			wählst du, wer du bist – jede Person bewertet für sich. Dieselbe Bewertung noch einmal nimmt deine
+			zurück.
 		</li>
 		<li>Einen Tag (Schlagwort wie „schnell“) antippen zeigt alle Rezepte damit.</li>
 		<li><strong>Bearbeiten</strong> oben rechts ändert oder löscht das Rezept.</li>
@@ -138,7 +143,9 @@
 	<h3>Bewerten und Einkaufen</h3>
 	<ul>
 		<li>
-			<strong>Wie war gestern?</strong> – oben bewertest du das Gericht vom Vortag mit einem Tipp.
+			<strong>Wie war gestern?</strong> – oben bewertest du das Gericht vom Vortag mit einem Tipp. Darunter
+			steht, wer schon wie bewertet hat. Am Familiengerät wählst du nach dem Tipp, wer du bist; die Frage
+			bleibt, bis alle bewertet haben.
 		</li>
 		<li>
 			<strong>Zutaten einkaufen</strong> bringt die Zutaten der geplanten Gerichte auf die Einkaufslisten.

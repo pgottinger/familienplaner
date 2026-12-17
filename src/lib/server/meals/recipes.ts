@@ -365,6 +365,20 @@ export function setRating(
 	return true;
 }
 
+/**
+ * Bewertung am Familiengerät (Issue #68): Das Gerät zeigt keine „eigene“ Bewertung an,
+ * deshalb schickt es immer die angetippte Stufe. Hat die gewählte Person genau diese
+ * schon, wird sie zurückgenommen – wie das erneute Antippen am Handy.
+ */
+export function toggleRating(db: Db, recipeId: string, personId: string, rating: Rating): boolean {
+	const current = db
+		.select({ rating: recipeRating.rating })
+		.from(recipeRating)
+		.where(and(eq(recipeRating.recipeId, recipeId), eq(recipeRating.personId, personId)))
+		.get()?.rating;
+	return setRating(db, recipeId, personId, current === rating ? null : rating);
+}
+
 /** Punkte je Rezept: gern wieder +1, geht so 0, nicht wieder −1 (Summe aller Personen). */
 export function ratingScores(db: Db): Map<string, number> {
 	const scores = new Map<string, number>();

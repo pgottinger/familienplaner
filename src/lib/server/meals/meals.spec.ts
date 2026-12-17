@@ -1,5 +1,14 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { article, mealPlanEntry, person, purchase, shoppingItem, tag } from '../db/schema.ts';
+import { eq } from 'drizzle-orm';
+import {
+	activity,
+	article,
+	mealPlanEntry,
+	person,
+	purchase,
+	shoppingItem,
+	tag
+} from '../db/schema.ts';
 import { createTestDb } from '../auth/test-db.ts';
 import type { Db } from '../auth/db-type.ts';
 import {
@@ -31,6 +40,8 @@ import {
 	setEntry,
 	setRating,
 	shoppingNeeds,
+	toggleRating,
+	yesterdayToRate,
 	updateRecipe,
 	type RecipeFields
 } from './index.ts';
@@ -451,5 +462,69 @@ describe('Formular und Tags', () => {
 		expect(splitTags(' a ,, b , A ')).toEqual(['a', 'b']);
 		expect(suggestTags(['schnell', 'Scharf', 'vegetarisch'], 'sch')).toEqual(['schnell', 'Scharf']);
 		expect(suggestTags(['schnell', 'Scharf'], 'SCH', ['scharf'])).toEqual(['schnell']);
+	});
+});
+
+describe('Bewertungen mehrerer Personen (Issue #68)', () => {
+	const YESTERDAY = '2026-12-13';
+	const ratingActivities = () =>
+		db
+			.select({ personId: activity.personId })
+			.from(activity)
+			.where(eq(activity.kind, 'rating'))
+			.all()
+			.map((a) => a.personId)
+			.sort();
+	const ratingsOf = (id: string) =>
+		Object.fromEntries(getRecipeDetail(db, id)!.ratings.map((r) => [r.name, r.rating]));
+
+	it('zwei Personen bewerten dasselbe Gericht gleich: beide Bewertungen und beide Punkte bleiben', () => {
+		const id = create('Pizza');
+		setRating(db, id, anna, 'gern');
+		setRating(db, id, ben, 'gern');
+		expect(ratingsOf(id)).toEqual({ Anna: 'gern', Ben: 'gern' });
+		expect(ratingActivities()).toEqual([anna, ben].sort());
+	});
+
+	it('am Familiengerät bewertet die gewählte Person; dieselbe Bewertung noch einmal nimmt ihre zurück', () => {
+		const id = create('Pizza');
+		setRating(db, id, anna, 'gern');
+		// Ben wählt dieselbe Bewertung wie Anna – das darf Annas nicht berühren.
+		expect(toggleRating(db, id, ben, 'gern')).toBe(true);
+		expect(ratingsOf(id)).toEqual({ Anna: 'gern', Ben: 'gern' });
+		expect(toggleRating(db, id, ben, 'nicht')).toBe(true);
+		expect(ratingsOf(id)).toEqual({ Anna: 'gern', Ben: 'nicht' });
+		expect(toggleRating(db, id, ben, 'nicht')).toBe(true);
+		expect(ratingsOf(id)).toEqual({ Anna: 'gern' });
+		expect(ratingActivities()).toEqual([anna]);
+	});
+
+	it('am Familiengerät wird ein unbekanntes Rezept nicht bewertet', () => {
+		expect(toggleRating(db, crypto.randomUUID(), anna, 'gern')).toBe(false);
+	});
+
+	it('„Wie war gestern“ verschwindet für eine Person nach ihrer Bewertung und zeigt die der anderen', () => {
+		const id = create('Pizza');
+		setEntry(db, YESTERDAY, { recipeId: id }, anna);
+		setRating(db, id, ben, 'geht');
+		const forAnna = yesterdayToRate(db, TODAY, anna)!;
+		expect(forAnna).toMatchObject({ recipeId: id, title: 'Pizza', date: YESTERDAY });
+		expect(forAnna.ratings.map((r) => [r.name, r.rating])).toEqual([['Ben', 'geht']]);
+		expect(yesterdayToRate(db, TODAY, ben)).toBeNull();
+	});
+
+	it('„Wie war gestern“ bleibt am Familiengerät nach der ersten Bewertung stehen, bis alle bewertet haben', () => {
+		const id = create('Pizza');
+		setEntry(db, YESTERDAY, { recipeId: id }, anna);
+		setRating(db, id, anna, 'gern');
+		expect(yesterdayToRate(db, TODAY, null)!.ratings.map((r) => r.name)).toEqual(['Anna']);
+		setRating(db, id, ben, 'nicht');
+		expect(yesterdayToRate(db, TODAY, null)).toBeNull();
+	});
+
+	it('„Wie war gestern“ gibt es nicht für einen leeren Tag oder Freitext', () => {
+		expect(yesterdayToRate(db, TODAY, anna)).toBeNull();
+		setEntry(db, YESTERDAY, { text: 'Reste' }, anna);
+		expect(yesterdayToRate(db, TODAY, null)).toBeNull();
 	});
 });

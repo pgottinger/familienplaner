@@ -1,6 +1,10 @@
 <!--
 	Eigene Bewertung eines Gerichts: gern wieder / geht so / nicht wieder.
 	Erneutes Antippen der gewählten Bewertung nimmt sie zurück. Ohne JavaScript nutzbar.
+
+	Familiengerät (`device`): Dort gibt es keine eigene Bewertung, die Knöpfe zeigen nie
+	eine Auswahl. Beim Antippen fragt KioskShell „Wer bist du?“; der Server speichert für
+	die gewählte Person – hat sie diese Stufe schon, nimmt er sie zurück (Issue #68).
 -->
 <script lang="ts">
 	import { enhance } from '$app/forms';
@@ -15,9 +19,11 @@
 		recipeId: string;
 		/** Kompakt (nur Icons mit Beschriftung darunter klein). */
 		compact?: boolean;
+		/** Am Familiengerät: Bewertung der gewählten Person umschalten. */
+		device?: boolean;
 	}
 
-	let { action, current, recipeId, compact = false }: Props = $props();
+	let { action, current, recipeId, compact = false, device = false }: Props = $props();
 
 	const icons: Record<Rating, IconName> = { gern: 'thumbUp', geht: 'meh', nicht: 'thumbDown' };
 	const activeClass: Record<Rating, string> = {
@@ -37,8 +43,9 @@
 			update({ reset: false, invalidateAll: true })}
 >
 	<input type="hidden" name="recipeId" value={recipeId} />
+	{#if device}<input type="hidden" name="toggle" value="1" />{/if}
 	{#each RATINGS as r (r)}
-		{@const active = current === r}
+		{@const active = !device && current === r}
 		<button
 			type="submit"
 			name="rating"

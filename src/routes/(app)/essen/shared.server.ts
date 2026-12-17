@@ -1,7 +1,14 @@
 import { error } from '@sveltejs/kit';
 import { db } from '#lib/server/db/index.ts';
 import { publish } from '#lib/server/events.ts';
-import { getRecipeDetail, listPlan, PLAN_DAYS } from '#lib/server/meals/index.ts';
+import {
+	getRecipeDetail,
+	listPlan,
+	PLAN_DAYS,
+	setRating,
+	toggleRating
+} from '#lib/server/meals/index.ts';
+import { parseRating } from '#lib/meals/ratings.ts';
 import { todayInBerlin } from '#lib/server/todos/index.ts';
 
 /**
@@ -36,3 +43,20 @@ export function planChoices() {
 
 /** Zurück zum Plan, mit Sprung zum Tag. */
 export const planUrl = (date?: string) => `/essen${date ? `#tag-${date}` : ''}`;
+
+/**
+ * Form Action „rate“ (Essensplan und Rezeptseite): Bewertung der handelnden Person –
+ * am Familiengerät die bei „Wer bist du?“ gewählte. `toggle` schickt das Gerät mit:
+ * dieselbe Stufe noch einmal nimmt die Bewertung zurück (Issue #68).
+ */
+export function rateRecipe(locals: App.Locals, form: FormData, recipeId: string) {
+	const me = requirePerson(locals);
+	const rating = parseRating(form.get('rating'));
+	const saved =
+		rating && form.get('toggle') === '1'
+			? toggleRating(db, recipeId, me.id, rating)
+			: setRating(db, recipeId, me.id, rating);
+	if (!saved) error(404, 'Rezept nicht gefunden.');
+	notify(me);
+	return { rated: true };
+}

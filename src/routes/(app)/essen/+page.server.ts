@@ -1,4 +1,4 @@
-import { error, fail } from '@sveltejs/kit';
+import { fail } from '@sveltejs/kit';
 import { db } from '#lib/server/db/index.ts';
 import { actingPersonId } from '#lib/server/auth/index.ts';
 import {
@@ -6,35 +6,22 @@ import {
 	formDate,
 	getEntry,
 	getRecipe,
-	getRecipeDetail,
 	listPlan,
 	listTags,
 	moveEntry,
 	PLAN_DAYS,
 	planRandom,
 	restoreEntry,
-	setRating
+	yesterdayToRate
 } from '#lib/server/meals/index.ts';
 import { daysBetween, todayInBerlin } from '#lib/server/todos/index.ts';
 import { addDays } from '#lib/meals/format.ts';
 import { weekdayMon } from '#lib/calendar/month-view.ts';
-import { parseRating } from '#lib/meals/ratings.ts';
 import { formText } from '#lib/server/shopping/index.ts';
 import { count } from 'drizzle-orm';
 import { recipe } from '#lib/server/db/schema.ts';
-import { notify, requirePerson } from './shared.server.ts';
+import { notify, rateRecipe, requirePerson } from './shared.server.ts';
 import type { Actions, PageServerLoad } from './$types';
-
-/** Gestriges Gericht, falls die angemeldete Person es noch nicht bewertet hat. */
-function unratedYesterday(personId: string | undefined, today: string) {
-	if (!personId) return null;
-	const date = addDays(today, -1);
-	const entry = getEntry(db, date);
-	if (!entry?.recipeId) return null;
-	const r = getRecipeDetail(db, entry.recipeId);
-	if (!r || r.ratings.some((x) => x.personId === personId)) return null;
-	return { recipeId: r.id, title: r.title, date };
-}
 
 export const load: PageServerLoad = ({ locals, depends }) => {
 	depends('live:meals');
@@ -49,7 +36,8 @@ export const load: PageServerLoad = ({ locals, depends }) => {
 		weekDays: listPlan(db, weekStart, daysBetween(weekStart, weekEnd) + 1),
 		tags: listTags(db),
 		recipeCount: db.select({ n: count() }).from(recipe).get()?.n ?? 0,
-		yesterday: unratedYesterday(locals.person?.id, today)
+		// Am Familiengerät ist nichts „meins“: dort bleibt die Frage, bis alle bewertet haben.
+		yesterday: yesterdayToRate(db, today, locals.device ? null : (locals.person?.id ?? null))
 	};
 };
 
@@ -130,13 +118,7 @@ export const actions: Actions = {
 		return { restored: date };
 	},
 	rate: async ({ request, locals }) => {
-		const me = requirePerson(locals);
 		const form = await request.formData();
-		const recipeId = formText(form, 'recipeId');
-		if (!setRating(db, recipeId, me.id, parseRating(form.get('rating')))) {
-			error(404, 'Rezept nicht gefunden.');
-		}
-		notify(me);
-		return { rated: true };
+		return rateRecipe(locals, form, formText(form, 'recipeId'));
 	}
 };
