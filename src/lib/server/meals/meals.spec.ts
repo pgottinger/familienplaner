@@ -34,6 +34,7 @@ import {
 	listRecipes,
 	listTags,
 	moveEntry,
+	parsePlanText,
 	parseRecipeForm,
 	planRandom,
 	restoreEntry,
@@ -456,6 +457,13 @@ describe('Formular und Tags', () => {
 			tags: ['Ofen', 'schnell']
 		});
 		expect(ok.values.ingredients).toHaveLength(2);
+	});
+
+	it('Freitext für einen Plan-Tag muss 1–60 Zeichen haben (auch beim Rückgängigmachen)', () => {
+		expect(parsePlanText(form({ text: '  Reste ' }))).toEqual({ text: 'Reste' });
+		expect(parsePlanText(form({ text: '' })).error).toBeTruthy();
+		expect(parsePlanText(form({ text: 'x'.repeat(60) })).error).toBeUndefined();
+		expect(parsePlanText(form({ text: 'x'.repeat(61) })).error).toBeTruthy();
 	});
 
 	it('splitTags und suggestTags', () => {

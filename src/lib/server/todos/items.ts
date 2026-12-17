@@ -108,8 +108,10 @@ function setAssignees(db: Db, itemId: string, personIds: string[]): void {
 	}
 }
 
-/** Neuer Eintrag am Ende der Liste; gibt die ID zurück. */
-/** `createdBy` = null: am Familiengerät ohne Auswahl angelegt. */
+/**
+ * Neuer Eintrag am Ende der Liste; gibt die ID zurück.
+ * `createdBy` = null: am Familiengerät ohne Auswahl angelegt.
+ */
 export function addItem(
 	db: Db,
 	listId: string,

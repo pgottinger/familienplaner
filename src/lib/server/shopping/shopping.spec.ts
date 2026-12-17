@@ -417,6 +417,14 @@ describe('Vorschläge aus Stammartikeln', () => {
 		expect(listItems(db, listId)).toHaveLength(1);
 	});
 
+	it('übernimmt einen Vorschlag am Familiengerät ohne Person – die Geräte-ID ist keine Person', () => {
+		const milch = recurring('Milch', 7, null);
+		// Regression: Die Route gab die Platzhalter-ID des Geräts weiter → Fremdschlüsselfehler (500).
+		expect(() => addSuggestion(db, listId, milch.id, crypto.randomUUID())).toThrow(/FOREIGN KEY/);
+		const item = addSuggestion(db, listId, milch.id, null)!;
+		expect(item.addedBy).toBeNull();
+	});
+
 	it('macht einen vorhandenen Katalogartikel zum Stammartikel', () => {
 		const plain = findOrCreateArticle(db, 'Haferflocken');
 		const saved = saveRecurringArticle(db, {

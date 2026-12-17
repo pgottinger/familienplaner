@@ -13,7 +13,7 @@ import {
 	reorderLists,
 	todayInBerlin
 } from '#lib/server/todos/index.ts';
-import { requirePerson, toggleAction } from './shared';
+import { requirePerson, toggleAction } from './shared.server.ts';
 import type { Actions, PageServerLoad } from './$types';
 
 function formId(form: FormData): string {

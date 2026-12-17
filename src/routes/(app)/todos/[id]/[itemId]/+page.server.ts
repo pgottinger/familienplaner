@@ -11,7 +11,7 @@ import {
 	todayInBerlin,
 	updateItem
 } from '#lib/server/todos/index.ts';
-import { findItem, findList, requirePerson, toggleAction } from '../../shared';
+import { findItem, findList, requirePerson, toggleAction } from '../../shared.server.ts';
 import type { Actions, PageServerLoad } from './$types';
 
 export const load: PageServerLoad = ({ params, depends, locals }) => {

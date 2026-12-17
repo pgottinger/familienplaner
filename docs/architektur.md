@@ -157,7 +157,7 @@ Abhängigkeiten zeigen nur nach unten: Routen kennen Fachmodule, Fachmodule kenn
 | `events.ts` | prozessweiter Ereignis-Bus für den Live-Abgleich | – |
 | `db` | Verbindung, Pragmas, Migrationen beim Start, Schema | `index.ts`, `schema.ts` |
 
-Jedes Modul exportiert seine öffentliche Schnittstelle über `index.ts`; Routen importieren nur von dort.
+Jedes Modul exportiert seine öffentliche Schnittstelle über `index.ts`; Routen importieren in der Regel von dort. Ausnahmen gibt es noch: Statistik- und Formularmodule (`*/stats.ts`, `calendar/event-form.ts`, `calendar/settings.ts`) und einige Routen mit direktem Schema-Zugriff, vor allem die Personenverwaltung (siehe [Code Review 12/2026](code-review-2026-12.md)).
 
 ## 4. Ablauf einer Anfrage
 
@@ -196,7 +196,7 @@ sequenceDiagram
 
 - `load` ruft `depends('live:<topic>')` und liefert schlanke, fertig aufbereitete Daten.
 - Jede Action holt die handelnde Person (`requirePerson(locals)`), prüft Eingaben über die Parser des Fachmoduls (`parseItemFields`, `parseChoreForm`, `parseEventForm` …), gibt bei Fehlern `fail(400, { values, errors })` zurück, ruft die Fachfunktion und danach `publish(...)`.
-- Was mehrere Seiten eines Bereichs brauchen, liegt in `shared.server.ts` bzw. `shared.ts` des Bereichs.
+- Was mehrere Seiten eines Bereichs brauchen, liegt in `shared.server.ts` des Bereichs (`.server`, damit es nie im Browser landet).
 
 ## 5. Datenhaltung
 
@@ -204,7 +204,7 @@ sequenceDiagram
 
 - **SQLite** über `better-sqlite3` (synchron) und **Drizzle ORM**. Eine Verbindung pro Prozess, angelegt in `src/lib/server/db/index.ts`.
 - Pragmas: `journal_mode = WAL` (weniger Schreiblast auf der SD-Karte, Lesen blockiert Schreiben nicht), `foreign_keys = ON`, `busy_timeout = 5000`.
-- **Migrationen** erzeugt `npm run db:generate` aus `schema.ts` in `drizzle/`; sie werden **beim Start** angewendet (`migrate(...)`). `db:push` wird nie verwendet.
+- **Migrationen** erzeugt `npm run db:generate` aus `schema.ts` in `drizzle/`; sie werden **beim Start** angewendet (`migrate(...)`). `db:push` wird nie verwendet (das npm-Skript dafür gibt es deshalb nicht).
 - Mehrschrittige Änderungen laufen in `db.transaction(...)`; weil `better-sqlite3` synchron ist, gibt es innerhalb eines Requests keine verschränkten Schreibvorgänge.
 
 ### Konventionen im Schema
@@ -215,7 +215,7 @@ sequenceDiagram
 | Zeitpunkte | `integer` mit `mode: 'timestamp_ms'` |
 | Kalendertage | `text` `"YYYY-MM-DD"`, immer **Europe/Berlin** |
 | Reihenfolgen | `position REAL`; Einfügen zwischen zwei Einträgen = Mittelwert der Nachbarn |
-| Normalisierte Namen | `name_key` (klein, getrimmt) mit eindeutigem Index für Artikel, Tags, Rezepttitel |
+| Normalisierte Namen | `name_key` (klein, getrimmt) mit eindeutigem Index für Artikel und Tags; Rezepte haben `title_key` nur zum Sortieren und Suchen (gleiche Titel sind erlaubt) |
 | Historie | Namen werden **kopiert** (`purchase.name`, `activity.title`, `meal_plan_entry.text`), damit Verläufe nach dem Löschen lesbar bleiben; Fremdschlüssel dort mit `on delete set null` |
 | Personenbezug | `…_by`-Spalten mit `on delete set null`; Zuordnungstabellen mit `on delete cascade` |
 
@@ -453,7 +453,7 @@ Ein Tablet in der Küche ist **ohne Person** angemeldet, über das Cookie `devic
 | CSRF | SvelteKit-Origin-Prüfung für Formulare (`ORIGIN`), Cookies `sameSite=lax` |
 | Offene Weiterleitung | `safeRedirectTarget` für `redirectTo` |
 | Daten im Browser-Cache | `cache-control: private, no-store` für HTML; beim Abmelden Offline-Daten löschen |
-| Container | läuft als Nutzer `node`, Dateisystem schreibgeschützt (außer `/data`, `/tmp`), keine Capabilities, Geheimnisse nur lesend gemountet |
+| Container | läuft als Nutzer `node`, Dateisystem schreibgeschützt (außer `/data`, `/tmp`), keine Capabilities; keine Geheimnisse als Datei im Container (Google-Schlüssel in der Datenbank) |
 | Geheimnisse | `.env` nicht im Repository; Google-Schlüssel nur in der Datenbank (`app_setting`); Geheimnissuche in der CI |
 | Eingeschleuster Code (XSS) | Svelte maskiert Ausgaben, kein `{@html}`, Content Security Policy und Sicherheits-Header |
 
@@ -488,7 +488,7 @@ flowchart TB
 ```
 
 - **Image** (`Dockerfile`): mehrstufig auf `node:24-slim` (glibc, damit die vorgebauten `better-sqlite3`-Binaries passen). `npm ci --ignore-scripts`, Build, nur Produktions-Abhängigkeiten im Laufzeit-Image. Migrationen liegen in `/app/drizzle`.
-- **Konfiguration** über `.env`: `ORIGIN` (öffentliche Adresse, wichtig für die CSRF-Prüfung), `DATABASE_URL`, Google-Variablen, optional `COMPOSE_PROFILES=lan` und `LAN_IP`.
+- **Konfiguration** über `.env`: `ORIGIN` (öffentliche Adresse, wichtig für die CSRF-Prüfung), optional `APP_PORT`, `COMPOSE_PROFILES=lan` und `LAN_IP`; `DATABASE_URL` setzt das Dockerfile. Der Google Kalender wird in der App eingerichtet (`app_setting`), nicht in `.env`.
 - **Healthcheck:** `/healthz` führt `select 1` aus; Docker prüft alle 30 s.
 - **Updates:** `scripts/update.sh` (Sicherung, Build mit aktuellem Basis-Image, Healthcheck, automatisches Zurückrollen); Migrationen laufen beim Start. Status: `scripts/status.sh`. Logs sind auf 3 × 10 MB begrenzt (SD-Karte). Betrieb im Alltag: [Betriebskonzept](betrieb.md).
 - **Backup:** konsistente Kopie per `sqlite3 .backup`, dann restic auf das NAS – Details in [setup.md](setup.md#7-backups-und-sd-karten-schutz).
@@ -527,7 +527,7 @@ Weitere, planerische Entscheidungen stehen im [Umsetzungsplan](umsetzungsplan.md
 1. **Schema** in `src/lib/server/db/schema.ts` ergänzen, `npm run db:generate`, Migration einchecken.
 2. **Fachmodul** `src/lib/server/<bereich>/` mit `index.ts`; Funktionen nehmen `db: Db`, Eingaben werden dort geprüft. Tests mit `createTestDb()`.
 3. **Tests** nach [Qualität und Tests](qualitaet.md#5-regeln-für-tests); die Definition of Done dort gilt für jeden neuen Bereich.
-4. **Live-Topic** in `src/lib/live-topics.ts` und in `TOPICS` von `src/routes/api/events/+server.ts` eintragen.
+4. **Live-Topic** in `LIVE_TOPICS` (`src/lib/live-topics.ts`) eintragen; Typ und SSE-Endpunkt übernehmen es von dort.
 5. **Routen** unter `src/routes/(app)/<bereich>/`: `load` mit `depends('live:<topic>')`, Actions mit `publish(...)`; Komponente ruft `live('<topic>')`.
 6. **Oberfläche** nach den [UX-Richtlinien](ux-richtlinien.md) mit den gemeinsamen Bausteinen; Menüeintrag in `nav.ts`.
 7. **Hilfe**: Thema in `src/lib/help/topics.ts` und Text in `Help<Bereich>.svelte`.
@@ -540,6 +540,6 @@ Weitere, planerische Entscheidungen stehen im [Umsetzungsplan](umsetzungsplan.md
 - **Zeitzone fest Europe/Berlin** für Kalendertage, Wochen und Statistiken.
 - **Kalender-Horizont:** Termine älter als 92 Tage oder weiter als 550 Tage in der Zukunft sind nicht im Cache.
 - **Serientermine:** Nur die in der App einstellbaren Wiederholungen lassen sich als Serie bearbeiten; andere Regeln aus Google bleiben unangetastet (Hinweis in der Oberfläche).
-- **Offline** gilt nur für Einkaufslisten (abhaken, hinzufügen, Vorschläge); Umbenennen, Sortieren und Löschen brauchen Verbindung.
+- **Offline** gilt nur für Einkaufslisten (abhaken, hinzufügen, Vorschläge, Einkauf abschließen); Umbenennen, Sortieren und Löschen brauchen Verbindung.
 - **Keine End-to-End-Tests im Browser** im Repository; Oberflächen werden per Skript gegen eine Datenbankkopie geprüft (siehe [Qualität und Tests](qualitaet.md#11-bekannte-lücken-und-nächste-schritte)).
 - **Geplant, aber noch nicht gebaut:** KI-Essensvorschläge (Phase 6, Claude API, #77) und E-Ink-Wanddisplay (zurückgestellt, #78) – siehe [Umsetzungsplan](umsetzungsplan.md#umsetzungsphasen).

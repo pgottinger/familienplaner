@@ -99,7 +99,9 @@ export const actions: Actions = {
 		const me = requirePerson(locals);
 		const list = requireList(params.id);
 		const form = await request.formData();
-		if (addSuggestion(db, list.id, formText(form, 'articleId'), me.id)) notify(me, list.id);
+		// Am Familiengerät ohne Auswahl ohne Person speichern (die Platzhalter-ID ist keine Person).
+		const added = addSuggestion(db, list.id, formText(form, 'articleId'), actingPersonId(locals));
+		if (added) notify(me, list.id);
 	},
 
 	move: async ({ request, params, locals }) => {

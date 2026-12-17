@@ -130,12 +130,6 @@ export async function snapshotPut(snapshot: ListSnapshot): Promise<void> {
 	await done(tx);
 }
 
-export async function snapshotDelete(listId: string): Promise<void> {
-	const { tx, store: s } = await store(SNAPSHOTS, 'readwrite');
-	s.delete(listId);
-	await done(tx);
-}
-
 export async function metaGet<T>(key: string): Promise<T | undefined> {
 	const { store: s } = await store(META, 'readonly');
 	return request(s.get(key) as IDBRequest<T | undefined>);
