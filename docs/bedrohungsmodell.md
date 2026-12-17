@@ -36,6 +36,8 @@ Empfohlene Reihenfolge: TM-01 sofort (kleine Änderung in `checkPersonPin`, dazu
 - **Datum:** 17.12.2026
 - **Stand:** `origin/main`, Commit `337c0a5fc3dcffd884c7bb629367426c7744eba53605be68df6dc04254a9fd27` (SHA-256-Repository; kurz `337c0a5fc3dc`)
 - **Geprüft:** `src/hooks.server.ts`, `src/lib/server/auth/**`, `src/lib/kiosk.ts`, alle Form Actions und `+server.ts`-Endpunkte unter `src/routes`, Live-Abgleich (`src/lib/server/events.ts`, `/api/events`), Offline-Abgleich (`/api/einkauf/sync`, `src/lib/server/shopping/sync.ts`), Google-Kalender (`src/lib/server/calendar/`), Service Worker, CSP (`vite.config.ts`), `Dockerfile`, `docker-compose.yml`, `caddy/Caddyfile`, `scripts/` (`update.sh`, `backup.sh`, `status.sh`, `lan-cert.sh`), `.github/` (Workflow, Dependabot), `package.json`, die Dokumente unter `docs/`.
+- **Nachtrag 17.12.2026 (Issue #57):** Mit dem Einstellungsmenü liegen Kalender-ID und Schlüssel des Google-Dienstkontos nicht mehr in `.env`/`secrets/`, sondern in der Datenbank (`app_setting`); Admins laden die JSON-Datei in der App hoch. Diagramm, TB4–TB6 und TM-08 sind darauf angepasst; die übrigen Befunde ändern sich dadurch nicht.
+- **Issues:** Alle Befunde sind als #93–#103 angelegt (Label `security`), siehe Befundliste.
 - **Nicht geprüft:** Tailscale-Admin-Konsole und tatsächliche Zugriffsregeln, Zustand des Pi (Dateirechte, Crontabs, sudoers), Google-Cloud-Projekt, NAS. Diese Punkte stehen als „zu prüfen“ bei den Befunden.
 - **Methode:** STRIDE (Spoofing, Tampering, Repudiation, Information Disclosure, Denial of Service, Elevation of Privilege) je Vertrauensgrenze. Befunde nur mit Beleg im Code und nachvollziehbarem Szenario. Schweregrad = Eintrittswahrscheinlichkeit × Auswirkung, jeweils niedrig/mittel/hoch, im Familienkontext bewertet.
 - **Nachweis:** TM-01 wurde mit einem kurzen Vitest-Test gegen `createTestDb()` nachgestellt (nicht eingecheckt, siehe Befund). TM-05 wurde am Quelltext von SvelteKit 3.5 nachvollzogen (`node_modules/@sveltejs/kit/src/runtime/server/respond.js`, Zeilen 304–306), nicht gegen den laufenden Server.
@@ -59,8 +61,8 @@ flowchart LR
     subgraph Ctr["Container familienplaner (read-only, node)"]
       APP["SvelteKit-App :3000<br/>hooks.server.ts, Form Actions,<br/>/api/events (SSE), /api/einkauf/sync"]
     end
-    DB[("SQLite /data<br/>Personen, PIN-Hashes,<br/>Sitzungen, Familiendaten")]
-    SEC["secrets/ (Google-Schlüssel)<br/>.env"]
+    DB[("SQLite /data<br/>Personen, PIN-Hashes,<br/>Sitzungen, Familiendaten,<br/>Google-Schlüssel")]
+    SEC[".env"]
     OPS["scripts/ (update, backup,<br/>status, lan-cert), Cron,<br/>backups/, .restic-password"]
   end
   G["Google Calendar API"]
@@ -74,7 +76,7 @@ flowchart LR
   TS -- "HTTP 127.0.0.1:3000" --> APP
   C -- "HTTP Docker-Netz" --> APP
   APP -- "TB4" --> DB
-  APP -- "liest (ro)" --> SEC
+  APP -- "Umgebung" --> SEC
   APP -- "HTTPS, JWT (TB5)" --> G
   OPS -- "sqlite3 .backup" --> DB
   OPS -- "restic (TB6)" --> NAS
@@ -87,7 +89,7 @@ flowchart LR
 | TB1 Browser ↔ App | Handy/Laptop einer Person und der App | Login (Person + PIN), Cookie `session`, Form Actions, SSE, Offline-Abgleich | `hooks.server.ts` (Sitzung, zentrale Anmeldeprüfung), SvelteKit (Origin-Prüfung), Fachmodule (Eingaben) |
 | TB2 Familiengerät ↔ App | Gemeinsames Gerät und der App | Cookie `device` (400 Tage), `fp_actor` (Personen-ID, vom Client gesetzt) | `hooks.server.ts` Zeilen 75–112, `src/lib/kiosk.ts` |
 | TB3 Netz | Tailnet bzw. Heimnetz und dem Pi | HTTPS, terminiert von `tailscale serve` bzw. Caddy | Tailscale-Zugriffsregeln, Gerätesperre; im Heimnetz niemand außer der PIN |
-| TB4 App ↔ Datenbank/Dateisystem | Node-Prozess und `/data`, `/secrets` | SQL über Drizzle (parametrisiert), Migrationen | Container-Härtung, Dateirechte |
+| TB4 App ↔ Datenbank/Dateisystem | Node-Prozess und `/data` | SQL über Drizzle (parametrisiert), Migrationen | Container-Härtung, Dateirechte |
 | TB5 App ↔ Google | App und Google Calendar API | Dienstkonto-JWT, Termine lesen/schreiben | Scope `calendar.events`, nur freigegebener Kalender |
 | TB6 Betrieb | Pi-Nutzer, Cron, sudo, Backups | Updates, Sicherungen, Zertifikate, Geheimnisse | Betriebsskripte, Dateirechte, restic-Verschlüsselung |
 | TB7 Lieferkette | GitHub, npm, Docker Hub und dem Pi | Code, Abhängigkeiten, Basis-Images | PR + grüne CI, Lockfile, `allowScripts`, Dependabot mit Wartezeit, Actions per SHA |
@@ -175,7 +177,7 @@ Legende: ✅ wirksam umgesetzt · ⚠️ Befund (siehe Abschnitt 7) · ➖ akzep
 
 | STRIDE | Bedrohung | Bewertung |
 | --- | --- | --- |
-| S | Fremder nutzt den Dienstkonto-Schlüssel | ✅ Schlüssel nur auf dem Pi, Scope `calendar.events`, nur ein freigegebener Kalender; Vorfall-Ablauf vorhanden |
+| S | Fremder nutzt den Dienstkonto-Schlüssel | ✅ Schlüssel nur in der Datenbank auf dem Pi (und im verschlüsselten Backup), hochladen nur Admins, nie an den Browser; Scope `calendar.events`, nur ein freigegebener Kalender; Vorfall-Ablauf vorhanden |
 | T | Manipulierte Termine (z. B. von anderen Kalender-Berechtigten) | ✅ Ausgabe maskiert, Termin-IDs per `encodeURIComponent`; ⚠️ **TM-07** `htmlLink` |
 | I | Schlüssel in Logs/Fehlermeldungen | ✅ `google.ts` übernimmt den Inhalt nie in Meldungen |
 | D | Google nicht erreichbar | ✅ Zeitlimit 15 s, Fehlerstatus in der App, Cache in SQLite |
@@ -187,7 +189,7 @@ Legende: ✅ wirksam umgesetzt · ⚠️ Befund (siehe Abschnitt 7) · ➖ akzep
 | --- | --- | --- |
 | E | Vom Nutzer änderbares Skript läuft als root | ⚠️ **TM-09** (`lan-cert.sh` per root-Crontab) |
 | I | Unverschlüsselte Datenbank-Kopien | ⚠️ **TM-08** (`backups/`) |
-| I | Geheimnisse im Container oder Image | ✅ `backup.env`, `.restic-password` bewusst außerhalb von `.env`/`secrets/`; `.dockerignore` |
+| I | Geheimnisse im Container oder Image | ✅ `backup.env`, `.restic-password` bewusst außerhalb von `.env`; `.dockerignore` |
 | T/D | Kompromittierter Pi löscht auch die Backups | ➖ Issue #73 (zweite Kopie außer Haus) |
 | E | Docker-Gruppe = root | ✅ Nutzer nicht in `docker`, Skripte brechen mit sudo ab (`update.sh`, `backup.sh`) |
 | D | Update bricht die App | ✅ Healthcheck und Zurückrollen in `update.sh` |
@@ -206,19 +208,19 @@ Legende: ✅ wirksam umgesetzt · ⚠️ Befund (siehe Abschnitt 7) · ➖ akzep
 
 | ID | Titel | STRIDE | Schweregrad | Beleg | Empfehlung |
 | --- | --- | --- | --- | --- | --- |
-| TM-01 | PIN-Sperre lässt sich mit gleichzeitigen Anfragen umgehen | S, E | **hoch** | `src/lib/server/auth/login.ts:50-69`, `src/routes/login/+page.server.ts:44` | Fehlversuch vor dem scrypt-Vergleich synchron verbuchen bzw. Prüfungen je Person serialisieren; Regressionstest |
-| TM-02 | Persönliche Anmeldung am Familiengerät bleibt 30 Tage aktiv | S, E | **mittel** | `src/hooks.server.ts:75`, `src/routes/login/+page.server.ts:17-18, 52-53`, `src/lib/server/auth/session.ts:10`, `src/lib/components/KioskShell.svelte:190-196` | Sitzungen am Familiengerät kurz und ohne Verlängerung, automatisch zurück in den Kioskmodus |
-| TM-03 | Admin-Aktionen ohne erneute PIN; übernommene Sitzung kann sich festsetzen | E, S | **mittel** | `src/routes/(app)/einstellungen/geraete/+page.server.ts:27-36`, `.../personen/[id]/+page.server.ts:67-80`, `.../personen/neu/+page.server.ts:14-27`, `docs/sicherheit.md` Abschnitt 8 | PIN der handelnden Admin-Person für kritische Aktionen; Vorfall-Ablauf ergänzen |
-| TM-04 | „Wer bist du?“ übernimmt das Admin-Flag der gewählten Person | E | niedrig | `src/lib/server/auth/devices.ts:113-116`, `src/hooks.server.ts:85, 96-98` | `actorPerson` liefert immer `isAdmin: false`; Test |
-| TM-05 | Kiosk-Regel prüft den rohen statt den dekodierten Pfad | T | niedrig | `src/lib/kiosk.ts:62-64`, `src/hooks.server.ts:106` | Entscheidung über `event.route.id` statt `url.pathname`; Test mit kodiertem Pfad |
-| TM-06 | Wertung: fremde Erledigungen spurlos zurücknehmbar, Zeitpunkte rückdatierbar | T, R | niedrig | `src/lib/server/chores/index.ts:591-594, 622-626`, `src/lib/server/todos/items.ts:193-194`, `src/lib/server/shopping/sync.ts:114, 167` | Rücknahme protokollieren oder einschränken; Untergrenze für `at` |
-| TM-07 | Google-Link (`htmlLink`) ohne Protokollprüfung | T, I | niedrig | `src/lib/server/calendar/sync.ts:104`, `src/lib/components/CalendarEventDetails.svelte:150`, `src/routes/(app)/kalender/termin/[id]/bearbeiten/+page.svelte:99` | Beim Abgleich mit `isWebUrl` prüfen (Regel aus sicherheit.md) |
-| TM-08 | PIN-Hashes in Datenbank-Kopien in Minuten knackbar; lokale Sicherungen offen lesbar | I | niedrig | `src/lib/server/auth/pin.ts:4, 11`, `scripts/update.sh:121-126`, `docs/sicherheit.md` Abschnitt 2 | Doku korrigieren, `backups/` nur für den Nutzer, optional Pepper aus `secrets/` |
-| TM-09 | `lan-cert.sh` per root-Crontab führt vom Nutzer änderbaren Code als root aus | E | niedrig | `docs/setup.md:299`, `scripts/lan-cert.sh:18-21, 25-27` | Keine Repo-Skripte als root; sudoers-Regel nur für genau `tailscale cert` oder root-eigenes Skript |
-| TM-10 | Heimnetz-Zugang macht Login und Personenliste für jedes WLAN-Gerät erreichbar | S, I | niedrig | `docker-compose.yml:55`, `docs/setup.md:245, 308`, `src/routes/login/+page.server.ts:21-26` | Nur mit getrenntem Gäste-/IoT-WLAN nutzen; erst nach TM-01; ggf. Caddy auf bekannte Adressen begrenzen |
-| TM-11 | Jeder am Familiengerät kann das Gerät abmelden (= löschen) | D | niedrig | `src/routes/logout/+page.server.ts:26-30`, `src/lib/components/KioskShell.svelte:197-209` | Gerät nur mit Admin-PIN abmelden |
+| TM-01 (#93) | PIN-Sperre lässt sich mit gleichzeitigen Anfragen umgehen | S, E | **hoch** | `src/lib/server/auth/login.ts:50-69`, `src/routes/login/+page.server.ts:44` | Fehlversuch vor dem scrypt-Vergleich synchron verbuchen bzw. Prüfungen je Person serialisieren; Regressionstest |
+| TM-02 (#94) | Persönliche Anmeldung am Familiengerät bleibt 30 Tage aktiv | S, E | **mittel** | `src/hooks.server.ts:75`, `src/routes/login/+page.server.ts:17-18, 52-53`, `src/lib/server/auth/session.ts:10`, `src/lib/components/KioskShell.svelte:190-196` | Sitzungen am Familiengerät kurz und ohne Verlängerung, automatisch zurück in den Kioskmodus |
+| TM-03 (#95) | Admin-Aktionen ohne erneute PIN; übernommene Sitzung kann sich festsetzen | E, S | **mittel** | `src/routes/(app)/einstellungen/geraete/+page.server.ts:27-36`, `.../personen/[id]/+page.server.ts:67-80`, `.../personen/neu/+page.server.ts:14-27`, `docs/sicherheit.md` Abschnitt 8 | PIN der handelnden Admin-Person für kritische Aktionen; Vorfall-Ablauf ergänzen |
+| TM-04 (#96) | „Wer bist du?“ übernimmt das Admin-Flag der gewählten Person | E | niedrig | `src/lib/server/auth/devices.ts:113-116`, `src/hooks.server.ts:85, 96-98` | `actorPerson` liefert immer `isAdmin: false`; Test |
+| TM-05 (#97) | Kiosk-Regel prüft den rohen statt den dekodierten Pfad | T | niedrig | `src/lib/kiosk.ts:62-64`, `src/hooks.server.ts:106` | Entscheidung über `event.route.id` statt `url.pathname`; Test mit kodiertem Pfad |
+| TM-06 (#98) | Wertung: fremde Erledigungen spurlos zurücknehmbar, Zeitpunkte rückdatierbar | T, R | niedrig | `src/lib/server/chores/index.ts:591-594, 622-626`, `src/lib/server/todos/items.ts:193-194`, `src/lib/server/shopping/sync.ts:114, 167` | Rücknahme protokollieren oder einschränken; Untergrenze für `at` |
+| TM-07 (#99) | Google-Link (`htmlLink`) ohne Protokollprüfung | T, I | niedrig | `src/lib/server/calendar/sync.ts:104`, `src/lib/components/CalendarEventDetails.svelte:150`, `src/routes/(app)/kalender/termin/[id]/bearbeiten/+page.svelte:99` | Beim Abgleich mit `isWebUrl` prüfen (Regel aus sicherheit.md) |
+| TM-08 (#100) | PIN-Hashes in Datenbank-Kopien in Minuten knackbar; lokale Sicherungen offen lesbar | I | niedrig | `src/lib/server/auth/pin.ts:4, 11`, `scripts/update.sh:121-126`, `docs/sicherheit.md` Abschnitt 2 | Doku korrigieren, `backups/` nur für den Nutzer, optional Pepper aus `.env` |
+| TM-09 (#101) | `lan-cert.sh` per root-Crontab führt vom Nutzer änderbaren Code als root aus | E | niedrig | `docs/setup.md:299`, `scripts/lan-cert.sh:18-21, 25-27` | Keine Repo-Skripte als root; sudoers-Regel nur für genau `tailscale cert` oder root-eigenes Skript |
+| TM-10 (#102) | Heimnetz-Zugang macht Login und Personenliste für jedes WLAN-Gerät erreichbar | S, I | niedrig | `docker-compose.yml:55`, `docs/setup.md:245, 308`, `src/routes/login/+page.server.ts:21-26` | Nur mit getrenntem Gäste-/IoT-WLAN nutzen; erst nach TM-01; ggf. Caddy auf bekannte Adressen begrenzen |
+| TM-11 (#103) | Jeder am Familiengerät kann das Gerät abmelden (= löschen) | D | niedrig | `src/routes/logout/+page.server.ts:26-30`, `src/lib/components/KioskShell.svelte:197-209` | Gerät nur mit Admin-PIN abmelden |
 
-### TM-01 PIN-Sperre lässt sich mit gleichzeitigen Anfragen umgehen (hoch)
+### TM-01 PIN-Sperre lässt sich mit gleichzeitigen Anfragen umgehen (hoch) – #93
 
 **Beleg:** `checkPersonPin` (`src/lib/server/auth/login.ts`) prüft die Sperre in Zeile 50–51 **vor** dem asynchronen scrypt-Vergleich (Zeile 53) und verbucht den Fehlversuch erst danach (Zeile 62–69). Alle Anfragen, die vor dem Verbuchen des fünften Fehlversuchs eintreffen, passieren die Sperrprüfung. Der Kommentar „Zähler frisch lesen, falls parallel ein anderer Versuch lief“ behebt nur das Zählen, nicht die Prüfung.
 
@@ -234,7 +236,7 @@ Legende: ✅ wirksam umgesetzt · ⚠️ Befund (siehe Abschnitt 7) · ➖ akzep
 3. Regressionstest: viele gleichzeitige Versuche → höchstens 5 werden geprüft.
 4. Danach die Rechnung in [sicherheit.md, Abschnitt 9](sicherheit.md#9-restrisiken-und-offene-punkte) und Issue #58 (längere Admin-PINs, wachsende Sperrzeit) neu bewerten. #58 behebt TM-01 **nicht**.
 
-### TM-02 Persönliche Anmeldung am Familiengerät bleibt 30 Tage aktiv (mittel)
+### TM-02 Persönliche Anmeldung am Familiengerät bleibt 30 Tage aktiv (mittel) – #94
 
 **Beleg:** Am Familiengerät gibt es „Persönlich anmelden“ (`KioskShell.svelte:190-196`). Die Login-Action legt eine ganz normale Sitzung an (`login/+page.server.ts:52-53`, Laufzeit 30 Tage gleitend, `session.ts:10`). Sobald eine Personen-Sitzung besteht, wird das Geräte-Cookie gar nicht mehr ausgewertet (`hooks.server.ts:75`): keine Kiosk-Regeln, Einstellungen offen, bei Eltern die Admin-Funktionen.
 
@@ -244,7 +246,7 @@ Legende: ✅ wirksam umgesetzt · ⚠️ Befund (siehe Abschnitt 7) · ➖ akzep
 
 **Empfehlung:** Wird beim Login ein gültiges Geräte-Cookie mitgeschickt, die Sitzung als „am Familiengerät“ markieren: kurze Laufzeit (z. B. 15 Minuten Inaktivität, höchstens 1 Stunde), keine gleitende Verlängerung über diese Grenze, danach automatisch zurück in den Kioskmodus; deutlicher Hinweis „Persönlich angemeldet als … – Abmelden“ in der Kopfzeile.
 
-### TM-03 Admin-Aktionen ohne erneute PIN; übernommene Sitzung kann sich festsetzen (mittel)
+### TM-03 Admin-Aktionen ohne erneute PIN; übernommene Sitzung kann sich festsetzen (mittel) – #95
 
 **Beleg:** Wer eine Admin-Sitzung hat, kann ohne PIN-Eingabe
 - diesen Browser als Familiengerät einrichten (`einstellungen/geraete/+page.server.ts:27-36`) – das Geräte-Token gilt 400 Tage und ist von Personen-Sitzungen unabhängig,
@@ -261,7 +263,7 @@ Der Vorfall-Ablauf „Handy verloren“ ([sicherheit.md, Abschnitt 8](sicherheit
 1. Für kritische Admin-Aktionen (Person anlegen, Admin-Recht ändern, PIN zurücksetzen, Person löschen, Familiengerät einrichten) die PIN der handelnden Person abfragen (mit derselben Sperrlogik wie beim Login); die eigene PIN nur über „PIN ändern“ mit alter PIN.
 2. Vorfall-Ablauf ergänzen: Personen- und Geräteliste prüfen, unbekannte Familiengeräte und Personen entfernen; optional eine Admin-Aktion „Alle Sitzungen und Geräte abmelden“.
 
-### TM-04 „Wer bist du?“ übernimmt das Admin-Flag der gewählten Person (niedrig)
+### TM-04 „Wer bist du?“ übernimmt das Admin-Flag der gewählten Person (niedrig) – #96
 
 **Beleg:** `actorPerson` (`devices.ts:113-116`) gibt die volle Person inkl. `isAdmin` zurück; `hooks.server.ts:96-98` setzt sie als `locals.person`. Dass am Familiengerät trotzdem keine Admin-Funktion erreichbar ist, hängt allein an der Präfix-Prüfung `routeId.startsWith('/(app)/einstellungen')` (`hooks.server.ts:85`) und daran, dass `requireAdmin` heute nur unter `einstellungen` vorkommt.
 
@@ -271,7 +273,7 @@ Der Vorfall-Ablauf „Handy verloren“ ([sicherheit.md, Abschnitt 8](sicherheit
 
 **Empfehlung:** In `actorPerson` immer `isAdmin: false` setzen (gewählt ist nicht angemeldet) und mit einem Test absichern; in den [Sicherheitsregeln](sicherheit.md#7-sicherheitsregeln-für-neue-features) festhalten.
 
-### TM-05 Kiosk-Regel prüft den rohen statt den dekodierten Pfad (niedrig)
+### TM-05 Kiosk-Regel prüft den rohen statt den dekodierten Pfad (niedrig) – #97
 
 **Beleg:** `needsActor` (`kiosk.ts:62-64`) vergleicht `url.pathname` mit Mustern wie `^\/todos(\/[^/]+){0,2}$`. SvelteKit wählt die Route dagegen anhand des **dekodierten** Pfads (`respond.js:304-306` in `@sveltejs/kit` 3.5); `event.url.pathname` bleibt kodiert. Eine Anfrage an `/to%64os/<id>?/toggle` trifft die Route `/(app)/todos/[id]`, aber nicht das Muster – `hooks.server.ts:106` verlangt dann keine Auswahl.
 
@@ -281,7 +283,7 @@ Der Vorfall-Ablauf „Handy verloren“ ([sicherheit.md, Abschnitt 8](sicherheit
 
 **Empfehlung:** Die Entscheidung auf `event.route.id` plus Action-Namen stützen (statt auf den URL-Pfad), die Liste in `kiosk.ts` entsprechend auf Route-IDs umstellen; Test mit kodiertem Pfad und mit Schrägstrich am Ende.
 
-### TM-06 Wertung: fremde Erledigungen spurlos zurücknehmbar, Zeitpunkte rückdatierbar (niedrig)
+### TM-06 Wertung: fremde Erledigungen spurlos zurücknehmbar, Zeitpunkte rückdatierbar (niedrig) – #98
 
 **Beleg:**
 - Jede Person (und das Familiengerät mit beliebiger Auswahl) kann eine von jemand anderem erledigte Wochenaufgabe wieder öffnen; dabei wird der Wertungseintrag gelöscht (`chores/index.ts:591-594` → `unlogChoreDone`). Ebenso Todos (`todos/items.ts:193-194`). „Abgeben“ entfernt die Übernahme unabhängig davon, wer übernommen hat (`chores/index.ts:622-626`).
@@ -293,7 +295,7 @@ Der Vorfall-Ablauf „Handy verloren“ ([sicherheit.md, Abschnitt 8](sicherheit
 
 **Empfehlung:** Zurücknehmen fremder Erledigungen entweder nur der Person selbst und Admins erlauben oder als eigenes Ereignis protokollieren („von X zurückgenommen“); `at` im Abgleich auf z. B. höchstens 14 Tage zurück begrenzen.
 
-### TM-07 Google-Link (`htmlLink`) ohne Protokollprüfung (niedrig)
+### TM-07 Google-Link (`htmlLink`) ohne Protokollprüfung (niedrig) – #99
 
 **Beleg:** `htmlLink` aus der Google-Antwort wird ungeprüft gespeichert (`calendar/sync.ts:104`) und als `href` ausgegeben (`CalendarEventDetails.svelte:150`, `kalender/termin/[id]/bearbeiten/+page.svelte:99`). Das [Sicherheitskonzept](sicherheit.md#eingaben-und-ausgaben) sagt: „Links aus Daten (Rezept-Quelle, Google-Termin) nur mit `http:`/`https:`“ – für Rezepte ist das umgesetzt (`meals/validate.ts`, `isWebUrl`), für Google nicht.
 
@@ -303,7 +305,7 @@ Der Vorfall-Ablauf „Handy verloren“ ([sicherheit.md, Abschnitt 8](sicherheit
 
 **Empfehlung:** `isWebUrl` in ein gemeinsames Modul verschieben und beim Kalender-Abgleich anwenden (sonst `null`); Test.
 
-### TM-08 PIN-Hashes in Datenbank-Kopien in Minuten knackbar; lokale Sicherungen offen lesbar (niedrig)
+### TM-08 PIN-Hashes in Datenbank-Kopien in Minuten knackbar; lokale Sicherungen offen lesbar (niedrig) – #100
 
 **Beleg:** PINs haben 4–8 Ziffern (`pin.ts:4`), gehasht mit scrypt N=2^14 (`pin.ts:11`, auf dem Pi unter 100 ms). 10 000 vierstellige PINs sind auf einem Laptop in wenigen Minuten durchprobiert, auch 8 Ziffern in Tagen. Das Sicherheitskonzept nennt bei „Diebstahl von SD-Karte oder Backup“ als Maßnahme „nur Hashes von PINs und Tokens in der DB“ – für Tokens stimmt das (192 Bit), für PINs nicht. Dazu legt `update.sh:121-126` bis zu 10 unverschlüsselte Kopien in `backups/` an, mit Standardrechten (Ordner 755, Dateien 644 bei üblicher umask). Kopien entstehen auch auf dem Entwicklungsrechner (Browser-Tests gegen DB-Kopien).
 
@@ -311,9 +313,9 @@ Der Vorfall-Ablauf „Handy verloren“ ([sicherheit.md, Abschnitt 8](sicherheit
 
 **Schweregrad niedrig:** Wahrscheinlichkeit niedrig, Auswirkung mittel (PIN-Wiederverwendung außerhalb der App).
 
-**Empfehlung:** Doku korrigieren (PIN-Hashes schützen kurze PINs nicht) und in der Hilfe raten, keine anderswo genutzte PIN zu wählen; `backups/` mit `chmod 700` anlegen (`umask 077` in `update.sh`); optional ein geheimer Pepper aus `secrets/` (HMAC vor scrypt), dann reicht die Datenbank allein nicht; Testkopien nach Gebrauch löschen (steht schon in sicherheit.md, Abschnitt 5).
+**Empfehlung:** Doku korrigieren (PIN-Hashes schützen kurze PINs nicht) und in der Hilfe raten, keine anderswo genutzte PIN zu wählen; `backups/` mit `chmod 700` anlegen (`umask 077` in `update.sh`); optional ein geheimer Pepper aus `.env` (HMAC vor scrypt), dann reicht die Datenbank allein nicht; seit #57 steckt in jeder Datenbank-Kopie auch der Google-Schlüssel; Testkopien nach Gebrauch löschen (steht schon in sicherheit.md, Abschnitt 5).
 
-### TM-09 `lan-cert.sh` per root-Crontab führt vom Nutzer änderbaren Code als root aus (niedrig)
+### TM-09 `lan-cert.sh` per root-Crontab führt vom Nutzer änderbaren Code als root aus (niedrig) – #101
 
 **Beleg:** `docs/setup.md:299` empfiehlt, `scripts/lan-cert.sh` in der Crontab von **root** laufen zu lassen. Das Skript liegt im Repo-Verzeichnis, gehört dem Nutzer und wird von jedem Update (`git merge` in `update.sh`) ersetzt. Es ruft selbst `sudo` auf (`lan-cert.sh:18-21, 25-27`), sodass auch die Alternative „sudoers-Regel nur für `tailscale cert`“ nicht reicht (es braucht zusätzlich `chown`, `chmod`, `docker`). Anders als `update.sh` und `backup.sh` bricht es unter root nicht ab.
 
@@ -323,7 +325,7 @@ Der Vorfall-Ablauf „Handy verloren“ ([sicherheit.md, Abschnitt 8](sicherheit
 
 **Empfehlung:** Keine Repo-Dateien als root ausführen. Entweder eine sudoers-Regel genau für die nötigen Befehle mit festen Pfaden und das Skript als Nutzer im Nutzer-Cron, oder ein root-eigenes Skript außerhalb des Repos (z. B. `/usr/local/sbin/familienplaner-lan-cert`), das nur Zertifikate schreibt. Zu prüfen auf dem Pi: `sudo crontab -l`.
 
-### TM-10 Heimnetz-Zugang macht Login und Personenliste für jedes WLAN-Gerät erreichbar (niedrig)
+### TM-10 Heimnetz-Zugang macht Login und Personenliste für jedes WLAN-Gerät erreichbar (niedrig) – #102
 
 **Beleg:** Mit dem Profil `lan` bindet Caddy an die LAN-IP (`docker-compose.yml:55`). Ausdrücklich gedacht „für Geräte ohne Tailscale (Gäste, Wandtablet)“ (`setup.md:245`); „Jedes Gerät im WLAN erreicht jetzt die Anmeldeseite. Die PIN schützt weiterhin“ (`setup.md:308`). Die Login-Seite zeigt ohne Anmeldung alle Personen mit Namen (`login/+page.server.ts:21-26`).
 
@@ -333,7 +335,7 @@ Der Vorfall-Ablauf „Handy verloren“ ([sicherheit.md, Abschnitt 8](sicherheit
 
 **Empfehlung:** In `setup.md` 5a festhalten: Heimnetz-Zugang nur mit getrenntem Gäste- und IoT-WLAN; TM-01 vorher beheben; optional in Caddy per `remote_ip` auf bekannte Geräte (feste DHCP-Adressen) begrenzen. Zu prüfen: ob das Profil `lan` auf dem Pi aktiv ist.
 
-### TM-11 Jeder am Familiengerät kann das Gerät abmelden (niedrig)
+### TM-11 Jeder am Familiengerät kann das Gerät abmelden (niedrig) – #103
 
 **Beleg:** „Gerät abmelden“ steht im Kiosk-Menü und fragt nur per `confirm()` nach (`KioskShell.svelte:197-209`); die Logout-Action löscht das Gerät dann endgültig (`logout/+page.server.ts:26-30`).
 
@@ -345,39 +347,39 @@ Der Vorfall-Ablauf „Handy verloren“ ([sicherheit.md, Abschnitt 8](sicherheit
 
 ## 8. Issue-Vorschläge
 
-Nach dem Check können diese Vorschläge unverändert als Issues angelegt werden (Label z. B. `security`). Titel und Text sind bewusst knapp; Details stehen im jeweiligen Abschnitt oben.
+Am 17.12.2026 als Issues #93–#103 angelegt (Label `security`, Titel mit Präfix „TM-xx:“). Titel und Text sind bewusst knapp; Details stehen im jeweiligen Abschnitt oben.
 
-**TM-01 – „Sicherheit: PIN-Sperre per gleichzeitige Anfragen umgehbar“**
+**TM-01 (#93) – „Sicherheit: PIN-Sperre per gleichzeitige Anfragen umgehbar“**
 > `checkPersonPin` prüft die Sperre vor dem scrypt-Vergleich und verbucht Fehlversuche erst danach. Gleichzeitige Login-Anfragen passieren alle die Sperre (Test: 200 parallele Versuche → 161 geprüft, richtige PIN gefunden). Fehlversuch vor dem Vergleich synchron reservieren, globales Login-Limit, Regressionstest. Danach Rechnung in sicherheit.md und #58 neu bewerten. Details: docs/bedrohungsmodell.md, TM-01.
 
-**TM-02 – „Sicherheit: Persönliche Anmeldung am Familiengerät läuft automatisch ab“**
+**TM-02 (#94) – „Sicherheit: Persönliche Anmeldung am Familiengerät läuft automatisch ab“**
 > „Persönlich anmelden“ am Familiengerät erzeugt eine normale 30-Tage-Sitzung; vergessen, haben Kinder dort Eltern- bzw. Admin-Rechte. Sitzungen mit gültigem Geräte-Cookie kurz halten (z. B. 15 min Inaktivität, max. 1 h), danach zurück in den Kioskmodus, Hinweis in der Kopfzeile. Details: TM-02.
 
-**TM-03 – „Sicherheit: Kritische Admin-Aktionen mit PIN bestätigen, Vorfall-Ablauf ergänzen“**
+**TM-03 (#95) – „Sicherheit: Kritische Admin-Aktionen mit PIN bestätigen, Vorfall-Ablauf ergänzen“**
 > Familiengerät einrichten, Personen/Admins anlegen, PINs zurücksetzen (auch die eigene) gehen ohne PIN. Eine übernommene Admin-Sitzung kann sich so dauerhaft festsetzen; der Vorfall-Ablauf „Handy verloren“ räumt Geräte und neue Personen nicht auf. PIN-Abfrage für diese Aktionen, eigene PIN nur mit alter PIN, Vorfall-Ablauf um Geräte-/Personenliste ergänzen. Details: TM-03.
 
-**TM-04 – „Härtung: Auswahl ‚Wer bist du?‘ nie mit Admin-Rechten“**
+**TM-04 (#96) – „Härtung: Auswahl ‚Wer bist du?‘ nie mit Admin-Rechten“**
 > `actorPerson` übernimmt `isAdmin` der gewählten Person. Heute fängt die Sperre von /einstellungen das ab; jede künftige Admin-Funktion außerhalb davon wäre am Familiengerät ohne PIN nutzbar. `isAdmin: false` setzen, Test, Regel in sicherheit.md. Details: TM-04.
 
-**TM-05 – „Härtung: Kiosk-Regel (409 ohne Auswahl) über Route-ID statt URL-Pfad“**
+**TM-05 (#97) – „Härtung: Kiosk-Regel (409 ohne Auswahl) über Route-ID statt URL-Pfad“**
 > `needsActor` prüft den kodierten `url.pathname`, SvelteKit wählt die Route nach dem dekodierten Pfad (`/to%64os/...`). Heute fail-safe durch Fremdschlüssel, Regel aber umgehbar. Auf `event.route.id` + Action umstellen, Test mit kodiertem Pfad. Details: TM-05.
 
-**TM-06 – „Wertung: Zurücknehmen fremder Erledigungen nachvollziehbar machen, Rückdatierung begrenzen“**
+**TM-06 (#98) – „Wertung: Zurücknehmen fremder Erledigungen nachvollziehbar machen, Rückdatierung begrenzen“**
 > Wiederöffnen fremder Aufgaben/Todos löscht deren Wertungseintrag spurlos; der Offline-Abgleich erlaubt beliebig alte Zeitpunkte. Rücknahme protokollieren oder einschränken, `at` auf z. B. 14 Tage begrenzen. Details: TM-06.
 
-**TM-07 – „Härtung: Google-Termin-Link nur mit http(s) übernehmen“**
+**TM-07 (#99) – „Härtung: Google-Termin-Link nur mit http(s) übernehmen“**
 > `htmlLink` wird ungeprüft gespeichert und verlinkt, entgegen der Regel in sicherheit.md. `isWebUrl` gemeinsam nutzen und beim Abgleich anwenden, Test. Details: TM-07.
 
-**TM-08 – „Sicherheit: PIN-Hashes und lokale DB-Sicherungen besser schützen“**
-> Kurze PINs sind aus einer DB-Kopie in Minuten zu knacken; `backups/` ist mit Standardrechten lesbar. Doku korrigieren, Hinweis gegen PIN-Wiederverwendung, `umask 077` in update.sh, optional Pepper aus secrets/. Details: TM-08.
+**TM-08 (#100) – „Sicherheit: PIN-Hashes und lokale DB-Sicherungen besser schützen“**
+> Kurze PINs sind aus einer DB-Kopie in Minuten zu knacken; `backups/` ist mit Standardrechten lesbar. Doku korrigieren, Hinweis gegen PIN-Wiederverwendung, `umask 077` in update.sh, optional Pepper aus `.env`. Details: TM-08.
 
-**TM-09 – „Betrieb: lan-cert.sh nicht als root aus dem Repo ausführen“**
+**TM-09 (#101) – „Betrieb: lan-cert.sh nicht als root aus dem Repo ausführen“**
 > setup.md empfiehlt die root-Crontab für ein vom Nutzer (und von jedem Update) änderbares Skript. Auf sudoers-Regel mit festen Befehlen oder root-eigenes Skript außerhalb des Repos umstellen, setup.md anpassen, auf dem Pi `sudo crontab -l` prüfen. Details: TM-09.
 
-**TM-10 – „Betrieb: Heimnetz-Zugang nur mit getrenntem Gäste-/IoT-WLAN“**
+**TM-10 (#102) – „Betrieb: Heimnetz-Zugang nur mit getrenntem Gäste-/IoT-WLAN“**
 > Mit Caddy erreicht jedes WLAN-Gerät Login und Personenliste und kann TM-01 ausnutzen. Voraussetzungen in setup.md 5a ergänzen, optional `remote_ip`-Beschränkung, erst nach TM-01. Details: TM-10.
 
-**TM-11 – „Familiengerät nur mit Admin-PIN abmelden“**
+**TM-11 (#103) – „Familiengerät nur mit Admin-PIN abmelden“**
 > „Gerät abmelden“ im Kiosk-Menü löscht das Gerät nach einem `confirm()`; Kinder können es versehentlich oder absichtlich entfernen. Admin-PIN verlangen. Details: TM-11.
 
 ## 9. Restrisiken und akzeptierte Risiken
