@@ -3,6 +3,7 @@
 	Mehrtägige Termine stehen an jedem ihrer Tage.
 -->
 <script lang="ts">
+	import { afterNavigate } from '$app/navigation';
 	import Avatar from '#lib/components/Avatar.svelte';
 	import {
 		FAMILY_COLOR,
@@ -32,10 +33,16 @@
 			.filter((r) => r.events.length > 0 || r.day.today || r.day.holiday)
 	);
 
-	// Beim Öffnen des aktuellen Monats zum heutigen Tag springen.
+	// Beim Öffnen des aktuellen Monats zum heutigen Tag springen – nach dem Seitenwechsel,
+	// weil SvelteKit dabei selbst nach oben scrollt (Issue #63). Nur einmal je Monat, damit
+	// Live-Updates und geöffnete Termine nicht springen; „Zurück“ behält die Position.
 	const monthKey = $derived(days[0]?.date);
-	$effect(() => {
-		void monthKey;
+	let scrolledFor: string | undefined;
+	afterNavigate((navigation) => {
+		const key = monthKey;
+		if (key === scrolledFor) return;
+		scrolledFor = key;
+		if (navigation.type === 'popstate') return;
 		if (!days.some((d) => d.today) || location.hash) return;
 		document.getElementById('heute')?.scrollIntoView({ block: 'start' });
 	});

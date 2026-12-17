@@ -22,7 +22,7 @@
 	import { bandRow, contentRow, scrollAnchorIndex, type Planner } from '#lib/calendar/grid.ts';
 	import { shortHolidayName } from '#lib/calendar/holidays.ts';
 	import type { CalendarEvent } from '#lib/calendar/types.ts';
-	import { untrack } from 'svelte';
+	import { afterNavigate } from '$app/navigation';
 
 	interface Props {
 		planner: Planner;
@@ -98,13 +98,17 @@
 
 	// Beim Öffnen (und Monatswechsel) den heutigen Tag in Sicht scrollen – etwas früher,
 	// wenn dort ein Balken beginnt, der heute noch läuft (damit sein Titel sichtbar ist).
-	// Nur einmal je Monat, damit Live-Updates die Scrollposition nicht verändern.
+	// In `afterNavigate`, weil SvelteKit nach einem Seitenwechsel selbst nach oben scrollt
+	// (Issue #63). Nur einmal je Monat: Termin öffnen (?termin=) verschiebt nichts, und
+	// Live-Updates sind keine Navigation. „Zurück“ behält die von SvelteKit
+	// wiederhergestellte Position.
 	let scrolledFor: string | undefined;
-	$effect(() => {
+	afterNavigate((navigation) => {
 		const key = monthKey;
-		if (!body || !header || key === scrolledFor) return;
+		if (key === scrolledFor) return;
 		scrolledFor = key;
-		const index = untrack(() => scrollAnchorIndex(planner));
+		if (navigation.type === 'popstate' || !body || !header) return;
+		const index = scrollAnchorIndex(planner);
 		// Mit Sprungziel in der URL (z. B. #heute ohne JS-Rücksprung) nichts tun.
 		if (index < 0 || location.hash) return;
 		const el = body.querySelector<HTMLElement>(`[data-day="${index}"]`);
