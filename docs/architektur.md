@@ -326,7 +326,7 @@ flowchart LR
 
 ## 8. Offline-Einkauf und Service Worker
 
-Einkaufslisten funktionieren im Funkloch: Abhaken, Hinzufügen und Vorschläge übernehmen werden auf dem Gerät gesammelt und später abgeglichen.
+Einkaufslisten funktionieren im Funkloch: Abhaken, Hinzufügen, Vorschläge übernehmen und Einkauf abschließen werden auf dem Gerät gesammelt und später abgeglichen.
 
 ```mermaid
 flowchart LR
@@ -349,14 +349,16 @@ flowchart LR
     srv -- "publish('shopping')" --> page
 ```
 
-**Operationen** (`src/lib/shopping/ops.ts`, gemeinsam für Browser, Service Worker und Server): `check` (Zielzustand, nicht „umschalten“), `add` (Eintrags-ID vom Gerät), `suggest` (Stammartikel übernehmen). Jede Operation trägt eine UUID und den Zeitpunkt auf dem Gerät.
+**Operationen** (`src/lib/shopping/ops.ts`, gemeinsam für Browser, Service Worker und Server): `check` (Zielzustand, nicht „umschalten“), `add` (Eintrags-ID vom Gerät), `suggest` (Stammartikel übernehmen), `finish` (Einkauf abschließen: die Eintrags-IDs, die auf dem Gerät im Wagen lagen, optional Betrag in Cent und – nur am Familiengerät – die gewählte Person; Issue #62). Jede Operation trägt eine UUID und den Zeitpunkt auf dem Gerät. Mit JavaScript läuft auch online jedes Abschließen über die Warteschlange; die Form Action `finish` bleibt für Browser ohne JavaScript oder ohne IndexedDB.
 
 **Abgleich auf dem Server** (`src/lib/server/shopping/sync.ts`):
 
 - **Idempotent:** `shopping_sync_op` merkt sich verarbeitete Op-IDs (60 Tage); doppelt gesendete Operationen liefern das gespeicherte Ergebnis. Deshalb dürfen Seite und Service Worker gleichzeitig senden.
 - **Reihenfolge und Isolation:** Operationen laufen in der gesendeten Reihenfolge, jede in eigener Transaktion; ein Fehler bricht den Rest nicht ab. Höchstens 500 je Anfrage.
 - **Konfliktregeln:** Abhaken gewinnt mit dem frühesten Zeitpunkt; Zurücknehmen nur, wenn der Haken nicht erst danach gesetzt wurde (sonst `stale`). Hinzufügen eines Artikels, der schon offen auf der Liste steht, nimmt den vorhandenen Eintrag (`duplicate`) und merkt die Zuordnung Geräte-ID → Server-ID.
-- Ergebnisse: `ok`, `duplicate`, `stale`, `gone`, `list_gone`, `invalid`; die Liste zeigt verworfene Operationen als kurze Meldung.
+- **Einkauf abschließen:** zählt nur die Einträge aus der Operation, die auf dem Server noch abgehakt sind. Was andere inzwischen zusätzlich abgehakt haben, bleibt im Wagen; was ein anderes Gerät zurückgenommen hat, bleibt offen auf der Liste. Ist nichts mehr davon da (schon anderswo abgeschlossen), wird nichts protokolliert (`empty`) – keine doppelten Punkte, kein doppelter Betrag. Protokoll und Punkte (`activity`) bekommen den Zeitpunkt vom Gerät (höchstens „jetzt“), die Kaufhistorie (`purchase`) wie online die Abhakzeit je Eintrag.
+- **Person beim Abschließen:** mit Personen-Anmeldung immer die angemeldete Person (die Person in der Operation wird ignoriert). Am Familiengerät liest die Seite die Auswahl „Wer bist du?“ aus dem Cookie `fp_actor`, löscht es und legt die Person in die Operation – offline wäre das Cookie nach 15 s abgelaufen. Der Server übernimmt sie nur, wenn es die Person gibt, sonst zählt der Einkauf für niemanden. Am Gerät kann ohnehin jede Person ausgewählt werden; die Operation gibt also keine zusätzlichen Rechte.
+- Ergebnisse: `ok`, `duplicate`, `stale`, `gone`, `list_gone`, `empty`, `invalid`; die Liste zeigt verworfene Operationen als kurze Meldung.
 
 **Auslöser** für den Abgleich (`offline.svelte.ts`): nach jeder neuen Operation, bei `online`, bei Rückkehr in die App, beim Laden, alle 30 s solange etwas wartet, und per Background Sync, wo der Browser es kann.
 
@@ -381,7 +383,7 @@ Listen sind sortierbar; Einträge innerhalb einer Liste sind nach Fälligkeit so
 
 - Jede Eingabe wird über den **Artikelkatalog** (`article`, eindeutig über `name_key`) geführt; „2 l Milch“ wird in Menge und Name zerlegt (`shopping/text.ts`).
 - **Stammartikel** sind Artikel mit `recurring` und `interval_days`; fällig, wenn `last_bought_at + interval_days` erreicht ist. Sie erscheinen als Vorschlag auf der Liste ihres Stammgeschäfts.
-- **Einkauf abschließen** entfernt die abgehakten Einträge, schreibt je Eintrag eine `purchase`-Zeile, setzt `last_bought_at` und protokolliert einen Einkauf in `activity` (optional mit Betrag in Cent).
+- **Einkauf abschließen** entfernt die abgehakten Einträge, schreibt je Eintrag eine `purchase`-Zeile, setzt `last_bought_at` und protokolliert einen Einkauf in `activity` (optional mit Betrag in Cent). Geht auch offline (Operation `finish`, [Abschnitt 8](#8-offline-einkauf-und-service-worker)).
 
 ### Essensplan und Rezepte
 
@@ -434,7 +436,7 @@ Ein Tablet in der Küche ist **ohne Person** angemeldet, über das Cookie `devic
 
 - Seitenaufrufe sehen eine Platzhalter-Person (nichts ist „meins“); die Startseite zeigt die Kiosk-Ansicht (`KioskHome`, `KioskShell`).
 - Bei Änderungen, bei denen die Person zählt (Liste `ACTOR_ACTIONS` in `src/lib/kiosk.ts`: Todo abhaken, Aufgabe erledigt/übernehmen, Einkauf abschließen, Bewerten), fragt die Oberfläche „Wer bist du?“ und setzt das kurzlebige Cookie `fp_actor` (15 s). Der Hook übernimmt diese Person **nur für genau diese schreibende Anfrage** und löscht das Cookie sofort. Alle anderen Änderungen laufen ohne Nachfrage und speichern über `actingPersonId(locals)` keine Person (Issue #65).
-- Schreiben ohne Auswahl ⇒ **409** nur bei den Actions aus `ACTOR_ACTIONS`; der Rest und der Offline-Einkaufsabgleich speichern ohne Person. Einstellungen sind am Gerät gesperrt (**403**). Ein vorhandenes `session`-Cookie hat Vorrang vor `device`.
+- Schreiben ohne Auswahl ⇒ **409** nur bei den Actions aus `ACTOR_ACTIONS`; der Rest und der Offline-Einkaufsabgleich speichern ohne Person – außer „Einkauf abschließen“, das die gewählte Person in der Operation mitbringt (Abschnitt 8). Einstellungen sind am Gerät gesperrt (**403**). Ein vorhandenes `session`-Cookie hat Vorrang vor `device`.
 
 ### Sicherheitsmaßnahmen im Überblick
 

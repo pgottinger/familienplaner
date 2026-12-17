@@ -37,7 +37,28 @@ export interface SuggestOp extends OpBase {
 	quantity: string | null;
 }
 
-export type SyncOp = CheckOp | AddOp | SuggestOp;
+/**
+ * Einkauf abschließen (Issue #62): nimmt genau die Einträge von der Liste, die beim
+ * Abschließen auf dem Gerät im Wagen lagen – nicht, was andere inzwischen abgehakt haben.
+ * Zeitpunkt = Kaufzeit (Protokoll und Punkte).
+ */
+export interface FinishOp extends OpBase {
+	type: 'finish';
+	/** Einträge im Wagen (IDs wie auf dem Gerät, auch noch nicht übertragene). */
+	itemIds: string[];
+	/** Bezahlter Betrag in Cent, optional. */
+	amountCents: number | null;
+	/**
+	 * Nur am Familiengerät: wer abschließt („Wer bist du?“). Mit Personen-Anmeldung
+	 * zählt immer die angemeldete Person; der Wert wird dann ignoriert.
+	 */
+	personId: string | null;
+}
+
+export type SyncOp = CheckOp | AddOp | SuggestOp | FinishOp;
+
+/** Höchstzahl Einträge in einem abgeschlossenen Einkauf. */
+export const MAX_FINISH_ITEMS = 500;
 
 /**
  * Ergebnis je Operation:
@@ -46,9 +67,11 @@ export type SyncOp = CheckOp | AddOp | SuggestOp;
  * - `stale`: überholt (z. B. Zurücknehmen eines Hakens, der erst später gesetzt wurde)
  * - `gone`: Eintrag bzw. Artikel gibt es nicht mehr
  * - `list_gone`: Liste gibt es nicht mehr
+ * - `empty`: Einkauf abschließen, aber keiner der Einträge liegt noch im Wagen
+ *   (z. B. schon auf einem anderen Gerät abgeschlossen)
  * - `invalid`: ungültige Eingabe
  */
-export type SyncStatus = 'ok' | 'duplicate' | 'stale' | 'gone' | 'list_gone' | 'invalid';
+export type SyncStatus = 'ok' | 'duplicate' | 'stale' | 'gone' | 'list_gone' | 'empty' | 'invalid';
 
 export interface SyncResult {
 	id: string;
@@ -60,6 +83,7 @@ export interface SyncResult {
 const FAILURE_TEXT: Partial<Record<SyncStatus, string>> = {
 	gone: 'Eintrag wurde gelöscht',
 	list_gone: 'Liste wurde gelöscht',
+	empty: 'Einkauf war schon abgeschlossen',
 	invalid: 'ungültige Eingabe'
 };
 
@@ -97,6 +121,12 @@ export function applyOutbox(items: ViewItem[], ops: SyncOp[], listId: string): V
 			if (!item) continue;
 			item.checkedAt = op.checked ? (item.checkedAt ?? op.at) : null;
 			item.pending = true;
+		} else if (op.type === 'finish') {
+			// Was beim Abschließen im Wagen lag, ist weg (bis der Server es bestätigt).
+			const done = new Set(op.itemIds);
+			for (let i = result.length - 1; i >= 0; i--) {
+				if (done.has(result[i].id) && result[i].checkedAt !== null) result.splice(i, 1);
+			}
 		} else {
 			// Wie auf dem Server: derselbe Artikel nur einmal offen auf der Liste.
 			const key = nameKey(op.name);

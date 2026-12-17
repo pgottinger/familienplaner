@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { eq } from 'drizzle-orm';
-import { person, shoppingItem, shoppingSyncOp } from '../db/schema.ts';
+import { activity, person, purchase, shoppingItem, shoppingSyncOp } from '../db/schema.ts';
 import { createTestDb } from '../auth/test-db.ts';
 import type { Db } from '../auth/db-type.ts';
 import type { SyncOp } from '../../shopping/ops.ts';
@@ -229,5 +229,191 @@ describe('Op-Protokoll', () => {
 		expect(db.select().from(shoppingItem).where(eq(shoppingItem.name, 'Milch')).all()).toHaveLength(
 			1
 		);
+	});
+});
+
+describe('Abgleich: Einkauf abschließen (Issue #62)', () => {
+	const finish = (
+		itemIds: string[],
+		minutesAgo: number,
+		extra: { amountCents?: number | null; personId?: string | null } = {}
+	): SyncOp => ({
+		id: uuid(),
+		type: 'finish',
+		listId,
+		itemIds,
+		amountCents: extra.amountCents ?? null,
+		personId: extra.personId ?? null,
+		at: at(minutesAgo)
+	});
+	const trips = () => db.select().from(activity).where(eq(activity.kind, 'shopping')).all();
+	const newItem = (name: string) =>
+		addItem(db, { listId, name, quantity: null, personId: anna }).item;
+
+	it('offline abgehakt und abgeschlossen: Artikel weg, Kaufhistorie, Protokoll mit Person, Zeit und Betrag', () => {
+		const milk = newItem('Milch');
+		const bread = newItem('Brot');
+		const r = sync(anna, [
+			check(milk.id, true, 20),
+			check(bread.id, true, 18),
+			finish([milk.id, bread.id], 15, { amountCents: 1250 })
+		]);
+		expect(statuses(r)).toEqual(['ok', 'ok', 'ok']);
+		expect([...r.listIds]).toEqual([listId]);
+		expect(listItems(db, listId)).toEqual([]);
+		const bought = db
+			.select()
+			.from(purchase)
+			.all()
+			.map((p) => [p.name, p.personId, p.boughtAt]);
+		expect(bought).toContainEqual(['Milch', anna, new Date(at(20))]);
+		expect(bought).toContainEqual(['Brot', anna, new Date(at(18))]);
+		expect(bought).toHaveLength(2);
+		const [trip] = trips();
+		expect([trip.personId, trip.at, trip.count, trip.amountCents, trip.title]).toEqual([
+			anna,
+			new Date(at(15)),
+			2,
+			1250,
+			'Rewe'
+		]);
+	});
+
+	it('ist idempotent: doppelt gesendet zählt der Einkauf nur einmal', () => {
+		const milk = newItem('Milch');
+		const batch = [check(milk.id, true, 20), finish([milk.id], 15)];
+		const first = sync(anna, batch);
+		const again = sync(anna, batch);
+		expect(again.results).toEqual(first.results);
+		expect(again.listIds.size).toBe(0);
+		expect(trips()).toHaveLength(1);
+		expect(db.select().from(purchase).all()).toHaveLength(1);
+	});
+
+	it('nimmt nur, was auf dem Gerät im Wagen lag; was andere inzwischen abgehakt haben, bleibt im Wagen', () => {
+		const milk = newItem('Milch');
+		const soap = newItem('Seife');
+		sync(ben, [check(soap.id, true, 30)]); // Ben hat Seife (im anderen Laden) im Wagen
+		const r = sync(anna, [check(milk.id, true, 20), finish([milk.id], 15)]);
+		expect(statuses(r)).toEqual(['ok', 'ok']);
+		const left = listItems(db, listId);
+		expect(left.map((i) => [i.name, i.checkedBy])).toEqual([['Seife', ben]]);
+		expect(trips()[0].count).toBe(1);
+	});
+
+	it('was ein anderes Gerät inzwischen zurückgenommen hat, bleibt offen und zählt nicht als gekauft', () => {
+		const milk = newItem('Milch');
+		const bread = newItem('Brot');
+		sync(anna, [check(milk.id, true, 40), check(bread.id, true, 40)]);
+		sync(ben, [check(bread.id, false, 30)]); // Ben legt Brot zurück auf die Liste
+		const r = sync(anna, [finish([milk.id, bread.id], 15)]);
+		expect(statuses(r)).toEqual(['ok']);
+		expect(listItems(db, listId).map((i) => [i.name, i.checkedAt])).toEqual([['Brot', null]]);
+		expect(
+			db
+				.select()
+				.from(purchase)
+				.all()
+				.map((p) => p.name)
+		).toEqual(['Milch']);
+		expect(trips()[0].count).toBe(1);
+	});
+
+	it('schon auf einem anderen Gerät abgeschlossen: empty, keine doppelten Punkte und kein zweiter Betrag', () => {
+		const milk = newItem('Milch');
+		sync(anna, [check(milk.id, true, 40)]);
+		finishShopping(db, listId, ben, new Date(at(30)), 900);
+		const r = sync(anna, [finish([milk.id], 15, { amountCents: 1000 })]);
+		expect(statuses(r)).toEqual(['empty']);
+		expect(r.listIds.size).toBe(0);
+		expect(trips().map((t) => [t.personId, t.amountCents])).toEqual([[ben, 900]]);
+		expect(db.select().from(purchase).all()).toHaveLength(1);
+	});
+
+	it('offline hinzugefügter Artikel, den der Server zusammengelegt hat, wird über die Geräte-ID gefunden', () => {
+		const existing = newItem('Milch');
+		const offlineAdd = add('milch') as Extract<SyncOp, { type: 'add' }>;
+		const r = sync(anna, [
+			offlineAdd,
+			check(offlineAdd.itemId, true, 20),
+			finish([offlineAdd.itemId], 15)
+		]);
+		expect(statuses(r)).toEqual(['duplicate', 'ok', 'ok']);
+		expect(getItem(db, listId, existing.id)).toBeUndefined();
+		expect(trips()[0].count).toBe(1);
+	});
+
+	it('Zeitpunkt aus der Zukunft wird auf jetzt begrenzt', () => {
+		const milk = newItem('Milch');
+		sync(anna, [
+			check(milk.id, true, 20),
+			{ ...finish([milk.id], 0), at: NOW.getTime() + 3600_000 }
+		]);
+		expect(trips()[0].at).toEqual(NOW);
+	});
+
+	it('gelöschte Liste: list_gone', () => {
+		const milk = newItem('Milch');
+		const op = finish([milk.id], 15);
+		deleteList(db, listId);
+		expect(statuses(sync(anna, [op]))).toEqual(['list_gone']);
+	});
+
+	it('mit Personen-Anmeldung zählt die angemeldete Person, nicht die in der Operation', () => {
+		const milk = newItem('Milch');
+		sync(anna, [check(milk.id, true, 20), finish([milk.id], 15, { personId: ben })]);
+		expect(trips()[0].personId).toBe(anna);
+	});
+
+	it('am Familiengerät zählt die gewählte Person aus der Operation', () => {
+		const milk = newItem('Milch');
+		const r = applySyncOps(
+			db,
+			null,
+			[check(milk.id, true, 20), finish([milk.id], 15, { personId: ben })],
+			NOW,
+			{ device: true }
+		);
+		expect(statuses(r)).toEqual(['ok', 'ok']);
+		expect(trips()[0].personId).toBe(ben);
+		// Abhaken speichert das Gerät weiterhin ohne Person.
+		expect(db.select().from(purchase).get()!.personId).toBeNull();
+	});
+
+	it('am Familiengerät ohne oder mit unbekannter Person: abgeschlossen, aber für niemanden', () => {
+		const milk = newItem('Milch');
+		const bread = newItem('Brot');
+		applySyncOps(
+			db,
+			null,
+			[
+				check(milk.id, true, 20),
+				finish([milk.id], 15, { personId: uuid() }),
+				check(bread.id, true, 10),
+				finish([bread.id], 5)
+			],
+			NOW,
+			{ device: true }
+		);
+		expect(listItems(db, listId)).toEqual([]);
+		expect(trips().map((t) => t.personId)).toEqual([null, null]);
+	});
+
+	it('parseSyncOp prüft Einträge, Betrag und Person', () => {
+		const id = uuid();
+		const ok = { id, type: 'finish', listId, itemIds: [uuid()], at: at(1) };
+		expect(parseSyncOp(ok)).toMatchObject({ type: 'finish', amountCents: null, personId: null });
+		const twice = uuid();
+		expect(parseSyncOp({ ...ok, itemIds: [twice, twice] })).toMatchObject({ itemIds: [twice] });
+		const invalid = { id, invalid: true };
+		expect(parseSyncOp({ ...ok, itemIds: [] })).toEqual(invalid);
+		expect(parseSyncOp({ ...ok, itemIds: 'x' })).toEqual(invalid);
+		expect(parseSyncOp({ ...ok, itemIds: ['keine-uuid'] })).toEqual(invalid);
+		expect(parseSyncOp({ ...ok, itemIds: Array.from({ length: 501 }, uuid) })).toEqual(invalid);
+		expect(parseSyncOp({ ...ok, amountCents: 0 })).toEqual(invalid);
+		expect(parseSyncOp({ ...ok, amountCents: 12.5 })).toEqual(invalid);
+		expect(parseSyncOp({ ...ok, amountCents: 100_000_01 })).toEqual(invalid);
+		expect(parseSyncOp({ ...ok, personId: 'Anna' })).toEqual(invalid);
+		expect(parseSyncOp({ ...ok, at: 'gestern' })).toEqual(invalid);
 	});
 });

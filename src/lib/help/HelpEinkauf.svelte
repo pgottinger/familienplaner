@@ -62,10 +62,16 @@
 	</p>
 	<h3>Ohne Verbindung</h3>
 	<p>
-		Offline kannst du weiter abhaken und hinzufügen. Noch nicht übertragene Änderungen tragen das
-		Symbol <Icon name="offline" class="inline size-4" />; sie werden automatisch übertragen, sobald
-		die Verbindung steht. Einkauf abschließen, Listen anlegen und Bearbeiten gehen nur mit
+		Offline kannst du weiter abhaken, hinzufügen und den Einkauf abschließen. Noch nicht übertragene
+		Änderungen tragen das Symbol <Icon name="offline" class="inline size-4" />; sie werden
+		automatisch übertragen, sobald die Verbindung steht. Listen anlegen und Bearbeiten gehen nur mit
 		Verbindung. Vor dem Abmelden überträgt die App offene Änderungen bzw. warnt dich.
+	</p>
+	<p>
+		Beim Abschließen zählt, was bei dir im Wagen liegt: Hat jemand anderes inzwischen etwas
+		abgehakt, bleibt das in seinem Wagen; hat jemand einen deiner Artikel zurück auf die Liste
+		gelegt, bleibt er auf der Liste. War der Einkauf schon auf einem anderen Gerät abgeschlossen,
+		zählt er nicht doppelt – dann erscheint ein Hinweis.
 	</p>
 {:else if key === 'eintrag'}
 	<p>Hier änderst du einen Eintrag auf der Einkaufsliste.</p>

@@ -16,6 +16,20 @@ export function writeActorCookie(personId: string): void {
 }
 
 /**
+ * Liest die gerade gewählte Person und löscht das Cookie – für Änderungen, die nicht
+ * direkt an den Server gehen, sondern über die Offline-Warteschlange (Einkauf
+ * abschließen, Issue #62). Null, wenn niemand gewählt ist (z. B. kein Familiengerät).
+ */
+export function takeActorCookie(): string | null {
+	const prefix = `${ACTOR_COOKIE}=`;
+	const entry = document.cookie.split('; ').find((c) => c.startsWith(prefix));
+	if (!entry) return null;
+	const secure = location.protocol === 'https:' ? '; secure' : '';
+	document.cookie = `${ACTOR_COOKIE}=; path=/; max-age=0; samesite=lax${secure}`;
+	return decodeURIComponent(entry.slice(prefix.length)) || null;
+}
+
+/**
  * Änderungen, für die am Familiengerät gefragt wird, wer handelt (Issue #65): nur dort,
  * wo die Person zählt – Punkte und Wertung (Todo abhaken, Aufgabe erledigt, Einkauf
  * abschließen), Zuständigkeit (Aufgabe übernehmen) und Bewertung je Person. Alles andere

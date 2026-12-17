@@ -68,6 +68,41 @@ describe('applyOutbox', () => {
 		expect(result.map((i) => i.id)).toEqual(['a', 'b', 'n2']);
 	});
 
+	it('Einkauf abschließen nimmt die abgehakten Einträge aus der Ansicht, offene bleiben', () => {
+		const result = applyOutbox(
+			base,
+			[
+				op({ type: 'add', itemId: 'n1', name: 'Käse', quantity: null }),
+				op({ type: 'check', itemId: 'n1', checked: true }),
+				op({
+					type: 'finish',
+					itemIds: ['n1', 'b', 'a'],
+					amountCents: null,
+					personId: null
+				})
+			],
+			L
+		);
+		expect(result.map((i) => i.id)).toEqual(['a']);
+	});
+
+	it('Einkauf abschließen auf einer anderen Liste ändert nichts', () => {
+		const result = applyOutbox(
+			base,
+			[
+				op({
+					type: 'finish',
+					itemIds: ['b'],
+					amountCents: null,
+					personId: null,
+					listId: 'andere'
+				})
+			],
+			L
+		);
+		expect(result).toEqual(base);
+	});
+
 	it('ignoriert Operationen anderer Listen und unbekannter Einträge', () => {
 		const result = applyOutbox(
 			base,
@@ -100,6 +135,12 @@ describe('failureMessage', () => {
 			])
 		).toBe(
 			'3 Änderungen konnten nicht übernommen werden: Eintrag wurde gelöscht, Liste wurde gelöscht.'
+		);
+	});
+
+	it('meldet einen Einkauf, der schon anderswo abgeschlossen war', () => {
+		expect(failureMessage([{ id: '1', status: 'empty' }])).toBe(
+			'1 Änderung konnte nicht übernommen werden: Einkauf war schon abgeschlossen.'
 		);
 	});
 });

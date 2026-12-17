@@ -18,23 +18,8 @@ import {
 	type StatsPeriodKey
 } from '../stats/common.ts';
 
-/** Höchster Betrag, der angenommen wird (Tippfehler wie „4250“ statt „42,50“ fallen trotzdem durch). */
-export const MAX_AMOUNT_CENTS = 100_000_00;
-
-/**
- * Liest einen Betrag wie „42,50“, „42.5“, „42 €“ oder „1.234,56“ in Cent.
- * Leer → `null`; ungültig → `undefined`.
- */
-export function parseAmount(raw: string | null | undefined): number | null | undefined {
-	let s = (raw ?? '').replace(/€|eur/gi, '').replace(/\s/g, '');
-	if (s === '') return null;
-	// Tausenderpunkt „1.234,56“ bzw. Dezimalpunkt „42.50“
-	if (s.includes(',')) s = s.replace(/\./g, '').replace(',', '.');
-	if (!/^\d+(\.\d{1,2})?$/.test(s)) return undefined;
-	const cents = Math.round(Number(s) * 100);
-	if (cents <= 0 || cents > MAX_AMOUNT_CENTS) return undefined;
-	return cents;
-}
+// Auch im Browser gebraucht (Offline-Abschluss) – deshalb in src/lib/shopping/.
+export { MAX_AMOUNT_CENTS, parseAmount } from '../../shopping/amount.ts';
 
 /** Cent als deutscher Eingabewert („42,50“), z. B. zum Vorbelegen eines Felds. */
 export function amountInput(cents: number | null): string {
