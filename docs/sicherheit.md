@@ -64,7 +64,7 @@ Daraus folgt: Die App darf **nie öffentlich** erreichbar sein, Schlüssel und T
 ### Familiengerät
 
 - Ein Admin richtet das Gerät ein; es bekommt ein eigenes Token (Cookie `device`, 400 Tage, nur Hash gespeichert). Admins können Geräte jederzeit entfernen.
-- Am Gerät ist **niemand angemeldet**. Jede Änderung braucht die Auswahl „Wer bist du?“, gilt nur für genau diese Anfrage und wird sofort vergessen. Ohne Auswahl antwortet der Server mit 409, Einstellungen sind gesperrt (403).
+- Am Gerät ist **niemand angemeldet**. Änderungen, bei denen die Person zählt (Todo abhaken, Aufgabe erledigt oder übernommen, Einkauf abschließen, Gericht bewerten – Liste in `src/lib/kiosk.ts`), brauchen die Auswahl „Wer bist du?“; sie gilt nur für genau diese Anfrage und wird sofort vergessen. Ohne Auswahl antwortet der Server dort mit 409. Alle anderen Änderungen speichert das Gerät ohne Person (Issue #65). Einstellungen sind gesperrt (403).
 - Bewusste Entscheidung: Wer vor dem Gerät steht, kann für jede Person abhaken. Das Gerät gehört an einen Ort, an dem nur die Familie ist.
 
 ### Rechte
@@ -74,7 +74,7 @@ Daraus folgt: Die App darf **nie öffentlich** erreichbar sein, Schlüssel und T
 | nicht angemeldet | Login, Ersteinrichtung (nur solange es keine Person gibt), `/healthz` |
 | Person | alle Bereiche lesen und ändern, eigene Darstellung und PIN |
 | Admin | zusätzlich Personen anlegen, ändern, löschen, PINs zurücksetzen, Familiengeräte verwalten |
-| Familiengerät | wie Person, aber nur mit Auswahl je Änderung; keine Einstellungen |
+| Familiengerät | wie Person; wo die Person zählt, nur mit Auswahl je Änderung; keine Einstellungen |
 
 Die zentrale Prüfung steht in `src/hooks.server.ts` (Anmeldung für alles unter `(app)` und `/api`); Admin-Rechte prüft `requireAdmin()` in jedem `load` und jeder Action unter `einstellungen/personen` und `einstellungen/geraete`. Der letzte Admin kann nicht gelöscht werden.
 
@@ -201,7 +201,7 @@ Diese Regeln gelten für jede Änderung. Sie sind Teil der [Definition of Done](
 
 - [ ] Neue Seiten liegen unter `src/routes/(app)/`, neue Endpunkte unter `/api/` – dann greift die zentrale Anmeldeprüfung. Ausnahmen (ohne Anmeldung) nur bewusst und begründet.
 - [ ] Admin-Funktionen prüfen `requireAdmin()` in **jedem** `load` **und** jeder Action.
-- [ ] Am Familiengerät: schreibende Aktionen brauchen „Wer bist du?“; geräteweite Einstellungen nur außerhalb von `(app)` und nur für `locals.device`.
+- [ ] Am Familiengerät: Zählt bei einer neuen Action die Person (Punkte, Zuständigkeit, Bewertung), gehört sie in `ACTOR_ACTIONS` (`src/lib/kiosk.ts`); sonst speichert sie mit `actingPersonId(locals)` (am Gerät `null`). Geräteweite Einstellungen nur außerhalb von `(app)` und nur für `locals.device`.
 - [ ] Smoke-Test um neue Endpunkte ergänzen (ohne Anmeldung → 401, ohne Rechte → 403).
 
 **Eingaben und Ausgaben**

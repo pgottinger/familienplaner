@@ -37,7 +37,7 @@
 {#if kiosk && topic.key !== 'kiosk'}
 	<h3>Am Familiengerät</h3>
 	<p>
-		Bevor eine Änderung gespeichert wird, fragt die App <strong>„Wer bist du?“</strong> – tippe auf dein
-		Bild.
+		Beim Abhaken, Übernehmen, Einkauf-Abschließen und Bewerten fragt die App
+		<strong>„Wer bist du?“</strong> – tippe auf dein Bild. Eintragen und Ändern geht ohne Nachfrage.
 	</p>
 {/if}

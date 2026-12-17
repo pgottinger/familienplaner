@@ -12,8 +12,13 @@
 	<h3>Abhaken und Übernehmen</h3>
 	<ul>
 		<li>
-			Bevor etwas gespeichert wird, fragt die App <strong>„Wer bist du?“</strong>. Tippe auf dein
-			Bild – dann zählt die Änderung für dich (auch in der Familienwertung).
+			Beim Abhaken von Todos und Aufgaben, beim Übernehmen einer Aufgabe, beim Abschließen eines
+			Einkaufs und beim Bewerten eines Gerichts fragt die App <strong>„Wer bist du?“</strong>. Tippe
+			auf dein Bild – dann zählt es für dich (auch in der Familienwertung).
+		</li>
+		<li>
+			Alles andere – etwa Artikel auf die Einkaufsliste setzen, Termine oder Todos eintragen, den
+			Essensplan ändern – geht ohne Nachfrage.
 		</li>
 		<li>
 			Die Auswahl gilt nur für diese eine Änderung. So steht nach dem Weggehen niemand Falsches am

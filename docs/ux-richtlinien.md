@@ -111,3 +111,8 @@ Bedienhinweise stehen **nicht auf den Seiten**, sondern in der Hilfe: Das Fragez
 
 - Umschalter (Alle/Meine), Tag-Filter und Listenwahl nutzen **ein** Chip-Aussehen: Klasse `ui-chip` plus `ui-chip-on` (teal gefüllt; bei Filtern mit Häkchen) oder `ui-chip-off` (weiß mit Rand). Mindesthöhe 36 px.
 - Reine Schlagwörter ohne Auswahl (Tags auf der Rezeptseite) bleiben hell hinterlegte Etiketten, keine Chips.
+
+## Familiengerät
+
+- „Wer bist du?“ kommt **nur, wo die Person zählt**: Todo abhaken, Aufgabe erledigt oder übernehmen, Einkauf abschließen, Gericht bewerten (Punkte, Wertung, Zuständigkeit, Bewertung je Person). Alles andere – Eintragen, Ändern, Sortieren, Löschen, auch Artikel abhaken im Einkauf – geht ohne Nachfrage und speichert keine Person (Issue #65, Entscheidung 17.12.2026).
+- Neue Actions: Zählt die Person, kommen sie in `ACTOR_ACTIONS` in `src/lib/kiosk.ts`; sonst nicht. Im Zweifel nicht fragen.

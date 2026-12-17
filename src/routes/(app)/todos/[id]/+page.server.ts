@@ -1,5 +1,6 @@
 import { fail } from '@sveltejs/kit';
 import { db } from '#lib/server/db/index.ts';
+import { actingPersonId } from '#lib/server/auth/index.ts';
 import { publish } from '#lib/server/events.ts';
 import {
 	addItem,
@@ -31,7 +32,7 @@ export const actions: Actions = {
 		const list = findList(params.id);
 		const { values, errors } = parseItemFields(db, await request.formData());
 		if (Object.keys(errors).length > 0) return fail(400, { add: { values, errors } });
-		addItem(db, list.id, values, me.id);
+		addItem(db, list.id, values, actingPersonId(locals));
 		publish({ topic: 'todos', listId: list.id, personId: me.id });
 		return { added: true };
 	},
@@ -62,7 +63,7 @@ export const actions: Actions = {
 			list.id,
 			values,
 			{ position: Number.isFinite(position) ? position : null, done: form.get('done') === '1' },
-			me.id
+			actingPersonId(locals)
 		);
 		publish({ topic: 'todos', listId: list.id, personId: me.id });
 		return { restored: true };

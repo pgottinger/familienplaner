@@ -1,5 +1,6 @@
 import { error, fail } from '@sveltejs/kit';
 import { db } from '#lib/server/db/index.ts';
+import { actingPersonId } from '#lib/server/auth/index.ts';
 import {
 	clearEntry,
 	formDate,
@@ -64,7 +65,7 @@ export const actions: Actions = {
 		const date = formDate(form, 'date');
 		const tags = formTags(form);
 		if (!date) return fail(400, { tags, randomMessage: 'Unbekannter Tag.' });
-		const n = planRandom(db, [date], tags, me.id);
+		const n = planRandom(db, [date], tags, actingPersonId(locals));
 		if (n === 0) {
 			return fail(400, { tags, randomMessage: 'Kein passendes Rezept gefunden.' });
 		}
@@ -80,7 +81,7 @@ export const actions: Actions = {
 			.filter((d) => !d.title)
 			.map((d) => d.date);
 		if (free.length === 0) return { tags, randomMessage: 'Alle Tage sind schon verplant.' };
-		const n = planRandom(db, free, tags, me.id);
+		const n = planRandom(db, free, tags, actingPersonId(locals));
 		if (n === 0) return fail(400, { tags, randomMessage: 'Kein passendes Rezept gefunden.' });
 		notify(me);
 		return { tags, randomMessage: n === 1 ? '1 Tag gefüllt.' : `${n} Tage gefüllt.` };
@@ -92,7 +93,7 @@ export const actions: Actions = {
 		const from = formDate(form, 'from');
 		const to = formDate(form, 'to');
 		if (!from || !to) return fail(400, { moveError: 'Unbekannter Tag.' });
-		if (!moveEntry(db, from, to, me.id)) {
+		if (!moveEntry(db, from, to, actingPersonId(locals))) {
 			return fail(409, { moveError: 'An diesem Tag ist nichts mehr geplant.' });
 		}
 		notify(me);
@@ -122,7 +123,7 @@ export const actions: Actions = {
 		const text = formText(form, 'text');
 		if (!date || (!recipeId && !text)) return fail(400, { moveError: 'Unbekannter Tag.' });
 		const value = recipeId ? { recipeId } : { text };
-		if (!restoreEntry(db, date, value, me.id)) {
+		if (!restoreEntry(db, date, value, actingPersonId(locals))) {
 			return fail(409, { moveError: 'An diesem Tag ist inzwischen etwas anderes geplant.' });
 		}
 		notify(me);

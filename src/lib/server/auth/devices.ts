@@ -124,6 +124,16 @@ export function devicePlaceholder(d: CurrentDevice): CurrentPerson {
 	return { id: d.id, name: d.name, kuerzel: '', farbe: '#64748b', isAdmin: false, theme: 'system' };
 }
 
+/**
+ * Person für „angelegt / geändert / abgehakt von“: am Familiengerät ohne Auswahl
+ * niemand (`null`) – der Platzhalter trägt die Geräte-ID, die keine Person ist.
+ * Änderungen, bei denen die Person zählt, lässt hooks.server.ts dort gar nicht erst zu.
+ */
+export function actingPersonId(locals: App.Locals): string | null {
+	if (!locals.person) return null;
+	return locals.device && !locals.actor ? null : locals.person.id;
+}
+
 export function setDeviceCookie(cookies: Cookies, token: string, secure: boolean) {
 	cookies.set(DEVICE_COOKIE, token, {
 		path: '/',
