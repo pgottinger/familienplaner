@@ -262,8 +262,11 @@ self.addEventListener('sync', ((event: SyncEvent) => {
 					client.postMessage({ type: 'einkauf-synced', listIds: outcome.listIds });
 				}
 			}
-			// Ohne Netz: Fehler werfen, damit der Browser später erneut versucht.
-			if (outcome.status === 'offline') throw new Error('offline');
+			// Ohne Netz oder bei vorübergehendem Serverfehler: Fehler werfen, damit der
+			// Browser später erneut versucht.
+			if (outcome.status === 'offline' || outcome.status === 'retry') {
+				throw new Error(outcome.status);
+			}
 		})()
 	);
 }) as EventListener);

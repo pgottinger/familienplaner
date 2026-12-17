@@ -283,9 +283,8 @@ Eine Änderung ist fertig, wenn alle zutreffenden Punkte erfüllt sind. Diese Li
 | Lücke | Warum noch offen | Möglicher Schritt | Issue |
 | --- | --- | --- | --- |
 | Keine automatisierten End-to-End-Tests im Browser | Playwright brächte eine große Abhängigkeit und Browser-Downloads in die CI; Ebene 5 wird bisher per Skript erledigt | Wenn Oberflächenfehler zunehmen: Playwright für wenige Kernabläufe (Einkauf offline, Termin anlegen, Kiosk) | #70 |
-| Offline-Client (`offline.svelte.ts`, `sync-core.ts`, IndexedDB) und Service Worker ohne automatische Tests | brauchen Browser-APIs | mit `fake-indexeddb` oder im Rahmen von Playwright | #71 |
+| Offline-Client (`offline.svelte.ts`, IndexedDB-Hülle `offline-db.ts`) und Service Worker ohne automatische Tests; `sync-core.ts` ist seit #105 mit nachgebildeter Outbox getestet | brauchen Browser-APIs | mit `fake-indexeddb` oder im Rahmen von Playwright | #71 |
 | Svelte-Komponenten ohne Tests | Logik steckt bewusst in `.ts`-Dateien | Komponenten-Logik weiter in testbare Funktionen auslagern | #72 |
 | Familiengerät nicht im Smoke-Test | Einrichtung braucht einen Admin-Ablauf mit Geräte-Token | Smoke-Test um Gerät einrichten, 409 ohne Auswahl und 403 für Einstellungen erweitern | #69 |
 | Seiten mit Parametern (`[id]`) nicht im Smoke-Test | brauchen vorher angelegte Daten | nach dem Anlegen von Testdaten die Detailseiten mit abrufen | #69 |
 | Kalender-Steuerung (`src/lib/server/calendar/index.ts`) ohne Tests (0 %) | holt die echte DB per `import()` und hält Zustand auf Modulebene; der Mindestwert gilt für `src/lib/server/**` nur zusammen | Dienst mit austauschbarer DB und Google-Client, Tests mit `createTestDb()` | #109 |
-| Fehlerpfade des Offline-Abgleichs (Serverfehler, IndexedDB voll) | – | Serverfehler erneut senden statt verwerfen, Regressionstests | #105 |

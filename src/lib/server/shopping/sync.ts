@@ -4,6 +4,8 @@ import type { Db } from '../auth/db-type.ts';
 import { isAmountCents } from '../../shopping/amount.ts';
 import {
 	MAX_FINISH_ITEMS,
+	RETRY_STATUSES,
+	SYNC_PROTOCOL_VERSION,
 	type FinishOp,
 	type SyncOp,
 	type SyncResult,
@@ -204,11 +206,21 @@ function applyOp(
 	}
 }
 
+/** Einträge (IDs wie auf dem Gerät), die eine Operation betrifft. */
+function touchedItems(op: SyncOp): string[] {
+	return op.type === 'finish' ? op.itemIds : [op.itemId];
+}
+
 /**
  * Verarbeitet einen Stapel Offline-Operationen in der gesendeten Reihenfolge.
  * Jede Operation läuft in einer eigenen Transaktion; Fehler einzelner
  * Operationen brechen den Rest nicht ab. Bereits verarbeitete Operationen
  * (gleiche ID) liefern ihr gespeichertes Ergebnis.
+ *
+ * Unerwartete Fehler (z. B. `SQLITE_BUSY`, Programmfehler) ergeben `error`: nichts
+ * gespeichert, das Gerät sendet erneut (Issue #105). Spätere Operationen desselben
+ * Stapels auf dieselben Einträge ergeben `blocked` – sonst käme z. B. ein erneut
+ * gesendetes Abhaken nach dem schon übernommenen Zurücknehmen an.
  */
 export function applySyncOps(
 	db: Db,
@@ -219,12 +231,20 @@ export function applySyncOps(
 ): { results: SyncResult[]; listIds: Set<string> } {
 	const results: SyncResult[] = [];
 	const listIds = new Set<string>();
+	/** Einträge, auf die eine Operation dieses Stapels mit `error` gescheitert ist. */
+	const failedItems = new Set<string>();
 
 	for (const raw of rawOps.slice(0, MAX_SYNC_OPS)) {
 		const op = parseSyncOp(raw);
 		if (!op) continue;
 		if ('invalid' in op) {
 			results.push({ id: op.id, status: 'invalid' });
+			continue;
+		}
+		const touched = touchedItems(op);
+		if (touched.some((id) => failedItems.has(id))) {
+			for (const id of touched) failedItems.add(id);
+			results.push({ id: op.id, status: 'blocked' });
 			continue;
 		}
 		let result: { status: SyncStatus; itemId?: string; fresh: boolean };
@@ -251,9 +271,11 @@ export function applySyncOps(
 				return { ...r, fresh: true };
 			});
 		} catch (e) {
-			// Unerwarteter Fehler bei einer Operation: melden, Rest weiter verarbeiten.
-			console.error('Abgleich: Operation fehlgeschlagen', op.id, e);
-			result = { status: 'invalid', fresh: false };
+			// Unerwarteter Fehler: Transaktion ist zurückgerollt, nichts gespeichert. Das Gerät
+			// sendet erneut; der Rest des Stapels läuft weiter.
+			console.error(`[einkauf] Abgleich: Operation ${op.id} (${op.type}) fehlgeschlagen`, e);
+			for (const id of touched) failedItems.add(id);
+			result = { status: 'error', fresh: false };
 		}
 		if (result.fresh && (result.status === 'ok' || result.status === 'duplicate')) {
 			listIds.add(op.listId);
@@ -267,6 +289,18 @@ export function applySyncOps(
 
 	pruneSyncOps(db, now);
 	return { results, listIds };
+}
+
+/**
+ * Muss der Server dem Gerät statt der Ergebnisse 503 senden? Ja, wenn das Gerät
+ * `error`/`blocked` noch nicht kennt (Protokoll < 2, z. B. alter Service-Worker-Cache)
+ * und solche Ergebnisse dabei sind – es würde sonst alles Gesendete löschen. Mit 503
+ * behält es den Stapel; schon übernommene Operationen sind beim nächsten Mal harmlos
+ * (idempotent).
+ */
+export function needsLegacyRetry(results: SyncResult[], protocolVersion: unknown): boolean {
+	if (typeof protocolVersion === 'number' && protocolVersion >= SYNC_PROTOCOL_VERSION) return false;
+	return results.some((r) => RETRY_STATUSES.has(r.status));
 }
 
 /** Entfernt Einträge älter als `SYNC_OP_RETENTION_DAYS`. */

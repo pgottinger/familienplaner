@@ -69,9 +69,28 @@ export const MAX_FINISH_ITEMS = 500;
  * - `list_gone`: Liste gibt es nicht mehr
  * - `empty`: Einkauf abschließen, aber keiner der Einträge liegt noch im Wagen
  *   (z. B. schon auf einem anderen Gerät abgeschlossen)
- * - `invalid`: ungültige Eingabe
+ * - `invalid`: ungültige Eingabe (endgültig verworfen)
+ * - `error`: unerwarteter Fehler auf dem Server, nichts gespeichert – das Gerät sendet
+ *   die Operation später erneut (Issue #105)
+ * - `blocked`: nicht verarbeitet, weil eine frühere Operation desselben Stapels auf
+ *   denselben Eintrag mit `error` gescheitert ist – erneut senden, damit die
+ *   Reihenfolge je Eintrag erhalten bleibt
+ *
+ * `error` und `blocked` werden nie in `shopping_sync_op` gespeichert.
  */
-export type SyncStatus = 'ok' | 'duplicate' | 'stale' | 'gone' | 'list_gone' | 'empty' | 'invalid';
+export type SyncStatus =
+	'ok' | 'duplicate' | 'stale' | 'gone' | 'list_gone' | 'empty' | 'invalid' | 'error' | 'blocked';
+
+/** Ergebnisse, bei denen das Gerät die Operation behält und später erneut sendet. */
+export const RETRY_STATUSES: ReadonlySet<SyncStatus> = new Set(['error', 'blocked']);
+
+/**
+ * Version des Abgleichs, die das Gerät mitsendet (`{ ops, version }`). Ab Version 2
+ * versteht es `error`/`blocked` und behält diese Operationen. Ältere Geräte (alter
+ * Service-Worker-Cache) löschen nach der Antwort alles Gesendete – ihnen antwortet der
+ * Server bei solchen Ergebnissen mit 503, dann behalten sie den ganzen Stapel.
+ */
+export const SYNC_PROTOCOL_VERSION = 2;
 
 export interface SyncResult {
 	id: string;
@@ -84,7 +103,9 @@ const FAILURE_TEXT: Partial<Record<SyncStatus, string>> = {
 	gone: 'Eintrag wurde gelöscht',
 	list_gone: 'Liste wurde gelöscht',
 	empty: 'Einkauf war schon abgeschlossen',
-	invalid: 'ungültige Eingabe'
+	invalid: 'ungültige Eingabe',
+	// Nur nach der Höchstzahl an Versuchen (sync-core.ts); vorher wird erneut gesendet.
+	error: 'Fehler auf dem Server'
 };
 
 /** Verständliche Meldung für nicht übernommene Operationen, sonst null. */

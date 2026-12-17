@@ -1,7 +1,8 @@
 <script lang="ts">
 	import { onMount, tick } from 'svelte';
 	import { flip } from 'svelte/animate';
-	import { enhance, type SubmitFunction } from '$app/forms';
+	import { applyAction, deserialize, enhance, type SubmitFunction } from '$app/forms';
+	import { invalidateAll } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import Icon from '#lib/components/Icon.svelte';
 	import ShoppingCheckRow from '#lib/components/ShoppingCheckRow.svelte';
@@ -21,9 +22,9 @@
 		type ListSnapshot
 	} from '#lib/shopping/offline-db.ts';
 	import { enqueue, offline, startOfflineSync, syncNow } from '#lib/shopping/offline.svelte.ts';
-	import { applyOutbox, newId, type ViewItem } from '#lib/shopping/ops.ts';
+	import { applyOutbox, newId, type SyncOp, type ViewItem } from '#lib/shopping/ops.ts';
 	import { parseAmount } from '#lib/shopping/amount.ts';
-	import { takeActorCookie } from '#lib/kiosk.ts';
+	import { takeActorCookie, writeActorCookie } from '#lib/kiosk.ts';
 	import { cleanText, LIMITS, nameKey, splitQuantity } from '#lib/shopping/text.ts';
 	import type { PageProps } from './$types';
 
@@ -137,22 +138,66 @@
 		await update({ reset: false });
 	};
 
+	/**
+	 * Hängt eine Operation an die Warteschlange. Scheitert IndexedDB (z. B. Speicher voll,
+	 * Safari hat aufgeräumt), geht genau diese Aktion stattdessen als Form Action an den
+	 * Server – das Formular ist da schon abgebrochen (Issue #105). Alle weiteren Aktionen
+	 * laufen dann direkt über die Form Actions (`useOutbox` ist aus).
+	 */
+	function enqueueOrPost(
+		op: SyncOp,
+		action: URL,
+		formData: FormData,
+		beforePost?: () => void
+	): void {
+		enqueue(op).catch(async () => {
+			offline.storageUnavailable = true;
+			beforePost?.();
+			await postAction(action, formData);
+		});
+	}
+
+	/** Form Action senden wie `use:enhance` mit Standard-Verhalten (Daten neu laden). */
+	async function postAction(action: URL, formData: FormData): Promise<void> {
+		try {
+			const response = await fetch(action, {
+				method: 'POST',
+				headers: {
+					accept: 'application/json',
+					'content-type': 'application/x-www-form-urlencoded',
+					'x-sveltekit-action': 'true'
+				},
+				cache: 'no-store',
+				body: new URLSearchParams(formData as unknown as Record<string, string>)
+			});
+			const result = deserialize(await response.text());
+			if (result.type === 'success') await invalidateAll();
+			await applyAction(result);
+		} catch {
+			offline.problem = 'Die Änderung konnte nicht gespeichert werden – bitte noch einmal.';
+		}
+	}
+
 	function toggle(item: ViewItem): SubmitFunction {
-		return ({ cancel }) => {
+		return ({ action, formData, cancel }) => {
 			if (!useOutbox) return keepForm;
 			cancel();
 			const checked = item.checkedAt === null;
 			// Hinweisleiste „… im Wagen – Rückgängig“ (bei langen Listen ist der Wagen nicht im Bild).
 			if (checked) showChecked(item);
 			else if (lastChecked?.id === item.id) lastChecked = null;
-			void enqueue({
-				id: newId(),
-				type: 'check',
-				listId: data.list.id,
-				itemId: item.id,
-				checked,
-				at: Date.now()
-			}).catch(() => (offline.storageUnavailable = true));
+			enqueueOrPost(
+				{
+					id: newId(),
+					type: 'check',
+					listId: data.list.id,
+					itemId: item.id,
+					checked,
+					at: Date.now()
+				},
+				action,
+				formData
+			);
 		};
 	}
 
@@ -167,40 +212,48 @@
 	}
 
 	/** „Rückgängig“ nach dem Abhaken: wieder auf die Liste (offline über die Warteschlange). */
-	const uncheckSubmit: SubmitFunction = ({ formData, cancel }) => {
+	const uncheckSubmit: SubmitFunction = ({ action, formData, cancel }) => {
 		const id = formValue(formData, 'id');
 		lastChecked = null;
 		if (!useOutbox) return keepForm;
 		cancel();
-		void enqueue({
-			id: newId(),
-			type: 'check',
-			listId: data.list.id,
-			itemId: id,
-			checked: false,
-			at: Date.now()
-		}).catch(() => (offline.storageUnavailable = true));
+		enqueueOrPost(
+			{
+				id: newId(),
+				type: 'check',
+				listId: data.list.id,
+				itemId: id,
+				checked: false,
+				at: Date.now()
+			},
+			action,
+			formData
+		);
 	};
 
-	const suggestSubmit: SubmitFunction = ({ formData, cancel }) => {
+	const suggestSubmit: SubmitFunction = ({ action, formData, cancel }) => {
 		if (!useOutbox) return keepForm;
 		cancel();
 		const articleId = formValue(formData, 'articleId');
 		const s = [...base.suggestions, ...base.otherRecurring].find((x) => x.id === articleId);
 		if (!s) return;
-		void enqueue({
-			id: newId(),
-			type: 'suggest',
-			listId: data.list.id,
-			itemId: newId(),
-			articleId,
-			name: s.name,
-			quantity: s.quantity,
-			at: Date.now()
-		}).catch(() => (offline.storageUnavailable = true));
+		enqueueOrPost(
+			{
+				id: newId(),
+				type: 'suggest',
+				listId: data.list.id,
+				itemId: newId(),
+				articleId,
+				name: s.name,
+				quantity: s.quantity,
+				at: Date.now()
+			},
+			action,
+			formData
+		);
 	};
 
-	const addSubmit: SubmitFunction = ({ formData, formElement, cancel }) => {
+	const addSubmit: SubmitFunction = ({ action, formData, formElement, cancel }) => {
 		if (!useOutbox) {
 			return async ({ update }) => {
 				await update({ reset: true });
@@ -231,15 +284,19 @@
 			addNotice = `„${name}“ steht schon auf der Liste.`;
 			return;
 		}
-		void enqueue({
-			id: newId(),
-			type: 'add',
-			listId: data.list.id,
-			itemId: newId(),
-			name,
-			quantity,
-			at: Date.now()
-		}).catch(() => (offline.storageUnavailable = true));
+		enqueueOrPost(
+			{
+				id: newId(),
+				type: 'add',
+				listId: data.list.id,
+				itemId: newId(),
+				name,
+				quantity,
+				at: Date.now()
+			},
+			action,
+			formData
+		);
 	};
 
 	/**
@@ -250,7 +307,10 @@
 		onlineOnlyHint = null;
 		if (!offline.online || !(await syncNow())) {
 			cancel();
-			onlineOnlyHint = 'Ohne Verbindung nicht möglich – bitte später noch einmal.';
+			// Server erreichbar, aber Änderungen warten noch (z. B. vorübergehender Serverfehler).
+			onlineOnlyHint = offline.online
+				? 'Noch nicht alle Änderungen übertragen – bitte gleich noch einmal.'
+				: 'Ohne Verbindung nicht möglich – bitte später noch einmal.';
 			return false;
 		}
 		return true;
@@ -355,7 +415,7 @@
 	 * zu sehen sind – auch ohne Verbindung. Am Familiengerät hat `KioskShell` vorher
 	 * „Wer bist du?“ gefragt; die Person geht mit der Operation mit.
 	 */
-	const finishSubmit: SubmitFunction = async ({ formData, formElement, cancel }) => {
+	const finishSubmit: SubmitFunction = async ({ action, formData, formElement, cancel }) => {
 		// Auswahl am Familiengerät gilt nur für diese eine Änderung.
 		const personId = useOutbox ? takeActorCookie() : null;
 		finishLocalError = null;
@@ -379,15 +439,21 @@
 		}
 		cancel();
 		formElement.reset();
-		void enqueue({
-			id: newId(),
-			type: 'finish',
-			listId: data.list.id,
-			itemIds,
-			amountCents,
-			personId,
-			at: Date.now()
-		}).catch(() => (offline.storageUnavailable = true));
+		enqueueOrPost(
+			{
+				id: newId(),
+				type: 'finish',
+				listId: data.list.id,
+				itemIds,
+				amountCents,
+				personId,
+				at: Date.now()
+			},
+			action,
+			formData,
+			// Am Familiengerät braucht die Form Action die Auswahl „Wer bist du?“ wieder als Cookie.
+			() => personId && writeActorCookie(personId)
+		);
 	};
 </script>
 
