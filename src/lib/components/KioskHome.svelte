@@ -14,6 +14,7 @@
 	import { FAMILY_COLOR, colorsFor, stripe } from '#lib/calendar/colors.ts';
 	import { chipTime, relativeDay } from '#lib/calendar/format.ts';
 	import type { CalendarEvent } from '#lib/calendar/types.ts';
+	import { doneChores, doneDetail } from '#lib/chores/done.ts';
 	import { occurrenceLabel } from '#lib/chores/format.ts';
 	import { addDays, type Period } from '#lib/chores/periods.ts';
 
@@ -34,6 +35,7 @@
 				assignees: PersonRef[];
 				done: boolean;
 				doneBy: PersonRef | null;
+				doneAt: number | null;
 			};
 		}[];
 		todos: {
@@ -84,7 +86,7 @@
 	});
 
 	const openChores = $derived(chores.filter((c) => !c.occurrence.done));
-	const doneChores = $derived(chores.filter((c) => c.occurrence.done));
+	const done = $derived(doneChores(chores));
 
 	function colorsOf(event: CalendarEvent): string[] {
 		const c = colorsFor(event.personIds, persons);
@@ -247,12 +249,44 @@
 				{:else}
 					<p class="ui-hint">Noch keine Aufgaben angelegt.</p>
 				{/if}
-				{#if doneChores.length > 0}
-					<p class="text-sm text-slate-600 dark:text-slate-400">
-						Erledigt: {doneChores
-							.map((c) => `${c.name}${c.occurrence.doneBy ? ` (${c.occurrence.doneBy.name})` : ''}`)
-							.join(', ')}
-					</p>
+				<!--
+					Erledigtes zugeklappt (Issue #83, Muster „Erledigtes“ der UX-Richtlinien).
+					<details> geht ohne JS, und der Zustand bleibt beim Live-Neuladen erhalten.
+				-->
+				{#if done.length > 0}
+					<details class="group open:space-y-3">
+						<summary
+							class="flex min-h-11 cursor-pointer list-none items-center gap-1 px-1 ui-section-title [&::-webkit-details-marker]:hidden"
+						>
+							<Icon name="chevronRight" class="size-4 transition-transform group-open:rotate-90" />
+							Erledigt ({done.length})
+						</summary>
+						<ul class={listClass} aria-label="Erledigte Aufgaben">
+							{#each done as entry (entry.id)}
+								{@const detail = doneDetail(entry, today)}
+								<li class="flex min-h-14 items-center gap-3 px-4 py-2.5">
+									<span class="min-w-0 flex-1">
+										<a
+											href={resolve('/(app)/aufgaben/[id]', { id: entry.id })}
+											class="block font-medium break-words text-slate-700 hover:underline dark:text-slate-300"
+										>
+											{entry.name}
+										</a>
+										{#if detail}
+											<span class="block text-sm text-slate-600 dark:text-slate-400">{detail}</span>
+										{/if}
+									</span>
+									{#if entry.doneBy}
+										<Avatar
+											person={entry.doneBy}
+											size="md"
+											class="shrink-0 ring-2 ring-white dark:ring-slate-900"
+										/>
+									{/if}
+								</li>
+							{/each}
+						</ul>
+					</details>
 				{/if}
 			</section>
 			<!-- Fällige Todos aller (überfällig und die nächsten 7 Tage) -->

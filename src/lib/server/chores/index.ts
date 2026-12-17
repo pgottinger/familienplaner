@@ -355,6 +355,8 @@ export interface OccurrenceView {
 	planned: PersonRef[];
 	done: boolean;
 	doneBy: PersonRef | null;
+	/** Zeitpunkt des Abhakens (ms), sonst null. */
+	doneAt: number | null;
 	/** Ist die angemeldete Person zuständig? */
 	mine: boolean;
 }
@@ -444,6 +446,7 @@ function toView(
 				planned,
 				done: !!row?.doneAt,
 				doneBy: row?.doneAt ? ref(row.doneBy) : null,
+				doneAt: row?.doneAt ? row.doneAt.getTime() : null,
 				mine: assignees.some((p) => p.id === me)
 			};
 		})

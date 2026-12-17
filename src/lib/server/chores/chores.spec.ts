@@ -204,15 +204,21 @@ describe('Wochenaufgaben', () => {
 	describe('Abhaken', () => {
 		it('merkt sich, wer abgehakt hat, und überschreibt das nicht', () => {
 			const id = saveChore(db, null, values({ mode: 'open' }), TODAY);
-			expect(setOccurrenceDone(db, id, MONDAY, true, ben)).toBe(true);
+			const first = new Date('2026-12-15T09:30:00Z');
+			expect(setOccurrenceDone(db, id, MONDAY, true, ben, first)).toBe(true);
 			expect(setOccurrenceDone(db, id, MONDAY, true, anna)).toBe(true);
 			const occ = listCurrent(db, TODAY, anna)[0].occurrences[0];
 			expect(occ.done).toBe(true);
 			expect(occ.doneBy?.name).toBe('Ben');
+			expect(occ.doneAt).toBe(first.getTime());
 			expect(myChores(db, TODAY, anna).unassigned).toBe(0);
 
 			setOccurrenceDone(db, id, MONDAY, false, anna);
-			expect(listCurrent(db, TODAY, anna)[0].occurrences[0].done).toBe(false);
+			expect(listCurrent(db, TODAY, anna)[0].occurrences[0]).toMatchObject({
+				done: false,
+				doneBy: null,
+				doneAt: null
+			});
 		});
 
 		it('lehnt Daten ab, an denen kein Zeitraum beginnt', () => {
