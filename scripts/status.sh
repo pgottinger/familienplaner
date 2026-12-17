@@ -7,6 +7,10 @@
 # Endet mit 1, wenn etwas Aufmerksamkeit braucht – so lässt sich das Skript per Cron
 # laufen lassen und bei Warnungen eine Nachricht schicken.
 #
+# Als normaler Nutzer starten. Darf der Nutzer Docker nicht direkt, laufen nur die
+# docker-Abfragen mit sudo; mit --quiet (Cron) ohne Passwortabfrage (`sudo -n`) – geht
+# das nicht, entfallen die Container-Prüfungen (die App selbst prüft /healthz trotzdem).
+#
 # Umgebungsvariablen: APP_PORT (sonst aus .env bzw. 3000), BACKUP_LOG (Log des täglichen
 # Backups, Standard ~/apps/backup.log), BACKUP_MAX_HOURS (26), IMAGE_MAX_DAYS (35).
 set -uo pipefail
@@ -32,6 +36,18 @@ warn() {
 	WARNINGS=$((WARNINGS + 1))
 }
 info() { [ "$QUIET" = true ] || printf '   %-16s %s\n' "$1" "$2"; }
+# Docker direkt, sonst mit sudo (Cron: nur ohne Passwortabfrage), sonst gar nicht.
+if docker info >/dev/null 2>&1; then
+	DOCKER_OK=true
+	dk() { docker "$@"; }
+elif [ "$QUIET" = true ]; then
+	if sudo -n docker info >/dev/null 2>&1; then DOCKER_OK=true; else DOCKER_OK=false; fi
+	dk() { sudo -n docker "$@"; }
+else
+	if sudo docker info >/dev/null 2>&1; then DOCKER_OK=true; else DOCKER_OK=false; fi
+	dk() { sudo docker "$@"; }
+fi
+
 # Rechnen mit Zeitpunkten über sqlite3 (gleich auf Linux und macOS).
 sq() { sqlite3 ':memory:' "$1"; }
 
@@ -46,8 +62,11 @@ else
 	warn "App" "antwortet nicht auf http://127.0.0.1:${APP_PORT}/healthz – docker compose logs --tail 100"
 fi
 
-state=$(docker inspect -f '{{.State.Status}} {{if .State.Health}}{{.State.Health.Status}}{{end}} {{.RestartCount}} {{.State.StartedAt}}' "$SERVICE" 2>/dev/null || true)
-if [ -n "$state" ]; then
+state=""
+[ "$DOCKER_OK" = true ] && state=$(dk inspect -f '{{.State.Status}} {{if .State.Health}}{{.State.Health.Status}}{{end}} {{.RestartCount}} {{.State.StartedAt}}' "$SERVICE" 2>/dev/null || true)
+if [ "$DOCKER_OK" = false ]; then
+	info "Container" "nicht prüfbar (Docker nur mit sudo; App-Prüfung oben genügt)"
+elif [ -n "$state" ]; then
 	read -r status health_status restarts started <<<"$state"
 	since=$(sq "select strftime('%d.%m.%Y %H:%M', '${started%%.*}', 'localtime')")
 	if [ "$status" = running ] && [ "$health_status" = healthy ]; then
@@ -61,8 +80,10 @@ else
 fi
 
 # --- Version und Updates -------------------------------------------------------------
-revision=$(docker inspect -f '{{index .Config.Labels "org.opencontainers.image.revision"}}' "$SERVICE" 2>/dev/null || true)
-image_created=$(docker image inspect -f '{{.Created}}' familienplaner:latest 2>/dev/null || true)
+revision=""
+image_created=""
+[ "$DOCKER_OK" = true ] && revision=$(dk inspect -f '{{index .Config.Labels "org.opencontainers.image.revision"}}' "$SERVICE" 2>/dev/null || true)
+[ "$DOCKER_OK" = true ] && image_created=$(dk image inspect -f '{{.Created}}' familienplaner:latest 2>/dev/null || true)
 info "Version" "Code $(git log -1 --format='%h %s' 2>/dev/null), im Container ${revision:-unbekannt}"
 if git fetch --quiet origin main 2>/dev/null; then
 	behind=$(git rev-list --count HEAD..origin/main)

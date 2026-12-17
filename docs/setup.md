@@ -24,6 +24,8 @@ Diese Anleitung beschreibt alles, was außerhalb des Codes eingerichtet werden m
 
 Ausgangslage: Raspberry Pi 5 mit SD-Karte, Docker läuft bereits, außerdem Home Assistant (Host-Netzwerk, Port 8123), Pi-hole (53, 8080), Portainer (8000, 9443), evcc (7070) und entry-page (80).
 
+Docker-Befehle stehen in dieser Anleitung mit `sudo`: Der eigene Nutzer ist bewusst nicht in der Gruppe `docker`, denn wer Docker steuern darf, hat praktisch root-Rechte (siehe [Sicherheitskonzept](sicherheit.md#4-sicherheit-im-betrieb)). Die Skripte `scripts/update.sh`, `scripts/status.sh` und `scripts/lan-cert.sh` startet man ohne `sudo`; sie rufen nur die Docker-Befehle selbst mit `sudo` auf.
+
 ```bash
 # System aktuell halten
 sudo apt update && sudo apt full-upgrade -y
@@ -36,7 +38,7 @@ sudo dpkg-reconfigure -plow unattended-upgrades   # „Ja“ wählen
 sudo apt install -y sqlite3
 
 # Docker Compose v2 vorhanden?
-docker compose version
+sudo docker compose version
 
 # Git-Version: das Repository nutzt SHA-256, dafür ist Git >= 2.29 nötig
 git --version
@@ -191,8 +193,8 @@ mkdir -p data
 sudo chown 1000:1000 data
 
 # Bauen und starten (der erste Build dauert auf dem Pi einige Minuten)
-docker compose up -d --build
-docker compose logs -f      # mit Strg+C beenden
+sudo docker compose up -d --build
+sudo docker compose logs -f      # mit Strg+C beenden
 ```
 
 Ohne vorher angelegtes `data` erzeugt Docker den Ordner mit Besitzer root, und die App kann die Datenbank nicht anlegen. Die Datenbank liegt danach in `~/apps/familienplaner/data/familienplaner.db`; Migrationen werden beim Start automatisch angewendet.
@@ -217,7 +219,7 @@ Prüfen:
 
 ```bash
 curl -s http://127.0.0.1:3000/healthz      # erwartet: {"status":"ok"}
-docker compose ps                          # Status: Up … (healthy)
+sudo docker compose ps                          # Status: Up … (healthy)
 ```
 
 `/healthz` prüft auch die Datenbank und antwortet bei einem Fehler mit `503`; Docker nutzt den Endpunkt für den Healthcheck.
@@ -284,8 +286,8 @@ ENV
 ./scripts/lan-cert.sh
 
 # Caddy zusätzlich starten
-docker compose up -d
-docker compose ps        # familienplaner und familienplaner-caddy laufen
+sudo docker compose up -d
+sudo docker compose ps        # familienplaner und familienplaner-caddy laufen
 ```
 
 Das Zertifikat ist 90 Tage gültig. Wöchentliche Erneuerung per Cron (`crontab -e`):
@@ -304,7 +306,7 @@ Hinweise:
 
 - **Android:** Steht „Privates DNS“ auf einem festen Anbieter, umgeht das Handy Pi-hole und findet den Namen nicht. Auf „Automatisch“ oder „Aus“ stellen.
 - Jedes Gerät im WLAN erreicht jetzt die Anmeldeseite. Die PIN schützt weiterhin; ein Gäste-WLAN ohne Zugang zum Heimnetz bleibt außen vor.
-- Abschalten: `COMPOSE_PROFILES=lan` aus `.env` entfernen, `docker compose up -d --remove-orphans`, DNS-Eintrag in Pi-hole löschen.
+- Abschalten: `COMPOSE_PROFILES=lan` aus `.env` entfernen, `sudo docker compose up -d --remove-orphans`, DNS-Eintrag in Pi-hole löschen.
 
 ### 5a.4 Verlässlich im Heimnetz
 
@@ -502,7 +504,7 @@ GOOGLE_CALENDAR_ID=…@group.calendar.google.com
 GOOGLE_SERVICE_ACCOUNT_FILE=/secrets/google-service-account.json
 ```
 
-Dann `docker compose up -d`. Die App gleicht den Kalender beim Start, alle 5 Minuten und beim Öffnen der Kalenderseite ab. Klappt der Zugriff nicht, zeigt die Kalenderseite den Grund an (z. B. „Kein Zugriff auf den Kalender – ist er für das Dienstkonto freigegeben?“); Details mit `docker compose logs familienplaner`.
+Dann `sudo docker compose up -d`. Die App gleicht den Kalender beim Start, alle 5 Minuten und beim Öffnen der Kalenderseite ab. Klappt der Zugriff nicht, zeigt die Kalenderseite den Grund an (z. B. „Kein Zugriff auf den Kalender – ist er für das Dienstkonto freigegeben?“); Details mit `sudo docker compose logs familienplaner`.
 
 ### 8.4 Termine den Personen zuordnen
 
@@ -520,7 +522,7 @@ Die Essensvorschläge laufen über einen eigenen API-Schlüssel und werden **nic
 2. **Billing**: Guthaben aufladen, z. B. 10 $.
 3. **Limits**: ein monatliches Ausgabenlimit setzen, z. B. 5 $. Ein Fehler in der App kann dann keine hohen Kosten verursachen.
 4. **API Keys → Create Key**, Name z. B. `familienplaner-pi5`. Der Schlüssel wird nur einmal angezeigt.
-5. In `.env` auf dem Pi als `ANTHROPIC_API_KEY` eintragen, dann `docker compose up -d`.
+5. In `.env` auf dem Pi als `ANTHROPIC_API_KEY` eintragen, dann `sudo docker compose up -d`.
 
 ## 10. Updates einspielen
 
@@ -570,13 +572,13 @@ Unabhängig von Tailscale:
 | --- | --- |
 | App vom Handy nicht erreichbar | Tailscale-App aktiv? `tailscale status` auf dem Pi; `tailscale serve status` |
 | Im Heimnetz ohne Tailscale: „Adresse nicht gefunden“ oder in der App „Keine Verbindung“ | Gerät fragt nicht Pi-hole (Query Log prüfen). Ursachen: IPv6-DNS vom Router, „Privates DNS“ (Android), „Sicheres DNS“ (Chrome) – siehe 5a.4. Direkt nach dem Ausschalten von Tailscale: WLAN aus und an. In Chrome statt in der App öffnen zeigt den genauen Fehlercode |
-| Im Heimnetz ohne Tailscale: Zertifikatsfehler oder Verbindung abgelehnt | `docker compose ps` (läuft `familienplaner-caddy`?), `./scripts/lan-cert.sh` erneut ausführen, `docker compose logs caddy` |
+| Im Heimnetz ohne Tailscale: Zertifikatsfehler oder Verbindung abgelehnt | `sudo docker compose ps` (läuft `familienplaner-caddy`?), `./scripts/lan-cert.sh` erneut ausführen, `sudo docker compose logs caddy` |
 | Statt der App erscheint eine andere Seite oder nichts | Adresse mit `https://` aufrufen. Ohne landet der Browser auf Port 80 des Pi (dort antwortet ein anderer Dienst). Am besten die App installieren (Schritt 6) oder ein Lesezeichen mit `https://` anlegen |
 | Zertifikatsfehler im Browser | HTTPS Certificates in der Tailscale-Konsole aktiviert? Adresse mit vollem Namen `pi5.<tailnet>.ts.net` aufgerufen? |
 | „App installieren“ fehlt | Seite über `https://` geöffnet? iPhone: nur Safari kann installieren |
-| App startet nicht | `docker compose logs --tail 100`; `.env` vollständig? |
+| App startet nicht | `sudo docker compose logs --tail 100`; `.env` vollständig? |
 | Log zeigt `unable to open database file` oder `readonly database` | Rechte am Datenordner: `sudo chown -R 1000:1000 ~/apps/familienplaner/data` |
-| Formulare (z. B. Login) melden „Cross-site … forbidden“ | `ORIGIN` in `.env` muss exakt der Adresse im Browser entsprechen (`https://pi5.<tailnet>.ts.net`), danach `docker compose up -d` |
+| Formulare (z. B. Login) melden „Cross-site … forbidden“ | `ORIGIN` in `.env` muss exakt der Adresse im Browser entsprechen (`https://pi5.<tailnet>.ts.net`), danach `sudo docker compose up -d` |
 | Pi-hole löst nach Tailscale-Installation nicht mehr auf | `sudo tailscale set --accept-dns=false`, dann `cat /etc/resolv.conf` prüfen |
 | Pi nach Monaten nicht mehr im Tailnet | Pi mit `tag:server` markiert (Schritt 2.4)? Markierte Geräte laufen nicht ab |
 | Kinderhandy erreicht den Familienplaner nicht | Konto in `group:kinder` eingetragen? Pi mit `tag:server` markiert? Vorschau in **Access controls** |

@@ -176,7 +176,7 @@ Siehe [docs/setup.md](docs/setup.md). Kurzfassung:
 git clone github-familienplaner:pgottinger/familienplaner.git && cd familienplaner
 cp .env.example .env && nano .env          # ORIGIN auf die Tailscale-Adresse setzen
 mkdir -p data && sudo chown 1000:1000 data
-docker compose up -d --build
+sudo docker compose up -d --build
 sudo tailscale serve --bg 3000
 ```
 

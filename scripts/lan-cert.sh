@@ -20,8 +20,10 @@ sudo chown root:root caddy/certs/site.crt caddy/certs/site.key
 sudo chmod 644 caddy/certs/site.crt
 sudo chmod 600 caddy/certs/site.key
 
-# Caddy liest Zertifikatsdateien nur beim (Neu-)Laden.
-if docker compose ps --status running --services 2>/dev/null | grep -qx caddy; then
-	docker compose exec -T caddy caddy reload --config /etc/caddy/Caddyfile
+# Caddy liest Zertifikatsdateien nur beim (Neu-)Laden. Docker direkt (root-Crontab oder
+# Gruppe docker), sonst mit sudo – wie scripts/update.sh.
+if docker info >/dev/null 2>&1; then DOCKER="docker"; else DOCKER="sudo docker"; fi
+if $DOCKER compose ps --status running --services 2>/dev/null | grep -qx caddy; then
+	$DOCKER compose exec -T caddy caddy reload --config /etc/caddy/Caddyfile
 fi
 echo "$(date -Iseconds) Zertifikat für $HOST aktuell"

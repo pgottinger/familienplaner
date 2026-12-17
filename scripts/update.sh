@@ -10,6 +10,10 @@
 # Wird die App nicht gesund, rollt das Skript automatisch zurück: alter Code, altes Image,
 # Datenbank aus der Sicherung (Migrationen der neuen Version werden so rückgängig gemacht).
 #
+# Als normaler Nutzer starten, NICHT mit sudo: Git, Sicherung und Prüfungen laufen als
+# Nutzer (sonst gehören Dateien im Repo root). Nur die docker-Befehle laufen mit sudo –
+# außer der Nutzer darf Docker ohnehin direkt (Gruppe docker, z. B. am Entwicklungs-Mac).
+#
 # Umgebungsvariablen: APP_PORT (sonst aus .env bzw. 3000), HEALTH_TIMEOUT (Sekunden, 120),
 # KEEP_BACKUPS (Anzahl Sicherungen in backups/, 10).
 set -euo pipefail
@@ -38,7 +42,7 @@ for arg in "$@"; do
 	case "$arg" in
 		--rebuild) REBUILD=true ;;
 		-h | --help)
-			sed -n '2,15p' "$0" | sed 's/^# \{0,1\}//'
+			sed -n '2,18p' "$0" | sed 's/^# \{0,1\}//'
 			exit 0
 			;;
 		*)
@@ -73,7 +77,20 @@ wait_healthy() {
 }
 
 # --- Voraussetzungen ---------------------------------------------------------------
+[ "$(id -u)" -ne 0 ] || fail "Bitte ohne sudo starten: scripts/update.sh – nur die docker-Befehle laufen mit sudo."
 command -v docker >/dev/null || fail "docker fehlt"
+
+# Docker nur mit sudo, falls nötig. `sudo` verwirft Umgebungsvariablen, deshalb wird
+# APP_REVISION (Label im Image) ausdrücklich mitgegeben.
+if docker info >/dev/null 2>&1; then
+	SUDO=""
+else
+	SUDO="sudo"
+	echo "Docker-Befehle laufen mit sudo (Passwort ggf. jetzt eingeben)."
+	sudo -v || fail "sudo nicht möglich"
+fi
+dk() { $SUDO docker "$@"; }
+dkc() { $SUDO env APP_REVISION="${APP_REVISION:-unbekannt}" docker compose "$@"; }
 command -v sqlite3 >/dev/null || fail "sqlite3 fehlt (sudo apt install sqlite3)"
 command -v curl >/dev/null || fail "curl fehlt"
 [ -f .env ] || fail ".env fehlt (siehe docs/setup.md, Schritt 4)"
@@ -116,8 +133,8 @@ if [ -f "$DB" ]; then
 else
 	echo "Noch keine Datenbank – nichts zu sichern."
 fi
-if docker image inspect "$IMAGE" >/dev/null 2>&1; then
-	docker tag "$IMAGE" "$PREVIOUS"
+if dk image inspect "$IMAGE" >/dev/null 2>&1; then
+	dk tag "$IMAGE" "$PREVIOUS"
 	HAVE_PREVIOUS=true
 else
 	HAVE_PREVIOUS=false
@@ -125,8 +142,9 @@ fi
 
 rollback() {
 	log "ZURÜCKROLLEN auf $(git rev-parse --short "$OLD")"
-	docker compose logs --tail 40 "$SERVICE" || true
-	docker compose stop "$SERVICE" || true
+	APP_REVISION=$(git rev-parse --short "$OLD")
+	dkc logs --tail 40 "$SERVICE" || true
+	dkc stop "$SERVICE" || true
 	git reset --quiet --hard "$OLD"
 	if [ -n "$BACKUP" ]; then
 		echo "Datenbank aus $BACKUP wiederherstellen"
@@ -134,11 +152,11 @@ rollback() {
 		rm -f "$DB-wal" "$DB-shm"
 	fi
 	if [ "$HAVE_PREVIOUS" = true ]; then
-		docker tag "$PREVIOUS" "$IMAGE"
+		dk tag "$PREVIOUS" "$IMAGE"
 	else
-		APP_REVISION=$(git rev-parse --short HEAD) docker compose build "$SERVICE"
+		dkc build "$SERVICE"
 	fi
-	docker compose up -d
+	dkc up -d
 	if wait_healthy; then
 		fail "Update fehlgeschlagen, alter Stand läuft wieder. Logs oben prüfen, Fehler als Issue erfassen."
 	fi
@@ -151,21 +169,21 @@ git merge --quiet --ff-only "$NEW"
 REVISION=$(git rev-parse --short HEAD)
 
 log "Image bauen ($REVISION, mit aktuellem Basis-Image)"
-if ! APP_REVISION=$REVISION docker compose build --pull "$SERVICE"; then
+if ! APP_REVISION=$REVISION dkc build --pull "$SERVICE"; then
 	# Nichts gestartet: nur den Code zurücksetzen, die laufende Version bleibt.
 	git reset --quiet --hard "$OLD"
-	[ "$HAVE_PREVIOUS" = true ] && docker tag "$PREVIOUS" "$IMAGE"
+	[ "$HAVE_PREVIOUS" = true ] && dk tag "$PREVIOUS" "$IMAGE"
 	fail "Build fehlgeschlagen – die bisherige Version läuft weiter."
 fi
 
 log "Starten"
-APP_REVISION=$REVISION docker compose up -d
+APP_REVISION=$REVISION dkc up -d
 if ! wait_healthy; then
 	rollback
 fi
 
 log "Aufräumen"
-docker image prune -f >/dev/null
+dk image prune -f >/dev/null
 echo
 echo "Fertig: $(git log -1 --format='%h %s') läuft und ist gesund."
 [ -n "$BACKUP" ] && echo "Sicherung vor dem Update: $BACKUP"
