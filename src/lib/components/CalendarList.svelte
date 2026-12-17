@@ -1,5 +1,5 @@
 <!--
-	Listenansicht des Monats: Tage mit Terminen (sowie heute und Feiertage) untereinander.
+	Listenansicht des Monats: Tage mit Terminen (sowie heute, Feiertage und Ferienbeginn) untereinander.
 	Mehrtägige Termine stehen an jedem ihrer Tage.
 -->
 <script lang="ts">
@@ -14,6 +14,7 @@
 	} from '#lib/calendar/colors.ts';
 	import { chipTime, relativeDay, shortDate, untilLabel } from '#lib/calendar/format.ts';
 	import { eventsOnDay, isAllPersons, type PlannerDay } from '#lib/calendar/grid.ts';
+	import { schoolHolidayTitle, showsSchoolHolidayName } from '#lib/calendar/school-holidays.ts';
 	import type { CalendarEvent } from '#lib/calendar/types.ts';
 
 	interface Props {
@@ -27,10 +28,18 @@
 	let { days, events, persons, today, eventHref }: Props = $props();
 
 	const personIds = $derived(persons.map((p) => p.id));
+	const monthStart = $derived(days[0]?.date ?? '');
 	const rows = $derived(
 		days
 			.map((day) => ({ day, events: eventsOnDay(events, day.date) }))
-			.filter((r) => r.events.length > 0 || r.day.today || r.day.holiday)
+			.filter(
+				(r) =>
+					r.events.length > 0 ||
+					r.day.today ||
+					r.day.holiday ||
+					(r.day.schoolHoliday &&
+						showsSchoolHolidayName(r.day.date, r.day.schoolHoliday, monthStart))
+			)
 	);
 
 	// Beim Öffnen des aktuellen Monats zum heutigen Tag springen – nach dem Seitenwechsel,
@@ -83,6 +92,14 @@
 					{/if}
 					{#if day.holiday}
 						<span class="font-normal">· {day.holiday}</span>
+					{/if}
+					{#if day.schoolHoliday}
+						<!-- Am ersten Tag mit Zeitraum, sonst nur der Name -->
+						<span class="font-normal text-amber-800 dark:text-amber-300">
+							· {showsSchoolHolidayName(day.date, day.schoolHoliday, monthStart)
+								? schoolHolidayTitle(day.schoolHoliday)
+								: day.schoolHoliday.name}
+						</span>
 					{/if}
 				</h3>
 				{#if dayEvents.length > 0}

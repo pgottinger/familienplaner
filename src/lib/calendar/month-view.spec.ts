@@ -82,6 +82,15 @@ describe('buildMonthView', () => {
 		expect(v.weeks[0].days[5].weekend).toBe(true);
 	});
 
+	it('markiert Schulferien auch an Tagen des Nachbarmonats', () => {
+		const v = buildMonthView('2026-12', '2026-12-11', [], 4);
+		expect(v.weeks[3].days[1]).toMatchObject({ date: '2026-12-22', schoolHoliday: null });
+		expect(v.weeks[3].days[2].schoolHoliday?.name).toBe('Weihnachtsferien');
+		expect(v.weeks[4].days[6]).toMatchObject({ date: '2027-01-03', inMonth: false });
+		expect(v.weeks[4].days[6].schoolHoliday?.name).toBe('Weihnachtsferien');
+		expect(v.weeks[0].days[0].schoolHoliday).toBeNull();
+	});
+
 	it('mehrtägige Balken brechen an Wochengrenzen um und bekommen Spuren', () => {
 		const lang = ev({ id: 'lang', startDate: '2026-12-10', endDate: '2026-12-15' });
 		const kurz = ev({ id: 'kurz', startDate: '2026-12-11', endDate: '2026-12-12' });

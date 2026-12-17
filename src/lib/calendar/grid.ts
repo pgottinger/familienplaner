@@ -12,6 +12,7 @@
  *   ersten bis zur Inhaltszeile des letzten Tags.
  */
 import { holidaysInMonth } from './holidays.ts';
+import { schoolHolidayOn, type SchoolHoliday } from './school-holidays.ts';
 import type { CalendarEvent } from './types.ts';
 
 /** Schlüssel der Spalte „Familie“ (Termine ohne Personen-Zuordnung). */
@@ -29,6 +30,8 @@ export interface PlannerDay {
 	weekend: boolean;
 	/** Name des Feiertags (Baden-Württemberg) oder null. */
 	holiday: string | null;
+	/** Schulferien (Baden-Württemberg), in denen der Tag liegt, oder null. */
+	schoolHoliday: SchoolHoliday | null;
 	today: boolean;
 }
 
@@ -57,7 +60,7 @@ export function monthRange(month: string): { from: string; to: string } {
 	return { from: `${month}-01`, to: `${month}-${String(daysInMonth(month)).padStart(2, '0')}` };
 }
 
-/** Alle Tage des Monats mit Wochenende, Feiertag und „heute“. */
+/** Alle Tage des Monats mit Wochenende, Feiertag, Schulferien und „heute“. */
 export function monthDays(month: string, today: string): PlannerDay[] {
 	const year = Number(month.slice(0, 4));
 	const m = Number(month.slice(5, 7));
@@ -71,6 +74,7 @@ export function monthDays(month: string, today: string): PlannerDay[] {
 			weekday,
 			weekend: weekday === 0 || weekday === 6,
 			holiday: holidays.get(date) ?? null,
+			schoolHoliday: schoolHolidayOn(date),
 			today: date === today
 		};
 	});

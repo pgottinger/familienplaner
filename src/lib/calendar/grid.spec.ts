@@ -71,6 +71,26 @@ describe('Monatsfunktionen', () => {
 		expect(days[24].holiday).toBe('1. Weihnachtstag');
 		expect(days[23].holiday).toBeNull();
 	});
+
+	it('monthDays markiert die Schulferien (Weihnachtsferien ab 23.12.2026)', () => {
+		const days = monthDays('2026-12', '2026-12-11');
+		expect(days[21].schoolHoliday).toBeNull();
+		expect(days[22].schoolHoliday).toEqual({
+			name: 'Weihnachtsferien',
+			from: '2026-12-23',
+			to: '2027-01-09'
+		});
+		expect(days[30].schoolHoliday?.name).toBe('Weihnachtsferien');
+		// Feiertag und Ferien am selben Tag
+		expect(days[24]).toMatchObject({ holiday: '1. Weihnachtstag' });
+		expect(days[24].schoolHoliday?.name).toBe('Weihnachtsferien');
+	});
+
+	it('monthDays kennt Ferien auch in kommenden Jahren (Sommer 2028)', () => {
+		const days = monthDays('2028-09', '2026-12-11');
+		expect(days[8].schoolHoliday?.name).toBe('Sommerferien');
+		expect(days[9].schoolHoliday).toBeNull();
+	});
 });
 
 describe('Sortierung und Tage', () => {
