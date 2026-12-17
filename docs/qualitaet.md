@@ -118,7 +118,7 @@ Der CI-Job „Docker-Image“ baut das Image für `linux/arm64` und `linux/amd64
 | Todos | Fälligkeiten | `todos.spec.ts` | Liste anlegen + Live | – |
 | Einkauf, Stammartikel, Kaufhistorie | Mengen-Parser | `shopping.spec.ts`, `stats.spec.ts`, `spending.spec.ts` | Seiten | Ziehen, Toasts |
 | Offline-Abgleich | `ops.spec.ts` | `sync.spec.ts` (Idempotenz, Konflikte) | Endpunkt-Schutz | Offline/Online-Wechsel |
-| Kalender | Raster, Monatsansicht, Feiertage, Zeitzonen | Abgleich, Zuordnung, Schreiben, Formular | Seite ohne Google | Ansichten, Querformat |
+| Kalender | Raster, Monatsansicht, Feiertage, Schulferien, Zeitzonen | Abgleich, Zuordnung, Schreiben, Formular | Seite ohne Google | Ansichten, Querformat |
 | Essensplan, Rezepte | Zutaten-Parser | `meals.spec.ts` | Seiten | Ziehen im Plan |
 | Wochenaufgaben | Zeiträume, Rotation | `chores.spec.ts` | Seiten | – |
 | Wertung, Statistik | Punkte | `score.spec.ts`, `stats.spec.ts` | Seiten | Diagramme |

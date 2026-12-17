@@ -70,6 +70,7 @@ Auf demselben Pi laufen weitere Dienste (Pi-hole, Home Assistant, evcc, Portaine
 | monatlich | Status ansehen, Caddy-Image aktualisieren | `scripts/status.sh`; `docker compose pull caddy && docker compose up -d` | – |
 | halbjährlich | Wiederherstellung üben, Geräte prüfen | [Abschnitt 6](#wiederherstellung-üben); Tailscale-Geräteliste, Familiengeräte in der App, Zugriffsregeln | – |
 | jährlich | Konzepte und GitHub-Einstellungen prüfen, Node-Version planen | [Sicherheitskonzept](sicherheit.md#6-github-repository), [Abschnitt 8](#8-kapazität-und-lebenszyklus) | – |
+| jährlich (Herbst) | Schulferien des nächsten Schuljahrs nachtragen, sobald veröffentlicht (hinterlegt bis Sommerferien 2030) | Tabelle `src/lib/calendar/school-holidays.ts` nach [km.baden-wuerttemberg.de/de/service/ferien](https://km.baden-wuerttemberg.de/de/service/ferien) ergänzen, PR | – |
 
 Die manuellen Termine am besten als wiederkehrende Termine in den Familienkalender eintragen – dann erinnert die App selbst daran.
 

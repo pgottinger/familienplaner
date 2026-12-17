@@ -59,7 +59,7 @@ Der bestehende Google-Familienkalender bleibt die gemeinsame Quelle – die App 
 - **Termine anlegen, bearbeiten und löschen** direkt in der App: Titel, Personen, ganztägig oder mit Uhrzeit, Ort, Notiz und Wiederholung (täglich, wöchentlich, alle 2 Wochen, monatlich, jährlich – endlos, bis zu einem Datum oder für n Termine). Bei Serien wahlweise nur dieser Termin oder die ganze Serie. Ein Tipp auf einen freien Tag oder eine Personenspalte füllt Datum und Person schon vor.
 - **Personen automatisch zuordnen:** Ein Kürzel vor dem Titel (`PG+CG: Zahnarzt` oder `[Anna, Ben] Kino`) oder eine Einladung per Google-E-Mail legt fest, in welcher Spalte ein Termin erscheint. So funktioniert es auch für Termine, die am Handy direkt in Google Kalender eingetragen werden.
 - **Immer aktuell:** Abgleich mit Google alle 5 Minuten und beim Öffnen, auf Knopfdruck sofort; neue Termine erscheinen ohne Neuladen auf allen Geräten.
-- **Schöne Details:** zu jedem Monat eine eigene saisonale Illustration – von der Schneelandschaft im Januar über den Badesee im Juli bis zum Lichterbaum im Dezember –, Wochenenden und Feiertage (Baden-Württemberg) markiert, heute hervorgehoben.
+- **Schöne Details:** zu jedem Monat eine eigene saisonale Illustration – von der Schneelandschaft im Januar über den Badesee im Juli bis zum Lichterbaum im Dezember –, Wochenenden, Feiertage und Schulferien (Baden-Württemberg) markiert, heute hervorgehoben.
 
 ### Todos
 

@@ -10,6 +10,7 @@
  */
 import { compareEvents, isOvernight } from './grid.ts';
 import { holidaysInYear } from './holidays.ts';
+import { schoolHolidayOn, type SchoolHoliday } from './school-holidays.ts';
 import type { CalendarEvent } from './types.ts';
 
 const DAY_MS = 86_400_000;
@@ -61,6 +62,8 @@ export interface MonthDay {
 	today: boolean;
 	weekend: boolean;
 	holiday: string | null;
+	/** Schulferien (Baden-Württemberg), in denen der Tag liegt, oder null. */
+	schoolHoliday: SchoolHoliday | null;
 	/** Anzahl Termine an diesem Tag (für den Link zur Tagesübersicht). */
 	eventCount: number;
 }
@@ -231,6 +234,7 @@ export function buildMonthView(
 				today: date === today,
 				weekend: i >= 5,
 				holiday: holidays.get(date) ?? null,
+				schoolHoliday: schoolHolidayOn(date),
 				eventCount: counts[i]
 			})),
 			bars,

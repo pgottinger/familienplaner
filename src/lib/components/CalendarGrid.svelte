@@ -21,6 +21,7 @@
 	import { chipTime, WEEKDAYS_SHORT } from '#lib/calendar/format.ts';
 	import { bandRow, contentRow, scrollAnchorIndex, type Planner } from '#lib/calendar/grid.ts';
 	import { shortHolidayName } from '#lib/calendar/holidays.ts';
+	import { schoolHolidayTitle, showsSchoolHolidayName } from '#lib/calendar/school-holidays.ts';
 	import type { CalendarEvent } from '#lib/calendar/types.ts';
 	import { afterNavigate } from '$app/navigation';
 
@@ -229,6 +230,23 @@
 						>
 							{shortHolidayName(day.holiday)}
 						</abbr>
+					{/if}
+					{#if day.schoolHoliday}
+						<!-- Schulferien: senkrechter Streifen am linken Rand, am ersten Tag „Ferien“ (voller
+						     Name passt nicht in die Spalte; er steht im Tooltip und in der Listenansicht) -->
+						<span
+							class="absolute top-0 -bottom-px left-0 w-1 bg-amber-400 dark:bg-amber-500"
+							title={schoolHolidayTitle(day.schoolHoliday)}
+							aria-hidden="true"
+						></span>
+						{#if showsSchoolHolidayName(day.date, day.schoolHoliday, planner.days[0].date)}
+							<abbr
+								title={schoolHolidayTitle(day.schoolHoliday)}
+								class="mt-0.5 truncate text-[0.625rem] leading-tight text-amber-800 no-underline dark:text-amber-300"
+							>
+								Ferien
+							</abbr>
+						{/if}
 					{/if}
 				</div>
 			{/each}

@@ -12,6 +12,7 @@
 		type CalendarPerson
 	} from '#lib/calendar/colors.ts';
 	import { shortHolidayName } from '#lib/calendar/holidays.ts';
+	import { schoolHolidayTitle, showsSchoolHolidayName } from '#lib/calendar/school-holidays.ts';
 	import { buildMonthView, type MonthBar, type MonthView } from '#lib/calendar/month-view.ts';
 	import type { CalendarEvent } from '#lib/calendar/types.ts';
 
@@ -117,7 +118,9 @@
 						class="pointer-events-none flex min-w-0 flex-col px-1 pt-0.5 [&_a]:pointer-events-auto"
 						style:grid-column={i + 1}
 						style:grid-row="1"
-						title={day.holiday ?? undefined}
+						title={[day.holiday, day.schoolHoliday && schoolHolidayTitle(day.schoolHoliday)]
+							.filter(Boolean)
+							.join(' · ') || undefined}
 					>
 						<div class="flex items-center justify-between gap-0.5">
 							{#if day.eventCount > 0}
@@ -174,7 +177,32 @@
 								{shortHolidayName(day.holiday)}
 							</span>
 						{/if}
+						{#if day.schoolHoliday && showsSchoolHolidayName(day.date, day.schoolHoliday, view.from)}
+							<span
+								class={[
+									'truncate text-[9px] leading-tight sm:text-[10px]',
+									day.inMonth
+										? 'text-amber-800 dark:text-amber-300'
+										: 'text-slate-400 dark:text-slate-600'
+								]}
+							>
+								<!-- Handy: nur „Ferien“, der volle Name passt nicht in die Zelle -->
+								{isCompact ? 'Ferien' : day.schoolHoliday.name}
+							</span>
+						{/if}
 					</div>
+					{#if day.schoolHoliday}
+						<!-- Schulferien: durchgehende Linie am unteren Rand der Woche -->
+						<div
+							class={[
+								'pointer-events-none bg-amber-400 dark:bg-amber-500',
+								!day.inMonth && 'opacity-40'
+							]}
+							style:grid-column={i + 1}
+							style:grid-row={view.maxRows + 2}
+							aria-hidden="true"
+						></div>
+					{/if}
 				{/each}
 
 				<!-- Ganztägige und mehrtägige Termine als Balken -->

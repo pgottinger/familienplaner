@@ -49,6 +49,11 @@
 		Kreispfeil <Icon name="refresh" class="inline size-4" /> gleicht sofort mit Google Kalender ab; sonst
 		geschieht das regelmäßig von selbst. Wochenenden und Feiertage sind grau hinterlegt.
 	</p>
+	<p>
+		<strong>Schulferien</strong> (Baden-Württemberg) erkennst du an einem gelben Streifen: im Plan links
+		am Datum, im Monat unten am Tag. Am ersten Ferientag steht „Ferien“ bzw. der Name, in der Liste auch
+		der Zeitraum. Bewegliche Ferientage legt jede Schule selbst fest; sie stehen nicht im Kalender.
+	</p>
 	<h3>Termine anlegen und ändern</h3>
 	<ul>
 		<li>
