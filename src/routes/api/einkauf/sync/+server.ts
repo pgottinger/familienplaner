@@ -1,5 +1,6 @@
 import { error, json } from '@sveltejs/kit';
 import { db } from '#lib/server/db/index.ts';
+import { actingPersonId } from '#lib/server/auth/index.ts';
 import { publish } from '#lib/server/events.ts';
 import { applySyncOps, MAX_SYNC_OPS } from '#lib/server/shopping/index.ts';
 import type { RequestHandler } from './$types';
@@ -24,7 +25,7 @@ export const POST: RequestHandler = async ({ request, locals }) => {
 	if (ops.length > MAX_SYNC_OPS) error(413, `Höchstens ${MAX_SYNC_OPS} Operationen je Abgleich`);
 
 	// Am Familiengerät ohne Auswahl „Wer bist du?“ ohne Person speichern.
-	const personId = locals.device && !locals.actor ? null : locals.person.id;
+	const personId = actingPersonId(locals);
 	const { results, listIds } = applySyncOps(db, personId, ops);
 	for (const listId of listIds) {
 		publish({ topic: 'shopping', listId, personId: personId ?? undefined });

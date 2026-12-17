@@ -1,6 +1,7 @@
 import { error, fail, redirect } from '@sveltejs/kit';
 import { and, asc, eq, gte } from 'drizzle-orm';
 import { db } from '#lib/server/db/index.ts';
+import { actingPersonId } from '#lib/server/auth/index.ts';
 import { mealPlanEntry } from '#lib/server/db/schema.ts';
 import { formDate, lastCookedByRecipe, setEntry, setRating } from '#lib/server/meals/index.ts';
 import { parseRating } from '#lib/meals/ratings.ts';
@@ -43,7 +44,8 @@ export const actions: Actions = {
 		const me = requirePerson(locals);
 		const date = formDate(await request.formData(), 'date');
 		if (!date) return fail(400, { planError: 'Bitte einen Tag wählen.' });
-		if (!setEntry(db, date, { recipeId: params.id }, me.id)) error(404, 'Rezept nicht gefunden.');
+		if (!setEntry(db, date, { recipeId: params.id }, actingPersonId(locals)))
+			error(404, 'Rezept nicht gefunden.');
 		notify(me);
 		redirect(303, planUrl(date));
 	}

@@ -14,3 +14,41 @@ export function writeActorCookie(personId: string): void {
 	const secure = location.protocol === 'https:' ? '; secure' : '';
 	document.cookie = `${ACTOR_COOKIE}=${encodeURIComponent(personId)}; path=/; max-age=${ACTOR_TTL_SECONDS}; samesite=lax${secure}`;
 }
+
+/**
+ * Änderungen, für die am Familiengerät gefragt wird, wer handelt (Issue #65): nur dort,
+ * wo die Person zählt – Punkte und Wertung (Todo abhaken, Aufgabe erledigt, Einkauf
+ * abschließen), Zuständigkeit (Aufgabe übernehmen) und Bewertung je Person. Alles andere
+ * speichert das Gerät ohne Person („angelegt von“ bleibt leer), ebenso den Offline-
+ * Einkaufsabgleich (auch Abhaken).
+ *
+ * Gilt im Browser (`KioskShell` fragt nur hier) und auf dem Server (`hooks.server.ts`
+ * lehnt diese Änderungen ohne Auswahl mit 409 ab). Schlüssel: Pfad der Seite, Werte:
+ * Namen der Form Actions.
+ */
+const ACTOR_ACTIONS: readonly (readonly [RegExp, readonly string[]])[] = [
+	[/^\/$/, ['toggle', 'choreDone']],
+	[/^\/todos(\/[^/]+){0,2}$/, ['toggle']],
+	[/^\/aufgaben(\/[^/]+)?$/, ['done', 'take']],
+	[/^\/einkauf\/[^/]+$/, ['finish']],
+	[/^\/essen$/, ['rate']],
+	[/^\/essen\/rezepte\/[^/]+$/, ['rate']]
+];
+
+/** Name der Form Action aus der URL (`?/toggle` → "toggle", ohne → "default"). */
+export function formActionName(url: URL): string {
+	for (const key of url.searchParams.keys()) {
+		if (key.startsWith('/')) return key.slice(1);
+	}
+	return 'default';
+}
+
+/** Braucht diese Änderung am Familiengerät die Auswahl „Wer bist du?“? */
+export function needsActor(url: URL): boolean {
+	const path = url.pathname.length > 1 ? url.pathname.replace(/\/$/, '') : url.pathname;
+	const action = formActionName(url);
+	return ACTOR_ACTIONS.some(([re, actions]) => re.test(path) && actions.includes(action));
+}
+
+/** Für Tests: alle Paare aus Pfadmuster und Action. */
+export const ACTOR_ACTION_LIST = ACTOR_ACTIONS;

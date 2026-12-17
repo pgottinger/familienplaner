@@ -1,5 +1,6 @@
 import { fail } from '@sveltejs/kit';
 import { db } from '#lib/server/db/index.ts';
+import { actingPersonId } from '#lib/server/auth/index.ts';
 import { publish } from '#lib/server/events.ts';
 import { addNeedsToLists, formDate, shoppingNeeds } from '#lib/server/meals/index.ts';
 import {
@@ -78,7 +79,7 @@ export const actions: Actions = {
 		if (items.length === 0) {
 			return fail(400, { addError: 'Bitte mindestens eine Zutat auswählen.' });
 		}
-		const results = addNeedsToLists(db, items, me.id);
+		const results = addNeedsToLists(db, items, actingPersonId(locals));
 		for (const r of results) publish({ topic: 'shopping', listId: r.listId, personId: me.id });
 		return { results: results.map((r) => ({ ...r, listName: lists.get(r.listId) ?? '' })) };
 	},

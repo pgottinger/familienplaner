@@ -17,11 +17,9 @@
 	import HelpButton from '#lib/help/HelpButton.svelte';
 	import { isActive, navItems } from './nav.ts';
 	import { enhance } from '$app/forms';
-	import { writeActorCookie } from '#lib/kiosk.ts';
+	import { needsActor, writeActorCookie } from '#lib/kiosk.ts';
 	import { OFFLINE_OFF, connection } from '#lib/connection.svelte.ts';
 	import { THEMES, THEME_LABELS, type Theme } from '#lib/theme.ts';
-
-	const NO_ACTOR_PATHS = new Set(['/logout', '/geraet']);
 
 	type PersonRef = { id: string; name: string; kuerzel: string; farbe: string };
 
@@ -41,14 +39,16 @@
 	function onSubmitCapture(event: SubmitEvent) {
 		const form = event.target;
 		if (!(form instanceof HTMLFormElement) || form.method.toLowerCase() !== 'post') return;
-		// Abmelden und Einstellungen des Geräts selbst betreffen keine Person.
-		if (NO_ACTOR_PATHS.has(new URL(form.action, location.href).pathname)) return;
+		// Nur fragen, wo die Person zählt (Punkte, Zuständigkeit, Bewertung – Liste in
+		// #lib/kiosk.ts, Issue #65); alles andere speichert das Gerät ohne Person.
+		const target = event.submitter?.getAttribute('formaction') ?? form.getAttribute('action') ?? '';
+		if (!needsActor(new URL(target, location.href))) return;
 		// Direkt nach der Auswahl abgeschickt: durchlassen (genau einmal).
 		if (form === released) {
 			released = null;
 			return;
 		}
-		// Sonst jedes Mal fragen, wer das ist; weder Browser noch `use:enhance` senden jetzt ab.
+		// Sonst fragen, wer das ist; weder Browser noch `use:enhance` senden jetzt ab.
 		event.preventDefault();
 		event.stopImmediatePropagation();
 		pending = { form, submitter: event.submitter };

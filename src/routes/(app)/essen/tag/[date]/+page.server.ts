@@ -1,5 +1,6 @@
 import { error, fail, redirect } from '@sveltejs/kit';
 import { db } from '#lib/server/db/index.ts';
+import { actingPersonId } from '#lib/server/auth/index.ts';
 import {
 	formDate,
 	getEntry,
@@ -49,7 +50,8 @@ export const actions: Actions = {
 		const me = requirePerson(locals);
 		const date = requireDate(params.date);
 		const recipeId = formText(await request.formData(), 'recipeId');
-		if (!setEntry(db, date, { recipeId }, me.id)) error(404, 'Rezept nicht gefunden.');
+		if (!setEntry(db, date, { recipeId }, actingPersonId(locals)))
+			error(404, 'Rezept nicht gefunden.');
 		notify(me);
 		redirect(303, planUrl(date));
 	},
@@ -58,14 +60,14 @@ export const actions: Actions = {
 		const date = requireDate(params.date);
 		const { text, error: textError } = parsePlanText(await request.formData());
 		if (textError) return fail(400, { text, textError });
-		setEntry(db, date, { text }, me.id);
+		setEntry(db, date, { text }, actingPersonId(locals));
 		notify(me);
 		redirect(303, planUrl(date));
 	},
 	random: ({ locals, params }) => {
 		const me = requirePerson(locals);
 		const date = requireDate(params.date);
-		if (planRandom(db, [date], [], me.id) === 0) {
+		if (planRandom(db, [date], [], actingPersonId(locals)) === 0) {
 			return fail(400, { randomError: 'Noch keine passenden Rezepte.' });
 		}
 		notify(me);
@@ -76,7 +78,7 @@ export const actions: Actions = {
 		const date = requireDate(params.date);
 		const to = formDate(await request.formData(), 'to');
 		if (!to) return fail(400, { moveError: 'Bitte einen Tag wählen.' });
-		if (!moveEntry(db, date, to, me.id)) {
+		if (!moveEntry(db, date, to, actingPersonId(locals))) {
 			return fail(409, { moveError: 'An diesem Tag ist nichts geplant.' });
 		}
 		notify(me);

@@ -17,6 +17,7 @@ import {
 	validateSessionToken
 } from '#lib/server/auth/index.ts';
 import { themeColorMeta } from '#lib/theme.ts';
+import { needsActor } from '#lib/kiosk.ts';
 
 /**
  * Sicherheits-Header für jede Antwort der App (docs/sicherheit.md). Die Content Security
@@ -98,12 +99,13 @@ export const handle: Handle = async ({ event, resolve }) => {
 				event.locals.actor = true;
 			} else {
 				event.locals.person = devicePlaceholder(result.device);
-				// Ohne Auswahl keine Änderungen – außer dem Einkaufs-Abgleich (Offline-
-				// Warteschlange), der dann ohne Person speichert.
-				const needsActor =
-					routeId.startsWith('/(app)') ||
+				// Ohne Auswahl nur Änderungen, bei denen die Person nicht zählt (Issue #65,
+				// Liste in #lib/kiosk.ts); sie speichern ohne Person (`actingPersonId`).
+				// Der Einkaufs-Abgleich (Offline-Warteschlange) ebenso.
+				const actorRequired =
+					(routeId.startsWith('/(app)') && needsActor(event.url)) ||
 					(routeId.startsWith('/api/') && routeId !== '/api/einkauf/sync');
-				if (isWrite && needsActor) {
+				if (isWrite && actorRequired) {
 					return new Response('Bitte zuerst auswählen, wer du bist.', { status: 409 });
 				}
 			}

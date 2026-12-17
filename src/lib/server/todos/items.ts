@@ -109,7 +109,13 @@ function setAssignees(db: Db, itemId: string, personIds: string[]): void {
 }
 
 /** Neuer Eintrag am Ende der Liste; gibt die ID zurück. */
-export function addItem(db: Db, listId: string, fields: ItemFields, createdBy: string): string {
+/** `createdBy` = null: am Familiengerät ohne Auswahl angelegt. */
+export function addItem(
+	db: Db,
+	listId: string,
+	fields: ItemFields,
+	createdBy: string | null
+): string {
 	return db.transaction((tx) => {
 		const id = tx
 			.insert(todoItem)
@@ -236,7 +242,7 @@ export function restoreItem(
 	listId: string,
 	fields: ItemFields,
 	extra: { position: number | null; done: boolean },
-	personId: string
+	personId: string | null
 ): string {
 	return db.transaction((tx) => {
 		const id = tx

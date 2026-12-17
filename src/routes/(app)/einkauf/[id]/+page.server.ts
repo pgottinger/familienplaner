@@ -1,5 +1,6 @@
 import { fail, redirect } from '@sveltejs/kit';
 import { db } from '#lib/server/db/index.ts';
+import { actingPersonId } from '#lib/server/auth/index.ts';
 import {
 	addItem,
 	addSuggestion,
@@ -70,7 +71,11 @@ export const actions: Actions = {
 		const form = await request.formData();
 		const { values, errors } = parseItemFields(form);
 		if (Object.keys(errors).length > 0) return fail(400, { add: { values, errors } });
-		const { item, duplicate } = addItem(db, { listId: list.id, ...values, personId: me.id });
+		const { item, duplicate } = addItem(db, {
+			listId: list.id,
+			...values,
+			personId: actingPersonId(locals)
+		});
 		notify(me, list.id);
 		return { added: { name: item.name, duplicate } };
 	},
@@ -79,7 +84,13 @@ export const actions: Actions = {
 		const me = requirePerson(locals);
 		const list = requireList(params.id);
 		const form = await request.formData();
-		const ok = setChecked(db, list.id, formText(form, 'id'), formFlag(form, 'checked'), me.id);
+		const ok = setChecked(
+			db,
+			list.id,
+			formText(form, 'id'),
+			formFlag(form, 'checked'),
+			actingPersonId(locals)
+		);
 		// Eintrag schon weg (z. B. von anderer Person gelöscht): einfach neu laden.
 		if (ok) notify(me, list.id);
 	},
@@ -137,7 +148,12 @@ export const actions: Actions = {
 		const form = await request.formData();
 		const { values, errors } = parseItemFields(form);
 		if (Object.keys(errors).length > 0) return fail(400, { add: { values, errors } });
-		restoreItem(db, list.id, { ...values, beforeId: formText(form, 'beforeId') || null }, me.id);
+		restoreItem(
+			db,
+			list.id,
+			{ ...values, beforeId: formText(form, 'beforeId') || null },
+			actingPersonId(locals)
+		);
 		notify(me, list.id);
 		return { restored: values.name };
 	},
