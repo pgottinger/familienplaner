@@ -113,6 +113,8 @@ Das Skript
 
 Danach die App am Handy öffnen und kurz prüfen. Neue Migrationen laufen beim Start automatisch.
 
+**Release-Notiz Rollen (Issue #114, Stufe 0):** Das erste Update mit Migration `0017_rollen` macht alle Admins zu **Eltern** und alle anderen zu **Kind**. Danach prüft ein Admin einmal unter Einstellungen → Personen, ob die Rollen stimmen (Unterzeile „Eltern · Admin“, „Eltern“, „Kind“). Nur Eltern sehen den Bereich Finanzen. Ein Zurückrollen ohne Datenbank ist ungefährlich: Der alte Code ignoriert die neue Spalte und die Tabelle `fin_audit` (geprüft: alter Stand gegen die neue Datenbank). Personen, die der alte Code in dieser Zeit anlegt, bekommen die Rolle Kind, und Admin-Rechte, die er vergibt, setzen die Rolle nicht. **Nach einem Zurückrollen und erneutem Update deshalb die Rollen nochmals prüfen.**
+
 ### Von Hand zurückrollen
 
 Fällt ein Fehler erst später auf (die App ist gesund, aber eine Funktion falsch):

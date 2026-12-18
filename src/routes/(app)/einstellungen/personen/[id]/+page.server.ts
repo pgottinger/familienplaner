@@ -4,13 +4,16 @@ import { db } from '#lib/server/db/index.ts';
 import { person } from '#lib/server/db/schema.ts';
 import {
 	FARBEN,
-	countAdmins,
+	deletePerson,
 	hashPin,
 	invalidatePersonSessions,
 	parseNewPin,
 	parsePersonFields,
-	remainingLockMs
+	parsePersonRights,
+	remainingLockMs,
+	updatePerson
 } from '#lib/server/auth/index.ts';
+import { toRole } from '#lib/roles.ts';
 import { requireAdmin } from '../../admin';
 import type { Actions, PageServerLoad } from './$types';
 
@@ -31,6 +34,7 @@ export const load: PageServerLoad = ({ params, locals }) => {
 			farbe: p.farbe,
 			googleEmail: p.googleEmail,
 			isAdmin: p.isAdmin,
+			role: toRole(p.role),
 			locked: remainingLockMs(p.lockedUntil, new Date()) > 0
 		},
 		isSelf: p.id === me.id,
@@ -40,34 +44,28 @@ export const load: PageServerLoad = ({ params, locals }) => {
 
 export const actions: Actions = {
 	update: async ({ request, params, locals }) => {
-		requireAdmin(locals);
-		const p = findPerson(params.id);
+		const me = requireAdmin(locals);
 		const form = await request.formData();
+		const p = findPerson(params.id);
+		const current = { role: toRole(p.role), isAdmin: p.isAdmin };
 		const { values, errors } = parsePersonFields(db, form, p.id);
-		const isAdmin = form.get('isAdmin') === 'on';
+		const rights = parsePersonRights(form, current);
 		if (Object.keys(errors).length > 0) {
-			return fail(400, { update: { values: { ...values, isAdmin }, errors } });
+			return fail(400, { update: { values: { ...values, ...rights }, errors } });
 		}
-		if (p.isAdmin && !isAdmin && countAdmins(db) <= 1) {
-			return fail(400, {
-				update: {
-					values: { ...values, isAdmin },
-					errors: {},
-					message: 'Es muss mindestens ein Admin bleiben.'
-				}
-			});
+		// Rollenwechsel wirkt sofort, auch für laufende Sitzungen: Der Hook liest die
+		// Person bei jeder Anfrage frisch (US-1). Jeder Wechsel kommt ins Protokoll.
+		const message = updatePerson(db, me, p.id, values, rights);
+		if (message) {
+			return fail(400, { update: { values: { ...values, ...rights }, errors: {}, message } });
 		}
-		db.update(person)
-			.set({ ...values, isAdmin })
-			.where(eq(person.id, p.id))
-			.run();
 		return { saved: true };
 	},
 
 	resetPin: async ({ request, params, locals }) => {
 		requireAdmin(locals);
-		const p = findPerson(params.id);
 		const form = await request.formData();
+		const p = findPerson(params.id);
 		const { pin, errors } = parseNewPin(form);
 		if (Object.keys(errors).length > 0) return fail(400, { resetPin: { errors } });
 
@@ -83,13 +81,8 @@ export const actions: Actions = {
 	delete: ({ params, locals }) => {
 		const me = requireAdmin(locals);
 		const p = findPerson(params.id);
-		if (p.id === me.id) {
-			return fail(400, { deleteError: 'Du kannst dich nicht selbst löschen.' });
-		}
-		if (p.isAdmin && countAdmins(db) <= 1) {
-			return fail(400, { deleteError: 'Der letzte Admin kann nicht gelöscht werden.' });
-		}
-		db.delete(person).where(eq(person.id, p.id)).run();
+		const deleteError = deletePerson(db, me, p.id);
+		if (deleteError) return fail(400, { deleteError });
 		redirect(303, '/einstellungen/personen');
 	}
 };

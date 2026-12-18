@@ -22,7 +22,14 @@ describe('Familiengeräte', () => {
 		db = createTestDb();
 		anna = db
 			.insert(person)
-			.values({ name: 'Anna', kuerzel: 'A', farbe: '#2563eb', pinHash: 'x', isAdmin: true })
+			.values({
+				name: 'Anna',
+				kuerzel: 'A',
+				farbe: '#2563eb',
+				pinHash: 'x',
+				isAdmin: true,
+				role: 'parent'
+			})
 			.returning({ id: person.id })
 			.get().id;
 	});
@@ -78,6 +85,16 @@ describe('Familiengeräte', () => {
 		expect(actorPerson(db, 'gibt-es-nicht')).toBeNull();
 		expect(listActorChoices(db).map((p) => p.name)).toEqual(['Anna']);
 		const placeholder = devicePlaceholder({ id: 'd1', name: 'Küche', theme: 'dark' });
-		expect(placeholder).toMatchObject({ id: 'd1', isAdmin: false, theme: 'system' });
+		expect(placeholder).toMatchObject({ id: 'd1', isAdmin: false, role: 'child', theme: 'system' });
+	});
+
+	it('„Wer bist du?“ bringt nie Admin- oder Elternrechte mit, auch nicht für einen Elternteil (#96)', () => {
+		// Anna ist Admin und Eltern; gewählt ist nicht angemeldet (TM-04).
+		expect(actorPerson(db, anna)).toMatchObject({
+			id: anna,
+			name: 'Anna',
+			isAdmin: false,
+			role: 'child'
+		});
 	});
 });

@@ -109,10 +109,14 @@ export function deleteDevice(db: Db, id: string): boolean {
 	return db.delete(device).where(eq(device.id, id)).run().changes > 0;
 }
 
-/** Person für das Actor-Cookie (nur echte Personen). */
+/**
+ * Person für das Actor-Cookie (nur echte Personen). Gewählt ist nicht angemeldet: Die
+ * Auswahl „Wer bist du?“ bringt **nie** Admin- oder Elternrechte mit (TM-04, #96) –
+ * am Familiengerät gilt immer `isAdmin: false` und die Rolle Kind.
+ */
 export function actorPerson(db: Db, personId: string): CurrentPerson | null {
 	const row = db.select().from(person).where(eq(person.id, personId)).get();
-	return row ? toCurrentPerson(row) : null;
+	return row ? { ...toCurrentPerson(row), isAdmin: false, role: 'child' } : null;
 }
 
 /**
@@ -121,7 +125,15 @@ export function actorPerson(db: Db, personId: string): CurrentPerson | null {
  * keiner Person – Änderungen ohne Auswahl weist hooks.server.ts deshalb ab.
  */
 export function devicePlaceholder(d: CurrentDevice): CurrentPerson {
-	return { id: d.id, name: d.name, kuerzel: '', farbe: '#64748b', isAdmin: false, theme: 'system' };
+	return {
+		id: d.id,
+		name: d.name,
+		kuerzel: '',
+		farbe: '#64748b',
+		isAdmin: false,
+		role: 'child',
+		theme: 'system'
+	};
 }
 
 /**

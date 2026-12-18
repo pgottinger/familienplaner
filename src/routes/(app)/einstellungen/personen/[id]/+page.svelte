@@ -5,6 +5,7 @@
 	import Toast from '#lib/components/Toast.svelte';
 	import PersonFelder from '#lib/components/PersonFelder.svelte';
 	import PinFelder from '#lib/components/PinFelder.svelte';
+	import RoleFields from '#lib/components/RoleFields.svelte';
 	import type { PageProps } from './$types';
 
 	let { data, form }: PageProps = $props();
@@ -46,10 +47,14 @@
 			idPrefix="edit"
 			withGoogleEmail
 		/>
-		<label class="flex items-center gap-2 text-sm text-slate-700 dark:text-slate-300">
-			<input type="checkbox" name="isAdmin" checked={values.isAdmin} class="ui-checkbox" />
-			Admin (darf Personen verwalten)
-		</label>
+		{#key t.id}
+			<RoleFields
+				role={values.role}
+				isAdmin={values.isAdmin}
+				idPrefix="edit"
+				locked={data.isSelf}
+			/>
+		{/key}
 		{#if form?.update && 'message' in form.update}
 			<p role="alert" class="ui-alert-error">
 				{form.update.message}

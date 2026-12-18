@@ -9,6 +9,7 @@ import {
 	DEVICE_SESSION_TOUCH_MS,
 	deviceSessionEnd
 } from '../../device-session.ts';
+import { toRole } from '../../roles.ts';
 
 export const SESSION_COOKIE = 'session';
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -31,6 +32,7 @@ export function toCurrentPerson(p: typeof person.$inferSelect): CurrentPerson {
 		kuerzel: p.kuerzel,
 		farbe: p.farbe,
 		isAdmin: p.isAdmin,
+		role: toRole(p.role),
 		theme: toTheme(p.theme)
 	};
 }

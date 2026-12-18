@@ -1,7 +1,14 @@
 import { fail, redirect } from '@sveltejs/kit';
 import { db } from '#lib/server/db/index.ts';
-import { person } from '#lib/server/db/schema.ts';
-import { FARBEN, hashPin, parseNewPin, parsePersonFields } from '#lib/server/auth/index.ts';
+import {
+	FARBEN,
+	createPerson,
+	hashPin,
+	parseNewPin,
+	parsePersonFields,
+	parsePersonRights,
+	personRightsError
+} from '#lib/server/auth/index.ts';
 import { requireAdmin } from '../../admin';
 import type { Actions, PageServerLoad } from './$types';
 
@@ -12,19 +19,18 @@ export const load: PageServerLoad = ({ locals }) => {
 
 export const actions: Actions = {
 	default: async ({ request, locals }) => {
-		requireAdmin(locals);
+		const me = requireAdmin(locals);
 		const form = await request.formData();
 		const { values, errors } = parsePersonFields(db, form);
 		const pin = parseNewPin(form);
 		Object.assign(errors, pin.errors);
-		const isAdmin = form.get('isAdmin') === 'on';
-		if (Object.keys(errors).length > 0) {
-			return fail(400, { values: { ...values, isAdmin }, errors });
+		const rights = parsePersonRights(form, { role: 'child', isAdmin: false });
+		const message = personRightsError(db, null, rights);
+		if (Object.keys(errors).length > 0 || message) {
+			return fail(400, { values: { ...values, ...rights }, errors, message });
 		}
 
-		db.insert(person)
-			.values({ ...values, isAdmin, pinHash: await hashPin(pin.pin) })
-			.run();
+		createPerson(db, me, values, rights, await hashPin(pin.pin));
 		redirect(303, '/einstellungen/personen');
 	}
 };

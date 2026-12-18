@@ -89,6 +89,7 @@ Erledigte Einträge stehen **unter** den offenen in einem aufklappbaren Abschnit
 - **Unterseite:** `BackLink` mit dem **Namen der Zielseite** (gleiches Ziel = gleicher Text), darunter `h2`.
 - Abschnittsüberschriften in Listen: klein, Großbuchstaben, grau – Klasse `ui-section-title`.
 - **Hauptmenü** (Issue #57, Entscheidung 17.12.2026): Die Tab-Leiste am Handy zeigt höchstens **6 Punkte**, alle weiteren stehen unter **„Mehr“** (drei Punkte übereinander) – für alle, nicht nur für Admins. Seitenleiste und Kiosk-Leiste zeigen alle Punkte. Neue Bereiche kommen ans Ende von `navItems`, die ersten sechs bleiben die alltäglichen.
+- **Finanzen** (Issue #114) sind ein Menüpunkt nur für die Rolle **Eltern** (Symbol Geldbörse, zwischen Statistik und Einstellungen, am Handy unter „Mehr“), nie am Familiengerät. Kinder und das Gerät sehen unter `/finanzen` nur die schlichte Fehlerseite „Nur für Eltern“.
 - **Einstellungen** sind ein Menüpunkt nur für Admins (Personen, Familiengeräte, Google Kalender). Persönliches (Darstellung, PIN) liegt unter **„Mein Konto“** im Benutzermenü oben rechts.
 
 ## Rückmeldungen

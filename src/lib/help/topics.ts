@@ -6,7 +6,15 @@
  */
 
 export type HelpArea =
-	'start' | 'kalender' | 'todos' | 'einkauf' | 'essen' | 'aufgaben' | 'statistik' | 'einstellungen';
+	| 'start'
+	| 'kalender'
+	| 'todos'
+	| 'einkauf'
+	| 'essen'
+	| 'aufgaben'
+	| 'statistik'
+	| 'finanzen'
+	| 'einstellungen';
 
 export interface HelpTopic {
 	area: HelpArea;
@@ -76,6 +84,8 @@ export const HELP_TOPICS: Record<string, HelpTopic> = {
 		title: 'Statistik: Aufgaben'
 	},
 	'/(app)/statistik/essen': { area: 'statistik', key: 'essen', title: 'Statistik: Essen' },
+
+	'/(app)/finanzen': { area: 'finanzen', key: 'uebersicht', title: 'Finanzen' },
 
 	'/(app)/einstellungen': { area: 'einstellungen', key: 'einstellungen', title: 'Einstellungen' },
 	'/(app)/einstellungen/personen': { area: 'einstellungen', key: 'personen', title: 'Personen' },

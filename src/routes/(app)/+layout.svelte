@@ -32,8 +32,12 @@
 
 	const title = $derived(titleFor(page.url.pathname));
 
-	// Einstellungen nur für Admins; am Handy höchstens 6 Tabs, der Rest unter „Mehr“ (Issue #57).
-	const items = $derived(visibleNavItems(data.person?.isAdmin ?? false));
+	// Einstellungen nur für Admins, Finanzen nur für Eltern; am Handy höchstens 6 Tabs,
+	// der Rest unter „Mehr“ (Issue #57, #114). Am Familiengerät gilt die Kiosk-Leiste;
+	// persönlich am Gerät angemeldet (#94) gibt es keine Finanzen.
+	const items = $derived(
+		visibleNavItems(data.device ? null : data.person, !!data.deviceSessionEndsAt)
+	);
 	const tabBar = $derived(splitTabs(items));
 
 	// Darstellung ohne Neuladen übernehmen (z. B. nach dem Umschalten in den Einstellungen).

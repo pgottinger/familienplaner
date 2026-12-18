@@ -26,7 +26,14 @@ describe('Sitzungen', () => {
 		db = createTestDb();
 		personId = db
 			.insert(person)
-			.values({ name: 'Ben', kuerzel: 'B', farbe: '#dc2626', pinHash: 'x', isAdmin: true })
+			.values({
+				name: 'Ben',
+				kuerzel: 'B',
+				farbe: '#dc2626',
+				pinHash: 'x',
+				isAdmin: true,
+				role: 'parent'
+			})
 			.returning({ id: person.id })
 			.get().id;
 	});
@@ -49,6 +56,7 @@ describe('Sitzungen', () => {
 			kuerzel: 'B',
 			farbe: '#dc2626',
 			isAdmin: true,
+			role: 'parent',
 			theme: 'system'
 		});
 		expect(res.sessionId).toBe(hashSessionToken(token));

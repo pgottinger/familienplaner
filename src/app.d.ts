@@ -34,8 +34,10 @@ declare global {
 		kuerzel: string;
 		/** Farbe als Hex-Wert, z. B. "#2563eb". */
 		farbe: string;
-		/** Darf Personen verwalten. */
+		/** Darf Personen verwalten (setzt die Rolle Eltern voraus). */
 		isAdmin: boolean;
+		/** Eltern oder Kind (Issue #114); nur Eltern sehen die Finanzen. */
+		role: import('#lib/roles.ts').Role;
 		/** Darstellung: hell, dunkel oder wie das Gerät. */
 		theme: import('#lib/theme.ts').Theme;
 	}

@@ -24,6 +24,12 @@ export const person = sqliteTable(
 		/** scrypt-Hash der PIN, Format siehe src/lib/server/auth/pin.ts. */
 		pinHash: text('pin_hash').notNull(),
 		isAdmin: integer('is_admin', { mode: 'boolean' }).notNull().default(false),
+		/**
+		 * Rolle in der Familie: "parent" (Eltern) oder "child" (Kind), siehe src/lib/roles.ts
+		 * (Issue #114). Nur Eltern sehen die Finanzen; Admin setzt Eltern voraus.
+		 * Beim Einführen wurden alle Admins Eltern (Migration 0017).
+		 */
+		role: text('role').notNull().default('child'),
 		/** Darstellung: "system", "light" oder "dark" (siehe src/lib/theme.ts). */
 		theme: text('theme').notNull().default('system'),
 		/** Fehlversuche seit der letzten erfolgreichen Anmeldung bzw. Sperre. */
@@ -624,3 +630,31 @@ export const activity = sqliteTable(
 );
 
 export type Activity = typeof activity.$inferSelect;
+
+/**
+ * Protokoll des Finanzbereichs (Issue #114, US-20): wer wann was getan hat – Rollenwechsel,
+ * später auch Export und Änderungen an Finanzdaten. **Ohne Beträge** (E-16), damit das
+ * Protokoll selbst keine Finanzdaten verteilt. Der Name der Person wird kopiert und bleibt
+ * lesbar, wenn die Person gelöscht wird.
+ */
+export const finAudit = sqliteTable(
+	'fin_audit',
+	{
+		id: text('id')
+			.primaryKey()
+			.$defaultFn(() => crypto.randomUUID()),
+		at: integer('at', { mode: 'timestamp_ms' }).notNull(),
+		personId: text('person_id').references(() => person.id, { onDelete: 'set null' }),
+		personName: text('person_name').notNull(),
+		/** Was geschah, z. B. "role_change" (siehe src/lib/server/finance/audit.ts). */
+		action: text('action').notNull(),
+		/** Art des betroffenen Objekts, z. B. "person". */
+		entity: text('entity').notNull(),
+		entityId: text('entity_id'),
+		/** Kurzbeschreibung für die Anzeige, ohne Beträge (z. B. „Tom: Kind → Eltern“). */
+		label: text('label').notNull()
+	},
+	(t) => [index('fin_audit_at_idx').on(t.at)]
+);
+
+export type FinAudit = typeof finAudit.$inferSelect;

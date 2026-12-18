@@ -26,6 +26,7 @@ Wo diese Maßnahmen im aktuellen Stand Lücken haben, steht im [Bedrohungsmodell
 | --- | --- | --- | --- | --- |
 | Termine der Familie | Arzttermine, Schule, Urlaub, Orte | **hoch** (verrät, wann wer wo ist und wann das Haus leer ist) | mittel | mittel |
 | Personen | Namen, Kürzel, Google-Adressen, Kinder | **hoch** | mittel | niedrig |
+| Familienfinanzen (Issue #114, ab Stufe 1) | Einkommen, Kontostände, Kredite, Altersvorsorge; Protokoll `fin_audit` ohne Beträge | **sehr hoch**, auch gegenüber den Kindern | **hoch** | niedrig (Export als Rückfallebene) |
 | Listen, Essensplan, Aufgaben, Statistik | Einkäufe, Ausgaben, wer was erledigt | mittel | mittel | mittel (Einkauf: hoch, offline abgesichert) |
 | Zugangsdaten | PIN-Hashes, Sitzungs- und Geräte-Tokens | **hoch** | **hoch** | – |
 | Schlüssel | Google-Dienstkonto (darf Termine schreiben), künftig Claude-API-Schlüssel, restic-Passwort | **sehr hoch** | **sehr hoch** | – |
@@ -68,20 +69,35 @@ Daraus folgt: Die App darf **nie öffentlich** erreichbar sein, Schlüssel und T
 
 - Ein Admin richtet das Gerät ein; es bekommt ein eigenes Token (Cookie `device`, 400 Tage, nur Hash gespeichert). Admins können Geräte jederzeit entfernen.
 - Am Gerät ist **niemand angemeldet**. Änderungen, bei denen die Person zählt (Todo abhaken, Aufgabe erledigt oder übernommen, Einkauf abschließen, Gericht bewerten – Liste in `src/lib/kiosk.ts`), brauchen die Auswahl „Wer bist du?“; sie gilt nur für genau diese Anfrage und wird sofort vergessen. Ohne Auswahl antwortet der Server dort mit 409. Alle anderen Änderungen speichert das Gerät ohne Person (Issue #65). Einstellungen sind gesperrt (403).
+- Die Auswahl „Wer bist du?“ bringt **nie** Admin- oder Elternrechte mit: `actorPerson` liefert immer `isAdmin: false` und die Rolle Kind (gewählt ist nicht angemeldet, TM-04/#96). Der Finanzbereich ist am Gerät immer gesperrt (403), auch nach der Auswahl eines Elternteils.
 - Bewusste Entscheidung: Wer vor dem Gerät steht, kann für jede Person abhaken. Das Gerät gehört an einen Ort, an dem nur die Familie ist.
 
 ### Rechte
 
+Jede Person hat eine **Rolle** – **Eltern** oder **Kind** (Issue #114, `person.role`). **Admin** ist ein eigenes Recht daneben und setzt die Rolle Eltern voraus (E-1).
+
 | Rolle | Darf |
 | --- | --- |
 | nicht angemeldet | Login, Ersteinrichtung (nur solange es keine Person gibt), `/healthz` |
-| Person | alle Bereiche lesen und ändern, eigene Darstellung und PIN |
-| Admin | zusätzlich Personen anlegen, ändern, löschen, PINs zurücksetzen, Familiengeräte verwalten |
-| Familiengerät | wie Person; wo die Person zählt, nur mit Auswahl je Änderung; keine Einstellungen |
+| Kind | alle gemeinsamen Bereiche lesen und ändern, eigene Darstellung und PIN |
+| Eltern | zusätzlich die **Finanzen** (`/finanzen`) |
+| Admin (immer Eltern) | zusätzlich Personen anlegen, ändern (auch Rolle und Admin-Recht), löschen, PINs zurücksetzen, Familiengeräte und Google Kalender verwalten |
+| Familiengerät | wie Kind; wo die Person zählt, nur mit Auswahl je Änderung; keine Einstellungen, keine Finanzen – auch nicht nach „Wer bist du?“ |
+| persönlich am Familiengerät angemeldet (#94) | Rechte der Person (Eltern, Admin) für höchstens 1 Stunde, aber **keine Finanzen** (403, kein Menüpunkt) |
 
-Die zentrale Prüfung steht in `src/hooks.server.ts` (Anmeldung für alles unter `(app)` und `/api`); Admin-Rechte prüft `requireAdmin()` in jedem `load` und jeder Action unter `einstellungen/personen` und `einstellungen/geraete`. Der letzte Admin kann nicht gelöscht werden.
+Die zentrale Prüfung steht in `src/hooks.server.ts` (Anmeldung für alles unter `(app)` und `/api`); Admin-Rechte prüft `requireAdmin()` in jedem `load` und jeder Action unter `einstellungen/`. Der letzte Admin und die letzte Person mit Rolle Eltern können weder gelöscht noch herabgestuft werden. Die eigene Rolle und das eigene Admin-Recht kann nur ein anderer Admin ändern. Ein Rollenwechsel wirkt sofort, auch für laufende Sitzungen (der Hook liest die Person bei jeder Anfrage). Wechsel von Rolle und Admin-Recht sowie das Löschen eines Elternteils werden in `fin_audit` protokolliert (ohne Beträge); eine Anzeige des Protokolls folgt mit Stufe 1 des Finanzbereichs.
 
-Innerhalb der Familie gibt es bewusst **keine privaten Daten**: Alle sehen alle Listen, Termine und Aufgaben.
+**Bereich nur für Eltern (Finanzen)** – drei Schichten:
+
+1. **Hook** (`hooks.server.ts`, Erkennung über `event.route.id`, nicht den rohen Pfad): Für Anfragen auf `/(app)/finanzen…` und `/api/finanzen…` weist er **alles außer Seitenaufrufen** ab, bevor Code der Route läuft – Schreiben, Endpunkte und `__data.json`; ohne Anmeldung mit 401, Kinder, Familiengeräte und persönliche Anmeldungen am Gerät (gerätegebundene Sitzung, `locals.deviceSessionEndsAt`) mit 403 („Nur für Eltern“, bei `__data.json` als JSON). Am Gerät schon vor „Wer bist du?“ (403, nicht 409). Endpunkte sind nur unter `/api/finanzen` erlaubt; ein `+server.ts` unter `(app)/finanzen` lässt `finance-guard.spec.ts` scheitern. **Seitenaufrufe** lässt der Hook rendern (Umleitung zum Login bzw. Fehlerseite „Nur für Eltern“) und ersetzt die fertige Antwort nur, falls sie nicht 403 bzw. eine Umleitung ist – für Seiten allein reicht der Hook also **nicht**, weil ein `load` vorher schon gelaufen sein kann.
+2. **Layout:** `finanzen/+layout.server.ts` ruft `requireParent(locals)` (`src/lib/server/auth/roles.ts`). Allein reicht das ebenfalls nicht: SvelteKit führt Layout- und Seiten-`load` parallel aus.
+3. **Jede Route:** jedes `load` und jede Action unter `finanzen/` ruft `requireParent(locals)` als erste Zeile. `finance-guard.spec.ts` **führt** jeden Export als Kind, Familiengerät (mit und ohne Auswahl) und ohne Anmeldung aus, bei gesperrter Datenbank, und erwartet die Abweisung.
+
+Zusammen gilt: Schreiben, Endpunkte und Datenabrufe sperrt schon der Hook allein; Seitenaufrufe sind durch Schicht 3 geschützt, Hook und Layout sichern zusätzlich die Antwort.
+
+Der Menüpunkt erscheint nur für Eltern (`parentOnly` in `nav.ts`), nie am Familiengerät, auch nicht bei persönlicher Anmeldung dort. Startseite, Statistik und Hilfe zeigen keine Finanzdaten.
+
+Innerhalb der Familie gibt es bewusst **keine privaten Daten**: Alle sehen alle Listen, Termine und Aufgaben. **Ausnahme: die Finanzen** – sie sehen nur Eltern.
 
 ### Eingaben und Ausgaben
 
@@ -206,6 +222,8 @@ Diese Regeln gelten für jede Änderung. Sie sind Teil der [Definition of Done](
 - [ ] Neue Seiten liegen unter `src/routes/(app)/`, neue Endpunkte unter `/api/` – dann greift die zentrale Anmeldeprüfung. Ausnahmen (ohne Anmeldung) nur bewusst und begründet.
 - [ ] Admin-Funktionen prüfen `requireAdmin()` in **jedem** `load` **und** jeder Action.
 - [ ] PINs nur über `checkPersonPin()` prüfen (Sperre und globales Limit). Neue Sperren und Zähler **atomar** umsetzen: prüfen und verbuchen synchron in einer Transaktion **vor** jedem `await` (TM-01).
+- [ ] Bereiche nur für Eltern: Hook-Regel (über `event.route.id`), Endpunkte nur unter `/api/…`, `requireParent()` im Layout und als erste Zeile in **jedem** `load` und jeder Action, Guard-Test wie `finance-guard.spec.ts` (führt die Exporte aus), Menüpunkt mit `parentOnly`, Smoke-Test als Kind und am Familiengerät (auch mit „Wer bist du?“).
+- [ ] Die Auswahl „Wer bist du?“ am Familiengerät bringt nie Admin- oder Elternrechte mit; neue Rechteprüfungen verlassen sich nicht darauf, dass `locals.person` am Gerät ein Platzhalter ist (TM-04).
 - [ ] Am Familiengerät: Zählt bei einer neuen Action die Person (Punkte, Zuständigkeit, Bewertung), gehört sie in `ACTOR_ACTIONS` (`src/lib/kiosk.ts`); sonst speichert sie mit `actingPersonId(locals)` (am Gerät `null`). Geräteweite Einstellungen nur außerhalb von `(app)` und nur für `locals.device`.
 - [ ] Smoke-Test um neue Endpunkte ergänzen (ohne Anmeldung → 401, ohne Rechte → 403).
 

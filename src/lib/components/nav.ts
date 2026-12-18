@@ -12,6 +12,7 @@ export interface NavItem {
 		| '/(app)/essen'
 		| '/(app)/aufgaben'
 		| '/(app)/statistik'
+		| '/(app)/finanzen'
 		| '/(app)/einstellungen';
 	/** Kurzer Name für Tab-Leiste und Seitenleiste. */
 	label: string;
@@ -26,6 +27,8 @@ export interface NavItem {
 	offline: boolean;
 	/** Nur für Admins sichtbar (nie am Familiengerät). */
 	adminOnly?: boolean;
+	/** Nur für Personen mit Rolle Eltern sichtbar (nie am Familiengerät, Issue #114). */
+	parentOnly?: boolean;
 }
 
 /** Hauptnavigation – Reihenfolge = Reihenfolge in Tab-Leiste und Seitenleiste. */
@@ -101,6 +104,17 @@ export const navItems: NavItem[] = [
 		offline: false
 	},
 	{
+		href: '/finanzen',
+		route: '/(app)/finanzen',
+		label: 'Finanzen',
+		title: 'Finanzen',
+		icon: 'wallet',
+		description: 'Plan, Konten und Kredite der Familie',
+		phase: null,
+		offline: false,
+		parentOnly: true
+	},
+	{
 		href: '/einstellungen',
 		route: '/(app)/einstellungen',
 		label: 'Einstellungen',
@@ -113,9 +127,20 @@ export const navItems: NavItem[] = [
 	}
 ];
 
-/** Menüpunkte, die eine Person sieht (Einstellungen nur für Admins, Issue #57). */
-export function visibleNavItems(isAdmin: boolean): NavItem[] {
-	return navItems.filter((item) => isAdmin || !item.adminOnly);
+/**
+ * Menüpunkte, die eine Person sieht: Einstellungen nur für Admins (Issue #57), Finanzen
+ * nur für Eltern (Issue #114). Am Familiengerät (`person` = null) keins von beiden; bei
+ * einer persönlichen Anmeldung am Gerät (`deviceBound`) keine Finanzen.
+ */
+export function visibleNavItems(
+	person: Pick<CurrentPerson, 'isAdmin' | 'role'> | null,
+	deviceBound = false
+): NavItem[] {
+	return navItems.filter(
+		(item) =>
+			(!item.adminOnly || !!person?.isAdmin) &&
+			(!item.parentOnly || (person?.role === 'parent' && !deviceBound))
+	);
 }
 
 /** So viele Punkte zeigt die Tab-Leiste am Handy; der Rest steht unter „Mehr“. */

@@ -73,6 +73,14 @@ async function request(path, { method = 'GET', form, auth = true, origin = BASE,
 	return res;
 }
 
+/**
+ * Enthält die Seite einen Link auf den Bereich? Links rendert SvelteKit relativ
+ * (`href="./finanzen"`), deshalb nicht nach `href="/finanzen"` suchen.
+ */
+function menuLinks(html, area) {
+	return new RegExp(`href="(?:\\.{1,2}/)*/?${area}"`).test(html);
+}
+
 /** Statische Seiten unter src/routes/(app) (ohne Parameter wie [id]) als URL-Pfade. */
 function appPages() {
 	const base = join(ROOT, 'src', 'routes', '(app)');
@@ -196,6 +204,19 @@ try {
 		});
 		expect(res.status === 401, `Status ${res.status}`);
 	});
+	await check(
+		'Zugriff',
+		'Finanzen ohne Anmeldung: Umleitung auf /login, Schreiben 401',
+		async () => {
+			const res = await request('/finanzen', { auth: false });
+			const location = res.headers.get('location') ?? '';
+			expect(res.status === 303 && location.startsWith('/login'), `${res.status} → ${location}`);
+			const post = await request('/finanzen', { auth: false, form: { x: '1' } });
+			expect(post.status === 401, `POST: Status ${post.status}`);
+			const data = await request('/finanzen/__data.json', { auth: false });
+			expect(data.status === 401, `__data.json: Status ${data.status}`);
+		}
+	);
 	await check('Zugriff', 'Form Action ohne Anmeldung: 401', async () => {
 		const res = await request('/todos?/createList', { auth: false, form: { name: 'x' } });
 		expect(res.status === 401, `Status ${res.status}`);
@@ -337,7 +358,7 @@ try {
 		const res = await request('/konto');
 		expect(res.status === 200, `Status ${res.status}`);
 		const html = await (await request('/')).text();
-		expect(!html.includes('href="/einstellungen"'), 'Menüpunkt Einstellungen sichtbar');
+		expect(!menuLinks(html, 'einstellungen'), 'Menüpunkt Einstellungen sichtbar');
 	});
 	for (const [method, path] of [
 		['GET', '/einstellungen'],
@@ -406,6 +427,20 @@ try {
 			expect(touch.status === 204, `Touch: Status ${touch.status}`);
 		}
 	);
+	await check(
+		'Familiengerät',
+		'Persönlich am Gerät angemeldeter Elternteil: keine Finanzen (403, kein Menüpunkt)',
+		async () => {
+			// Die erste Person ist Admin und Eltern; die Sitzung ist an das Gerät gebunden.
+			const res = await request('/finanzen');
+			expect(res.status === 403, `Status ${res.status}`);
+			const data = await request('/finanzen/__data.json');
+			expect(data.status === 403, `__data.json: Status ${data.status}`);
+			const html = await (await request('/')).text();
+			expect(!menuLinks(html, 'finanzen'), 'Menüpunkt Finanzen sichtbar');
+			expect(menuLinks(html, 'einstellungen'), 'Menüpunkt Einstellungen fehlt');
+		}
+	);
 	await check('Familiengerät', 'Abmelden führt zurück in den Kioskmodus', async () => {
 		const res = await request('/logout', { form: {} });
 		expect(res.headers.get('location') === '/', `Weiterleitung auf ${res.headers.get('location')}`);
@@ -426,6 +461,98 @@ try {
 		expect(res.status === 303 && location === '/login', `Status ${res.status} → ${location}`);
 		expect(!jar.has('device'), 'Geräte-Cookie noch da');
 	});
+
+	// --- Finanzen nur für Eltern (Issue #114, US-2) ---
+	// Die zweite Person (ohne Admin-Rechte) ist Kind: neue Personen sind Kind.
+	await check('Finanzen', 'Kind meldet sich an', async () => {
+		const login = await request('/login', { form: { personId: childId, pin: '5678' } });
+		expect(login.status === 303 && jar.has('session'), `Login: Status ${login.status}`);
+	});
+	await check('Finanzen', 'Kind: kein Menüpunkt Finanzen', async () => {
+		const html = await (await request('/')).text();
+		expect(!menuLinks(html, 'finanzen'), 'Menüpunkt Finanzen sichtbar');
+	});
+	await check('Finanzen', 'Kind: GET /finanzen → 403 „Nur für Eltern“ ohne Inhalt', async () => {
+		const res = await request('/finanzen');
+		const html = await res.text();
+		expect(res.status === 403, `Status ${res.status}`);
+		expect(html.includes('Nur für Eltern'), 'Hinweis „Nur für Eltern“ fehlt');
+		expect(!html.includes('Noch keine Finanzen'), 'Inhalt der Finanzseite sichtbar');
+	});
+	for (const [method, path] of [
+		['GET', '/finanzen/__data.json'],
+		['POST', '/finanzen'],
+		['POST', '/finanzen?/irgendwas']
+	]) {
+		await check('Finanzen', `Kind: ${method} ${path} → 403`, async () => {
+			const res =
+				method === 'POST' ? await request(path, { form: { x: '1' } }) : await request(path);
+			expect(res.status === 403, `Status ${res.status}`);
+		});
+	}
+	await check('Finanzen', 'Kind kann sich nicht selbst zu Eltern machen → 403', async () => {
+		const res = await request(`/einstellungen/personen/${childId}?/update`, {
+			form: { name: 'Kind', kuerzel: 'KI', farbe: '#2563eb', rights: '1', role: 'parent' }
+		});
+		expect(res.status === 403, `Status ${res.status}`);
+	});
+	await check('Finanzen', 'Kind: __data.json → 403 als JSON „Nur für Eltern“', async () => {
+		const res = await request('/finanzen/__data.json');
+		const body = await res.json();
+		expect(
+			res.status === 403 && body.message === 'Nur für Eltern',
+			`${res.status} ${JSON.stringify(body)}`
+		);
+		expect(res.headers.get('x-frame-options') === 'DENY', 'ohne Sicherheits-Header');
+	});
+	// Sitzung des Kindes für später aufheben (nicht abmelden): Rollenwechsel muss sofort wirken.
+	const childSession = jar.get('session') ?? '';
+	jar.delete('session');
+	await check('Finanzen', 'Eltern (erste Person, Admin) sehen Menüpunkt und Seite', async () => {
+		const login = await request('/login', { form: { personId, pin: '1234' } });
+		expect(login.status === 303 && jar.has('session'), `Login: Status ${login.status}`);
+		const html = await (await request('/')).text();
+		expect(menuLinks(html, 'finanzen'), 'Menüpunkt Finanzen fehlt');
+		const res = await request('/finanzen');
+		expect(res.status === 200, `Status ${res.status}`);
+		expect((res.headers.get('cache-control') ?? '').includes('no-store'), 'ohne no-store');
+	});
+	await check(
+		'Finanzen',
+		'Admin macht das Kind zu Eltern → /finanzen in dessen laufender Sitzung 200',
+		async () => {
+			const res = await request(`/einstellungen/personen/${childId}?/update`, {
+				form: { name: 'Kind', kuerzel: 'KI', farbe: '#2563eb', rights: '1', role: 'parent' }
+			});
+			expect(res.status === 200, `Speichern: Status ${res.status}`);
+			const page = await request('/finanzen', {
+				auth: false,
+				headers: { cookie: `session=${childSession}` }
+			});
+			expect(page.status === 200, `Status ${page.status}`);
+		}
+	);
+	await check('Finanzen', 'Familiengerät: kein Menüpunkt, GET /finanzen → 403', async () => {
+		const setup = await request('/einstellungen/geraete?/setup', { form: { name: 'Küche' } });
+		expect(setup.status === 303, `Einrichten: Status ${setup.status}`);
+		expect(jar.has('device') && !jar.has('session'), 'kein Geräte-Cookie bzw. Sitzung noch da');
+		const home = await (await request('/')).text();
+		expect(!menuLinks(home, 'finanzen'), 'Menüpunkt Finanzen am Gerät sichtbar');
+		const res = await request('/finanzen');
+		expect(res.status === 403, `Status ${res.status}`);
+		const data = await request('/finanzen/__data.json');
+		expect(data.status === 403, `__data.json: Status ${data.status}`);
+	});
+	await check(
+		'Finanzen',
+		'Familiengerät mit „Wer bist du?“ = Elternteil: POST → 403 (nicht 409)',
+		async () => {
+			jar.set('fp_actor', personId);
+			const res = await request('/finanzen', { form: { x: '1' } });
+			jar.delete('fp_actor');
+			expect(res.status === 403, `Status ${res.status}`);
+		}
+	);
 
 	// --- PWA ---
 	for (const file of ['/manifest.webmanifest', '/offline.html', '/service-worker.js']) {

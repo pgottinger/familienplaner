@@ -10,6 +10,10 @@
 			weitere anlegen.
 		</li>
 		<li>
+			Unter dem Namen steht die Rolle: <strong>Eltern</strong> oder <strong>Kind</strong>, bei
+			Admins zusätzlich <strong>Admin</strong>.
+		</li>
+		<li>
 			<strong>gesperrt</strong> heißt: zu viele falsche PINs. Ein Admin hebt die Sperre auf, indem er
 			die PIN zurücksetzt.
 		</li>
@@ -27,8 +31,20 @@
 			ist, stehen dann bei ihr.
 		</li>
 		<li>
+			<strong>Rolle</strong>: <strong>Eltern</strong> sehen zusätzlich die
+			<strong>Finanzen</strong>,
+			<strong>Kinder</strong> nicht – weder den Menüpunkt noch die Seiten. Eine Änderung wirkt sofort,
+			auch auf Geräten, auf denen die Person schon angemeldet ist. Mindestens eine Person bleibt Eltern.
+			Wechsel von Rolle und Admin-Recht werden protokolliert; ansehen lässt sich das Protokoll in einer
+			späteren Version unter Finanzen.
+		</li>
+		<li>
+			Die <strong>eigene</strong> Rolle und das eigene Admin-Recht kann nur ein anderer Admin ändern –
+			so sperrt sich niemand versehentlich selbst aus.
+		</li>
+		<li>
 			<strong>Admin</strong> – sieht den Menüpunkt <strong>Einstellungen</strong> und darf Personen, Familiengeräte
-			und den Google Kalender verwalten.
+			und den Google Kalender verwalten. Admin geht nur mit der Rolle Eltern.
 		</li>
 		<li>
 			<strong>PIN zurücksetzen</strong> vergibt eine neue PIN, hebt eine Sperre auf und meldet die Person

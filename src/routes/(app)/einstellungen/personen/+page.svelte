@@ -3,6 +3,7 @@
 	import Avatar from '#lib/components/Avatar.svelte';
 	import BackLink from '#lib/components/BackLink.svelte';
 	import Icon from '#lib/components/Icon.svelte';
+	import { roleSummary } from '#lib/roles.ts';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
@@ -48,7 +49,7 @@
 								</span>{/if}
 						</span>
 						<span class="block ui-hint">
-							{p.isAdmin ? 'Admin' : 'Familienmitglied'}
+							{roleSummary(p)}
 							{#if p.locked}· <span class="text-red-600 dark:text-red-400">gesperrt</span>{/if}
 						</span>
 					</span>

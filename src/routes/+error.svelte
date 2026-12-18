@@ -3,6 +3,7 @@
 	import Icon from '#lib/components/Icon.svelte';
 	import { browser } from '$app/env';
 	import { page } from '$app/state';
+	import { PARENT_ONLY_MESSAGE } from '#lib/roles.ts';
 
 	const messages: Record<number, { title: string; text: string }> = {
 		403: { title: 'Kein Zugriff', text: 'Diese Seite darfst du leider nicht öffnen.' },
@@ -17,16 +18,22 @@
 	// nur Startseite und Einkaufslisten.
 	const isOffline = $derived(page.status === 503 || (browser && !navigator.onLine));
 
+	// Finanzen (Issue #114): Kinder und das Familiengerät sehen nur diesen schlichten
+	// Hinweis, keinen Inhalt und keinen Menüpunkt.
+	const parentOnly = $derived(page.status === 403 && page.error?.message === PARENT_ONLY_MESSAGE);
+
 	const info = $derived(
-		isOffline
-			? {
-					title: 'Offline nicht verfügbar',
-					text: 'Diese Funktion geht nur mit Verbindung. Die Startseite und die Einkaufslisten kannst du auch offline öffnen.'
-				}
-			: (messages[page.status] ?? {
-					title: 'Fehler',
-					text: page.error?.message ?? 'Ein unbekannter Fehler ist aufgetreten.'
-				})
+		parentOnly
+			? { title: PARENT_ONLY_MESSAGE, text: 'Diese Seite gibt es für dich nicht.' }
+			: isOffline
+				? {
+						title: 'Offline nicht verfügbar',
+						text: 'Diese Funktion geht nur mit Verbindung. Die Startseite und die Einkaufslisten kannst du auch offline öffnen.'
+					}
+				: (messages[page.status] ?? {
+						title: 'Fehler',
+						text: page.error?.message ?? 'Ein unbekannter Fehler ist aufgetreten.'
+					})
 	);
 </script>
 

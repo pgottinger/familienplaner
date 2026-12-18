@@ -1,3 +1,4 @@
+import { json, type RequestEvent } from '@sveltejs/kit';
 import type { Handle, ServerInit } from '@sveltejs/kit/hooks';
 import { building, dev } from '$app/env';
 import { db } from '#lib/server/db/index.ts';
@@ -10,7 +11,10 @@ import {
 	deleteActorCookie,
 	deleteDeviceCookie,
 	deleteSessionCookie,
+	PARENT_ONLY_MESSAGE,
 	devicePlaceholder,
+	isFinanceRoute,
+	parentAccess,
 	setDeviceCookie,
 	setSessionCookie,
 	validateDeviceToken,
@@ -40,6 +44,34 @@ function setSecurityHeaders(headers: Headers): void {
 	for (const [name, value] of Object.entries(SECURITY_HEADERS)) {
 		if (!headers.has(name)) headers.set(name, value);
 	}
+}
+
+/** Frühe Antwort des Hooks (ohne dass Code der Route läuft), mit Sicherheits-Headern. */
+function plainResponse(status: number, text: string): Response {
+	return new Response(text, {
+		status,
+		headers: {
+			...SECURITY_HEADERS,
+			'content-type': 'text/plain; charset=utf-8',
+			'cache-control': 'no-store'
+		}
+	});
+}
+
+/**
+ * Abweisung im Finanzbereich: 401 ohne Anmeldung, sonst 403 „Nur für Eltern“. Datenabrufe
+ * (`__data.json`) bekommen JSON, damit die Navigation im Browser die Fehlerseite mit
+ * diesem Text zeigt.
+ */
+function financeDenied(event: RequestEvent, status: 401 | 403): Response {
+	const message = status === 401 ? 'Nicht angemeldet' : PARENT_ONLY_MESSAGE;
+	if (event.isDataRequest) {
+		return json(
+			{ message },
+			{ status, headers: { ...SECURITY_HEADERS, 'cache-control': 'no-store' } }
+		);
+	}
+	return plainResponse(status, message);
 }
 
 // Läuft einmal beim Start des Servers (auch im Dev-Server), nicht in Tests.
@@ -92,12 +124,17 @@ export const handle: Handle = async ({ event, resolve }) => {
 	if (deviceResult && !event.locals.person) {
 		event.locals.device = deviceResult.device;
 
+		// Finanzen sind am Gerät immer gesperrt. Änderungen schon vor der Auswahl
+		// „Wer bist du?“ abweisen: auch ein gewählter Elternteil bekommt 403, nicht 409
+		// (Issue #114). Seitenaufrufe sperrt die Regel weiter unten.
+		if (isFinanceRoute(routeId) && isWrite) return financeDenied(event, 403);
+
 		// Einstellungen und „Mein Konto“ sind am Gerät gesperrt (Seiten leitet ihr Layout um).
 		if (
 			(routeId.startsWith('/(app)/einstellungen') || routeId.startsWith('/(app)/konto')) &&
 			isWrite
 		) {
-			return new Response('Am Familiengerät nicht möglich', { status: 403 });
+			return plainResponse(403, 'Am Familiengerät nicht möglich');
 		}
 
 		// Wer gerade etwas tut („Wer bist du?“): gilt nur für genau diese eine Änderung.
@@ -120,7 +157,7 @@ export const handle: Handle = async ({ event, resolve }) => {
 				(routeId.startsWith('/(app)') && needsActor(event.url)) ||
 				(routeId.startsWith('/api/') && routeId !== '/api/einkauf/sync');
 			if (isWrite && actorRequired) {
-				return new Response('Bitte zuerst auswählen, wer du bist.', { status: 409 });
+				return plainResponse(409, 'Bitte zuerst auswählen, wer du bist.');
 			}
 		}
 	}
@@ -128,7 +165,20 @@ export const handle: Handle = async ({ event, resolve }) => {
 	if (!event.locals.person) {
 		const isApi = routeId.startsWith('/api/');
 		const isAppWrite = routeId.startsWith('/(app)') && isWrite;
-		if (isApi || isAppWrite) return new Response('Nicht angemeldet', { status: 401 });
+		if (isApi || isAppWrite) return plainResponse(401, 'Nicht angemeldet');
+	}
+
+	// Finanzen nur für Eltern (Issue #114, US-2). Alles außer einem Seitenaufruf (GET einer
+	// Seite unter (app), kein `__data.json`) weist der Hook hier ab, bevor Code der Route
+	// läuft: ohne Anmeldung 401, Kinder und Familiengerät 403. Endpunkte gibt es nur unter
+	// /api/finanzen (`+server.ts` unter (app)/finanzen verbietet finance-guard.spec.ts).
+	// Seitenaufrufe rendert SvelteKit: Das Layout leitet ohne Anmeldung auf /login um,
+	// `requireParent` in Layout und jedem `load` zeigt Kindern die Fehlerseite „Nur für
+	// Eltern“. Kommt trotzdem etwas anderes zurück, ersetzt der Hook die Antwort.
+	const financeAccess = isFinanceRoute(routeId) ? parentAccess(event.locals) : 'ok';
+	if (financeAccess !== 'ok') {
+		const pageView = !isWrite && !event.isDataRequest && routeId.startsWith('/(app)/');
+		if (!pageView) return financeDenied(event, financeAccess === 'unauthenticated' ? 401 : 403);
 	}
 
 	// Darstellung der angemeldeten Person; ohne Anmeldung (Login-Seite) und am
@@ -138,6 +188,13 @@ export const handle: Handle = async ({ event, resolve }) => {
 		transformPageChunk: ({ html }) =>
 			html.replace('%fp.theme%', theme).replace('%fp.themecolor%', themeColorMeta(theme))
 	});
+	const isRedirect = response.status >= 300 && response.status < 400;
+	if (
+		(financeAccess === 'forbidden' && response.status !== 403) ||
+		(financeAccess === 'unauthenticated' && !isRedirect)
+	) {
+		return financeDenied(event, financeAccess === 'forbidden' ? 403 : 401);
+	}
 	setSecurityHeaders(response.headers);
 	// Seiten mit persönlichen Daten nicht in den HTTP-Cache des Browsers (wie SvelteKit
 	// es für `__data.json` schon tut). Deshalb muss das Abmelden den Cache nicht leeren.
