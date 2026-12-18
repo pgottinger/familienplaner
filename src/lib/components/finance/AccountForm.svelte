@@ -1,0 +1,156 @@
+<!-- Formular eines Kontos (Issue #114, US-3): ohne IBAN und Kontonummer (E-8). -->
+<script lang="ts">
+	import { enhance } from '$app/forms';
+	import { ACCOUNT_KIND_LABELS, ACCOUNT_KINDS } from '#lib/finance/accounts.ts';
+
+	interface Props {
+		values: {
+			name: string;
+			kind: string;
+			bank: string;
+			ownerPersonId: string;
+			description: string;
+			isMain: boolean;
+			liquidity: boolean;
+			cycleStartDay: string;
+			startBalance: string;
+			buffer: string;
+		};
+		errors?: Record<string, string>;
+		persons: { id: string; name: string }[];
+		submitLabel: string;
+	}
+
+	let { values, errors = {}, persons, submitLabel }: Props = $props();
+	const err = (key: string) => (errors[key] ? `acc-${key}-error` : undefined);
+</script>
+
+{#snippet fieldError(key: string)}
+	{#if errors[key]}<p id="acc-{key}-error" class="mt-1 ui-field-error">{errors[key]}</p>{/if}
+{/snippet}
+
+<form method="POST" action="?/save" class="space-y-4" use:enhance>
+	<div class="space-y-4 ui-card">
+		<div>
+			<label for="acc-name" class="ui-label">Name</label>
+			<input
+				id="acc-name"
+				name="name"
+				value={values.name}
+				maxlength="40"
+				required
+				class="ui-input"
+				aria-describedby={err('name')}
+			/>
+			{@render fieldError('name')}
+		</div>
+		<div class="grid grid-cols-2 gap-3">
+			<div>
+				<label for="acc-kind" class="ui-label">Art</label>
+				<select id="acc-kind" name="kind" class="ui-input" aria-describedby={err('kind')}>
+					{#each ACCOUNT_KINDS as k (k)}
+						<option value={k} selected={values.kind === k}>{ACCOUNT_KIND_LABELS[k]}</option>
+					{/each}
+				</select>
+				{@render fieldError('kind')}
+			</div>
+			<div>
+				<label for="acc-owner" class="ui-label">Inhaber</label>
+				<select
+					id="acc-owner"
+					name="ownerPersonId"
+					class="ui-input"
+					aria-describedby={err('ownerPersonId')}
+				>
+					<option value="">gemeinsam</option>
+					{#each persons as p (p.id)}
+						<option value={p.id} selected={values.ownerPersonId === p.id}>{p.name}</option>
+					{/each}
+				</select>
+				{@render fieldError('ownerPersonId')}
+			</div>
+		</div>
+		<div>
+			<label for="acc-bank" class="ui-label">Bank</label>
+			<input
+				id="acc-bank"
+				name="bank"
+				value={values.bank}
+				maxlength="40"
+				class="ui-input"
+				aria-describedby={err('bank')}
+			/>
+			{@render fieldError('bank')}
+		</div>
+		<div>
+			<label for="acc-description" class="ui-label">Beschreibung</label>
+			<textarea
+				id="acc-description"
+				name="description"
+				rows="3"
+				maxlength="1000"
+				class="ui-input"
+				aria-describedby={err('description')}>{values.description}</textarea
+			>
+			<p class="mt-1 ui-hint">Keine IBAN, Kontonummer oder Zugangsdaten.</p>
+			{@render fieldError('description')}
+		</div>
+	</div>
+
+	<div class="space-y-4 ui-card">
+		<label class="flex min-h-11 items-center gap-3">
+			<input type="checkbox" name="isMain" checked={values.isMain} class="ui-checkbox" />
+			<span>
+				Hauptkonto <span class="block text-sm text-slate-600 dark:text-slate-400">
+					Gehaltseingang; aus seiner Sicht rechnet die Kaskade
+				</span>
+			</span>
+		</label>
+		<label class="flex min-h-11 items-center gap-3">
+			<input type="checkbox" name="liquidity" checked={values.liquidity} class="ui-checkbox" />
+			Liquiditätsverlauf zeigen
+		</label>
+		<div class="grid grid-cols-3 gap-3">
+			<div>
+				<label for="acc-day" class="ui-label">Gehaltstag</label>
+				<select
+					id="acc-day"
+					name="cycleStartDay"
+					class="ui-input"
+					aria-describedby={err('cycleStartDay')}
+				>
+					{#each Array.from({ length: 31 }, (_, i) => i + 1) as d (d)}
+						<option value={String(d)} selected={values.cycleStartDay === String(d)}>{d}.</option>
+					{/each}
+				</select>
+				{@render fieldError('cycleStartDay')}
+			</div>
+			<div>
+				<label for="acc-start" class="ui-label">Startstand</label>
+				<input
+					id="acc-start"
+					name="startBalance"
+					value={values.startBalance}
+					inputmode="decimal"
+					class="ui-input text-right tabular-nums"
+					aria-describedby={err('startBalance')}
+				/>
+				{@render fieldError('startBalance')}
+			</div>
+			<div>
+				<label for="acc-buffer" class="ui-label">Puffer</label>
+				<input
+					id="acc-buffer"
+					name="buffer"
+					value={values.buffer}
+					inputmode="decimal"
+					class="ui-input text-right tabular-nums"
+					aria-describedby={err('buffer')}
+				/>
+				{@render fieldError('buffer')}
+			</div>
+		</div>
+	</div>
+	{#if errors.form}<p role="alert" class="ui-alert-error">{errors.form}</p>{/if}
+	<button type="submit" class="ui-btn-primary w-full">{submitLabel}</button>
+</form>

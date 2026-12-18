@@ -90,6 +90,7 @@ Erledigte Einträge stehen **unter** den offenen in einem aufklappbaren Abschnit
 - Abschnittsüberschriften in Listen: klein, Großbuchstaben, grau – Klasse `ui-section-title`.
 - **Hauptmenü** (Issue #57, Entscheidung 17.12.2026): Die Tab-Leiste am Handy zeigt höchstens **6 Punkte**, alle weiteren stehen unter **„Mehr“** (drei Punkte übereinander) – für alle, nicht nur für Admins. Seitenleiste und Kiosk-Leiste zeigen alle Punkte. Neue Bereiche kommen ans Ende von `navItems`, die ersten sechs bleiben die alltäglichen.
 - **Finanzen** (Issue #114) sind ein Menüpunkt nur für die Rolle **Eltern** (Symbol Geldbörse, zwischen Statistik und Einstellungen, am Handy unter „Mehr“), nie am Familiengerät. Kinder und das Gerät sehen unter `/finanzen` nur die schlichte Fehlerseite „Nur für Eltern“.
+- **Finanzen – Bereich mit Freigabe:** Beim Öffnen fragt `/finanzen/freigabe` die eigene PIN (E-3); die Freigabe gilt 30 Minuten ohne Nutzung. „Finanzen sperren“ steht unten auf der Übersicht.
 - **Einstellungen** sind ein Menüpunkt nur für Admins (Personen, Familiengeräte, Google Kalender). Persönliches (Darstellung, PIN) liegt unter **„Mein Konto“** im Benutzermenü oben rechts.
 
 ## Rückmeldungen
@@ -100,6 +101,16 @@ Erledigte Einträge stehen **unter** den offenen in einem aufklappbaren Abschnit
 - Offline nicht mögliche Aktionen: ausgegraut, `title="Offline nicht möglich"`.
 - Übertragungsstatus (Offline-Warteschlange) nur, wenn er etwas bedeutet: offline, beim Warten länger als 3 s und danach einmal „Alles übertragen“. Online keine Anzeige pro Tipp – die Liste darf nicht springen.
 - Abhaken in der Einkaufsliste: Leiste „„*Artikel*“ im Wagen“ mit „Rückgängig“ (bei langen Listen ist der Wagen nicht im Bild).
+
+## Beträge (Finanzen, Issue #114)
+
+- Beträge in Listen und Formularen **mit Cent**, in Kennzahlen (Übersicht) ohne Cent (U-2).
+- Negative Beträge haben immer ein **Minuszeichen**; Rot (und Grün bei Plaketten) ist nur Zusatz. Ein Konto, das nicht aufgeht, sagt es im Text („fehlen 2,45 €“), Tage im Verlauf unter dem Puffer „unter dem Puffer“ (U-4, T-240).
+- Eingabefelder für Beträge mit `inputmode="decimal"`, Komma als Dezimaltrenner; „1.234,56“, „1234,5“ und „12.5“ werden verstanden.
+- Die **Tabelle mit Konten als Spalten** gibt es erst ab Tablet-Breite (`md`); sie scrollt innen seitlich mit fester erster Spalte. Blöcke sind dort aufgeklappt wie in Excel und lassen sich per Tipp auf ihren Namen einklappen (dann stehen die Summen je Konto in der Kopfzeile). Am Handy gibt es Kaskade, Konten und Verlauf (U-6). Ohne gewählte Ansicht zeigt das Handy die Kaskade, das Tablet die Tabelle.
+- Sortierbare Listen ohne eigene Logik nutzen `SortableList.svelte` (Griff, Ziehen, ↑↓ ohne JavaScript).
+- **Schnelles Eintragen:** Formulare, mit denen man viele Einträge hintereinander anlegt (Posten), belegen Art, Kategorie und Konto des zuletzt bearbeiteten Eintrags vor und haben einen zweiten Knopf **„Anlegen und nächster“**; die Bestätigung „‹Name› angelegt.“ kommt als Leiste unten (`Toast`), die Seite springt nicht.
+- Zustand einer Version wie in den Mockups: „gilt jetzt“, „ab 01/2027“ (künftig), „abgeschlossen“.
 
 ## Hilfe
 

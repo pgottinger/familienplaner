@@ -1,0 +1,203 @@
+/**
+ * Erfundene Beispieldaten im Aufbau der bisherigen Excel-Tabelle (Issue #114, Kommentar 4,
+ * `planFixture()`): 7 Konten, Kaskade, Blöcke, Jahresbeträge ÷ 12, eine Umbuchung auf zwei
+ * Kinderkonten, ein Posten mit unsicherem Ende, Buchungstage 28., 1., 5., 10., 15., 20.,
+ * 25. Die Werte sind die der Mockups (Bilder 2, 3, 14, 16). **Keine echten Daten.**
+ *
+ * Genutzt von den Tests (`plan.spec.ts`, `liquidity.spec.ts`) und vom Skript
+ * `scripts/finance-fixture.mjs` (Test-Datenbank für die Oberflächenprüfung).
+ */
+import type { Basis, Category, ItemKind, PlanItem, Stage } from './plan.ts';
+
+export interface FixtureAccount {
+	key: string;
+	name: string;
+	kind: 'giro' | 'savings' | 'depot';
+	bank: string;
+	owner: string | null;
+	isMain?: boolean;
+	liquidity?: boolean;
+	cycleStartDay?: number;
+	startBalanceCents?: number;
+	bufferCents?: number;
+}
+
+export const FIXTURE_ACCOUNTS: FixtureAccount[] = [
+	{
+		key: 'main',
+		name: 'Hauptgiro',
+		kind: 'giro',
+		bank: 'Beispielbank',
+		owner: 'Anna',
+		isMain: true,
+		liquidity: true,
+		cycleStartDay: 28,
+		startBalanceCents: 120000,
+		bufferCents: 100000
+	},
+	{ key: 'joint', name: 'Gemeinschaft', kind: 'giro', bank: 'Beispielbank', owner: null },
+	{ key: 'fixed', name: 'Fixkosten', kind: 'giro', bank: 'Direktbank', owner: null },
+	{ key: 'savings', name: 'Tagesgeld', kind: 'savings', bank: 'Direktbank', owner: null },
+	{ key: 'etf', name: 'ETF-Depot', kind: 'depot', bank: 'Depotbank', owner: null },
+	{ key: 'tom', name: 'Giro Tom', kind: 'giro', bank: 'Beispielbank', owner: 'Tom' },
+	{ key: 'mia', name: 'Giro Mia', kind: 'giro', bank: 'Beispielbank', owner: 'Mia' }
+];
+
+/** Startliste der Kategorien wie in Migration 0018 (E-9). */
+export const FIXTURE_CATEGORIES: { key: string; name: string; stage: Stage }[] = [
+	{ key: 'income', name: 'Einnahmen', stage: 'income' },
+	{ key: 'running', name: 'Laufende Kosten', stage: 'running' },
+	{ key: 'saving', name: 'Sparen', stage: 'saving' },
+	{ key: 'food', name: 'Lebensmittel und Einkäufe', stage: 'other' },
+	{ key: 'house', name: 'Haus', stage: 'other' },
+	{ key: 'insurance', name: 'Versicherungen', stage: 'other' },
+	{ key: 'kids', name: 'Kinder', stage: 'other' },
+	{ key: 'misc', name: 'Sonstiges', stage: 'other' },
+	{ key: 'streaming', name: 'Streaming', stage: 'other' }
+];
+
+export interface FixtureItem {
+	kind: ItemKind;
+	name: string;
+	category: string;
+	basis?: Basis;
+	day?: number | null;
+	/** Konto-Schlüssel → Betrag in Cent (mit Vorzeichen, auf der Basis des Postens). */
+	legs: [string, number][];
+	validFrom?: string | null;
+	validTo?: string | null;
+	endUncertain?: boolean;
+	description?: string;
+}
+
+const income = (name: string, cents: number, day: number): FixtureItem => ({
+	kind: 'income',
+	name,
+	category: 'income',
+	day,
+	legs: [['main', cents]]
+});
+const expense = (
+	name: string,
+	category: string,
+	account: string,
+	cents: number,
+	extra: Partial<FixtureItem> = {}
+): FixtureItem => ({ kind: 'expense', name, category, legs: [[account, -cents]], ...extra });
+const transfer = (
+	name: string,
+	category: string,
+	day: number | null,
+	from: string,
+	to: [string, number][]
+): FixtureItem => ({
+	kind: 'transfer',
+	name,
+	category,
+	day,
+	legs: [[from, -to.reduce((s, [, c]) => s + c, 0)], ...to]
+});
+const year = { basis: 'year' as const };
+
+/** Plan 2026 (gilt ab 01/2026). */
+export const FIXTURE_ITEMS_2026: FixtureItem[] = [
+	income('Gehalt Anna', 342000, 28),
+	income('Gehalt Ben', 215000, 15),
+	income('Kindergeld', 51800, 5),
+	transfer('Dauerauftrag Gemeinschaft', 'running', 1, 'main', [['joint', 285000]]),
+	transfer('Dauerauftrag Fixkosten', 'running', 1, 'main', [['fixed', 88000]]),
+	transfer('Tagesgeld', 'saving', 10, 'main', [['savings', 55000]]),
+	transfer('ETF-Sparplan', 'saving', 15, 'main', [['etf', 40000]]),
+	transfer('ETF Kinder', 'saving', 15, 'main', [['etf', 7500]]),
+	expense('Lebensmittel und Einkäufe', 'food', 'joint', 110000, { day: 3 }),
+	expense('Kreditrate Baudarlehen', 'house', 'joint', 154667, { day: 30 }),
+	expense('Sondertilgung monatlich', 'house', 'main', 20000, { day: 10 }),
+	expense('Grundsteuer', 'house', 'fixed', 42000, { ...year, day: 15 }),
+	expense('Wohngebäudeversicherung', 'house', 'fixed', 76200, {
+		...year,
+		day: 1,
+		description: 'Beitrag steigt jährlich mit dem Baupreisindex.'
+	}),
+	expense('Strom', 'house', 'fixed', 19000, { day: 5 }),
+	expense('Wasser, Abwasser', 'house', 'fixed', 61200, { ...year, day: 15 }),
+	expense('Wartung Wärmepumpe', 'house', 'fixed', 31000, year),
+	expense('Schornsteinfeger', 'house', 'fixed', 9500, year),
+	expense('Kfz-Versicherung', 'insurance', 'fixed', 64800, { ...year, day: 1 }),
+	expense('Privathaftpflicht', 'insurance', 'fixed', 8400, year),
+	expense('Hausrat', 'insurance', 'fixed', 12000, year),
+	expense('Risikolebensversicherung', 'insurance', 'fixed', 3260, { day: 1 }),
+	expense('Berufsunfähigkeit Anna', 'insurance', 'fixed', 12000, { day: 1 }),
+	expense('Berufsunfähigkeit Ben', 'insurance', 'fixed', 12100, { day: 1 }),
+	transfer('Taschengeld', 'kids', 15, 'main', [
+		['tom', 3000],
+		['mia', 2000]
+	]),
+	expense('Musikschule', 'kids', 'main', 4500, { day: 20 }),
+	expense('Hort Mia', 'kids', 'joint', 12000, { day: 5 }),
+	expense('Sportverein', 'kids', 'joint', 7500),
+	expense('Ferienbetreuung', 'kids', 'fixed', 60000, year),
+	expense('Schulbedarf', 'kids', 'fixed', 45600, year),
+	expense('Handy', 'misc', 'main', 2500, { day: 20 }),
+	expense('Rundfunkbeitrag', 'misc', 'fixed', 1836, { day: 15 }),
+	expense('Kfz-Steuer', 'misc', 'fixed', 24000, year),
+	expense('Zeitung', 'misc', 'fixed', 3824, {
+		day: 1,
+		validTo: '2027-06',
+		endUncertain: true,
+		description: 'Abo läuft vermutlich Mitte 2027 aus.'
+	}),
+	expense('Streaming Video', 'streaming', 'main', 2200, { day: 25 }),
+	expense('Streaming Musik', 'streaming', 'main', 1600, { day: 25 })
+];
+
+/**
+ * Plan 2027 als geänderte Kopie (Bild 4): Gehalt Anna +100, neu Altersvorsorgedepot 150,
+ * Hort +15, Kfz-Versicherung +48 im Jahr, Musikschule +19, Streaming Video entfällt.
+ * Frei verfügbar 975,00 → 928,00.
+ */
+export const FIXTURE_ITEMS_2027: FixtureItem[] = [
+	...FIXTURE_ITEMS_2026.filter((i) => i.name !== 'Streaming Video').map((i) => {
+		const change: Record<string, [string, number][]> = {
+			'Gehalt Anna': [['main', 352000]],
+			'Hort Mia': [['joint', -13500]],
+			'Kfz-Versicherung': [['fixed', -69600]],
+			Musikschule: [['main', -6400]]
+		};
+		return change[i.name] ? { ...i, legs: change[i.name] } : i;
+	}),
+	transfer('Altersvorsorgedepot Anna', 'saving', 15, 'main', [['etf', 15000]])
+];
+
+/** Beispieldaten als reine Plan-Posten (IDs = Schlüssel bzw. Namen), für Tests. */
+export function planFixture(items: FixtureItem[] = FIXTURE_ITEMS_2026): {
+	items: PlanItem[];
+	categories: Category[];
+	accountIds: string[];
+} {
+	return {
+		accountIds: FIXTURE_ACCOUNTS.map((a) => a.key),
+		categories: FIXTURE_CATEGORIES.map((c, i) => ({
+			id: c.key,
+			name: c.name,
+			stage: c.stage,
+			position: i + 1
+		})),
+		items: items.map((i, index) => toPlanItem(i, index))
+	};
+}
+
+export function toPlanItem(i: FixtureItem, index: number): PlanItem {
+	return {
+		id: i.name,
+		kind: i.kind,
+		name: i.name,
+		categoryId: i.category,
+		basis: i.basis ?? 'month',
+		bookingDay: i.day ?? null,
+		validFrom: i.validFrom ?? null,
+		validTo: i.validTo ?? null,
+		endUncertain: i.endUncertain ?? false,
+		position: index + 1,
+		legs: i.legs.map(([accountId, amountCents]) => ({ accountId, amountCents }))
+	};
+}

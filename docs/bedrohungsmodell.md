@@ -144,6 +144,24 @@ Legende: ✅ wirksam umgesetzt · ⚠️ Befund (siehe Abschnitt 7) · ➖ akzep
 | E | Admin-Funktionen ohne Admin | ✅ `requireAdmin()` in jedem `load` und jeder Action unter `einstellungen/personen` und `einstellungen/geraete` |
 | E | Übernommene Admin-Sitzung setzt sich dauerhaft fest | ⚠️ **TM-03** |
 
+### TB1a Kind ↔ Finanzbereich (Issue #114)
+
+Neuer Akteur für diese Grenze: ein neugieriges Kind **mit eigener Anmeldung** (kennt Adressen, probiert URLs, hat ggf. Zugriff auf das Familiengerät und auf ein entsperrtes Eltern-Handy).
+
+| STRIDE | Bedrohung | Bewertung |
+| --- | --- | --- |
+| S | PIN eines Elternteils raten | ✅ Sperre und globales Limit (TM-01, #93); ✅ zusätzliche Freigabe mit der eigenen PIN (E-3), Fehlversuche zählen zur Sperre; ➖ kurze PINs (#58) |
+| S | Entsperrtes Eltern-Handy in Kinderhand | ✅ Freigabe an der Sitzung endet nach 30 Minuten ohne Bedienung (Live-Nachladen zählt nicht); die Seite wechselt dann selbst zur PIN-Abfrage; „Finanzen sperren“ |
+| T | Gesperrte Version über einen Umweg ändern (Beginn verschieben, andere Version löschen) | ✅ gesperrte Versionen unveränderlich; Änderungen, die eine andere gesperrte Version entsperren würden, werden abgewiesen |
+| T | Kind macht sich zu Eltern | ✅ nur Admin (`requireAdmin`), Rollenwechsel im Protokoll; ⚠️ **TM-03** (Admin-Aktionen ohne PIN) |
+| R | Wer hat exportiert oder geändert | ✅ `fin_audit` ohne Beträge, Anzeige für Eltern |
+| I | URL raten, `__data.json`, Actions, Export | ✅ drei Schichten (Hook, Layout, jede Route) mit `finance-guard.spec.ts` und Smoke-Test |
+| I | Live-Ereignisse | ✅ `finance` nur an Eltern (`PARENT_ONLY_TOPICS`), Ereignis ohne Daten |
+| I | Browser-Cache, Service Worker, Logs | ✅ `no-store`, Finanzseiten nie im Cache (Test), keine Werte in Logs (Test) |
+| I | Datenbank-Kopien und lokale Sicherungen | ⚠️ **TM-08** (#100) – jetzt mit Finanzdaten, Priorität höher |
+| D | Viele Posten oder Versionen | ✅ Obergrenzen im Fachmodul |
+| E | „Wer bist du?“ mit Elternteil am Gerät | ✅ Gerät immer gesperrt (TM-04, #96), auch bei persönlicher Anmeldung dort |
+
 ### TB2 Familiengerät ↔ App
 
 | STRIDE | Bedrohung | Bewertung |

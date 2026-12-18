@@ -1,17 +1,185 @@
+<!-- Finanzen · Übersicht (Issue #114, Bild 1): die Kaskade als vier Kennzahlen, Hinweise
+     als Status, Export und Protokoll. -->
 <script lang="ts">
+	import { resolve } from '$app/paths';
 	import Icon from '#lib/components/Icon.svelte';
+	import FinanzTabs from '#lib/components/finance/FinanzTabs.svelte';
+	import { live } from '#lib/live.svelte.ts';
+	import { formatEuro } from '#lib/finance/money.ts';
+	import { dayLabel, monthLabel } from '#lib/finance/months.ts';
+	import type { PageProps } from './$types';
+
+	let { data }: PageProps = $props();
+	live('finance');
+
+	const planHref = resolve('/(app)/finanzen/plan');
+	const whole = (cents: number) => formatEuro(cents, { whole: true });
+	const dateTime = (d: Date) =>
+		new Intl.DateTimeFormat('de-DE', {
+			timeZone: 'Europe/Berlin',
+			dateStyle: 'short',
+			timeStyle: 'short'
+		}).format(d);
 </script>
 
 <svelte:head>
 	<title>Finanzen · Familienplaner</title>
 </svelte:head>
 
-<!-- Seitentitel steht in der Kopfzeile der App-Hülle. Stufe 0: Bereich ist angelegt
-     und geschützt, die Inhalte kommen mit den nächsten Ausbaustufen (Issue #114). -->
-<div class="mx-auto max-w-xl">
-	<div class="ui-empty">
-		<Icon name="wallet" class="mx-auto size-10 text-teal-700 dark:text-teal-300" />
-		<p class="mt-2 font-medium">Noch keine Finanzen eingetragen</p>
-		<p class="mt-1">Plan, Konten und Kredite kommen mit den nächsten Ausbaustufen.</p>
-	</div>
+<!-- eslint-disable svelte/no-navigation-without-resolve -- Pfade aus resolve(), nur Query ergänzt -->
+<div class="mx-auto max-w-xl space-y-5 lg:max-w-3xl">
+	<FinanzTabs active="uebersicht" />
+
+	{#if !data.plan}
+		<div class="ui-empty">
+			<Icon name="wallet" class="mx-auto size-10 text-teal-700 dark:text-teal-300" />
+			<p class="mt-2 font-medium">Noch kein Plan angelegt</p>
+			<p class="mt-1">
+				Zuerst die <a class="ui-link" href={resolve('/(app)/finanzen/konten')}>Konten</a> anlegen,
+				dann eine
+				<a class="ui-link" href={resolve('/(app)/finanzen/plan/versionen/neu')}>
+					Version des Plans
+				</a>.
+			</p>
+		</div>
+	{:else}
+		<section class="space-y-3 ui-card">
+			<div class="flex items-baseline justify-between gap-2">
+				<h2 class="text-lg font-semibold">Plan {data.plan.name}</h2>
+				<span class="text-sm text-slate-600 dark:text-slate-400">
+					{monthLabel(data.plan.month)}
+				</span>
+			</div>
+			{#if data.plan.cascade}
+				{@const c = data.plan.cascade}
+				<dl class="grid grid-cols-2 gap-3">
+					<div class="rounded-xl bg-slate-50 p-3 dark:bg-slate-800/60">
+						<dt class="text-sm text-slate-600 dark:text-slate-400">Einnahmen</dt>
+						<dd class="text-xl font-semibold tabular-nums">{whole(c.income)}</dd>
+					</div>
+					<div class="rounded-xl bg-slate-50 p-3 dark:bg-slate-800/60">
+						<dt class="text-sm text-slate-600 dark:text-slate-400">Nach laufenden Kosten</dt>
+						<dd class="text-xl font-semibold tabular-nums">{whole(c.afterRunning)}</dd>
+					</div>
+					<div class="rounded-xl bg-slate-50 p-3 dark:bg-slate-800/60">
+						<dt class="text-sm text-slate-600 dark:text-slate-400">Nach Sparen</dt>
+						<dd class="text-xl font-semibold tabular-nums">{whole(c.afterSaving)}</dd>
+						<dd class="text-sm text-slate-600 dark:text-slate-400">{whole(c.saving)} gespart</dd>
+					</div>
+					<div class="rounded-xl bg-teal-50 p-3 dark:bg-teal-950/60">
+						<dt class="text-sm text-teal-800 dark:text-teal-200">Frei verfügbar</dt>
+						<dd
+							class={[
+								'text-xl font-semibold tabular-nums',
+								c.free < 0 ? 'text-red-700 dark:text-red-400' : 'text-teal-800 dark:text-teal-200'
+							]}
+						>
+							{whole(c.free)}
+						</dd>
+					</div>
+				</dl>
+			{:else}
+				<p class="ui-alert-warning">
+					Kein Hauptkonto festgelegt – die Kaskade braucht ein Konto mit „Hauptkonto“.
+				</p>
+			{/if}
+			{#if data.plan.short.length || data.plan.liquidity.length || data.plan.uncertain}
+				<ul class="space-y-2">
+					{#if data.plan.short.length}
+						<li>
+							<a href="{planHref}?ansicht=konten" class="flex items-center gap-2 ui-alert-warning">
+								<span class="flex-1">
+									{data.plan.short.length === 1
+										? `1 Konto geht nicht auf: ${data.plan.short[0]}`
+										: `${data.plan.short.length} Konten gehen nicht auf`}
+								</span>
+								<Icon name="chevronRight" class="size-4" />
+							</a>
+						</li>
+					{/if}
+					{#each data.plan.liquidity as l (l.account)}
+						<li>
+							<a href="{planHref}?ansicht=verlauf" class="flex items-center gap-2 ui-alert-warning">
+								<span class="flex-1">
+									{l.account} am {dayLabel(l.minDate)} nur {whole(l.min)}
+									{#if l.min >= 0}(Puffer {whole(l.buffer)}){/if}
+								</span>
+								<Icon name="chevronRight" class="size-4" />
+							</a>
+						</li>
+					{/each}
+					{#if data.plan.uncertain}
+						<li>
+							<a
+								href="{planHref}?ansicht=kaskade#unsicher"
+								class="flex items-center gap-2 ui-alert-warning"
+							>
+								<span class="flex-1">
+									{data.plan.uncertain === 1
+										? '1 Posten mit unsicherem Ende'
+										: `${data.plan.uncertain} Posten mit unsicherem Ende`}
+								</span>
+								<Icon name="chevronRight" class="size-4" />
+							</a>
+						</li>
+					{/if}
+				</ul>
+			{/if}
+			<a href={planHref} class="inline-flex min-h-11 items-center gap-1 ui-link">
+				Zum Plan <Icon name="chevronRight" class="size-4" />
+			</a>
+		</section>
+	{/if}
+
+	<ul class="ui-list">
+		<li>
+			<a
+				href={resolve('/(app)/finanzen/export')}
+				class="flex min-h-14 items-center gap-3 px-4 py-3"
+			>
+				<span class="min-w-0 flex-1">
+					<span class="block font-medium">Als Excel exportieren</span>
+					<span class="block text-sm text-slate-600 dark:text-slate-400">
+						{data.lastExport
+							? `Zuletzt ${dateTime(data.lastExport.at)} von ${data.lastExport.by}`
+							: 'Noch nie exportiert'}
+					</span>
+				</span>
+				<Icon name="chevronRight" class="size-5 text-slate-400" />
+			</a>
+		</li>
+		<li>
+			<a
+				href={resolve('/(app)/finanzen/protokoll')}
+				class="flex min-h-14 items-center gap-3 px-4 py-3"
+			>
+				<span class="min-w-0 flex-1">
+					<span class="block font-medium">Protokoll</span>
+					<span class="block text-sm text-slate-600 dark:text-slate-400">
+						Wer hat wann was geändert
+					</span>
+				</span>
+				<Icon name="chevronRight" class="size-5 text-slate-400" />
+			</a>
+		</li>
+		<li>
+			<a
+				href={resolve('/(app)/finanzen/kategorien')}
+				class="flex min-h-14 items-center gap-3 px-4 py-3"
+			>
+				<span class="min-w-0 flex-1">
+					<span class="block font-medium">Kategorien</span>
+					<span class="block text-sm text-slate-600 dark:text-slate-400">
+						Blöcke des Plans und ihre Stufe in der Kaskade
+					</span>
+				</span>
+				<Icon name="chevronRight" class="size-5 text-slate-400" />
+			</a>
+		</li>
+	</ul>
+
+	<!-- Ohne use:enhance: führt direkt zur Freigabe-Seite. -->
+	<form method="POST" action="{resolve('/(app)/finanzen/freigabe')}?/lock">
+		<button type="submit" class="ui-btn-secondary w-full"> Finanzen sperren </button>
+	</form>
 </div>

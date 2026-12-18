@@ -1,0 +1,104 @@
+/**
+ * Legt die erfundenen Beispieldaten (`src/lib/finance/fixture.ts`) über die Fachfunktionen
+ * in einer Datenbank an: Konten, Version 2026 und Version 2027 als geänderte Kopie.
+ * Für Modultests und `scripts/finance-fixture.mjs` (Test-DB der Oberflächenprüfung).
+ * **Nie gegen die echte Datenbank ausführen.**
+ */
+import type { Db } from '../auth/db-type.ts';
+import {
+	FIXTURE_ACCOUNTS,
+	FIXTURE_ITEMS_2026,
+	FIXTURE_ITEMS_2027,
+	type FixtureItem
+} from '../../finance/fixture.ts';
+import { ALL_MONTHS } from '../../finance/months.ts';
+import type { Actor } from './audit.ts';
+import { createAccount, listAccounts } from './accounts.ts';
+import { listCategories } from './categories.ts';
+import { createItem, createVersion } from './plans.ts';
+import type { ItemFields } from './parse.ts';
+
+export interface SeededFinance {
+	accounts: Map<string, string>;
+	categories: Map<string, string>;
+	plan2026: string;
+	plan2027: string;
+}
+
+function itemFields(
+	i: FixtureItem,
+	accounts: Map<string, string>,
+	categories: Map<string, string>
+): ItemFields {
+	return {
+		kind: i.kind,
+		name: i.name,
+		categoryId: categories.get(i.category)!,
+		basis: i.basis ?? 'month',
+		legs: i.legs.map(([key, amountCents]) => ({ accountId: accounts.get(key)!, amountCents })),
+		bookingDay: i.day ?? null,
+		dueMonths: ALL_MONTHS,
+		validFrom: i.validFrom ?? null,
+		validTo: i.validTo ?? null,
+		endUncertain: i.endUncertain ?? false,
+		description: i.description ?? ''
+	};
+}
+
+const CATEGORY_KEYS: Record<string, string> = {
+	Einnahmen: 'income',
+	'Laufende Kosten': 'running',
+	Sparen: 'saving',
+	'Lebensmittel und Einkäufe': 'food',
+	Haus: 'house',
+	Versicherungen: 'insurance',
+	Kinder: 'kids',
+	Sonstiges: 'misc',
+	Streaming: 'streaming'
+};
+
+/** `persons`: Name → Person-ID für Inhaber (fehlende Namen = gemeinsam). */
+export function seedFinanceFixture(
+	db: Db,
+	actor: Actor,
+	persons: Map<string, string> = new Map(),
+	now = new Date('2026-12-18T10:00:00Z')
+): SeededFinance {
+	for (const a of FIXTURE_ACCOUNTS) {
+		createAccount(
+			db,
+			{
+				name: a.name,
+				kind: a.kind,
+				bank: a.bank,
+				ownerPersonId: a.owner ? (persons.get(a.owner) ?? null) : null,
+				description: '',
+				isMain: a.isMain ?? false,
+				liquidity: a.liquidity ?? false,
+				cycleStartDay: a.cycleStartDay ?? 1,
+				startBalanceCents: a.startBalanceCents ?? 0,
+				bufferCents: a.bufferCents ?? 0
+			},
+			actor,
+			new Date('2025-01-01T10:00:00Z')
+		);
+	}
+	const byName = new Map(listAccounts(db).map((a) => [a.name, a.id]));
+	const accounts = new Map(FIXTURE_ACCOUNTS.map((a) => [a.key, byName.get(a.name)!]));
+	const categories = new Map(
+		listCategories(db).map((c) => [CATEGORY_KEYS[c.name] ?? c.name, c.id])
+	);
+
+	const plan = (name: string, validFrom: string, items: FixtureItem[]) => {
+		const result = createVersion(db, { name, validFrom, copyFrom: null }, actor, now);
+		if (!result.ok) throw new Error(result.error);
+		for (const i of items) {
+			const r = createItem(db, result.id, itemFields(i, accounts, categories), actor, now);
+			if (!r.ok) throw new Error(r.error);
+		}
+		return result.id;
+	};
+	const plan2026 = plan('2026', '2026-01', FIXTURE_ITEMS_2026);
+	const plan2027 = plan('2027', '2027-01', FIXTURE_ITEMS_2027);
+	return { accounts, categories, plan2026, plan2027 };
+}

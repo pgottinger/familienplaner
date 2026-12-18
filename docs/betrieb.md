@@ -178,6 +178,8 @@ Für eine Benachrichtigung aufs Handy statt ins Log lässt sich hinter `||` ein 
 
 Ohne das restic-Passwort ist das Backup wertlos – es gehört zusätzlich offline aufbewahrt.
 
+**Finanzdaten (Issue #114):** Seit Stufe 1 enthält die Datenbank die Familienfinanzen. Jede Kopie (`backups/`, `data/`, DB-Kopien für Tests) ist deshalb vertraulich. Browser-Tests von Finanzseiten laufen nur mit der Test-Datenbank aus `scripts/finance-fixture.mjs` (erfundene Daten), nie mit einer Kopie der echten Datenbank. Der Excel-Export (Finanzen → Export) ist eine zusätzliche, von App und Pi unabhängig lesbare Sicherung – sinnvoll einmal im Jahr offline aufbewahren, aber kein Ersatz für das Backup. Er entsteht beim Herunterladen im Speicher; bei der größten erlaubten Datenmenge (30 Versionen à 300 Posten, 50 Konten) blockiert er die App auf dem Pi etwa 1–2 Sekunden. Bei üblichen Mengen sind es wenige hundert Millisekunden.
+
 ### Datenbank wiederherstellen
 
 Bei defekter Datenbank (`integrity_check` meldet Fehler, App startet mit Datenbankfehlern) oder versehentlich gelöschten Daten:
@@ -217,6 +219,7 @@ scripts/backup.sh restic restore latest --target backups/restore-test
 DB=$(find backups/restore-test -name familienplaner.db)
 sqlite3 "$DB" 'pragma integrity_check'                                            # ok
 sqlite3 "$DB" 'select count(*) from person; select max(bought_at) from purchase'  # plausibel?
+sqlite3 "$DB" 'select count(*) from fin_account; select count(*) from fin_plan_item'  # Finanzen da?
 rm -rf backups/restore-test
 ```
 
@@ -251,6 +254,7 @@ Nach jeder größeren Störung: kurz als Issue festhalten (Ursache, Behebung) un
 | Sitzungen | konstant | abgelaufene werden beim Anmelden gelöscht |
 | Offline-Abgleich (`shopping_sync_op`) | konstant | Aufräumen nach 60 Tagen |
 | Kaufhistorie, Aktivitäten, Essensplan | einige tausend Zeilen pro Jahr | – (bleibt im Megabyte-Bereich; für Statistiken gewollt) |
+| Finanzen: Posten, Buchungen, Protokoll (`fin_*`) | ~50 Posten und ~100 Buchungen je Version und Jahr; Protokoll vor allem durch die Freigaben (jede PIN-Freigabe und jeder Fehlversuch ein Eintrag): bei zwei Eltern und täglicher Nutzung etwa 1.000–2.000 Zeilen im Jahr | Obergrenzen im Fachmodul (30 Versionen, 300 Posten je Version); auch nach Jahren nur wenige hundert KB, kein Aufräumen nötig |
 | Docker-Logs | konstant | 3 × 10 MB je Container |
 | Sicherungen vor Updates | konstant | die letzten 10 |
 

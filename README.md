@@ -97,6 +97,14 @@ Der bestehende Google-Familienkalender bleibt die gemeinsame Quelle – die App 
 - **Übernehmen und tauschen**: jedes einzelne Mal kann jemand anderes übernehmen, ohne die Reihenfolge durcheinanderzubringen.
 - Auf der Startseite stehen die eigenen offenen Aufgaben zum Abhaken, dazu ein Hinweis auf Aufgaben, die noch niemand übernommen hat.
 
+### Familienfinanzen (nur für Eltern)
+
+- **Monatsplan statt Excel-Tabelle:** Konten als Spalten, Einnahmen, Ausgaben und Umbuchungen (auch auf mehrere Konten) als Posten, Beträge je Monat oder je Jahr (÷ 12), Buchungstag und Gültigkeit mit „Ende unsicher“.
+- **Kaskade** aus Sicht des Hauptkontos: Einnahmen → nach laufenden Kosten → nach Sparen → frei verfügbar; dazu die Blöcke je Kategorie und die Zeile „Gesamt“ je Konto mit Hinweis, wenn ein Konto nicht aufgeht.
+- **Liquiditätsverlauf** vom Gehaltstag bis zum nächsten Gehalt mit tiefstem Stand und Puffer.
+- **Versionen** je Jahr als Kopie, alte Jahre schreibgeschützt, Vergleich mit dem Vorjahr; **Excel-Export** mit allen Versionen, **Protokoll** ohne Beträge.
+- Nur für Eltern, zusätzlich mit PIN freigegeben; Kinder und das Familiengerät sehen davon nichts.
+
 ### Für die ganze Familie
 
 - **Eigener Login pro Person** – auch für Kinder – mit Personenauswahl und PIN; nach mehreren Fehlversuchen wird kurz gesperrt.

@@ -1,0 +1,145 @@
+<script lang="ts">
+	import { enhance } from '$app/forms';
+	import { resolve } from '$app/paths';
+	import BackLink from '#lib/components/BackLink.svelte';
+	import Icon from '#lib/components/Icon.svelte';
+	import Toast from '#lib/components/Toast.svelte';
+	import { live } from '#lib/live.svelte.ts';
+	import { monthShort } from '#lib/finance/months.ts';
+	import type { PageProps } from './$types';
+
+	let { data, form }: PageProps = $props();
+	live('finance');
+	const v = $derived(data.version);
+	const values = $derived(
+		(form && 'values' in form ? form.values : null) ?? {
+			name: v.name,
+			validFrom: v.validFrom,
+			mainAccountId: v.mainAccountId
+		}
+	);
+	const errors = $derived<Record<string, string>>(
+		form && 'errors' in form ? (form.errors as Record<string, string>) : {}
+	);
+</script>
+
+<svelte:head>
+	<title>Version {v.name} · Finanzen · Familienplaner</title>
+</svelte:head>
+
+<!-- eslint-disable svelte/no-navigation-without-resolve -- Pfade aus resolve(), nur Query ergänzt -->
+<div class="mx-auto max-w-xl space-y-4">
+	<div>
+		<BackLink href={resolve('/(app)/finanzen/plan/versionen')}>Versionen</BackLink>
+		<h2 class="mt-1 text-2xl font-bold">Version {v.name} bearbeiten</h2>
+		<p class="text-sm text-slate-600 dark:text-slate-400">
+			{monthShort(v.validFrom)}–{v.validTo ? monthShort(v.validTo) : 'offen'} · {v.itemCount} Posten ·
+			<a class="ui-link" href="{resolve('/(app)/finanzen/plan')}?version={v.id}">Plan ansehen</a>
+		</p>
+	</div>
+
+	{#if v.locked}
+		<p class="ui-alert-warning">
+			{v.superseded
+				? 'Eine neuere Version gilt schon, deshalb ist diese gesperrt.'
+				: 'Diese Version ist gesperrt.'}
+			Name, Beginn, Hauptkonto und Posten lassen sich erst nach dem Entsperren ändern.
+		</p>
+	{/if}
+
+	<form method="POST" action="?/save" class="space-y-4 ui-card" use:enhance>
+		<fieldset disabled={v.locked} class="space-y-4">
+			<div>
+				<label for="v-name" class="ui-label">Name</label>
+				<input
+					id="v-name"
+					name="name"
+					value={values.name}
+					maxlength="40"
+					required
+					class="ui-input"
+				/>
+				{#if errors.name}<p class="mt-1 ui-field-error">{errors.name}</p>{/if}
+			</div>
+			<div>
+				<label for="v-from" class="ui-label">Gilt ab</label>
+				<input
+					id="v-from"
+					name="validFrom"
+					type="month"
+					value={values.validFrom}
+					required
+					placeholder="JJJJ-MM"
+					class="ui-input"
+				/>
+				{#if errors.validFrom}<p class="mt-1 ui-field-error">{errors.validFrom}</p>{/if}
+			</div>
+			<div>
+				<label for="v-main" class="ui-label">Hauptkonto der Kaskade</label>
+				<select id="v-main" name="mainAccountId" class="ui-input">
+					<option value="">keins</option>
+					{#each data.accounts as a (a.id)}
+						<option value={a.id} selected={a.id === values.mainAccountId}>{a.name}</option>
+					{/each}
+				</select>
+				{#if errors.mainAccountId}<p class="mt-1 ui-field-error">{errors.mainAccountId}</p>{/if}
+			</div>
+			{#if errors.form}<p role="alert" class="ui-alert-error">{errors.form}</p>{/if}
+			<button type="submit" class="ui-btn-primary w-full">Speichern</button>
+		</fieldset>
+	</form>
+
+	<section class="space-y-3 ui-card">
+		<h3 class="font-semibold">Schreibschutz</h3>
+		{#if v.locked}
+			<form
+				method="POST"
+				action="?/unlock"
+				use:enhance={({ cancel }) => {
+					if (
+						!confirm(
+							`Version „${v.name}“ entsperren? Danach lassen sich ihre Posten wieder ändern.`
+						)
+					)
+						cancel();
+				}}
+			>
+				<button type="submit" class="ui-btn-secondary w-full">Entsperren</button>
+			</form>
+		{:else}
+			<p class="text-sm text-slate-600 dark:text-slate-400">
+				{v.lockMode === 'unlocked'
+					? 'Diese Version wurde entsperrt, obwohl eine neuere gilt.'
+					: 'Posten dieser Version lassen sich ändern.'}
+			</p>
+			<form method="POST" action="?/lock" use:enhance>
+				<button type="submit" class="ui-btn-secondary w-full">
+					{v.lockMode === 'unlocked' ? 'Wieder sperren' : 'Sperren'}
+				</button>
+			</form>
+		{/if}
+	</section>
+
+	{#if !v.locked}
+		<form
+			method="POST"
+			action="?/delete"
+			class="space-y-3 border-t border-slate-200 pt-6 dark:border-slate-800"
+			use:enhance={({ cancel }) => {
+				if (!confirm(`Version „${v.name}“ mit ${v.itemCount} Posten löschen?`)) cancel();
+			}}
+		>
+			<p class="text-sm text-slate-600 dark:text-slate-400">
+				Löscht die Version mit {v.itemCount} Posten. Das lässt sich nicht rückgängig machen.
+			</p>
+			{#if form && 'deleteError' in form}<p role="alert" class="ui-alert-error">
+					{form.deleteError}
+				</p>{/if}
+			<button type="submit" class="ui-btn-danger w-full">
+				<Icon name="trash" class="size-5" /> Version löschen
+			</button>
+		</form>
+	{/if}
+</div>
+
+<Toast message={form && 'saved' in form ? (form.saved ?? null) : null} />

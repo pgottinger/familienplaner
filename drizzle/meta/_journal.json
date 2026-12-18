@@ -127,6 +127,20 @@
       "when": 1797611904023,
       "tag": "0017_rollen",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "6",
+      "when": 1797612914168,
+      "tag": "0018_finanzen_plan",
+      "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "6",
+      "when": 1797616650133,
+      "tag": "0019_finanzen_hauptkonto",
+      "breakpoints": true
     }
   ]
 }

@@ -1,0 +1,67 @@
+import { db } from '#lib/server/db/index.ts';
+import {
+	listAccounts,
+	listCategories,
+	listItems,
+	listVersions,
+	buildPlanView
+} from '#lib/server/finance/index.ts';
+import { compare } from '#lib/finance/plan.ts';
+import { requireFinance } from '../../shared.server.ts';
+import type { PageServerLoad } from './$types';
+
+/**
+ * Versionen (US-7, Bild 4): Zeitraum und Zustand je Version, dazu der Vergleich einer
+ * Version mit ihrer Vorversion (`?vergleich=<id>`, sonst die neueste).
+ */
+export const load: PageServerLoad = (event) => {
+	requireFinance(event);
+	event.depends('live:finance');
+	const versions = listVersions(db);
+	const chosen =
+		versions.find((v) => v.id === event.url.searchParams.get('vergleich')) ?? versions[0];
+	const previous = chosen && versions.find((v) => v.validFrom < chosen.validFrom);
+	let comparison = null;
+	if (chosen && previous) {
+		const accounts = listAccounts(db);
+		const categories = listCategories(db);
+		const now = new Date();
+		const after = buildPlanView(chosen, listItems(db, chosen.id), accounts, categories, now);
+		const before = buildPlanView(previous, listItems(db, previous.id), accounts, categories, now);
+		const diff = compare(before.items, after.items);
+		const strip = (c: (typeof diff.added)[number]) => ({
+			name: c.name,
+			delta: c.delta,
+			basis: c.basis,
+			fields: c.fields
+		});
+		comparison = {
+			from: previous.name,
+			to: chosen.name,
+			toId: chosen.id,
+			added: diff.added.map(strip),
+			removed: diff.removed.map(strip),
+			changed: diff.changed.map(strip),
+			// Ganze Kaskade vorher/nachher (US-7): Einnahmen bis frei verfügbar.
+			cascade: (
+				['income', 'running', 'afterRunning', 'saving', 'afterSaving', 'other', 'free'] as const
+			).map((key) => ({
+				key,
+				before: before.cascade ? before.cascade[key] : null,
+				after: after.cascade ? after.cascade[key] : null
+			}))
+		};
+	}
+	return {
+		versions: versions.map((v) => ({
+			id: v.id,
+			name: v.name,
+			validFrom: v.validFrom,
+			validTo: v.state.validTo,
+			status: v.state.status,
+			locked: v.state.locked,
+			itemCount: v.itemCount
+		})),
+		comparison
+	};
+};

@@ -185,4 +185,22 @@ describe('safeRedirectTarget', () => {
 		expect(safeRedirectTarget('/\\evil.example')).toBe('/');
 		expect(safeRedirectTarget('javascript:alert(1)')).toBe('/');
 	});
+
+	it('verwirft Steuerzeichen, aus denen der Browser eine fremde Adresse machen würde', () => {
+		// Browser entfernen Tab und Zeilenumbruch aus URLs: `/\t/evil` würde zu `//evil`.
+		expect(safeRedirectTarget('/\t/evil.example')).toBe('/');
+		expect(safeRedirectTarget('/\n/evil.example')).toBe('/');
+		expect(safeRedirectTarget('/\r/evil.example')).toBe('/');
+		expect(safeRedirectTarget('/\u0000/evil.example')).toBe('/');
+		expect(safeRedirectTarget('/\u007f')).toBe('/');
+		expect(safeRedirectTarget('/finanzen?version=1')).toBe('/finanzen?version=1');
+	});
+
+	it('erlaubt nur sichtbare ASCII-Zeichen (K-d): Leerzeichen, Zero-Width-Space, Umlaute → /', () => {
+		expect(safeRedirectTarget('/\u200b/evil.example')).toBe('/');
+		expect(safeRedirectTarget('/todos ')).toBe('/');
+		expect(safeRedirectTarget('/kalender\u00a0')).toBe('/');
+		expect(safeRedirectTarget('/einkauf?q=Käse')).toBe('/');
+		expect(safeRedirectTarget('/einkauf?q=K%C3%A4se')).toBe('/einkauf?q=K%C3%A4se');
+	});
 });

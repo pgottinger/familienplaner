@@ -86,6 +86,35 @@ export const HELP_TOPICS: Record<string, HelpTopic> = {
 	'/(app)/statistik/essen': { area: 'statistik', key: 'essen', title: 'Statistik: Essen' },
 
 	'/(app)/finanzen': { area: 'finanzen', key: 'uebersicht', title: 'Finanzen' },
+	'/(app)/finanzen/freigabe': { area: 'finanzen', key: 'freigabe', title: 'Finanzen entsperren' },
+	'/(app)/finanzen/plan': { area: 'finanzen', key: 'plan', title: 'Finanzplan' },
+	'/(app)/finanzen/plan/posten/neu': { area: 'finanzen', key: 'posten', title: 'Neuer Posten' },
+	'/(app)/finanzen/plan/posten/[id]': {
+		area: 'finanzen',
+		key: 'posten',
+		title: 'Posten bearbeiten'
+	},
+	'/(app)/finanzen/plan/versionen': { area: 'finanzen', key: 'versionen', title: 'Versionen' },
+	'/(app)/finanzen/plan/versionen/neu': {
+		area: 'finanzen',
+		key: 'versionen',
+		title: 'Neue Version'
+	},
+	'/(app)/finanzen/plan/versionen/[id]': {
+		area: 'finanzen',
+		key: 'versionen',
+		title: 'Version bearbeiten'
+	},
+	'/(app)/finanzen/konten': { area: 'finanzen', key: 'konten', title: 'Konten' },
+	'/(app)/finanzen/konten/neu': { area: 'finanzen', key: 'konten', title: 'Neues Konto' },
+	'/(app)/finanzen/konten/[id]/bearbeiten': {
+		area: 'finanzen',
+		key: 'konten',
+		title: 'Konto bearbeiten'
+	},
+	'/(app)/finanzen/kategorien': { area: 'finanzen', key: 'kategorien', title: 'Kategorien' },
+	'/(app)/finanzen/export': { area: 'finanzen', key: 'export', title: 'Export' },
+	'/(app)/finanzen/protokoll': { area: 'finanzen', key: 'protokoll', title: 'Protokoll' },
 
 	'/(app)/einstellungen': { area: 'einstellungen', key: 'einstellungen', title: 'Einstellungen' },
 	'/(app)/einstellungen/personen': { area: 'einstellungen', key: 'personen', title: 'Personen' },

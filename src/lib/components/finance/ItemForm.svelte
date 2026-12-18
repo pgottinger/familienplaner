@@ -1,0 +1,356 @@
+<!--
+	Formular eines Plan-Postens (Issue #114, US-4, Bild 5): Art, Betrag je Monat oder Jahr
+	(Monatsanteil ÷ 12 darunter), Kategorie, Konto bzw. Umbuchung auf ein oder mehrere
+	Zielkonten, Buchungstag, Fälligkeit, Gültigkeit mit „Ende unsicher“, Beschreibung.
+	Funktioniert ohne JavaScript; die Felder der Umbuchung blendet CSS (`:has`) ein.
+-->
+<script lang="ts">
+	import { enhance } from '$app/forms';
+	import Icon from '#lib/components/Icon.svelte';
+	import { formatEuro, parseEuro } from '#lib/finance/money.ts';
+	import { roundDiv } from '#lib/finance/money.ts';
+	import { MONTH_NAMES } from '#lib/finance/months.ts';
+	import { STAGE_LABELS, type Stage } from '#lib/finance/plan.ts';
+
+	interface Values {
+		kind: string;
+		name: string;
+		categoryId: string;
+		amount: string;
+		basis: string;
+		account: string;
+		to: string[];
+		toAmount: string[];
+		bookingDay: string;
+		dueMonths: string[];
+		validFrom: string;
+		validTo: string;
+		endUncertain: boolean;
+		description: string;
+	}
+
+	interface Props {
+		values: Values;
+		errors?: Record<string, string>;
+		categories: { id: string; name: string; stage: Stage }[];
+		accounts: { id: string; name: string }[];
+		disabled?: boolean;
+		submitLabel: string;
+		/** Action des Formulars (Standard: die Seite selbst). */
+		action?: string;
+		/** Zweiter Knopf „Anlegen und nächster“ mit eigener Action (nur beim Anlegen). */
+		nextAction?: string;
+	}
+
+	let {
+		values,
+		errors = {},
+		categories,
+		accounts,
+		disabled = false,
+		submitLabel,
+		action,
+		nextAction
+	}: Props = $props();
+
+	// Lokaler Zustand nur für Anzeigen (Monatsanteil, Zahl der Zielzeilen).
+	// svelte-ignore state_referenced_locally
+	let amount = $state(values.amount);
+	// svelte-ignore state_referenced_locally
+	let basis = $state(values.basis);
+	// svelte-ignore state_referenced_locally
+	let targets = $state(
+		values.to.length
+			? values.to.map((id, i) => ({ id, amount: values.toAmount[i] ?? '' }))
+			: [{ id: '', amount: '' }]
+	);
+	const share = $derived.by(() => {
+		const parsed = parseEuro(amount);
+		return parsed.ok && parsed.cents > 0 ? formatEuro(roundDiv(parsed.cents, 12)) : null;
+	});
+
+	const KINDS = [
+		['income', 'Einnahme'],
+		['expense', 'Ausgabe'],
+		['transfer', 'Umbuchung']
+	] as const;
+	const err = (key: string) => (errors[key] ? `${key}-error` : undefined);
+	const stages: Stage[] = ['income', 'running', 'saving', 'other'];
+</script>
+
+{#snippet fieldError(key: string)}
+	{#if errors[key]}<p id="{key}-error" class="mt-1 ui-field-error">{errors[key]}</p>{/if}
+{/snippet}
+
+<form method="POST" {action} class="group/item space-y-4" use:enhance>
+	<fieldset {disabled} class="space-y-4">
+		<fieldset>
+			<legend class="ui-label">Art</legend>
+			<div class="mt-1 flex rounded-xl bg-slate-200/70 p-1 dark:bg-slate-800">
+				{#each KINDS as [key, label] (key)}
+					<label
+						class="flex min-h-11 flex-1 cursor-pointer items-center justify-center rounded-lg text-sm font-semibold text-slate-600 has-checked:bg-white has-checked:text-slate-900 has-checked:shadow-sm dark:text-slate-400 dark:has-checked:bg-slate-950 dark:has-checked:text-white"
+					>
+						<input
+							type="radio"
+							name="kind"
+							value={key}
+							id="kind-{key}"
+							checked={values.kind === key}
+							class="sr-only"
+						/>
+						{label}
+					</label>
+				{/each}
+			</div>
+			{@render fieldError('kind')}
+		</fieldset>
+
+		<div>
+			<label for="item-name" class="ui-label">Name</label>
+			<input
+				id="item-name"
+				name="name"
+				value={values.name}
+				maxlength="60"
+				required
+				class="ui-input"
+				aria-invalid={errors.name ? 'true' : undefined}
+				aria-describedby={err('name')}
+			/>
+			{@render fieldError('name')}
+		</div>
+
+		<div class="grid grid-cols-[1fr_auto] items-end gap-3">
+			<div>
+				<label for="item-amount" class="ui-label">Betrag</label>
+				<div class="relative">
+					<input
+						id="item-amount"
+						name="amount"
+						bind:value={amount}
+						inputmode="decimal"
+						autocomplete="off"
+						required
+						class="ui-input pr-8 text-right tabular-nums"
+						aria-invalid={errors.amount ? 'true' : undefined}
+						aria-describedby={err('amount')}
+					/>
+					<span
+						class="pointer-events-none absolute top-1/2 right-3 mt-0.5 -translate-y-1/2 text-slate-500"
+					>
+						€
+					</span>
+				</div>
+			</div>
+			<fieldset>
+				<legend class="sr-only">Betrag gilt</legend>
+				<div class="flex rounded-xl bg-slate-200/70 p-1 dark:bg-slate-800">
+					{#each [['month', 'je Monat'], ['year', 'Jahr']] as const as [key, label] (key)}
+						<label
+							class="flex min-h-11 cursor-pointer items-center rounded-lg px-3 text-sm font-semibold text-slate-600 has-checked:bg-white has-checked:text-slate-900 has-checked:shadow-sm dark:text-slate-400 dark:has-checked:bg-slate-950 dark:has-checked:text-white"
+						>
+							<input type="radio" name="basis" value={key} bind:group={basis} class="sr-only" />
+							{label}
+						</label>
+					{/each}
+				</div>
+			</fieldset>
+		</div>
+		{@render fieldError('amount')}
+		{#if basis === 'year' && share}
+			<p class="ui-hint">Monatsanteil {share}</p>
+		{/if}
+
+		<div>
+			<label for="item-category" class="ui-label">Kategorie</label>
+			<select
+				id="item-category"
+				name="categoryId"
+				class="ui-input"
+				aria-invalid={errors.categoryId ? 'true' : undefined}
+				aria-describedby={err('categoryId')}
+			>
+				{#each stages as stage (stage)}
+					{@const list = categories.filter((c) => c.stage === stage)}
+					{#if list.length}
+						<optgroup label={STAGE_LABELS[stage]}>
+							{#each list as c (c.id)}
+								<option value={c.id} selected={c.id === values.categoryId}>{c.name}</option>
+							{/each}
+						</optgroup>
+					{/if}
+				{/each}
+			</select>
+			{@render fieldError('categoryId')}
+		</div>
+
+		<div>
+			<label for="item-account" class="ui-label">
+				<span class="group-has-[#kind-income:checked]/item:hidden">Von Konto</span>
+				<span class="hidden group-has-[#kind-income:checked]/item:inline">Auf Konto</span>
+			</label>
+			<select
+				id="item-account"
+				name="account"
+				class="ui-input"
+				aria-invalid={errors.account ? 'true' : undefined}
+				aria-describedby={err('account')}
+			>
+				<option value="">Bitte wählen</option>
+				{#each accounts as a (a.id)}
+					<option value={a.id} selected={a.id === values.account}>{a.name}</option>
+				{/each}
+			</select>
+			{@render fieldError('account')}
+		</div>
+
+		<fieldset class="hidden space-y-2 group-has-[#kind-transfer:checked]/item:block">
+			<legend class="ui-label">Auf Konto</legend>
+			{#each targets as t, i (i)}
+				<div class="grid grid-cols-[1fr_8rem] gap-2">
+					<select name="to" aria-label="Zielkonto {i + 1}" class="ui-input mt-0" bind:value={t.id}>
+						<option value="">–</option>
+						{#each accounts as a (a.id)}
+							<option value={a.id}>{a.name}</option>
+						{/each}
+					</select>
+					<input
+						name="toAmount"
+						aria-label="Betrag für Zielkonto {i + 1}"
+						bind:value={t.amount}
+						inputmode="decimal"
+						placeholder={targets.length === 1 ? 'ganzer' : '0,00'}
+						class="ui-input mt-0 text-right tabular-nums"
+					/>
+				</div>
+			{/each}
+			<noscript>
+				<div class="grid grid-cols-[1fr_8rem] gap-2">
+					<select name="to" aria-label="Weiteres Zielkonto" class="ui-input mt-0">
+						<option value="">–</option>
+						{#each accounts as a (a.id)}<option value={a.id}>{a.name}</option>{/each}
+					</select>
+					<input
+						name="toAmount"
+						aria-label="Betrag für weiteres Zielkonto"
+						inputmode="decimal"
+						class="ui-input mt-0 text-right"
+					/>
+				</div>
+			</noscript>
+			<button
+				type="button"
+				class="inline-flex min-h-11 items-center gap-1 text-sm ui-link"
+				onclick={() => targets.push({ id: '', amount: '' })}
+			>
+				<Icon name="plus" class="size-4" /> Weiteres Zielkonto
+			</button>
+			{@render fieldError('to')}
+		</fieldset>
+
+		<div class="grid grid-cols-2 gap-3">
+			<div>
+				<label for="item-day" class="ui-label">Buchungstag</label>
+				<select
+					id="item-day"
+					name="bookingDay"
+					class="ui-input"
+					aria-describedby={err('bookingDay')}
+				>
+					<option value="">ohne Tag</option>
+					{#each Array.from({ length: 31 }, (_, i) => i + 1) as d (d)}
+						<option value={String(d)} selected={values.bookingDay === String(d)}>
+							{d === 31 ? '31. (Monatsletzter)' : `${d}.`}
+						</option>
+					{/each}
+				</select>
+				{@render fieldError('bookingDay')}
+			</div>
+		</div>
+		{#if basis === 'year'}
+			<!-- Mehrere Fälligkeitsmonate (z. B. vierteljährlich); nur Information, gerechnet wird ÷ 12. -->
+			<fieldset>
+				<legend class="ui-label">Fällig im</legend>
+				<div class="mt-1 grid grid-cols-4 gap-1.5 sm:grid-cols-6">
+					{#each MONTH_NAMES as m, i (m)}
+						<label
+							class="flex min-h-11 cursor-pointer items-center justify-center rounded-lg border border-slate-300 text-sm has-checked:border-teal-700 has-checked:bg-teal-700 has-checked:font-semibold has-checked:text-white dark:border-slate-700 dark:has-checked:border-teal-500 dark:has-checked:bg-teal-600"
+						>
+							<input
+								type="checkbox"
+								name="dueMonths"
+								value={String(i + 1)}
+								checked={values.dueMonths.includes(String(i + 1))}
+								class="sr-only"
+							/>
+							{m.slice(0, 3)}
+						</label>
+					{/each}
+				</div>
+				{@render fieldError('dueMonths')}
+			</fieldset>
+		{/if}
+
+		<div class="grid grid-cols-2 gap-3">
+			<div>
+				<label for="item-from" class="ui-label">Gültig ab</label>
+				<input
+					id="item-from"
+					name="validFrom"
+					type="month"
+					value={values.validFrom}
+					placeholder="JJJJ-MM"
+					class="ui-input"
+					aria-describedby={err('validFrom')}
+				/>
+				{@render fieldError('validFrom')}
+			</div>
+			<div>
+				<label for="item-to" class="ui-label">Gültig bis</label>
+				<input
+					id="item-to"
+					name="validTo"
+					type="month"
+					value={values.validTo}
+					placeholder="JJJJ-MM"
+					class="ui-input"
+					aria-describedby={err('validTo')}
+				/>
+				{@render fieldError('validTo')}
+			</div>
+		</div>
+		<label class="flex min-h-11 items-center gap-3">
+			<input
+				type="checkbox"
+				name="endUncertain"
+				checked={values.endUncertain}
+				class="ui-checkbox"
+			/>
+			Ende unsicher
+		</label>
+
+		<div>
+			<label for="item-description" class="ui-label">Beschreibung</label>
+			<textarea
+				id="item-description"
+				name="description"
+				rows="3"
+				maxlength="1000"
+				class="ui-input"
+				aria-describedby={err('description')}>{values.description}</textarea
+			>
+			{@render fieldError('description')}
+		</div>
+
+		{#if errors.form}
+			<p role="alert" class="ui-alert-error">{errors.form}</p>
+		{/if}
+		<button type="submit" class="ui-btn-primary w-full">{submitLabel}</button>
+		{#if nextAction}
+			<button type="submit" formaction={nextAction} class="ui-btn-secondary w-full">
+				{submitLabel} und nächster
+			</button>
+		{/if}
+	</fieldset>
+</form>
