@@ -9,6 +9,8 @@ export const load: LayoutServerLoad = ({ locals, url }) => {
 	}
 	return {
 		person: locals.person,
+		// Persönlich am Familiengerät angemeldet (Issue #94): spätestes Ende der Sitzung.
+		deviceSessionEndsAt: locals.deviceSessionEndsAt?.getTime() ?? null,
 		// Familiengerät (Kioskmodus): Gerät und Personen für „Wer bist du?“.
 		// `person` ist dort ein Platzhalter (nichts ist „meins“).
 		device: locals.device,

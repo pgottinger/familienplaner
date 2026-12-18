@@ -37,6 +37,10 @@
 			(Hell, Dunkel, System), <strong>Persönlich anmelden</strong> und
 			<strong>Gerät abmelden</strong>.
 		</li>
+		<li>
+			Wer sich persönlich anmeldet, wird nach 15 Minuten ohne Bedienung automatisch abgemeldet,
+			spätestens nach einer Stunde. Danach zeigt das Gerät wieder die Familienansicht.
+		</li>
 		<li>Einstellungen und Personenverwaltung sind am Familiengerät gesperrt.</li>
 	</ul>
 {:else}

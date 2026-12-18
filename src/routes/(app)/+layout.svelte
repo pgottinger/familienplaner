@@ -3,6 +3,7 @@
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 	import Icon from '#lib/components/Icon.svelte';
+	import DeviceSessionNotice from '#lib/components/DeviceSessionNotice.svelte';
 	import KioskShell from '#lib/components/KioskShell.svelte';
 	import PageHeader from '#lib/components/PageHeader.svelte';
 	import TabBarMore from '#lib/components/TabBarMore.svelte';
@@ -18,6 +19,8 @@
 	interface Props {
 		data: {
 			person: CurrentPerson | null;
+			/** Persönlich am Familiengerät angemeldet: spätestes Ende der Sitzung, sonst null. */
+			deviceSessionEndsAt: number | null;
 			/** Familiengerät (Kioskmodus), sonst null. */
 			device: { id: string; name: string; theme: CurrentPerson['theme'] } | null;
 			actorChoices: { id: string; name: string; kuerzel: string; farbe: string }[];
@@ -128,6 +131,11 @@
 					/>
 					{#if data.person}
 						<UserMenu person={data.person} />
+					{/if}
+				{/snippet}
+				{#snippet notice()}
+					{#if data.person && data.deviceSessionEndsAt}
+						<DeviceSessionNotice person={data.person} endsAt={data.deviceSessionEndsAt} />
 					{/if}
 				{/snippet}
 			</PageHeader>

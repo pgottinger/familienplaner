@@ -149,7 +149,7 @@ Legende: ✅ wirksam umgesetzt · ⚠️ Befund (siehe Abschnitt 7) · ➖ akzep
 | STRIDE | Bedrohung | Bewertung |
 | --- | --- | --- |
 | S | Am Gerät als jemand anderes handeln („Wer bist du?“ ohne PIN) | ➖ bewusste Entscheidung (#12, #65) |
-| S/E | Persönliche Anmeldung eines Elternteils bleibt am Gerät aktiv | ⚠️ **TM-02** |
+| S/E | Persönliche Anmeldung eines Elternteils bleibt am Gerät aktiv | ✅ **TM-02** behoben in #94: 15 min ohne Aktivität, höchstens 1 h, Hinweis in der Kopfzeile |
 | E | Gewählte Person ist Admin → Admin-Rechte am Gerät | ✅ heute durch Sperre von `einstellungen` (403) abgefangen; ⚠️ **TM-04** (fragil) |
 | T | Änderungen, bei denen die Person zählt, ohne Auswahl | ✅ 409 in `hooks.server.ts`; ⚠️ **TM-05** Prüfung am rohen Pfad |
 | I | Einstellungen am Gerät lesen | ✅ Layout leitet um, Schreiben 403 |
@@ -210,7 +210,7 @@ Legende: ✅ wirksam umgesetzt · ⚠️ Befund (siehe Abschnitt 7) · ➖ akzep
 | ID | Titel | STRIDE | Schweregrad | Beleg | Empfehlung |
 | --- | --- | --- | --- | --- | --- |
 | TM-01 (#93) | PIN-Sperre lässt sich mit gleichzeitigen Anfragen umgehen – **behoben in #93** | S, E | **hoch** | `src/lib/server/auth/login.ts:50-69`, `src/routes/login/+page.server.ts:44` | Fehlversuch vor dem scrypt-Vergleich synchron verbuchen bzw. Prüfungen je Person serialisieren; Regressionstest |
-| TM-02 (#94) | Persönliche Anmeldung am Familiengerät bleibt 30 Tage aktiv | S, E | **mittel** | `src/hooks.server.ts:75`, `src/routes/login/+page.server.ts:17-18, 52-53`, `src/lib/server/auth/session.ts:10`, `src/lib/components/KioskShell.svelte:190-196` | Sitzungen am Familiengerät kurz und ohne Verlängerung, automatisch zurück in den Kioskmodus |
+| TM-02 (#94) | Persönliche Anmeldung am Familiengerät bleibt 30 Tage aktiv – **behoben in #94** | S, E | **mittel** | `src/hooks.server.ts:75`, `src/routes/login/+page.server.ts:17-18, 52-53`, `src/lib/server/auth/session.ts:10`, `src/lib/components/KioskShell.svelte:190-196` | Sitzungen am Familiengerät kurz und ohne Verlängerung, automatisch zurück in den Kioskmodus |
 | TM-03 (#95) | Admin-Aktionen ohne erneute PIN; übernommene Sitzung kann sich festsetzen | E, S | **mittel** | `src/routes/(app)/einstellungen/geraete/+page.server.ts:27-36`, `.../personen/[id]/+page.server.ts:67-80`, `.../personen/neu/+page.server.ts:14-27`, `docs/sicherheit.md` Abschnitt 8 | PIN der handelnden Admin-Person für kritische Aktionen; Vorfall-Ablauf ergänzen |
 | TM-04 (#96) | „Wer bist du?“ übernimmt das Admin-Flag der gewählten Person | E | niedrig | `src/lib/server/auth/devices.ts:113-116`, `src/hooks.server.ts:85, 96-98` | `actorPerson` liefert immer `isAdmin: false`; Test |
 | TM-05 (#97) | Kiosk-Regel prüft den rohen statt den dekodierten Pfad | T | niedrig | `src/lib/kiosk.ts:62-64`, `src/hooks.server.ts:106` | Entscheidung über `event.route.id` statt `url.pathname`; Test mit kodiertem Pfad |
@@ -244,6 +244,8 @@ Legende: ✅ wirksam umgesetzt · ⚠️ Befund (siehe Abschnitt 7) · ➖ akzep
 - Neubewertung: Die Rechnung „im Mittel etwa 10 Tage je 4-stelliger PIN“ gilt wieder (sicherheit.md, Abschnitt 9). #58 bleibt sinnvoll, weil die Sperrzeit nicht wächst und das Raten über mehrere Personen verteilt schneller zu irgendeiner PIN führt (5 Personen: im Mittel ~3,5 Tage; das globale Limit ist unterhalb von ~60 Personen nur eine Zusatzsicherung); mit dem Rollenmodell aus #114 sollte die Mindestlänge 6 für Eltern statt nur für Admins gelten. Aussperren: Das globale Limit wird nur von Prüfungen bei existierenden, nicht gesperrten Personen verbraucht; ein Angreifer belegt höchstens 5 × Personenzahl Plätze je 15 Minuten und blockiert andere Anmeldungen so höchstens etwa 1 Minute je 15 Minuten, während die angegriffenen Personen ohnehin gesperrt sind. Unterhalb von ~60 Personen verschlimmert das Limit das Aussperren also praktisch nicht (siehe Abschnitt 9).
 
 ### TM-02 Persönliche Anmeldung am Familiengerät bleibt 30 Tage aktiv (mittel) – #94
+
+**Behoben in #94:** Login mit gültigem Geräte-Cookie legt eine an das Gerät gebundene Sitzung an (`session.device_id`, `max_expires_at`): 15 Minuten ohne Aktivität, höchstens 1 Stunde. Als Aktivität zählen nur Änderungen, echte Seitenaufrufe und ein ausdrücklicher Touch bei Bedienung (`POST /api/sitzung`), nicht das Neuladen nach Live-Ereignissen. Ältere normale Sitzungen werden beim ersten Aufruf mit Geräte-Cookie ebenfalls gebunden, und eine gebundene Sitzung gilt nur zusammen mit dem Cookie ihres Geräts. Danach greift wieder der Kioskmodus. Unter der Kopfzeile steht „Am Familiengerät persönlich angemeldet als … – Abmelden“; mit JavaScript meldet die Seite nach 15 Minuten ohne Bedienung selbst ab. Tests in `session.spec.ts`, Smoke-Test „Familiengerät“. Der Befund bleibt zur Nachvollziehbarkeit stehen.
 
 **Beleg:** Am Familiengerät gibt es „Persönlich anmelden“ (`KioskShell.svelte:190-196`). Die Login-Action legt eine ganz normale Sitzung an (`login/+page.server.ts:52-53`, Laufzeit 30 Tage gleitend, `session.ts:10`). Sobald eine Personen-Sitzung besteht, wird das Geräte-Cookie gar nicht mehr ausgewertet (`hooks.server.ts:75`): keine Kiosk-Regeln, Einstellungen offen, bei Eltern die Admin-Funktionen.
 

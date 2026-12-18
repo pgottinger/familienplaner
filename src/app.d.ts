@@ -9,6 +9,11 @@ declare global {
 			/** ID der aktuellen Sitzung, oder null. */
 			sessionId: string | null;
 			/**
+			 * Persönliche Anmeldung am Familiengerät (Issue #94): spätestes Ende der Sitzung
+			 * (Höchstdauer), sonst null.
+			 */
+			deviceSessionEndsAt: Date | null;
+			/**
 			 * Familiengerät (Kioskmodus), oder null. Dann ist `person` bei einer Änderung die
 			 * dafür ausgewählte Person (`actor` = true), sonst ein Platzhalter mit der Geräte-ID.
 			 */

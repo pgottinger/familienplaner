@@ -391,7 +391,7 @@ Ein zentrales Tablet oder Display zeigt die App im Kioskmodus: Menü nur als Sym
 
 Im Gerätemenü (Tablet-Symbol unten rechts) lässt sich die **Darstellung** des Geräts wählen: System, Hell oder Dunkel – gilt für alle, die das Tablet benutzen.
 
-Einstellungen sind auf dem Gerät gesperrt. Dafür im Gerätemenü **Persönlich anmelden**. Zurück in den Kioskmodus geht es durch normales **Abmelden** (das Tablet bleibt eingerichtet) oder auf der Login-Seite über **Zurück zum Familiengerät**.
+Einstellungen sind auf dem Gerät gesperrt. Dafür im Gerätemenü **Persönlich anmelden**. Zurück in den Kioskmodus geht es durch normales **Abmelden** (das Tablet bleibt eingerichtet) oder auf der Login-Seite über **Zurück zum Familiengerät**. Die persönliche Anmeldung am Tablet endet außerdem von selbst: nach 15 Minuten ohne Bedienung, spätestens nach 1 Stunde (Issue #94). Solange sie läuft, steht unter der Kopfzeile „Am Familiengerät persönlich angemeldet als …“ mit **Abmelden**.
 
 **Gerät abmelden** im Gerätemenü oder **Einstellungen → Familiengeräte → Entfernen** (von jedem Gerät aus) entfernt das Tablet als Familiengerät. Um es wieder in den Kioskmodus zu bringen, dort als Admin anmelden und Schritt 2 wiederholen.
 

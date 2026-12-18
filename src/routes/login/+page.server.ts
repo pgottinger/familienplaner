@@ -5,10 +5,12 @@ import {
 	checkPersonPin,
 	countPersons,
 	createSession,
+	DEVICE_COOKIE,
 	formString,
 	listPersons,
 	safeRedirectTarget,
-	setSessionCookie
+	setSessionCookie,
+	validateDeviceToken
 } from '#lib/server/auth/index.ts';
 import type { Actions, PageServerLoad } from './$types';
 
@@ -31,7 +33,7 @@ export const load: PageServerLoad = ({ locals, url }) => {
 };
 
 export const actions: Actions = {
-	default: async ({ request, cookies, url }) => {
+	default: async ({ request, cookies, url, locals }) => {
 		const form = await request.formData();
 		const personId = formString(form, 'personId');
 		const pin = formString(form, 'pin');
@@ -49,7 +51,12 @@ export const actions: Actions = {
 			});
 		}
 
-		const s = createSession(db, result.person.id);
+		// Am Familiengerät (gültiges Geräte-Cookie) ist die Sitzung kurz und endet von selbst
+		// (Issue #94). Ohne Personen-Sitzung hat der Hook das Gerät schon geprüft.
+		const deviceToken = locals.device ? undefined : cookies.get(DEVICE_COOKIE);
+		const deviceId =
+			locals.device?.id ?? (deviceToken ? validateDeviceToken(db, deviceToken)?.device.id : null);
+		const s = createSession(db, result.person.id, new Date(), { deviceId: deviceId ?? undefined });
 		setSessionCookie(cookies, s.token, s.expiresAt, !dev);
 		redirect(303, redirectTo);
 	}
