@@ -98,7 +98,7 @@
 	>
 		<div class="mx-auto flex h-14 max-w-3xl items-stretch gap-0.5 px-1 py-1 sm:gap-1 sm:px-2">
 			<ul class="flex min-w-0 flex-1 items-stretch justify-around">
-				{#each visibleNavItems(false) as item (item.href)}
+				{#each visibleNavItems(null) as item (item.href)}
 					{@const active = isActive(item.href, page.url.pathname)}
 					{@const off = !connection.reachable && !item.offline}
 					<li

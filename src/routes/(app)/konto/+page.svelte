@@ -3,6 +3,7 @@
 	import Avatar from '#lib/components/Avatar.svelte';
 	import Toast from '#lib/components/Toast.svelte';
 	import { THEMES, THEME_LABELS } from '#lib/theme.ts';
+	import { roleSummary } from '#lib/roles.ts';
 	import type { PageProps } from './$types';
 
 	let { data, form }: PageProps = $props();
@@ -20,7 +21,7 @@
 		<Avatar person={me} size="lg" />
 		<div class="min-w-0 flex-1">
 			<p class="truncate font-semibold">{me.name}</p>
-			<p class="ui-hint">{me.isAdmin ? 'Admin' : 'Familienmitglied'}</p>
+			<p class="ui-hint">{roleSummary(me)}</p>
 		</div>
 		<form method="POST" action="/logout" use:enhance>
 			<button type="submit" class="ui-btn-secondary px-3 py-2 text-sm">Abmelden</button>

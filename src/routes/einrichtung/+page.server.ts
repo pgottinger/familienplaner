@@ -13,7 +13,7 @@ import {
 } from '#lib/server/auth/index.ts';
 import type { Actions, PageServerLoad } from './$types';
 
-// Nur solange es noch keine Person gibt: legt die erste Person als Admin an.
+// Nur solange es noch keine Person gibt: legt die erste Person als Admin (Rolle Eltern) an.
 export const load: PageServerLoad = () => {
 	if (countPersons(db) > 0) redirect(303, '/login');
 	return { farben: FARBEN };
@@ -35,7 +35,7 @@ export const actions: Actions = {
 			if (countPersons(tx) > 0) return null;
 			return tx
 				.insert(person)
-				.values({ ...values, pinHash, isAdmin: true })
+				.values({ ...values, pinHash, isAdmin: true, role: 'parent' })
 				.returning({ id: person.id })
 				.get();
 		});

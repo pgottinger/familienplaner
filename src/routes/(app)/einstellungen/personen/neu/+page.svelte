@@ -4,6 +4,7 @@
 	import BackLink from '#lib/components/BackLink.svelte';
 	import PersonFelder from '#lib/components/PersonFelder.svelte';
 	import PinFelder from '#lib/components/PinFelder.svelte';
+	import RoleFields from '#lib/components/RoleFields.svelte';
 	import type { PageProps } from './$types';
 
 	let { data, form }: PageProps = $props();
@@ -33,16 +34,15 @@
 			idPrefix="neu"
 			withGoogleEmail
 		/>
-		<label class="flex items-center gap-2 text-sm text-slate-700 dark:text-slate-300">
-			<input
-				type="checkbox"
-				name="isAdmin"
-				checked={form?.values?.isAdmin ?? false}
-				class="ui-checkbox"
-			/>
-			Admin (darf Personen verwalten)
-		</label>
+		<RoleFields
+			role={form?.values?.role ?? 'child'}
+			isAdmin={form?.values?.isAdmin ?? false}
+			idPrefix="neu"
+		/>
 		<PinFelder errors={form?.errors} idPrefix="neu" />
+		{#if form?.message}
+			<p role="alert" class="ui-alert-error">{form.message}</p>
+		{/if}
 		<button type="submit" class="ui-btn-primary w-full">Anlegen</button>
 	</form>
 </div>

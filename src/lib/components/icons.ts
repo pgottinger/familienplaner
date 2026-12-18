@@ -54,6 +54,11 @@ export const icons = {
 		'M18 2H6v7a6 6 0 0 0 12 0z'
 	],
 	chart: ['M3 3v18h18', 'M8 17v-5', 'M13 17V8', 'M18 17v-8'],
+	wallet: [
+		'M3 9a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z',
+		'M5 7V6a2 2 0 0 1 2-2h11v3',
+		'M16.5 13.5h.01'
+	],
 	chevronUp: ['m6 15 6-6 6 6'],
 	chevronDown: ['m6 9 6 6 6-6'],
 	plus: ['M12 5v14', 'M5 12h14'],

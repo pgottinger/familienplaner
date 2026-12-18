@@ -245,13 +245,14 @@ erDiagram
     person ||--o{ chore_person : ""
     chore ||--o{ chore_occurrence : ""
     person |o--o{ activity : ""
+    person |o--o{ fin_audit : "handelt"
 ```
 
 Ohne Beziehungen im Bild: `calendar_event` und `calendar_sync_state` (Cache des Google-Kalenders), `shopping_sync_op` (Protokoll verarbeiteter Offline-Operationen).
 
 | Tabelle | Zweck | Bemerkung |
 | --- | --- | --- |
-| `person` | Familienmitglied, Login, Farbe, Kürzel, Darstellung | `pin_hash` (scrypt), Fehlversuche und Sperre, optional `google_email` |
+| `person` | Familienmitglied, Login, Farbe, Kürzel, Darstellung, Rolle | `pin_hash` (scrypt), Fehlversuche und Sperre, optional `google_email`; `role` Eltern/Kind, `is_admin` (setzt Eltern voraus) |
 | `session` | Sitzung einer Person | `id` = SHA-256 des Tokens, 30 Tage gleitend; am Familiengerät mit `device_id` (cascade) und `max_expires_at`: 15 min gleitend, höchstens 1 h (#94) |
 | `device` | Familiengerät (Kioskmodus) | `token_hash`, eigene Darstellung |
 | `app_setting` | Einstellungen der App (Schlüssel → Wert) | heute nur Google Kalender: `google.calendarId`, `google.serviceAccountKey` (Geheimnis, verlässt den Server nie) |
@@ -264,6 +265,7 @@ Ohne Beziehungen im Bild: `calendar_event` und `calendar_sync_state` (Cache des 
 | `recipe`, `recipe_ingredient`, `tag`, `recipe_tag`, `recipe_rating` | Rezepte | Zutaten mit Zahl und normierter Einheit, verknüpft mit `article` |
 | `meal_plan_entry` | Essensplan | ein Eintrag pro Tag (Primärschlüssel `date`), Rezept oder Freitext |
 | `chore`, `chore_person`, `chore_occurrence` | Wochenaufgaben | Vorkommen entstehen erst beim Übernehmen oder Abhaken; `chore.points` = Punkte je Erledigung (Standard 10) |
+| `fin_audit` | Protokoll des Finanzbereichs (Issue #114) | wer, wann, Aktion, Objekt – **ohne Beträge**; Name der Person als Kopie. Heute: Rolle, Admin-Recht, Löschen eines Elternteils; Anzeige folgt mit Stufe 1 |
 | `activity` | Protokoll erledigter Dinge | Grundlage für Wertung und Statistik, Punkte werden berechnet; nur bei Aufgaben steht deren Punktwert beim Abhaken in `points` |
 
 Die Felder sind in `src/lib/server/db/schema.ts` ausführlich kommentiert; das Schema ist die maßgebliche Quelle.
@@ -440,7 +442,14 @@ sequenceDiagram
 - **PIN:** 4–8 Ziffern, gespeichert als `scrypt$N$r$p$salt$hash` (N = 2^14).
 - **Sitzung:** 30 Tage, wird verlängert, wenn weniger als 15 Tage übrig sind. Gespeichert ist nur der SHA-256 des Tokens.
 - **Persönliche Anmeldung am Familiengerät (#94):** Schickt der Browser beim Login ein gültiges Geräte-Cookie mit, wird die Sitzung an das Gerät gebunden (`session.device_id`): 15 Minuten ohne Aktivität, höchstens 1 Stunde (`max_expires_at`, auch Ablauf des Cookies), keine Verlängerung darüber hinaus. Eine normale Sitzung (z. B. von vor dem Update), die zusammen mit einem gültigen Geräte-Cookie kommt, wird dabei ebenso gebunden. Eine gebundene Sitzung gilt nur mit dem Cookie genau dieses Geräts, sonst wird sie beendet. Der Hook prüft deshalb das Geräte-Cookie vor der Sitzung. Als Aktivität zählen nur Änderungen (Nicht-GET), echte Seitenaufrufe unter `(app)` und der „Touch“ `POST /api/sitzung` (`isSessionActivity` in `session.ts`); Datenabrufe (`__data.json`, auch nach Live-Ereignissen) und andere GET-Anfragen wie `/api/events` oder `/healthz` verlängern nicht. Entfernt ein Admin das Gerät, enden diese Sitzungen mit. Danach greift wieder das Geräte-Cookie (Kioskmodus). Im Browser zeigt `DeviceSessionNotice.svelte` den Hinweis unter der Kopfzeile, schickt bei Bedienung (Tippen, Tasten) höchstens einmal pro Minute den Touch und meldet selbst ab, bevor der Server die Sitzung beendet (15 Minuten ab dem letzten Touch, mit einer Minute Puffer für das Schreiben auf dem Server); Konstanten in `src/lib/device-session.ts`. `/logout` entfernt das Gerät nur mit `scope=device` (Gerätemenü), damit ein „Abmelden“ nach abgelaufener Sitzung das Gerät nicht abmeldet.
-- **Ersteinrichtung:** `/einrichtung` legt die erste Person als Admin an, solange es keine gibt. Alles unter `/einstellungen` (Personen, Geräte, Google Kalender) ist nur für Admins (`einstellungen/+layout.server.ts`, dazu `requireAdmin()` aus `admin.ts` in jedem `load` und jeder Action); Darstellung und PIN ändert jede Person unter `/konto`.
+- **Ersteinrichtung:** `/einrichtung` legt die erste Person als Admin mit Rolle Eltern an, solange es keine gibt. Alles unter `/einstellungen` (Personen, Geräte, Google Kalender) ist nur für Admins (`einstellungen/+layout.server.ts`, dazu `requireAdmin()` aus `admin.ts` in jedem `load` und jeder Action); Darstellung und PIN ändert jede Person unter `/konto`.
+
+### Rollen Eltern/Kind (Issue #114)
+
+- **Datenmodell:** `person.role` (`parent` | `child`, Standard `child`; Typ und Beschriftungen in `src/lib/roles.ts`), `CurrentPerson.role`. Admin ist ein eigenes Recht und setzt Eltern voraus. Migration `0017_rollen` hat alle Admins zu Eltern gemacht.
+- **Regeln** in `src/lib/server/auth/persons.ts`: `updatePerson`, `createPerson` und `deletePerson` prüfen (`personRightsError`, `deletePersonError`), speichern und protokollieren in **einer** Transaktion. Admin nur mit Eltern, mindestens ein Admin und eine Person mit Rolle Eltern bleiben, die eigenen Rechte ändert nur ein anderer Admin. Rolle ändern nur Admins (Einstellungen → Personen, Baustein `RoleFields.svelte`). Ein Wechsel wirkt sofort, weil `validateSessionToken` die Person bei jeder Anfrage frisch liest. Wechsel von Rolle und Admin-Recht und das Löschen eines Elternteils stehen in `fin_audit` (`src/lib/server/finance/audit.ts`, ohne Beträge; Anzeige folgt mit Stufe 1).
+- **Zugriff nur für Eltern** (`src/lib/server/auth/roles.ts`): `parentAccess(locals)` → `ok` / `unauthenticated` / `forbidden` (Kind, Familiengerät, Auswahl „Wer bist du?“, persönliche Anmeldung am Gerät mit `deviceSessionEndsAt`), `requireParent(locals)` wirft 401 bzw. 403 „Nur für Eltern“, `isFinanceRoute(routeId)` erkennt die Routen. Drei Schichten: Hook (weist alles außer Seitenaufrufen vor der Route ab; Endpunkte nur unter `/api/finanzen`), `finanzen/+layout.server.ts`, jedes `load`/jede Action (`finance-guard.spec.ts` führt alle Exporte als Kind, Gerät, Elternteil mit Gerätesitzung und ohne Anmeldung aus, Datenbank und `publish` gesperrt). Details in [sicherheit.md](sicherheit.md#rechte). Die Fehlerseite (`+error.svelte`) zeigt für diesen Fall „Nur für Eltern“ ohne Inhalt.
+- **Menü:** `NavItem.parentOnly` neben `adminOnly`; `visibleNavItems(person, deviceBound)` filtert, am Familiengerät (`null`) erscheinen weder Einstellungen noch Finanzen, bei persönlicher Anmeldung am Gerät keine Finanzen.
 
 ### Familiengerät (Kioskmodus)
 
@@ -448,6 +457,7 @@ Ein Tablet in der Küche ist **ohne Person** angemeldet, über das Cookie `devic
 
 - Seitenaufrufe sehen eine Platzhalter-Person (nichts ist „meins“); die Startseite zeigt die Kiosk-Ansicht (`KioskHome`, `KioskShell`).
 - Bei Änderungen, bei denen die Person zählt (Liste `ACTOR_ACTIONS` in `src/lib/kiosk.ts`: Todo abhaken, Aufgabe erledigt/übernehmen, Einkauf abschließen, Bewerten), fragt die Oberfläche „Wer bist du?“ und setzt das kurzlebige Cookie `fp_actor` (15 s). Der Hook übernimmt diese Person **nur für genau diese schreibende Anfrage** und löscht das Cookie sofort. Alle anderen Änderungen laufen ohne Nachfrage und speichern über `actingPersonId(locals)` keine Person (Issue #65).
+- Die gewählte Person hat am Gerät nie Admin- oder Elternrechte (`actorPerson` setzt `isAdmin: false`, `role: 'child'`; TM-04/#96). Finanzen sind am Gerät immer gesperrt (403, auch mit Auswahl).
 - Schreiben ohne Auswahl ⇒ **409** nur bei den Actions aus `ACTOR_ACTIONS`; der Rest und der Offline-Einkaufsabgleich speichern ohne Person – außer „Einkauf abschließen“, das die gewählte Person in der Operation mitbringt (Abschnitt 8). Einstellungen und `/konto` sind am Gerät gesperrt (**403**). Ein vorhandenes `session`-Cookie hat Vorrang vor `device`.
 
 ### Sicherheitsmaßnahmen im Überblick

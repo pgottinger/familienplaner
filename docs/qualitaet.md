@@ -80,6 +80,7 @@ Die Masse der Tests liegt auf den Ebenen 2 und 3: Sie sind schnell (alle zusamme
 - Prüfen ganze Abläufe eines Bereichs: anlegen, ändern, abhaken, löschen mit Rückgängig, Statistik, Offline-Abgleich mit Konflikten.
 - Externe Dienste werden durch übergebene Funktionen ersetzt (Google: `ListEvents`, `GoogleClient`), nie durch Netzaufrufe.
 - Weil jede Testdatei die echten Migrationen anwendet, fällt eine kaputte Migration hier sofort auf.
+- Migrationen mit **Datenübernahme** (von Hand ergänztes `UPDATE`) bekommen einen eigenen Test in `src/lib/server/db/migrations.spec.ts`: Migrationen bis zur vorigen anwenden, Bestand einfügen, dann die neue Migration anwenden und das Ergebnis prüfen (Beispiel: Rollen, Issue #114).
 
 ### Ebene 4 – Smoke-Test gegen den Produktions-Build
 
