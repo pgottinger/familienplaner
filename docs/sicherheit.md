@@ -59,7 +59,7 @@ Daraus folgt: Die App darf **nie öffentlich** erreichbar sein, Schlüssel und T
 
 - Jede Person hat einen eigenen Login mit **PIN** (4–8 Ziffern), gespeichert als scrypt-Hash. Nach **5 Fehlversuchen** ist die Person **15 Minuten** gesperrt. Jeder Versuch wird **vor** dem scrypt-Vergleich synchron als Fehlversuch verbucht und bei richtiger PIN zurückgenommen; so lässt sich die Sperre auch mit vielen gleichzeitigen Anfragen nicht umgehen (TM-01, #93).
 - Zusätzlich gilt ein **globales Limit** von 20 PIN-Prüfungen je Minute für alle Personen zusammen (Login und „PIN ändern“); darüber antwortet die App mit 429. Abgelehnte Versuche zählen nicht zur Sperre der Person. Das Fenster liegt nur im Speicher und beginnt nach einem Neustart leer.
-- Sitzungen: zufälliges Token (24 Byte) im Cookie `session` (`httpOnly`, `secure`, `sameSite=lax`); in der Datenbank steht nur der SHA-256-Hash. Laufzeit 30 Tage, gleitend verlängert.
+- Sitzungen: zufälliges Token (24 Byte) im Cookie `session` (`httpOnly`, `secure`, `sameSite=lax`); in der Datenbank steht nur der SHA-256-Hash. Laufzeit 30 Tage, gleitend verlängert. Persönliche Anmeldung am Familiengerät: 15 Minuten ohne Aktivität, höchstens 1 Stunde, danach Kioskmodus (#94).
 - **PIN ändern** beendet alle anderen Sitzungen der Person; **PIN zurücksetzen** (Admin) beendet alle Sitzungen der betroffenen Person und hebt die Sperre auf.
 - Abmelden löscht die Sitzung auf dem Server und schickt `Clear-Site-Data: "storage"` (Offline-Daten, Service Worker).
 - Weiterleitungen nach dem Login nur auf eigene Pfade (`safeRedirectTarget`).

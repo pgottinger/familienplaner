@@ -362,6 +362,71 @@ try {
 		});
 	}
 
+	// --- Familiengerät: persönliche Anmeldung läuft kurz ab (Issue #94) ---
+	/** Restlaufzeit des Sitzungs-Cookies aus einer Antwort (ms). */
+	const sessionCookieLeft = (res) => {
+		const cookie = res.headers.getSetCookie().find((c) => c.startsWith('session=')) ?? '';
+		return Date.parse(/expires=([^;]+)/i.exec(cookie)?.[1] ?? '') - Date.now();
+	};
+	const HOUR = 60 * 60 * 1000;
+	const NOTICE = 'Am Familiengerät persönlich angemeldet';
+	await check('Familiengerät', 'Admin richtet diesen Browser als Familiengerät ein', async () => {
+		await request('/logout', { form: {} });
+		const login = await request('/login', { form: { personId, pin: '1234' } });
+		expect(login.status === 303 && jar.has('session'), `Login: Status ${login.status}`);
+		const res = await request('/einstellungen/geraete?/setup', { form: { name: 'Küche' } });
+		expect(res.status === 303, `Status ${res.status}`);
+		expect(jar.has('device') && !jar.has('session'), 'Cookies nach der Einrichtung falsch');
+	});
+	await check('Familiengerät', 'Normale Sitzung mit Geräte-Cookie wird kurz', async () => {
+		// Wie eine Sitzung von vor dem Update, die am Gerät weiterläuft.
+		const deviceCookie = jar.get('device');
+		jar.delete('device');
+		const login = await request('/login', { form: { personId, pin: '1234' } });
+		expect(sessionCookieLeft(login) > 24 * HOUR, 'Login ohne Gerät ist nicht normal lang');
+		jar.set('device', deviceCookie);
+		const res = await request('/');
+		const left = sessionCookieLeft(res);
+		expect(left > 0 && left <= HOUR + 5000, `Cookie läuft ab in ${left} ms`);
+		expect((await res.text()).includes(NOTICE), 'Hinweis in der Kopfzeile fehlt');
+		await request('/logout', { form: {} });
+		expect(jar.has('device') && !jar.has('session'), 'Cookies nach dem Abmelden falsch');
+	});
+	await check(
+		'Familiengerät',
+		'Persönliche Anmeldung am Gerät gilt höchstens 1 Stunde',
+		async () => {
+			const res = await request('/login', { form: { personId, pin: '1234' } });
+			expect(res.status === 303 && jar.has('session'), `Status ${res.status}`);
+			const left = sessionCookieLeft(res);
+			expect(left > 0 && left <= HOUR + 5000, `Cookie läuft ab in ${left} ms`);
+			const html = await (await request('/')).text();
+			expect(html.includes(NOTICE), 'Hinweis in der Kopfzeile fehlt');
+			const touch = await request('/api/sitzung', { method: 'POST', headers: { origin: BASE } });
+			expect(touch.status === 204, `Touch: Status ${touch.status}`);
+		}
+	);
+	await check('Familiengerät', 'Abmelden führt zurück in den Kioskmodus', async () => {
+		const res = await request('/logout', { form: {} });
+		expect(res.headers.get('location') === '/', `Weiterleitung auf ${res.headers.get('location')}`);
+		expect(jar.has('device') && !jar.has('session'), 'Gerät nicht mehr eingerichtet');
+		const html = await (await request('/')).text();
+		expect(html.includes('Persönlich anmelden'), 'kein Kioskmodus');
+	});
+	await check('Familiengerät', 'Abmelden ohne Sitzung entfernt das Gerät nicht', async () => {
+		// „Abmelden“ aus dem Hinweis, nachdem die Sitzung schon abgelaufen ist.
+		const res = await request('/logout', { form: {} });
+		expect(res.headers.get('location') === '/', `Weiterleitung auf ${res.headers.get('location')}`);
+		const html = await (await request('/')).text();
+		expect(jar.has('device') && html.includes('Persönlich anmelden'), 'Gerät wurde abgemeldet');
+	});
+	await check('Familiengerät', 'Gerät abmelden (scope=device) entfernt das Gerät', async () => {
+		const res = await request('/logout', { form: { scope: 'device' } });
+		const location = res.headers.get('location');
+		expect(res.status === 303 && location === '/login', `Status ${res.status} → ${location}`);
+		expect(!jar.has('device'), 'Geräte-Cookie noch da');
+	});
+
 	// --- PWA ---
 	for (const file of ['/manifest.webmanifest', '/offline.html', '/service-worker.js']) {
 		await check('PWA', file, async () => {

@@ -195,6 +195,7 @@
 							Persönlich anmelden
 						</a>
 						<form method="POST" action="/logout">
+							<input type="hidden" name="scope" value="device" />
 							<!-- Rückfrage beim Klick: das Absenden fängt das Layout ab (prepareLogout). -->
 							<button
 								type="submit"

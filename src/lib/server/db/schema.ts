@@ -50,7 +50,14 @@ export const session = sqliteTable(
 		personId: text('person_id')
 			.notNull()
 			.references(() => person.id, { onDelete: 'cascade' }),
-		expiresAt: integer('expires_at', { mode: 'timestamp_ms' }).notNull()
+		expiresAt: integer('expires_at', { mode: 'timestamp_ms' }).notNull(),
+		/**
+		 * Persönliche Anmeldung am Familiengerät (Issue #94): Gerät, an dem sie entstand.
+		 * Solche Sitzungen laufen nach kurzer Inaktivität ab (`expiresAt`, gleitend) und
+		 * spätestens zu `maxExpiresAt`. Wird das Gerät entfernt, endet auch die Sitzung.
+		 */
+		deviceId: text('device_id').references(() => device.id, { onDelete: 'cascade' }),
+		maxExpiresAt: integer('max_expires_at', { mode: 'timestamp_ms' })
 	},
 	(t) => [index('session_person_id_idx').on(t.personId)]
 );

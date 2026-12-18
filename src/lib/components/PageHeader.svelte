@@ -5,9 +5,11 @@
 		title: string;
 		/** Rechter Bereich, z. B. Avatar-Menü oder Aktions-Buttons. */
 		actions?: Snippet;
+		/** Feste Zeile unter dem Titel, z. B. Hinweis auf die Anmeldung am Familiengerät. */
+		notice?: Snippet;
 	}
 
-	let { title, actions }: Props = $props();
+	let { title, actions, notice }: Props = $props();
 </script>
 
 <header
@@ -17,4 +19,5 @@
 		<h1 class="min-w-0 flex-1 truncate text-lg font-semibold">{title}</h1>
 		{@render actions?.()}
 	</div>
+	{@render notice?.()}
 </header>

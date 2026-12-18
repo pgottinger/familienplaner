@@ -14,6 +14,7 @@ import {
 	setDeviceCookie,
 	setSessionCookie,
 	validateDeviceToken,
+	isSessionActivity,
 	validateSessionToken
 } from '#lib/server/auth/index.ts';
 import { themeColorMeta } from '#lib/theme.ts';
@@ -50,67 +51,76 @@ export const init: ServerInit = () => {
 export const handle: Handle = async ({ event, resolve }) => {
 	event.locals.person = null;
 	event.locals.sessionId = null;
+	event.locals.deviceSessionEndsAt = null;
 	event.locals.device = null;
 	event.locals.actor = false;
-
-	const token = event.cookies.get(SESSION_COOKIE);
-	if (token) {
-		const result = validateSessionToken(db, token);
-		if (result.sessionId) {
-			event.locals.person = result.person;
-			event.locals.sessionId = result.sessionId;
-			if (result.renewed) setSessionCookie(event.cookies, token, result.expiresAt, !dev);
-		} else {
-			deleteSessionCookie(event.cookies, !dev);
-		}
-	}
 
 	// Zentrale Zugriffsprüfung: Alles unter (app) und /api braucht eine Anmeldung –
 	// auch Form Actions und Endpunkte, die das Layout-`load` nicht durchlaufen.
 	const routeId = event.route.id ?? '';
 	const isWrite = event.request.method !== 'GET' && event.request.method !== 'HEAD';
 
-	// Familiengerät (Kioskmodus, #12): nur ohne Personen-Sitzung – wer sich am Gerät
-	// persönlich anmeldet, sieht die normale App.
-	const deviceToken = event.locals.person ? undefined : event.cookies.get(DEVICE_COOKIE);
-	if (deviceToken) {
-		const result = validateDeviceToken(db, deviceToken);
-		if (!result) {
-			deleteDeviceCookie(event.cookies, !dev);
+	// Geräte-Cookie (Familiengerät, #12) zuerst prüfen: Eine persönliche Sitzung am Gerät
+	// ist an das Gerät gebunden und kurz (Issue #94).
+	const deviceToken = event.cookies.get(DEVICE_COOKIE);
+	const deviceResult = deviceToken ? validateDeviceToken(db, deviceToken) : null;
+	if (deviceToken && !deviceResult) deleteDeviceCookie(event.cookies, !dev);
+	if (deviceToken && deviceResult?.touched) setDeviceCookie(event.cookies, deviceToken, !dev);
+
+	const token = event.cookies.get(SESSION_COOKIE);
+	if (token) {
+		const result = validateSessionToken(db, token, new Date(), {
+			activity: isSessionActivity({
+				method: event.request.method,
+				isDataRequest: event.isDataRequest,
+				routeId: event.route.id
+			}),
+			deviceId: deviceResult?.device.id ?? null
+		});
+		if (result.sessionId) {
+			event.locals.person = result.person;
+			event.locals.sessionId = result.sessionId;
+			event.locals.deviceSessionEndsAt = result.deviceSessionEndsAt;
+			if (result.renewed) setSessionCookie(event.cookies, token, result.expiresAt, !dev);
 		} else {
-			event.locals.device = result.device;
-			if (result.touched) setDeviceCookie(event.cookies, deviceToken, !dev);
+			deleteSessionCookie(event.cookies, !dev);
+		}
+	}
 
-			// Einstellungen und „Mein Konto“ sind am Gerät gesperrt (Seiten leitet ihr Layout um).
-			if (
-				(routeId.startsWith('/(app)/einstellungen') || routeId.startsWith('/(app)/konto')) &&
-				isWrite
-			) {
-				return new Response('Am Familiengerät nicht möglich', { status: 403 });
-			}
+	// Kioskmodus nur ohne Personen-Sitzung – wer sich am Gerät persönlich anmeldet, sieht
+	// die normale App. Ist diese Sitzung abgelaufen, gilt hier wieder das Geräte-Cookie.
+	if (deviceResult && !event.locals.person) {
+		event.locals.device = deviceResult.device;
 
-			// Wer gerade etwas tut („Wer bist du?“): gilt nur für genau diese eine Änderung.
-			// Danach ist die Auswahl gelöscht – am Gerät bleibt nie eine Person „stehen“,
-			// und Seiten zeigen nichts als „meins“.
-			// (Seitenabrufe lassen das Cookie liegen, damit eine gleichzeitige Live-
-			// Aktualisierung die Auswahl nicht vor der Änderung wegnimmt.)
-			const actorId = isWrite ? event.cookies.get(ACTOR_COOKIE) : undefined;
-			if (actorId) deleteActorCookie(event.cookies, !dev);
-			const actor = actorId ? actorPerson(db, actorId) : null;
-			if (actor) {
-				event.locals.person = actor;
-				event.locals.actor = true;
-			} else {
-				event.locals.person = devicePlaceholder(result.device);
-				// Ohne Auswahl nur Änderungen, bei denen die Person nicht zählt (Issue #65,
-				// Liste in #lib/kiosk.ts); sie speichern ohne Person (`actingPersonId`).
-				// Der Einkaufs-Abgleich (Offline-Warteschlange) ebenso.
-				const actorRequired =
-					(routeId.startsWith('/(app)') && needsActor(event.url)) ||
-					(routeId.startsWith('/api/') && routeId !== '/api/einkauf/sync');
-				if (isWrite && actorRequired) {
-					return new Response('Bitte zuerst auswählen, wer du bist.', { status: 409 });
-				}
+		// Einstellungen und „Mein Konto“ sind am Gerät gesperrt (Seiten leitet ihr Layout um).
+		if (
+			(routeId.startsWith('/(app)/einstellungen') || routeId.startsWith('/(app)/konto')) &&
+			isWrite
+		) {
+			return new Response('Am Familiengerät nicht möglich', { status: 403 });
+		}
+
+		// Wer gerade etwas tut („Wer bist du?“): gilt nur für genau diese eine Änderung.
+		// Danach ist die Auswahl gelöscht – am Gerät bleibt nie eine Person „stehen“,
+		// und Seiten zeigen nichts als „meins“.
+		// (Seitenabrufe lassen das Cookie liegen, damit eine gleichzeitige Live-
+		// Aktualisierung die Auswahl nicht vor der Änderung wegnimmt.)
+		const actorId = isWrite ? event.cookies.get(ACTOR_COOKIE) : undefined;
+		if (actorId) deleteActorCookie(event.cookies, !dev);
+		const actor = actorId ? actorPerson(db, actorId) : null;
+		if (actor) {
+			event.locals.person = actor;
+			event.locals.actor = true;
+		} else {
+			event.locals.person = devicePlaceholder(deviceResult.device);
+			// Ohne Auswahl nur Änderungen, bei denen die Person nicht zählt (Issue #65,
+			// Liste in #lib/kiosk.ts); sie speichern ohne Person (`actingPersonId`).
+			// Der Einkaufs-Abgleich (Offline-Warteschlange) ebenso.
+			const actorRequired =
+				(routeId.startsWith('/(app)') && needsActor(event.url)) ||
+				(routeId.startsWith('/api/') && routeId !== '/api/einkauf/sync');
+			if (isWrite && actorRequired) {
+				return new Response('Bitte zuerst auswählen, wer du bist.', { status: 409 });
 			}
 		}
 	}

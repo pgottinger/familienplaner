@@ -128,7 +128,7 @@ Abhängigkeiten zeigen nur nach unten: Routen kennen Fachmodule, Fachmodule kenn
 | `src/env.ts` | Umgebungsvariablen (`DATABASE_URL`, `MIGRATIONS_DIR`); Einstellungen wie der Google Kalender stehen in der Datenbank (`app_setting`) |
 | `src/app.d.ts` | `App.Locals` (`person`, `sessionId`, `device`, `actor`) und `CurrentPerson` |
 | `src/routes/(app)/` | alle geschützten Seiten; das Layout leitet ohne Anmeldung auf `/login` um |
-| `src/routes/api/` | `events` (Server-Sent Events), `einkauf/sync` (Offline-Abgleich) |
+| `src/routes/api/` | `events` (Server-Sent Events), `einkauf/sync` (Offline-Abgleich), `sitzung` (Touch der Sitzung am Familiengerät, #94) |
 | `src/routes/login`, `logout`, `einrichtung`, `geraet`, `healthz` | Anmeldung, Ersteinrichtung, Einstellungen des Familiengeräts, Healthcheck |
 | `src/lib/server/` | Fachlogik und Datenbank, nur auf dem Server |
 | `src/lib/components/` | gemeinsame Svelte-Komponenten (Listenzeilen, Formulare, Kalenderansichten, Kiosk) |
@@ -186,11 +186,12 @@ sequenceDiagram
 
 **`hooks.server.ts`** ist die einzige Stelle mit zentraler Zugriffsprüfung:
 
-1. Cookie `session` → `validateSessionToken`; gültig ⇒ `locals.person`, gleitende Verlängerung.
-2. Ohne Personen-Sitzung, mit Cookie `device` → Familiengerät (siehe [Abschnitt 10](#10-anmeldung-familiengerät-und-sicherheit)).
-3. Ohne Person: `/api/*` und schreibende Anfragen unter `(app)` → **401**. Seitenaufrufe leitet das Layout-`load` auf `/login?redirectTo=…` um.
-4. Die Darstellung (`system`/`light`/`dark`) wird per `transformPageChunk` ins HTML geschrieben (kein Aufblitzen beim Laden).
-5. Jede Antwort bekommt Sicherheits-Header (`nosniff`, `X-Frame-Options`, `Referrer-Policy` …); die Content Security Policy setzt SvelteKit (`csp` in `vite.config.ts`). HTML mit persönlichen Daten bekommt `cache-control: private, no-store`.
+1. Cookie `device` → `validateDeviceToken` (vor der Sitzung, weil persönliche Sitzungen am Gerät daran gebunden sind, #94).
+2. Cookie `session` → `validateSessionToken`; gültig ⇒ `locals.person`, gleitende Verlängerung (am Familiengerät kurz, siehe Abschnitt 10).
+3. Ohne Personen-Sitzung, mit gültigem Cookie `device` → Familiengerät (siehe [Abschnitt 10](#10-anmeldung-familiengerät-und-sicherheit)).
+4. Ohne Person: `/api/*` und schreibende Anfragen unter `(app)` → **401**. Seitenaufrufe leitet das Layout-`load` auf `/login?redirectTo=…` um.
+5. Die Darstellung (`system`/`light`/`dark`) wird per `transformPageChunk` ins HTML geschrieben (kein Aufblitzen beim Laden).
+6. Jede Antwort bekommt Sicherheits-Header (`nosniff`, `X-Frame-Options`, `Referrer-Policy` …); die Content Security Policy setzt SvelteKit (`csp` in `vite.config.ts`). HTML mit persönlichen Daten bekommt `cache-control: private, no-store`.
 
 **Routen** folgen einem festen Muster (Beispiel `src/routes/(app)/todos/[id]/+page.server.ts`):
 
@@ -251,7 +252,7 @@ Ohne Beziehungen im Bild: `calendar_event` und `calendar_sync_state` (Cache des 
 | Tabelle | Zweck | Bemerkung |
 | --- | --- | --- |
 | `person` | Familienmitglied, Login, Farbe, Kürzel, Darstellung | `pin_hash` (scrypt), Fehlversuche und Sperre, optional `google_email` |
-| `session` | Sitzung einer Person | `id` = SHA-256 des Tokens, 30 Tage gleitend |
+| `session` | Sitzung einer Person | `id` = SHA-256 des Tokens, 30 Tage gleitend; am Familiengerät mit `device_id` (cascade) und `max_expires_at`: 15 min gleitend, höchstens 1 h (#94) |
 | `device` | Familiengerät (Kioskmodus) | `token_hash`, eigene Darstellung |
 | `app_setting` | Einstellungen der App (Schlüssel → Wert) | heute nur Google Kalender: `google.calendarId`, `google.serviceAccountKey` (Geheimnis, verlässt den Server nie) |
 | `todo_list`, `todo_item`, `todo_item_assignee` | Todos | Fälligkeit als Tag, `done_at`/`done_by` |
@@ -438,6 +439,7 @@ sequenceDiagram
 
 - **PIN:** 4–8 Ziffern, gespeichert als `scrypt$N$r$p$salt$hash` (N = 2^14).
 - **Sitzung:** 30 Tage, wird verlängert, wenn weniger als 15 Tage übrig sind. Gespeichert ist nur der SHA-256 des Tokens.
+- **Persönliche Anmeldung am Familiengerät (#94):** Schickt der Browser beim Login ein gültiges Geräte-Cookie mit, wird die Sitzung an das Gerät gebunden (`session.device_id`): 15 Minuten ohne Aktivität, höchstens 1 Stunde (`max_expires_at`, auch Ablauf des Cookies), keine Verlängerung darüber hinaus. Eine normale Sitzung (z. B. von vor dem Update), die zusammen mit einem gültigen Geräte-Cookie kommt, wird dabei ebenso gebunden. Eine gebundene Sitzung gilt nur mit dem Cookie genau dieses Geräts, sonst wird sie beendet. Der Hook prüft deshalb das Geräte-Cookie vor der Sitzung. Als Aktivität zählen nur Änderungen (Nicht-GET), echte Seitenaufrufe unter `(app)` und der „Touch“ `POST /api/sitzung` (`isSessionActivity` in `session.ts`); Datenabrufe (`__data.json`, auch nach Live-Ereignissen) und andere GET-Anfragen wie `/api/events` oder `/healthz` verlängern nicht. Entfernt ein Admin das Gerät, enden diese Sitzungen mit. Danach greift wieder das Geräte-Cookie (Kioskmodus). Im Browser zeigt `DeviceSessionNotice.svelte` den Hinweis unter der Kopfzeile, schickt bei Bedienung (Tippen, Tasten) höchstens einmal pro Minute den Touch und meldet selbst ab, bevor der Server die Sitzung beendet (15 Minuten ab dem letzten Touch, mit einer Minute Puffer für das Schreiben auf dem Server); Konstanten in `src/lib/device-session.ts`. `/logout` entfernt das Gerät nur mit `scope=device` (Gerätemenü), damit ein „Abmelden“ nach abgelaufener Sitzung das Gerät nicht abmeldet.
 - **Ersteinrichtung:** `/einrichtung` legt die erste Person als Admin an, solange es keine gibt. Alles unter `/einstellungen` (Personen, Geräte, Google Kalender) ist nur für Admins (`einstellungen/+layout.server.ts`, dazu `requireAdmin()` aus `admin.ts` in jedem `load` und jeder Action); Darstellung und PIN ändert jede Person unter `/konto`.
 
 ### Familiengerät (Kioskmodus)
