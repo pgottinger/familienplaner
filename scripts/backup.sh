@@ -21,7 +21,6 @@ fail() {
 	exit 1
 }
 
-[ "$(id -u)" -ne 0 ] || fail "Bitte ohne sudo starten."
 command -v restic >/dev/null || fail "restic fehlt (sudo apt install restic)"
 command -v sqlite3 >/dev/null || fail "sqlite3 fehlt (sudo apt install sqlite3)"
 [ -f backup.env ] || fail "backup.env fehlt – Vorlage: cp backup.env.example backup.env (docs/setup.md, 7.2)"
