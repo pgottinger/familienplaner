@@ -275,6 +275,7 @@
 	.err403 b { font-size: 20px; }
 	.smallphone { height: 420px !important; }
 	.dhead { display: flex; justify-content: space-between; align-items: center; }
+	.tbl.compact td { padding: 3px 8px; } .tbl.compact tr.grp td { padding: 4px 8px; }
 </style>
 </head>
 <body>
@@ -320,23 +321,19 @@
 		<div data-fill="top-fin"></div>
 		<div class="content">
 			<div class="tabs"><span class="on">Übersicht</span><span>Plan</span><span>Konten</span><span>Kredite</span></div>
-			<div class="daynav">
-				<span class="arrow">‹</span>
-				<div class="daytitle"><b>Dezember 2026</b><span class="hint">Plan 2026</span></div>
-				<span class="arrow">›</span>
-			</div>
+			<div class="head"><div><b style="font-size:17px">Plan 2026</b><div class="hint">typischer Monat, Jahresbeträge ÷ 12</div></div><span class="pill ok">gilt jetzt</span></div>
 			<div class="kpis">
 				<div class="kpi"><div class="l">Einnahmen</div><div class="v">6.088 €</div></div>
-				<div class="kpi"><div class="l">Ausgaben</div><div class="v">4.542 €</div></div>
-				<div class="kpi"><div class="l">Sparen</div><div class="v">1.185 €</div><div class="s">19 % der Einnahmen</div></div>
-				<div class="kpi"><div class="l">Rest</div><div class="v pos">+361 €</div><div class="s">1 Konto geht nicht auf</div></div>
+				<div class="kpi"><div class="l">Nach laufenden Kosten</div><div class="v">2.358 €</div></div>
+				<div class="kpi"><div class="l">Nach Sparen</div><div class="v">1.333 €</div><div class="s">1.025 € gespart</div></div>
+				<div class="kpi"><div class="l">Frei verfügbar</div><div class="v pos">975 €</div><div class="s">1 Konto geht nicht auf</div></div>
 			</div>
+			<div class="note"><span><b>Hauptgiro</b> am 10. nur 658 € (Puffer 1.000 €)</span><span class="link">Verlauf ›</span></div>
 			<div class="list">
 				<div class="sec">Vermögen · Stand 30.11.</div>
 				<div class="li"><span class="ic2 ic-sv">€</span><span class="tt"><b>Spar- und Anlagekonten</b><span>4 Konten</span></span><span class="am">59.960 €<small class="neg">−739 € zum Soll</small></span><span class="chev">›</span></div>
-				<div class="li"><span class="ic2 ic-out">%</span><span class="tt"><b>Baudarlehen</b><span>Restschuld nach Rate 11/2026</span></span><span class="am">288.545 €<small>schuldenfrei 03/2043</small></span><span class="chev">›</span></div>
+				<div class="li"><span class="ic2 ic-out">%</span><span class="tt"><b>Baudarlehen</b><span>Restschuld nach Rate 11/2026</span></span><span class="am">291.709 €<small>schuldenfrei 10/2046</small></span><span class="chev">›</span></div>
 			</div>
-			<div class="note"><span><b>Stände für November</b> fehlen bei 2 Konten</span><span class="link">Eintragen ›</span></div>
 			<div class="list">
 				<div class="li"><span class="tt"><b>Alles als Excel exportieren</b><span>Zuletzt 01.12.2026 von Ben</span></span><span class="chev">›</span></div>
 				<div class="li"><span class="tt"><b>Protokoll</b><span>Wer hat wann was geändert</span></span><span class="chev">›</span></div>
@@ -344,69 +341,72 @@
 		</div>
 		<div data-tabbar="t-mehr"></div>
 	</div>
-	<p class="caption"><b>1 · Übersicht (Handy)</b>Tabs Übersicht · Plan · Konten · Kredite. Monat auf einen Blick, Vermögen und Schulden, fehlende Stände als Status. Export und Protokoll unten.</p>
+	<p class="caption"><b>1 · Übersicht (Handy)</b>Die Kaskade der bisherigen Tabelle als vier Kennzahlen, darunter Warnung aus dem Liquiditätsverlauf, Vermögen und Schulden, Export und Protokoll.</p>
 </section>
 
-<!-- s2: Plan Monat -->
+<!-- s2: Plan Kaskade -->
 <section class="shot" id="s2">
 	<div class="phone">
 		<div data-fill="top-fin"></div>
 		<div class="content" style="gap:12px">
 			<div class="tabs"><span>Übersicht</span><span class="on">Plan</span><span>Konten</span><span>Kredite</span></div>
 			<div class="head"><span class="vsel">Version 2026 ▾</span><span class="btn primary sm">＋ Posten</span></div>
-			<div class="row"><div class="seg" style="flex:1"><span class="on">Monat</span><span>Geldflüsse</span></div></div>
-			<div class="daynav"><span class="arrow">‹</span><div class="daytitle"><b>Dezember 2026</b></div><span class="arrow">›</span></div>
+			<div class="seg" style="grid-template-columns:1fr 1fr 1fr"><span class="on">Kaskade</span><span>Konten</span><span>Verlauf</span></div>
 			<div class="list">
-				<div class="sec">Einnahmen · 6.088,00 €</div>
-				<div class="li"><span class="ic2 ic-in">+</span><span class="tt"><b>Gehalt Anna</b><span>→ Giro Anna · monatlich</span></span><span class="am">3.420,00</span></div>
-				<div class="li"><span class="ic2 ic-in">+</span><span class="tt"><b>Gehalt Ben</b><span>→ Giro Ben · monatlich</span></span><span class="am">2.150,00</span></div>
-				<div class="li"><span class="ic2 ic-in">+</span><span class="tt"><b>Kindergeld Tom, Mia</b><span>→ Gemeinschaftskonto</span></span><span class="am">518,00</span></div>
-				<div class="sec">Ausgaben · 4.541,67 €</div>
-				<div class="li"><span class="ic2 ic-out">−</span><span class="tt"><b>Rate Baudarlehen</b><span>Kredit · Gemeinschaftskonto</span></span><span class="am">1.546,67</span></div>
-				<div class="li"><span class="ic2 ic-out">−</span><span class="tt"><b>Lebensmittel</b><span>Lebensmittel · Gemeinschaftskonto</span></span><span class="am">950,00</span></div>
-				<div class="li"><span class="ic2 ic-out">−</span><span class="tt"><b>Persönlich Anna</b><span>Sonstiges · Giro Anna</span></span><span class="am">400,00</span></div>
-				<div class="li"><span class="ic2 ic-out">−</span><span class="tt"><b>Freizeit, Ausflüge</b><span>Freizeit · Gemeinschaftskonto</span></span><span class="am">250,00</span></div>
-				<div class="li" style="color:#64748b"><span class="ic2 ic-ac">…</span><span class="tt"><b style="color:#475569">9 weitere</b><span>Strom, Hort, Sprit, Kleidung …</span></span><span class="am" style="color:#475569">1.395,00</span></div>
-				<div class="sec">Sparen und Umbuchungen</div>
-				<div class="li"><span class="ic2 ic-tr">⇄</span><span class="tt"><b>Notgroschen + Urlaub</b><span>Gemeinschaft → Tagesgeld</span></span><span class="am">550,00</span></div>
+				<div class="sec">Hauptgiro · Monat</div>
+				<div class="li"><span class="ic2 ic-in">+</span><span class="tt"><b>Einnahmen</b><span>Gehalt Anna, Gehalt Ben, Kindergeld</span></span><span class="am">6.088,00</span></div>
+				<div class="li"><span class="ic2 ic-tr">⇄</span><span class="tt"><b>Laufende Kosten</b><span>→ Gemeinschaft 2.850 · → Fixkosten 880</span></span><span class="am">−3.730,00</span></div>
+				<div class="sumrow"><span>Nach laufenden Kosten</span><span class="num">2.358,00</span></div>
+				<div class="li"><span class="ic2 ic-sv">↗</span><span class="tt"><b>Sparen</b><span>Tagesgeld 550 · ETF 400 · ETF Kinder 75</span></span><span class="am">−1.025,00</span></div>
+				<div class="sumrow"><span>Nach Sparen</span><span class="num">1.333,00</span></div>
+				<div class="li"><span class="ic2 ic-out">−</span><span class="tt"><b>Sonstige Ausgaben</b><span>direkt vom Hauptgiro, 6 Posten</span></span><span class="am">−358,00</span></div>
+				<div class="sumrow" style="background:#f0fdfa;color:#0f766e"><span>Frei verfügbar</span><span class="num">975,00</span></div>
+			</div>
+			<div class="list">
+				<div class="sec">Blöcke · alle Konten</div>
+				<div class="li"><span class="tt"><b>Haus</b><span>8 Posten · 5 mit Jahresbetrag</span></span><span class="am">2.119,92</span><span class="chev">›</span></div>
+				<div class="li"><span class="tt"><b>Lebensmittel und Einkäufe</b><span>Gemeinschaft</span></span><span class="am">1.100,00</span><span class="chev">›</span></div>
+				<div class="li"><span class="tt"><b>Versicherungen</b><span>6 Posten</span></span><span class="am">344,60</span><span class="chev">›</span></div>
+				<div class="li"><span class="tt"><b>Kinder</b><span>6 Posten · 1 Umbuchung</span></span><span class="am">378,00</span><span class="chev">›</span></div>
 			</div>
 		</div>
 		<div data-tabbar="t-mehr"></div>
 	</div>
-	<p class="caption"><b>2 · Plan: Monat (Handy)</b>Version wählen, Monat blättern. Posten nach Art mit Summe im Abschnittskopf, Konto und Rhythmus als Unterzeile. Tipp auf einen Posten öffnet ihn.</p>
+	<p class="caption"><b>2 · Plan: Kaskade (Handy)</b>Wie oben in der Tabelle: Einnahmen → nach laufenden Kosten → nach Sparen → frei verfügbar, aus Sicht des Hauptgiros. Darunter die Blöcke mit Summe über alle Konten.</p>
 </section>
 
-<!-- s3: Geldflüsse -->
+<!-- s3: Konten -->
 <section class="shot" id="s3">
 	<div class="phone">
 		<div data-fill="top-fin"></div>
 		<div class="content" style="gap:12px">
 			<div class="tabs"><span>Übersicht</span><span class="on">Plan</span><span>Konten</span><span>Kredite</span></div>
 			<div class="head"><span class="vsel">Version 2026 ▾</span><span class="btn primary sm">＋ Posten</span></div>
-			<div class="row"><div class="seg" style="flex:1"><span>Monat</span><span class="on">Geldflüsse</span></div></div>
-			<div class="daynav"><span class="arrow">‹</span><div class="daytitle"><b>Dezember 2026</b></div><span class="arrow">›</span></div>
+			<div class="seg" style="grid-template-columns:1fr 1fr 1fr"><span>Kaskade</span><span class="on">Konten</span><span>Verlauf</span></div>
 			<div class="list">
-				<div class="sec">Konten im Monat</div>
-				<div class="acct"><div class="top"><b>Gemeinschaftskonto</b><span class="pill warn">fehlen 370,67 €</span></div>
-					<div class="bars"><span>Eingang</span><span class="bar2" style="background:#86efac;width:92%"></span><span class="num" style="text-align:right">4.318,00</span>
-					<span>Ausgang</span><span class="bar2" style="background:#fca5a5;width:100%"></span><span class="num" style="text-align:right">4.688,67</span></div></div>
-				<div class="acct"><div class="top"><b>Giro Anna</b><span class="pill ok">+642,00 €</span></div>
-					<div class="bars"><span>Eingang</span><span class="bar2" style="background:#86efac;width:73%"></span><span class="num" style="text-align:right">3.420,00</span>
-					<span>Ausgang</span><span class="bar2" style="background:#fca5a5;width:59%"></span><span class="num" style="text-align:right">2.778,00</span></div></div>
-				<div class="acct"><div class="top"><b>Giro Ben</b><span class="pill ok">+90,00 €</span></div></div>
+				<div class="sec">Gesamt je Konto · Monat</div>
+				<div class="acct"><div class="top"><b>Hauptgiro</b><span class="pill ok">+975,00 €</span></div>
+					<div class="bars"><span>Eingang</span><span class="bar2" style="background:#86efac;width:100%"></span><span class="num" style="text-align:right">6.088,00</span>
+					<span>Ausgang</span><span class="bar2" style="background:#fca5a5;width:84%"></span><span class="num" style="text-align:right">5.113,00</span></div></div>
+				<div class="acct"><div class="top"><b>Fixkosten</b><span class="pill warn">fehlen 2,45 €</span></div>
+					<div class="bars"><span>Eingang</span><span class="bar2" style="background:#86efac;width:99%"></span><span class="num" style="text-align:right">880,00</span>
+					<span>Ausgang</span><span class="bar2" style="background:#fca5a5;width:100%"></span><span class="num" style="text-align:right">882,45</span></div></div>
+				<div class="acct"><div class="top"><b>Gemeinschaft</b><span class="pill ok">+8,33 €</span></div></div>
+				<div class="acct"><div class="top"><b>Tagesgeld · ETF-Depot</b><span class="pill ok">+550,00 · +475,00</span></div></div>
+				<div class="acct"><div class="top"><b>Giro Tom · Giro Mia</b><span class="pill ok">+30,00 · +20,00</span></div></div>
 			</div>
 			<div class="list">
 				<div class="sec">Flüsse zwischen Konten</div>
-				<div class="flow"><span class="from">Giro Anna</span><span class="ar">→</span><span class="to">Gemeinschaft</span><span class="am">2.300,00</span></div>
-				<div class="flow"><span class="from">Giro Ben</span><span class="ar">→</span><span class="to">Gemeinschaft</span><span class="am">1.500,00</span></div>
-				<div class="flow"><span class="from">Gemeinschaft</span><span class="ar">→</span><span class="to">Tagesgeld</span><span class="am">550,00</span></div>
-				<div class="flow"><span class="from">Gemeinschaft</span><span class="ar">→</span><span class="to">ETF-Depot</span><span class="am">400,00</span></div>
-				<div class="flow"><span class="from">Giro Ben</span><span class="ar">→</span><span class="to">Riester Ben</span><span class="am">160,00</span></div>
+				<div class="flow"><span class="from">Hauptgiro</span><span class="ar">→</span><span class="to">Gemeinschaft</span><span class="am">2.850,00</span></div>
+				<div class="flow"><span class="from">Hauptgiro</span><span class="ar">→</span><span class="to">Fixkosten</span><span class="am">880,00</span></div>
+				<div class="flow"><span class="from">Hauptgiro</span><span class="ar">→</span><span class="to">Tagesgeld</span><span class="am">550,00</span></div>
+				<div class="flow"><span class="from">Hauptgiro</span><span class="ar">→</span><span class="to">ETF-Depot</span><span class="am">475,00</span></div>
+				<div class="flow"><span class="from">Hauptgiro</span><span class="ar">→</span><span class="to">Tom 30 · Mia 20</span><span class="am">50,00</span></div>
 			</div>
 		</div>
 		<div data-tabbar="t-mehr"></div>
 	</div>
-	<p class="caption"><b>3 · Geldflüsse (Handy)</b>Je Konto Eingang, Ausgang und Saldo des Monats. Ein Konto, das nicht aufgeht, trägt eine Plakette. Darunter die Flüsse je Kontopaar.</p>
+	<p class="caption"><b>3 · Plan: Konten (Handy)</b>Die Zeile „Gesamt“ der Tabelle je Konto: Eingang, Ausgang, Nettoveränderung. Ein Kostenkonto, dessen Dauerauftrag nicht reicht, trägt eine Plakette. Darunter die Umbuchungen, auch auf zwei Zielkonten.</p>
 </section>
 
 <!-- s4: Versionen -->
@@ -427,9 +427,9 @@
 					<span>Gehalt Anna</span><span class="pos">+100,00 / Monat</span>
 					<span>Altersvorsorgedepot Anna <span class="pill info">neu</span></span><span>150,00 / Monat</span>
 					<span>Hort Mia</span><span class="neg">+15,00 / Monat</span>
-					<span>Kfz-Versicherung (Jan)</span><span class="neg">+48,00 / Jahr</span>
+					<span>Kfz-Versicherung</span><span class="neg">+48,00 / Jahr</span>
 					<span>Streaming <span class="pill">entfällt</span></span><span class="pos">−22,00 / Monat</span>
-					<span class="tot">Rest im Monatsdurchschnitt</span><span class="tot">+404,25 → +357,25</span>
+					<span class="tot">Frei verfügbar</span><span class="tot">975,00 → 928,00</span>
 				</div>
 			</div>
 		</div>
@@ -442,25 +442,33 @@
 <section class="shot" id="s5">
 	<div class="phone">
 		<div data-fill="top-fin"></div>
-		<div class="content" style="gap:14px">
-			<div><span class="back">‹ Plan</span><h2 style="margin-top:4px">Kfz-Versicherung</h2></div>
+		<div class="content" style="gap:12px">
+			<div><span class="back">‹ Plan</span><h2 style="margin-top:4px">Wohngebäudeversicherung</h2></div>
 			<div class="seg" style="grid-template-columns:1fr 1fr 1fr"><span>Einnahme</span><span class="on">Ausgabe</span><span>Umbuchung</span></div>
-			<div><span class="label">Name</span><div class="input">Kfz-Versicherung</div></div>
 			<div class="row" style="gap:10px">
-				<div style="flex:1"><span class="label">Betrag</span><div class="input"><span class="num">768,00</span><span class="muted">€</span></div></div>
-				<div style="flex:1"><span class="label">Kategorie</span><div class="input">Mobilität <span class="muted">▾</span></div></div>
+				<div style="flex:1"><span class="label">Betrag</span><div class="input"><span class="num">762,00</span><span class="muted">€</span></div></div>
+				<div style="flex:1"><span class="label">je</span><div class="seg" style="margin-top:4px"><span>Monat</span><span class="on">Jahr</span></div></div>
 			</div>
-			<div><span class="label">Rhythmus</span>
-				<div class="chips" style="margin-top:6px"><span class="chip off">monatlich</span><span class="chip off">vierteljährlich</span><span class="chip off">halbjährlich</span><span class="chip on">jährlich</span><span class="chip off">Monate wählen</span></div>
+			<div class="hint" style="margin-top:-6px">Monatsanteil 63,50 €</div>
+			<div class="row" style="gap:10px">
+				<div style="flex:1"><span class="label">Kategorie</span><div class="input">Haus <span class="muted">▾</span></div></div>
+				<div style="flex:1"><span class="label">Von Konto</span><div class="input">Fixkosten <span class="muted">▾</span></div></div>
 			</div>
-			<div><span class="label">Fällig im</span><div class="input">Januar <span class="muted">▾</span></div></div>
-			<div><span class="label">Von Konto</span><div class="input">Gemeinschaftskonto <span class="muted">▾</span></div></div>
-			<div><span class="label">Beschreibung</span><div class="input" style="min-height:64px;align-items:flex-start;font-size:15px">HUK, SF 14. Kündbar bis 30.11. – Angebot 2028 vergleichen.</div></div>
+			<div class="row" style="gap:10px">
+				<div style="flex:1"><span class="label">Buchungstag</span><div class="input">1. <span class="muted">▾</span></div></div>
+				<div style="flex:1"><span class="label">Fällig im</span><div class="input">Januar <span class="muted">▾</span></div></div>
+			</div>
+			<div class="row" style="gap:10px">
+				<div style="flex:1"><span class="label">Gültig ab</span><div class="input">01/2026</div></div>
+				<div style="flex:1"><span class="label">Gültig bis</span><div class="input ph">offen</div></div>
+			</div>
+			<div class="row" style="gap:10px;color:#64748b"><span class="cb"></span><span style="font-size:14px">Ende unsicher</span></div>
+			<div><span class="label">Beschreibung</span><div class="input" style="min-height:52px;align-items:flex-start;font-size:15px">Beitrag steigt jährlich mit dem Baupreisindex.</div></div>
 			<span class="btn primary">Speichern</span>
 		</div>
 		<div data-tabbar="t-mehr"></div>
 	</div>
-	<p class="caption"><b>5 · Posten bearbeiten (Handy)</b>Eigene Seite, Art oben als Umschalter. Rhythmus als Chips, Fälligkeitsmonat nur bei nicht-monatlichen. Löschen ganz unten (nicht im Bild).</p>
+	<p class="caption"><b>5 · Posten bearbeiten (Handy)</b>Betrag je Monat oder je Jahr (÷ 12 wie in der Tabelle), Kategorie = Block, Konto, Buchungstag für den Verlauf, Gültigkeit mit „Ende unsicher“ statt Notiz im Namen.</p>
 </section>
 
 <!-- s6: Sparkonto -->
@@ -583,26 +591,26 @@
 			<div class="tabs"><span>Übersicht</span><span>Plan</span><span>Konten</span><span class="on">Kredite</span></div>
 			<div class="head"><div><h2 style="font-size:20px">Baudarlehen</h2><div class="hint">3,800 % · Rate 1.546,67 € · Zinsbindung bis 10/2038</div></div><span class="link">Bearbeiten</span></div>
 			<div class="kpis">
-				<div class="kpi"><div class="l">Restschuld</div><div class="v">288.544,95</div><div class="s">nach Rate 11/2026</div></div>
-				<div class="kpi"><div class="l">Ende Zinsbindung</div><div class="v">97.334,93</div><div class="s">ohne Sondertilg. 190.874,95</div></div>
-				<div class="kpi"><div class="l">Schuldenfrei</div><div class="v">03/2043</div><div class="s">ohne Sondertilg. 11/2051</div></div>
-				<div class="kpi"><div class="l">Zinsersparnis</div><div class="v pos">66.752,06</div><div class="s">durch 5.000 € jeden Dezember</div></div>
+				<div class="kpi"><div class="l">Restschuld</div><div class="v">291.708,75</div><div class="s">nach Rate 11/2026</div></div>
+				<div class="kpi"><div class="l">Ende Zinsbindung</div><div class="v">143.156,59</div><div class="s">ohne Sondertilg. 190.874,95</div></div>
+				<div class="kpi"><div class="l">Schuldenfrei</div><div class="v">10/2046</div><div class="s">ohne Sondertilg. 11/2051</div></div>
+				<div class="kpi"><div class="l">Zinsersparnis</div><div class="v pos">40.846,46</div><div class="s">durch 200 € jeden Monat</div></div>
 			</div>
 			<div class="list">
 				<div class="sec">Tilgungsplan je Jahr</div>
-				<div class="mrow" style="grid-template-columns:44px 1fr auto"><span class="mo">2025</span><span class="hint">Zins 11.559,26 · Tilg. 7.000,78 · Sonder 5.000</span><span class="v">295.376,86<div class="d pos">Bank: ±0,00</div></span></div>
-				<div class="mrow" style="grid-template-columns:44px 1fr auto;background:#f0fdfa"><span class="mo">2026</span><span class="hint">Zins 11.095,19 · Tilg. 7.464,85 · Sonder 5.000</span><span class="v">282.912,01</span></div>
-				<div class="mrow" style="grid-template-columns:44px 1fr auto"><span class="mo">2027</span><span class="hint">Zins 10.613,20 · Tilg. 7.946,84 · Sonder 5.000</span><span class="v">269.965,17</span></div>
-				<div class="mrow" style="grid-template-columns:44px 1fr auto"><span class="mo">2028</span><span class="hint">Zins 10.112,57 · Tilg. 8.447,47 · Sonder 5.000</span><span class="v">256.517,70</span></div>
+				<div class="mrow" style="grid-template-columns:44px 1fr auto"><span class="mo">2025</span><span class="hint">Zins 11.615,92 · Tilg. 6.944,12 · Sonder 2.400</span><span class="v">300.591,27<div class="d pos">Bank: ±0,00</div></span></div>
+				<div class="mrow" style="grid-template-columns:44px 1fr auto;background:#f0fdfa"><span class="mo">2026</span><span class="hint">Zins 11.254,59 · Tilg. 7.305,45 · Sonder 2.400</span><span class="v">290.885,82</span></div>
+				<div class="mrow" style="grid-template-columns:44px 1fr auto"><span class="mo">2027</span><span class="hint">Zins 10.879,27 · Tilg. 7.680,77 · Sonder 2.400</span><span class="v">280.805,05</span></div>
+				<div class="mrow" style="grid-template-columns:44px 1fr auto"><span class="mo">2028</span><span class="hint">Zins 10.489,47 · Tilg. 8.070,57 · Sonder 2.400</span><span class="v">270.334,48</span></div>
 			</div>
 			<div class="list">
-				<div class="li"><span class="tt"><b>Sondertilgungen</b><span>5.000 € jeden Dezember ab 2024 · Recht 5 % p. a.</span></span><span class="chev">›</span></div>
-				<div class="li"><span class="tt"><b>Restschuld laut Bank</b><span>31.12.2025: 295.376,86 €</span></span><span class="chev">›</span></div>
+				<div class="li"><span class="tt"><b>Sondertilgungen</b><span>200 € jeden Monat ab 01/2024 · im Plan ↗</span></span><span class="chev">›</span></div>
+				<div class="li"><span class="tt"><b>Restschuld laut Bank</b><span>31.12.2025: 300.591,27 €</span></span><span class="chev">›</span></div>
 			</div>
 		</div>
 		<div data-tabbar="t-mehr"></div>
 	</div>
-	<p class="caption"><b>10 · Kredit (Handy)</b>Kennzahlen mit und ohne Sondertilgung, Tilgungsplan je Jahr (aufklappbar je Monat), Abgleich mit der Bank. Alle Zahlen berechnet, nichts davon gespeichert.</p>
+	<p class="caption"><b>10 · Kredit (Handy)</b>Kennzahlen mit und ohne die monatliche Sondertilgung aus dem Plan, Tilgungsplan je Jahr (aufklappbar je Monat), Abgleich mit der Bank. Alle Zahlen berechnet, nichts davon gespeichert.</p>
 </section>
 
 <!-- s11: Rollen -->
@@ -677,44 +685,23 @@
 	<p class="caption"><b>13 · Export und „Nur für Eltern“</b>Ein Knopf, eine Datei mit allen Blättern. Exporte erscheinen im Protokoll. Unten die Fehlerseite (403) für Kinder und das Familiengerät, ohne Inhalt.</p>
 </section>
 
-<!-- s14: Desktop Jahresmatrix -->
+<!-- s14: Desktop Matrix Posten x Konten -->
 <section class="shot" id="s14">
 	<div class="desk">
 		<div data-fill="rail"></div>
 		<div class="dmain">
 			<header class="topbar"><h1>Finanzen</h1><div class="right"><span class="help">?</span><span class="avatar a">A</span></div></header>
-			<div style="padding:14px 28px 0"><div class="tabs" style="margin:0"><span>Übersicht</span><span class="on">Plan</span><span>Konten</span><span>Kredite</span></div></div>
-			<div style="padding:14px 28px;display:flex;flex-direction:column;gap:12px">
+			<div style="padding:10px 28px 0"><div class="tabs" style="margin:0"><span>Übersicht</span><span class="on">Plan</span><span>Konten</span><span>Kredite</span></div></div>
+			<div style="padding:10px 28px;display:flex;flex-direction:column;gap:10px">
 				<div class="dhead">
-					<div class="row" style="gap:12px"><span class="vsel">Version 2027 ▾</span><span class="pill info">Entwurf · ab 01/2027</span><div class="seg" style="width:300px;grid-template-columns:1fr 1fr 1fr"><span>Monat</span><span class="on">Jahr</span><span>Geldflüsse</span></div></div>
-					<div class="row" style="gap:10px"><span class="chip on">im Monat fällig</span><span class="chip off">Monatsdurchschnitt</span><span class="btn secondary sm">Vergleich mit 2026</span><span class="btn primary sm">＋ Posten</span></div>
+					<div class="row" style="gap:12px"><span class="vsel">Version 2026 ▾</span><span class="pill ok">gilt jetzt</span><div class="seg" style="width:300px;grid-template-columns:1fr 1fr 1fr"><span class="on">Tabelle</span><span>Konten</span><span>Verlauf</span></div></div>
+					<div class="row" style="gap:10px"><span class="pill warn">1 Posten mit unsicherem Ende</span><span class="btn secondary sm">Vergleich mit 2025</span><span class="btn primary sm">＋ Posten</span></div>
 				</div>
-				<div class="list" style="overflow:hidden">
-				<table class="tbl">
-					<tr><th>Posten</th><th>Konto</th><th>Jan</th><th>Feb</th><th>Mär</th><th>Apr</th><th>Mai</th><th>Jun</th><th>Jul</th><th>Aug</th><th>Sep</th><th>Okt</th><th>Nov</th><th>Dez</th><th>Jahr</th></tr>
-					<tr class="grp"><td colspan="15">Einnahmen</td></tr>
-					<tr><td>Gehalt Anna</td><td class="desc">Giro Anna</td><td>3.520</td><td>3.520</td><td>3.520</td><td>3.520</td><td>3.520</td><td>3.520</td><td>3.520</td><td>3.520</td><td>3.520</td><td>3.520</td><td>6.640</td><td>3.520</td><td>45.360</td></tr>
-					<tr><td>Gehalt Ben</td><td class="desc">Giro Ben</td><td>2.150</td><td>2.150</td><td>2.150</td><td>2.150</td><td>2.150</td><td>2.150</td><td>2.150</td><td>2.150</td><td>2.150</td><td>2.150</td><td>2.150</td><td>2.150</td><td>25.800</td></tr>
-					<tr><td>Kindergeld Tom, Mia</td><td class="desc">Gemeinschaft</td><td>518</td><td>518</td><td>518</td><td>518</td><td>518</td><td>518</td><td>518</td><td>518</td><td>518</td><td>518</td><td>518</td><td>518</td><td>6.216</td></tr>
-					<tr class="grp"><td colspan="15">Ausgaben</td></tr>
-					<tr><td>Rate Baudarlehen</td><td class="desc">Gemeinschaft</td><td>1.547</td><td>1.547</td><td>1.547</td><td>1.547</td><td>1.547</td><td>1.547</td><td>1.547</td><td>1.547</td><td>1.547</td><td>1.547</td><td>1.547</td><td>1.547</td><td>18.560</td></tr>
-					<tr><td>Lebensmittel</td><td class="desc">Gemeinschaft</td><td>950</td><td>950</td><td>950</td><td>950</td><td>950</td><td>950</td><td>950</td><td>950</td><td>950</td><td>950</td><td>950</td><td>950</td><td>11.400</td></tr>
-					<tr><td>Wohngebäudeversicherung</td><td class="desc">Gemeinschaft</td><td>640</td><td class="z">–</td><td class="z">–</td><td class="z">–</td><td class="z">–</td><td class="z">–</td><td class="z">–</td><td class="z">–</td><td class="z">–</td><td class="z">–</td><td class="z">–</td><td class="z">–</td><td>640</td></tr>
-					<tr><td>Kfz-Versicherung</td><td class="desc">Gemeinschaft</td><td>768</td><td class="z">–</td><td class="z">–</td><td class="z">–</td><td class="z">–</td><td class="z">–</td><td class="z">–</td><td class="z">–</td><td class="z">–</td><td class="z">–</td><td class="z">–</td><td class="z">–</td><td>768</td></tr>
-					<tr><td>Grundsteuer, Abwasser</td><td class="desc">Gemeinschaft</td><td class="z">–</td><td>210</td><td class="z">–</td><td class="z">–</td><td>210</td><td class="z">–</td><td class="z">–</td><td>210</td><td class="z">–</td><td class="z">–</td><td>210</td><td class="z">–</td><td>840</td></tr>
-					<tr><td>Hort Mia</td><td class="desc">Gemeinschaft</td><td>195</td><td>195</td><td>195</td><td>195</td><td>195</td><td>195</td><td>195</td><td>195</td><td>195</td><td>195</td><td>195</td><td>195</td><td>2.340</td></tr>
-					<tr><td style="color:#64748b">12 weitere …</td><td></td><td>1.873</td><td>1.818</td><td>1.903</td><td>1.873</td><td>1.818</td><td>1.818</td><td>1.873</td><td>1.818</td><td>1.818</td><td>1.873</td><td>1.818</td><td>2.218</td><td>22.521</td></tr>
-					<tr class="grp"><td colspan="15">Sparen</td></tr>
-					<tr><td>Tagesgeld (Notgroschen, Urlaub)</td><td class="desc">→ Tagesgeld</td><td>550</td><td>550</td><td>550</td><td>550</td><td>550</td><td>550</td><td>550</td><td>550</td><td>550</td><td>550</td><td>550</td><td>550</td><td>6.600</td></tr>
-					<tr><td>ETF-Sparplan</td><td class="desc">→ ETF-Depot</td><td>400</td><td>400</td><td>400</td><td>400</td><td>400</td><td>400</td><td>400</td><td>400</td><td>400</td><td>400</td><td>400</td><td>400</td><td>4.800</td></tr>
-					<tr><td>Altersvorsorge Anna, Ben, Kinder</td><td class="desc">→ 4 Konten</td><td>385</td><td>385</td><td>385</td><td>385</td><td>385</td><td>385</td><td>385</td><td>385</td><td>385</td><td>385</td><td>385</td><td>385</td><td>4.620</td></tr>
-					<tr class="sum"><td>Rest</td><td></td><td class="neg">−1.120</td><td>133</td><td>258</td><td>288</td><td>133</td><td>343</td><td>288</td><td>133</td><td>343</td><td>288</td><td>3.253</td><td class="neg">−57</td><td>4.287</td></tr>
-				</table>
-				</div>
+				<div class="list" style="overflow:hidden"><table class="tbl compact" style="font-size:12px"><tr><th>Posten</th><th>pro Jahr</th><th>Hauptgiro</th><th>Gemeinsch.</th><th>Fixkosten</th><th>Tagesgeld</th><th>ETF</th><th>Tom</th><th>Mia</th></tr><tr class="grp"><td colspan="9">Kaskade (Hauptgiro)</td></tr><tr><td>Einnahmen</td><td></td><td>6.088,00</td><td class="z">–</td><td class="z">–</td><td class="z">–</td><td class="z">–</td><td class="z">–</td><td class="z">–</td></tr><tr><td>Laufende Kosten</td><td></td><td class="neg">−3.730,00</td><td>2.850,00</td><td>880,00</td><td class="z">–</td><td class="z">–</td><td class="z">–</td><td class="z">–</td></tr><tr><td><b>Nach laufenden Kosten</b></td><td></td><td><b>2.358,00</b></td><td class="z">–</td><td class="z">–</td><td class="z">–</td><td class="z">–</td><td class="z">–</td><td class="z">–</td></tr><tr><td>Sparen</td><td></td><td class="neg">−1.025,00</td><td class="z">–</td><td class="z">–</td><td>550,00</td><td>475,00</td><td class="z">–</td><td class="z">–</td></tr><tr><td><b>Nach Sparen</b></td><td></td><td><b>1.333,00</b></td><td class="z">–</td><td class="z">–</td><td class="z">–</td><td class="z">–</td><td class="z">–</td><td class="z">–</td></tr><tr><td>Lebensmittel und Einkäufe</td><td></td><td class="z">–</td><td class="neg">−1.100,00</td><td class="z">–</td><td class="z">–</td><td class="z">–</td><td class="z">–</td><td class="z">–</td></tr><tr><td>Haus</td><td></td><td class="neg">−200,00</td><td class="neg">−1.546,67</td><td class="neg">−373,25</td><td class="z">–</td><td class="z">–</td><td class="z">–</td><td class="z">–</td></tr><tr><td>Versicherungen</td><td></td><td class="z">–</td><td class="z">–</td><td class="neg">−344,60</td><td class="z">–</td><td class="z">–</td><td class="z">–</td><td class="z">–</td></tr><tr><td>Kinder</td><td></td><td class="neg">−95,00</td><td class="neg">−195,00</td><td class="neg">−88,00</td><td class="z">–</td><td class="z">–</td><td>30,00</td><td>20,00</td></tr><tr><td>Sonstiges</td><td></td><td class="neg">−25,00</td><td class="z">–</td><td class="neg">−76,60</td><td class="z">–</td><td class="z">–</td><td class="z">–</td><td class="z">–</td></tr><tr><td>Streaming</td><td></td><td class="neg">−38,00</td><td class="z">–</td><td class="z">–</td><td class="z">–</td><td class="z">–</td><td class="z">–</td><td class="z">–</td></tr><tr><td><b>Frei verfügbar</b></td><td></td><td><b>975,00</b></td><td class="z">–</td><td class="z">–</td><td class="z">–</td><td class="z">–</td><td class="z">–</td><td class="z">–</td></tr><tr class="sum"><td>Gesamt</td><td></td><td>975,00</td><td>8,33</td><td class="neg">−2,45</td><td>550,00</td><td>475,00</td><td>30,00</td><td>20,00</td></tr><tr class="grp"><td colspan="9">Haus · 2.119,92</td></tr><tr><td>Kreditrate Baudarlehen ↗</td><td></td><td class="z">–</td><td class="neg">−1.546,67</td><td class="z">–</td><td class="z">–</td><td class="z">–</td><td class="z">–</td><td class="z">–</td></tr><tr><td>Sondertilgung monatlich ↗</td><td></td><td class="neg">−200,00</td><td class="z">–</td><td class="z">–</td><td class="z">–</td><td class="z">–</td><td class="z">–</td><td class="z">–</td></tr><tr><td>Grundsteuer</td><td>420,00</td><td class="z">–</td><td class="z">–</td><td class="neg">−35,00</td><td class="z">–</td><td class="z">–</td><td class="z">–</td><td class="z">–</td></tr><tr><td>Wohngebäudeversicherung</td><td>762,00</td><td class="z">–</td><td class="z">–</td><td class="neg">−63,50</td><td class="z">–</td><td class="z">–</td><td class="z">–</td><td class="z">–</td></tr><tr><td>Strom</td><td></td><td class="z">–</td><td class="z">–</td><td class="neg">−190,00</td><td class="z">–</td><td class="z">–</td><td class="z">–</td><td class="z">–</td></tr><tr><td>Wasser, Abwasser</td><td>612,00</td><td class="z">–</td><td class="z">–</td><td class="neg">−51,00</td><td class="z">–</td><td class="z">–</td><td class="z">–</td><td class="z">–</td></tr><tr><td>Wartung Wärmepumpe</td><td>310,00</td><td class="z">–</td><td class="z">–</td><td class="neg">−25,83</td><td class="z">–</td><td class="z">–</td><td class="z">–</td><td class="z">–</td></tr><tr><td>Schornsteinfeger</td><td>95,00</td><td class="z">–</td><td class="z">–</td><td class="neg">−7,92</td><td class="z">–</td><td class="z">–</td><td class="z">–</td><td class="z">–</td></tr><tr class="grp"><td colspan="9">Versicherungen · 344,60 ›&nbsp;&nbsp; Kinder · 378,00 ›&nbsp;&nbsp; Sonstiges · 101,60 ›&nbsp;&nbsp; Streaming · 38,00 ›</td></tr></table></div>
 			</div>
 		</div>
 	</div>
-	<p class="caption"><b>14 · Plan als Jahresmatrix (Desktop 1280 × 800)</b>Wie die bisherige Excel-Tabelle: Posten × Monate mit Summen, negative Monate rot. Aufbau und Spalten richten sich nach der Tabelle des Nutzers (E-18).</p>
+	<p class="caption"><b>14 · Plan als Tabelle (Desktop 1280 × 800)</b>Aufbau wie die bisherige Excel-Tabelle: Konten als Spalten, oben die Kaskade mit Zeile „Gesamt“ je Konto, darunter die Blöcke mit Jahresbetrag und Monatsanteil in der Kontospalte. ↗ verweist auf den Kredit.</p>
 </section>
 
 <!-- s15: Desktop Tilgungsplan -->
@@ -731,45 +718,75 @@
 					<div class="list" style="overflow:hidden">
 					<table class="tbl">
 						<tr><th>Monat</th><th>Rate</th><th>Zins</th><th>Tilgung</th><th>Sondertilgung</th><th>Restschuld</th></tr>
-						<tr class="grp"><td colspan="6">2026 · Zins 11.095,19 · Tilgung 7.464,85 · Sondertilgung 5.000,00</td></tr>
-						<tr><td>Jan 2026</td><td>1.546,67</td><td>935,36</td><td>611,31</td><td class="z">–</td><td>294.765,55</td></tr>
-						<tr><td>Feb 2026</td><td>1.546,67</td><td>933,42</td><td>613,25</td><td class="z">–</td><td>294.152,30</td></tr>
-						<tr><td>Mär 2026</td><td>1.546,67</td><td>931,48</td><td>615,19</td><td class="z">–</td><td>293.537,11</td></tr>
-						<tr><td>Apr 2026</td><td>1.546,67</td><td>929,53</td><td>617,14</td><td class="z">–</td><td>292.919,97</td></tr>
-						<tr><td>Mai 2026</td><td>1.546,67</td><td>927,58</td><td>619,09</td><td class="z">–</td><td>292.300,88</td></tr>
-						<tr><td>Jun 2026</td><td>1.546,67</td><td>925,62</td><td>621,05</td><td class="z">–</td><td>291.679,83</td></tr>
-						<tr><td>Jul 2026</td><td>1.546,67</td><td>923,65</td><td>623,02</td><td class="z">–</td><td>291.056,81</td></tr>
-						<tr><td>Aug 2026</td><td>1.546,67</td><td>921,68</td><td>624,99</td><td class="z">–</td><td>290.431,82</td></tr>
-						<tr><td>Sep 2026</td><td>1.546,67</td><td>919,70</td><td>626,97</td><td class="z">–</td><td>289.804,85</td></tr>
-						<tr><td>Okt 2026</td><td>1.546,67</td><td>917,72</td><td>628,95</td><td class="z">–</td><td>289.175,90</td></tr>
-						<tr><td class="cur">Nov 2026</td><td class="cur">1.546,67</td><td class="cur">915,72</td><td class="cur">630,95</td><td class="cur z">–</td><td class="cur">288.544,95</td></tr>
-						<tr class="sp"><td>Dez 2026</td><td>1.546,67</td><td>913,73</td><td>632,94</td><td>5.000,00</td><td>282.912,01</td></tr>
-						<tr class="grp"><td colspan="6">2027 · Zins 10.613,20 · Tilgung 7.946,84 · Sondertilgung 5.000,00 ›</td></tr>
-						<tr class="grp"><td colspan="6">2028 · Zins 10.112,57 · Tilgung 8.447,47 · Sondertilgung 5.000,00 ›</td></tr>
+						<tr class="grp"><td colspan="6">2026 · Zins 11.254,59 · Tilgung 7.305,45 · Sondertilgung 2.400,00</td></tr>
+						<tr><td>Jan 2026</td><td>1.546,67</td><td>951,87</td><td>594,80</td><td>200,00</td><td>299.796,47</td></tr>
+						<tr><td>Feb 2026</td><td>1.546,67</td><td>949,36</td><td>597,31</td><td>200,00</td><td>298.999,16</td></tr>
+						<tr><td>Mär 2026</td><td>1.546,67</td><td>946,83</td><td>599,84</td><td>200,00</td><td>298.199,32</td></tr>
+						<tr><td>Apr 2026</td><td>1.546,67</td><td>944,30</td><td>602,37</td><td>200,00</td><td>297.396,95</td></tr>
+						<tr><td>Mai 2026</td><td>1.546,67</td><td>941,76</td><td>604,91</td><td>200,00</td><td>296.592,04</td></tr>
+						<tr><td>Jun 2026</td><td>1.546,67</td><td>939,21</td><td>607,46</td><td>200,00</td><td>295.784,58</td></tr>
+						<tr><td>Jul 2026</td><td>1.546,67</td><td>936,65</td><td>610,02</td><td>200,00</td><td>294.974,56</td></tr>
+						<tr><td>Aug 2026</td><td>1.546,67</td><td>934,09</td><td>612,58</td><td>200,00</td><td>294.161,98</td></tr>
+						<tr><td>Sep 2026</td><td>1.546,67</td><td>931,51</td><td>615,16</td><td>200,00</td><td>293.346,82</td></tr>
+						<tr><td>Okt 2026</td><td>1.546,67</td><td>928,93</td><td>617,74</td><td>200,00</td><td>292.529,08</td></tr>
+						<tr><td class="cur">Nov 2026</td><td class="cur">1.546,67</td><td class="cur">926,34</td><td class="cur">620,33</td><td class="cur">200,00</td><td class="cur">291.708,75</td></tr>
+						<tr><td>Dez 2026</td><td>1.546,67</td><td>923,74</td><td>622,93</td><td>200,00</td><td>290.885,82</td></tr>
+						<tr class="grp"><td colspan="6">2027 · Zins 10.879,27 · Tilgung 7.680,77 · Sondertilgung 2.400,00 ›</td></tr>
+						<tr class="grp"><td colspan="6">2028 · Zins 10.489,47 · Tilgung 8.070,57 · Sondertilgung 2.400,00 ›</td></tr>
 					</table>
 					</div>
 				</div>
 				<div style="display:flex;flex-direction:column;gap:14px">
 					<div class="card"><h3 style="margin-bottom:10px">Kennzahlen</h3>
 						<div class="kv">
-							<span>Restschuld heute</span><span>288.544,95</span>
-							<span>Ende Zinsbindung 10/2038</span><span>97.334,93</span>
+							<span>Restschuld heute</span><span>291.708,75</span>
+							<span>Ende Zinsbindung 10/2038</span><span>143.156,59</span>
 							<span>… ohne Sondertilgung</span><span class="muted">190.874,95</span>
-							<span>Schuldenfrei</span><span>03/2043</span>
+							<span>Schuldenfrei</span><span>10/2046</span>
 							<span>… ohne Sondertilgung</span><span class="muted">11/2051</span>
-							<span>Zinsen gesamt</span><span>134.097,56</span>
-							<span class="tot">Ersparnis</span><span class="tot pos">66.752,06</span>
+							<span>Zinsen gesamt</span><span>160.003,16</span>
+							<span class="tot">Ersparnis</span><span class="tot pos">40.846,46</span>
 						</div></div>
 					<div class="card"><h3 style="margin-bottom:10px">Sondertilgungen</h3>
-						<div class="kv"><span>jährlich im Dezember, ab 2024</span><span>5.000,00</span><span>Sondertilgungsrecht 5 % p. a.</span><span>16.000,00</span></div>
+						<div class="kv"><span>monatlich ab 01/2024 (Plan ↗)</span><span>200,00</span><span>pro Jahr</span><span>2.400,00</span><span>Sondertilgungsrecht 5 % p. a.</span><span>16.000,00</span></div>
 						<span class="link" style="display:block;margin-top:10px">＋ Sondertilgung</span></div>
 					<div class="card"><h3 style="margin-bottom:10px">Abgleich mit der Bank</h3>
-						<div class="kv"><span>31.12.2025 laut Bank</span><span>295.376,86</span><span>berechnet</span><span>295.376,86</span><span class="tot">Abweichung</span><span class="tot pos">0,00</span></div></div>
+						<div class="kv"><span>31.12.2025 laut Bank</span><span>300.591,27</span><span>berechnet</span><span>300.591,27</span><span class="tot">Abweichung</span><span class="tot pos">0,00</span></div></div>
 				</div>
 			</div>
 		</div>
 	</div>
-	<p class="caption"><b>15 · Tilgungsplan (Desktop 1280 × 800)</b>Monatszeilen des laufenden Jahres, andere Jahre zugeklappt. Monat mit Sondertilgung hervorgehoben. Rechts Kennzahlen, Sondertilgungen und Bankabgleich.</p>
+	<p class="caption"><b>15 · Tilgungsplan (Desktop 1280 × 800)</b>Monatszeilen des laufenden Jahres, andere Jahre zugeklappt. Die Sondertilgung kommt monatlich aus dem Plan. Rechts Kennzahlen, Sondertilgungen und Bankabgleich.</p>
+</section>
+
+
+<!-- s16: Liquiditätsverlauf -->
+<section class="shot" id="s16">
+	<div class="phone">
+		<div data-fill="top-fin"></div>
+		<div class="content" style="gap:12px">
+			<div class="tabs"><span>Übersicht</span><span class="on">Plan</span><span>Konten</span><span>Kredite</span></div>
+			<div class="head"><span class="vsel">Version 2026 ▾</span><span class="btn primary sm">＋ Posten</span></div>
+			<div class="seg" style="grid-template-columns:1fr 1fr 1fr"><span>Kaskade</span><span>Konten</span><span class="on">Verlauf</span></div>
+			<div class="card" style="padding:14px">
+				<div class="row" style="justify-content:space-between"><div><div class="hint">Hauptgiro · Start am 28.</div><b class="num" style="font-size:20px">1.200,00 €</b></div><div style="text-align:right"><div class="hint">Tiefster Stand</div><b class="num neg">658,00 € am 10.</b><div class="hint">Puffer 1.000 €</div></div></div>
+				<svg viewBox="0 0 340 135" style="width:100%;height:120px;margin-top:6px">
+					<line x1="30" x2="330" y1="120.0" y2="120.0" stroke="#cbd5e1"/>
+					<line x1="30" x2="330" y1="98.0" y2="98.0" stroke="#f59e0b" stroke-dasharray="4 3"/>
+					<text x="0" y="123.0" font-size="9" fill="#94a3b8">0</text><text x="0" y="101.0" font-size="9" fill="#b45309">1k</text><text x="0" y="13.0" font-size="9" fill="#94a3b8">5k</text>
+					<path d="M30,93.6 H30.0 V18.4 H72.9 V100.4 H115.7 V89.0 H158.6 V105.5 H201.4 V69.8 H244.3 V71.3 H287.1 V72.1 H330" fill="none" stroke="#0f766e" stroke-width="2.5"/>
+					<circle cx="158.6" cy="105.5" r="4" fill="#b91c1c"/>
+					<text x="24.0" y="132" font-size="9" fill="#94a3b8">28.</text><text x="66.9" y="132" font-size="9" fill="#94a3b8">1.</text><text x="109.7" y="132" font-size="9" fill="#94a3b8">5.</text><text x="152.6" y="132" font-size="9" fill="#94a3b8">10.</text><text x="195.4" y="132" font-size="9" fill="#94a3b8">15.</text><text x="238.3" y="132" font-size="9" fill="#94a3b8">20.</text><text x="281.1" y="132" font-size="9" fill="#94a3b8">25.</text>
+				</svg>
+			</div>
+			<div class="list">
+				<div class="sec">Buchungstage</div>
+				<div class="mrow" style="grid-template-columns:40px 1fr auto"><span class="mo">28.</span><span class="hint">Gehalt Anna +3.420,00</span><span class="v">4.620,00</span></div><div class="mrow" style="grid-template-columns:40px 1fr auto;background:#fffbeb"><span class="mo">1.</span><span class="hint">Gemeinschaft −2.850,00 · Fixkosten −880,00</span><span class="v neg">890,00</span></div><div class="mrow" style="grid-template-columns:40px 1fr auto"><span class="mo">5.</span><span class="hint">Kindergeld +518,00</span><span class="v">1.408,00</span></div><div class="mrow" style="grid-template-columns:40px 1fr auto;background:#fffbeb"><span class="mo">10.</span><span class="hint">Tagesgeld −550,00 · Sondertilgung −200,00</span><span class="v neg">658,00</span></div><div class="mrow" style="grid-template-columns:40px 1fr auto"><span class="mo">15.</span><span class="hint">Gehalt Ben +2.150,00 · ETF −475,00 · Kinder −50,00</span><span class="v">2.283,00</span></div><div class="mrow" style="grid-template-columns:40px 1fr auto"><span class="mo">20.</span><span class="hint">Musikschule −45,00 · Handy −25,00</span><span class="v">2.213,00</span></div><div class="mrow" style="grid-template-columns:40px 1fr auto"><span class="mo">25.</span><span class="hint">Streaming −38,00</span><span class="v">2.175,00</span></div>
+			</div>
+		</div>
+		<div data-tabbar="t-mehr"></div>
+	</div>
+	<p class="caption"><b>16 · Liquiditätsverlauf (Handy)</b>Der „Monatsverlauf“ der Tabelle: Startstand am Gehaltstag, je Buchungstag die Posten und der laufende Stand. Tiefster Punkt und Puffer sind markiert, der Tag unter dem Puffer ist hervorgehoben.</p>
 </section>
 
 </div>
