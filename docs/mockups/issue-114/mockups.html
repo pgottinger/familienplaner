@@ -1,0 +1,792 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8" />
+<title>Mockups Issue #114 – Familienfinanzen</title>
+<style>
+	* { box-sizing: border-box; margin: 0; padding: 0; }
+	body {
+		font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+		color: #0f172a; background: #e2e8f0; -webkit-font-smoothing: antialiased;
+	}
+	.board { display: flex; flex-wrap: wrap; gap: 32px; padding: 32px; align-items: flex-start; }
+	.shot { display: flex; flex-direction: column; gap: 12px; }
+	.caption { width: 390px; font-size: 15px; color: #334155; line-height: 1.4; }
+	.caption b { display: block; font-size: 17px; color: #0f172a; margin-bottom: 2px; }
+	body.single { background: #f8fafc; }
+	body.single .board { padding: 0; gap: 0; }
+	body.single .caption { display: none; }
+	body.single .phone, body.single .tablet, body.single .desk { border-radius: 0; box-shadow: none; }
+
+	.phone { position: relative; width: 390px; height: 844px; overflow: hidden; background: #f8fafc;
+		border-radius: 28px; box-shadow: 0 10px 30px rgba(15, 23, 42, .18); }
+	.tablet { position: relative; width: 1180px; height: 820px; overflow: hidden; background: #f8fafc;
+		border-radius: 24px; box-shadow: 0 10px 30px rgba(15, 23, 42, .18); }
+	.desk { position: relative; width: 1280px; height: 800px; overflow: hidden; background: #f8fafc;
+		border-radius: 12px; box-shadow: 0 10px 30px rgba(15, 23, 42, .18); display: flex; }
+
+	.topbar { height: 60px; display: flex; align-items: center; justify-content: space-between;
+		padding: 0 18px; background: #fff; border-bottom: 1px solid #e2e8f0; }
+	.topbar h1 { font-size: 20px; font-weight: 700; }
+	.topbar .right { display: flex; gap: 12px; align-items: center; }
+	.help { width: 32px; height: 32px; border-radius: 999px; border: 1.5px solid #94a3b8; color: #64748b;
+		display: grid; place-items: center; font-weight: 700; font-size: 16px; }
+	.avatar { width: 32px; height: 32px; border-radius: 999px; display: grid; place-items: center;
+		color: #fff; font-weight: 600; font-size: 14px; flex: none; }
+	.avatar.sm { width: 24px; height: 24px; font-size: 12px; }
+	.avatar.lg { width: 40px; height: 40px; font-size: 16px; }
+	.a { background: #2563eb; } .m { background: #db2777; } .t { background: #ea580c; } .b { background: #16a34a; }
+
+	.content { padding: 16px 16px 100px; display: flex; flex-direction: column; gap: 16px; }
+	.back { color: #0f766e; font-weight: 500; font-size: 15px; display: flex; align-items: center; gap: 4px; }
+	h2 { font-size: 24px; font-weight: 700; }
+	h3 { font-size: 18px; font-weight: 700; }
+	.head { display: flex; justify-content: space-between; align-items: center; }
+	.link { color: #0f766e; font-size: 14px; font-weight: 500; }
+	.card { background: #fff; border: 1px solid #e2e8f0; border-radius: 16px; padding: 16px;
+		box-shadow: 0 1px 2px rgba(0, 0, 0, .05); }
+	.list { background: #fff; border: 1px solid #e2e8f0; border-radius: 16px; overflow: hidden;
+		box-shadow: 0 1px 2px rgba(0, 0, 0, .05); }
+	.list > * + * { border-top: 1px solid #f1f5f9; }
+	.sec { font-size: 12px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: #64748b; }
+	.list .sec { background: #f8fafc; padding: 8px 16px; }
+	.label { font-size: 14px; font-weight: 500; color: #334155; }
+	.hint { font-size: 13px; color: #64748b; }
+	.muted { color: #64748b; }
+	.input { margin-top: 4px; border: 1px solid #cbd5e1; border-radius: 8px; padding: 10px 12px; font-size: 16px;
+		background: #fff; box-shadow: 0 1px 2px rgba(0, 0, 0, .05); display: flex; justify-content: space-between; align-items: center; }
+	.input.ph { color: #94a3b8; }
+	.btn { display: flex; align-items: center; justify-content: center; gap: 8px; border-radius: 8px;
+		padding: 12px 16px; font-size: 16px; font-weight: 600; }
+	.btn.primary { background: #0f766e; color: #fff; }
+	.btn.sm { padding: 8px 12px; font-size: 14px; }
+	.btn.secondary { border: 1px solid #cbd5e1; background: #fff; color: #334155; }
+	.btn.danger { border: 1px solid #fca5a5; background: #fff; color: #b91c1c; }
+	.plus { width: 44px; height: 44px; border-radius: 8px; background: #0f766e; color: #fff; display: grid; place-items: center; font-size: 24px; flex: none; }
+
+	.chips { display: flex; gap: 8px; flex-wrap: wrap; }
+	.chip { min-height: 36px; padding: 0 14px; border-radius: 999px; display: inline-flex; align-items: center; gap: 6px;
+		font-size: 14px; font-weight: 500; }
+	.chip.on { background: #0f766e; color: #fff; border: 1px solid #0f766e; }
+	.chip.off { background: #fff; color: #334155; border: 1px solid #cbd5e1; }
+	.chip .avatar { width: 22px; height: 22px; font-size: 11px; margin-left: -8px; }
+	.seg { display: grid; grid-template-columns: 1fr 1fr; background: #f1f5f9; border-radius: 10px; padding: 3px; font-size: 14px; font-weight: 600; }
+	.seg span { text-align: center; padding: 7px; border-radius: 8px; color: #475569; }
+	.seg span.on { background: #fff; color: #0f172a; box-shadow: 0 1px 2px rgba(0,0,0,.1); }
+
+	.daynav { display: flex; align-items: center; justify-content: space-between; }
+	.arrow { width: 40px; height: 40px; border-radius: 999px; display: grid; place-items: center; color: #475569; border: 1px solid #e2e8f0; background: #fff; font-size: 18px; }
+	.daytitle { text-align: center; }
+	.daytitle b { display: block; font-size: 17px; }
+	.ab { display: inline-block; font-size: 12px; font-weight: 700; padding: 2px 8px; border-radius: 999px; background: #ede9fe; color: #6d28d9; }
+
+	/* Stunden */
+	.lesson { display: flex; align-items: center; gap: 12px; padding: 10px 16px 10px 0; position: relative; min-height: 56px; }
+	.lesson .bar { width: 6px; align-self: stretch; border-radius: 0 3px 3px 0; flex: none; }
+	.lesson .no { width: 22px; font-size: 13px; font-weight: 700; color: #64748b; text-align: right; flex: none; }
+	.lesson .time { width: 48px; font-size: 13px; color: #475569; font-variant-numeric: tabular-nums; line-height: 1.25; flex: none; }
+	.lesson .what { flex: 1; min-width: 0; }
+	.lesson .what b { display: block; font-size: 16px; font-weight: 600; }
+	.lesson .what span { font-size: 13px; color: #64748b; }
+	.lesson .bag { font-size: 12px; font-weight: 600; color: #0f766e; background: #f0fdfa; border: 1px solid #99f6e4; padding: 3px 8px; border-radius: 999px; white-space: nowrap; }
+	.lesson.off .what b { text-decoration: line-through; color: #94a3b8; }
+	.lesson.off .tag { font-size: 12px; font-weight: 600; color: #b45309; }
+	.lesson.care { background: repeating-linear-gradient(135deg, #fff, #fff 8px, #f8fafc 8px, #f8fafc 16px); }
+	.pause { padding: 2px 16px 2px 92px; font-size: 12px; color: #94a3b8; background: #fff; }
+
+	.pack { display: flex; flex-direction: column; gap: 8px; }
+	.pack .item { display: flex; gap: 10px; align-items: center; font-size: 15px; }
+	.pack .ic { width: 28px; height: 28px; border-radius: 8px; background: #f0fdfa; color: #0f766e; display: grid; place-items: center; flex: none; font-size: 15px; }
+	.pack .src { font-size: 13px; color: #64748b; }
+	.note { background: #fffbeb; border: 1px solid #fde68a; color: #92400e; border-radius: 10px; padding: 10px 12px; font-size: 14px; display: flex; justify-content: space-between; gap: 8px; align-items: center; }
+	.endline { display: flex; justify-content: space-between; align-items: center; font-size: 15px; }
+	.endline b { font-size: 18px; font-variant-numeric: tabular-nums; }
+
+	/* Woche */
+	.wk { display: grid; grid-template-columns: 30px repeat(5, 1fr); gap: 3px; }
+	.wk .h { font-size: 12px; font-weight: 700; color: #475569; text-align: center; padding: 4px 0; }
+	.wk .h.today { color: #0f766e; }
+	.wk .n { font-size: 11px; color: #64748b; display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1.1; }
+	.wk .c { height: 44px; border-radius: 6px; display: flex; flex-direction: column; align-items: center; justify-content: center; font-size: 13px; font-weight: 700; color: #0f172a; }
+	.wk .c small { font-size: 10px; font-weight: 500; color: #475569; }
+	.wk .c.e { background: transparent; border: 1px dashed #e2e8f0; }
+	.wk .c.x { text-decoration: line-through; opacity: .45; }
+	.wk .gap { grid-column: 1 / -1; height: 4px; }
+	.wk .care { height: 44px; border-radius: 6px; background: repeating-linear-gradient(135deg, #f1f5f9, #f1f5f9 6px, #e2e8f0 6px, #e2e8f0 12px); font-size: 11px; color: #334155; display: grid; place-items: center; text-align: center; line-height: 1.15; }
+	.todaycol { box-shadow: inset 0 0 0 2px #14b8a6; }
+
+	.de { background: #fecaca; } .ma { background: #bfdbfe; } .en { background: #fde68a; } .sp { background: #bbf7d0; }
+	.mu { background: #e9d5ff; } .bi { background: #a7f3d0; } .ge { background: #fed7aa; } .re { background: #e2e8f0; }
+	.ku { background: #fbcfe8; } .fr { background: #c7d2fe; } .te { background: #d9f99d; } .su { background: #99f6e4; }
+
+	.dot { width: 14px; height: 14px; border-radius: 999px; flex: none; }
+	.row { display: flex; align-items: center; gap: 12px; }
+	.lrow { display: flex; align-items: center; gap: 12px; padding: 12px 16px; min-height: 56px; }
+	.lrow .grow { flex: 1; min-width: 0; }
+	.lrow .grow b { display: block; font-weight: 600; }
+	.lrow .grow span { font-size: 13px; color: #64748b; }
+	.chev { color: #94a3b8; font-size: 18px; }
+	.kz { font-size: 12px; font-weight: 700; padding: 3px 7px; border-radius: 6px; }
+
+	.empty { border: 2px dashed #cbd5e1; border-radius: 16px; padding: 28px 16px; text-align: center; color: #475569; font-size: 15px; display: flex; flex-direction: column; gap: 6px; }
+	.holi { background: #fefce8; border: 1px solid #fde047; border-radius: 16px; padding: 18px 16px; display: flex; gap: 12px; }
+	.holi b { display: block; font-size: 17px; color: #713f12; }
+	.holi span { color: #854d0e; font-size: 14px; }
+
+	.toast { position: absolute; left: 14px; right: 14px; bottom: 90px; background: #1e293b; color: #fff;
+		border-radius: 12px; padding: 14px 16px; display: flex; justify-content: space-between; align-items: center;
+		font-size: 15px; box-shadow: 0 8px 20px rgba(0, 0, 0, .25); }
+	.toast b { color: #5eead4; }
+
+	.tabbar { position: absolute; bottom: 0; left: 0; right: 0; height: 74px; background: #fff;
+		border-top: 1px solid #e2e8f0; display: flex; justify-content: space-around; padding-top: 8px; }
+	.tab { display: flex; flex-direction: column; align-items: center; gap: 3px; font-size: 10.5px; color: #475569; width: 54px; }
+	.tab.on { color: #0f766e; font-weight: 600; }
+	.tab .ic { width: 40px; height: 28px; display: grid; place-items: center; border-radius: 999px; }
+	.tab.on .ic { background: #ccfbf1; }
+	svg.i { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+
+	/* Bearbeiten */
+	.erow { display: flex; align-items: center; gap: 10px; padding: 8px 12px; min-height: 58px; }
+	.erow .no { width: 20px; font-weight: 700; color: #64748b; font-size: 14px; text-align: right; }
+	.erow .time { width: 44px; font-size: 12px; color: #64748b; line-height: 1.2; }
+	.erow .sel { flex: 1; border: 1px solid #cbd5e1; border-radius: 8px; padding: 9px 10px; font-size: 15px; display: flex; align-items: center; gap: 8px; background: #fff; }
+	.erow .sel.empty2 { color: #94a3b8; border-style: dashed; }
+	.erow .sel .dot { width: 12px; height: 12px; }
+	.erow .wkab { font-size: 12px; font-weight: 600; border: 1px solid #cbd5e1; border-radius: 8px; padding: 9px 8px; color: #475569; width: 58px; text-align: center; }
+	.erow .wkab.set { border-color: #c4b5fd; background: #f5f3ff; color: #6d28d9; }
+	.picker { border-top: 1px solid #e2e8f0; padding: 12px; background: #f8fafc; display: flex; flex-wrap: wrap; gap: 6px; }
+	.picker .p { padding: 7px 10px; border-radius: 999px; font-size: 13px; font-weight: 600; border: 1px solid rgba(0,0,0,.06); }
+	.picker .p.cur { outline: 2px solid #0f766e; outline-offset: 1px; }
+	.radio { display: flex; flex-direction: column; gap: 2px; }
+	.ropt { display: flex; gap: 12px; align-items: center; padding: 12px; border: 1px solid #e2e8f0; border-radius: 10px; font-size: 15px; }
+	.ropt .r { width: 20px; height: 20px; border-radius: 999px; border: 2px solid #94a3b8; flex: none; }
+	.ropt.on { border-color: #0f766e; background: #f0fdfa; }
+	.ropt.on .r { border: 6px solid #0f766e; }
+	.cb { width: 22px; height: 22px; border-radius: 6px; border: 2px solid #94a3b8; flex: none; display: grid; place-items: center; color: #fff; font-size: 14px; }
+	.cb.on { background: #0f766e; border-color: #0f766e; }
+
+	/* Tablet / Desktop */
+	.kmain { padding: 24px 28px 90px; }
+	.kgrid { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 28px; margin-top: 20px; align-items: start; }
+	.kcol { display: flex; flex-direction: column; gap: 22px; }
+	.kbar { position: absolute; bottom: 0; left: 0; right: 0; height: 64px; background: #fff; border-top: 1px solid #e2e8f0; display: flex; justify-content: center; align-items: center; gap: 6px; }
+	.kbar .k { width: 60px; height: 48px; border-radius: 12px; display: grid; place-items: center; color: #64748b; }
+	.kbar .k.on { background: #f0fdfa; color: #0f766e; }
+	.kbar .sep { width: 1px; height: 32px; background: #e2e8f0; margin: 0 6px; }
+	.kid { padding: 12px 16px; display: flex; flex-direction: column; gap: 6px; }
+	.kid .top { display: flex; align-items: center; gap: 10px; }
+	.kid .top b { font-size: 16px; }
+	.kid .top .end { margin-left: auto; font-size: 15px; font-variant-numeric: tabular-nums; }
+	.kid .sub { font-size: 14px; color: #475569; padding-left: 42px; }
+	.kid .bags { display: flex; gap: 6px; flex-wrap: wrap; padding-left: 42px; }
+	.bagchip { font-size: 13px; font-weight: 600; color: #0f766e; background: #f0fdfa; border: 1px solid #99f6e4; padding: 3px 9px; border-radius: 999px; }
+	.ev { display: flex; gap: 12px; align-items: center; padding: 10px 16px 10px 20px; position: relative; }
+	.ev:before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 6px; background: var(--c); }
+	.ev .tm { width: 50px; font-weight: 600; font-size: 14px; color: #334155; }
+	.rail { width: 76px; background: #fff; border-right: 1px solid #e2e8f0; display: flex; flex-direction: column; align-items: center; gap: 8px; padding-top: 16px; flex: none; }
+	.rail .k { width: 48px; height: 44px; border-radius: 12px; display: grid; place-items: center; color: #64748b; }
+	.rail .k.on { background: #f0fdfa; color: #0f766e; }
+	.dmain { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+	.dwk { display: grid; grid-template-columns: 70px repeat(5, 1fr); gap: 4px; }
+	.dwk .h { font-weight: 700; font-size: 14px; color: #334155; padding: 6px 8px; }
+	.dwk .h.today { color: #0f766e; }
+	.dwk .n { font-size: 12px; color: #64748b; line-height: 1.2; padding: 4px; }
+	.dwk .c { border-radius: 8px; padding: 6px 10px; font-size: 14px; font-weight: 600; height: 46px; display: flex; flex-direction: column; justify-content: center; }
+	.dwk .c small { font-size: 11px; font-weight: 500; color: #475569; }
+	.dwk .c.e { border: 1px dashed #e2e8f0; }
+	.dwk .care { border-radius: 8px; height: 46px; background: repeating-linear-gradient(135deg, #f1f5f9, #f1f5f9 6px, #e2e8f0 6px, #e2e8f0 12px); font-size: 12px; color: #334155; padding: 6px 10px; display: flex; align-items: center; }
+
+	/* Finanzen */
+	.num { font-variant-numeric: tabular-nums; white-space: nowrap; }
+	.pos { color: #047857; } .neg { color: #b91c1c; }
+	.tabs { display: flex; gap: 4px; border-bottom: 1px solid #e2e8f0; margin: 0 -16px; padding: 0 16px; overflow: hidden; }
+	.tabs span { padding: 10px 10px; font-size: 15px; font-weight: 500; color: #64748b; border-bottom: 2px solid transparent; white-space: nowrap; }
+	.tabs span.on { color: #0f766e; border-color: #0f766e; font-weight: 600; }
+	.kpis { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+	.kpi { background: #fff; border: 1px solid #e2e8f0; border-radius: 14px; padding: 12px 14px; }
+	.kpi .l { font-size: 13px; color: #64748b; }
+	.kpi .v { font-size: 20px; font-weight: 700; font-variant-numeric: tabular-nums; margin-top: 2px; }
+	.kpi .s { font-size: 12px; color: #64748b; margin-top: 2px; }
+	.li { display: flex; align-items: center; gap: 12px; padding: 11px 16px; min-height: 52px; }
+	.li .tt { flex: 1; min-width: 0; }
+	.li .tt b { display: block; font-size: 15px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+	.li .tt span { font-size: 13px; color: #64748b; }
+	.li .am { font-size: 15px; font-weight: 600; font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; }
+	.li .am small { display: block; font-size: 12px; font-weight: 500; color: #64748b; } .li .am small.neg { color: #b91c1c; }
+	.chev { color: #94a3b8; font-size: 18px; }
+	.sumrow { display: flex; justify-content: space-between; padding: 10px 16px; background: #f8fafc; font-weight: 700; font-size: 15px; }
+	.ic2 { width: 34px; height: 34px; border-radius: 10px; display: grid; place-items: center; flex: none; font-size: 15px; font-weight: 700; }
+	.ic-in { background: #dcfce7; color: #15803d; } .ic-out { background: #fee2e2; color: #b91c1c; } .ic-tr { background: #e0f2fe; color: #0369a1; } .ic-sv { background: #f0fdfa; color: #0f766e; }
+	.ic-ac { background: #f1f5f9; color: #334155; }
+	.pill { display: inline-block; font-size: 11.5px; font-weight: 600; padding: 2px 8px; border-radius: 999px; background: #f1f5f9; color: #475569; }
+	.pill.warn { background: #fef3c7; color: #92400e; } .pill.ok { background: #dcfce7; color: #166534; } .pill.info { background: #e0f2fe; color: #075985; } .pill.lock { background: #f1f5f9; color: #475569; }
+	.flow { display: flex; align-items: center; gap: 8px; padding: 10px 16px; font-size: 14px; }
+	.flow .from, .flow .to { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+	.flow .to { text-align: left; }
+	.flow .ar { color: #94a3b8; }
+	.flow .am { width: 92px; text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; }
+	.acct { padding: 12px 16px; display: flex; flex-direction: column; gap: 6px; }
+	.acct .top { display: flex; justify-content: space-between; align-items: center; }
+	.acct .top b { font-size: 15px; }
+	.acct .bars { display: grid; grid-template-columns: 70px 1fr 90px; gap: 4px 8px; align-items: center; font-size: 13px; color: #475569; }
+	.acct .bar2 { height: 8px; border-radius: 4px; }
+	.mrow { display: grid; grid-template-columns: 62px 1fr auto; gap: 4px 10px; padding: 10px 16px; align-items: start; }
+	.mrow .mo { font-weight: 600; font-size: 14px; }
+	.mrow .c { font-size: 13px; color: #475569; grid-column: 2 / 4; }
+	.mrow .v { text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; font-size: 15px; }
+	.mrow .d { font-size: 12px; text-align: right; font-variant-numeric: tabular-nums; }
+	.inrow { display: grid; grid-template-columns: 1fr 130px; gap: 6px 10px; padding: 12px 16px; align-items: center; }
+	.inrow .money { border: 1px solid #cbd5e1; border-radius: 8px; padding: 9px 10px; font-size: 16px; text-align: right; font-variant-numeric: tabular-nums; background: #fff; }
+	.inrow .money.empty3 { color: #94a3b8; }
+	.inrow .cm { grid-column: 1 / 3; border: 1px solid #e2e8f0; border-radius: 8px; padding: 8px 10px; font-size: 14px; color: #94a3b8; background: #fff; }
+	.inrow .cm.f { color: #0f172a; }
+	.kv { display: grid; grid-template-columns: 1fr auto; gap: 6px 12px; font-size: 14px; }
+	.kv span:nth-child(odd) { color: #475569; }
+	.kv span:nth-child(even) { text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; }
+	.kv .tot { border-top: 1px solid #e2e8f0; padding-top: 6px; font-weight: 700; color: #0f172a !important; }
+	.tbl { width: 100%; border-collapse: collapse; font-size: 13px; font-variant-numeric: tabular-nums; }
+	.tbl th { text-align: right; font-weight: 600; color: #64748b; font-size: 12px; padding: 6px 8px; border-bottom: 1px solid #e2e8f0; background: #f8fafc; position: sticky; top: 0; }
+	.tbl th:first-child, .tbl td:first-child { text-align: left; }
+	.tbl td { text-align: right; padding: 7px 8px; border-bottom: 1px solid #f1f5f9; white-space: nowrap; }
+	.tbl tr.grp td { background: #f8fafc; font-weight: 700; color: #334155; text-align: left; font-size: 12px; letter-spacing: .04em; text-transform: uppercase; }
+	.tbl tr.sum td { font-weight: 700; border-top: 1px solid #cbd5e1; background: #fff; }
+	.tbl td.z { color: #cbd5e1; }
+	.tbl td.cur, .tbl th.cur { background: #f0fdfa; }
+	.tbl td.neg { color: #b91c1c; }
+	.tbl tr.sp td { background: #fffbeb; }
+	.tbl td.desc { color: #64748b; text-align: left; max-width: 220px; overflow: hidden; text-overflow: ellipsis; }
+	.vsel { display: inline-flex; align-items: center; gap: 6px; border: 1px solid #cbd5e1; border-radius: 999px; padding: 6px 12px; font-size: 14px; font-weight: 600; background: #fff; }
+	.pinbox { display: flex; gap: 10px; justify-content: center; }
+	.pinbox span { width: 44px; height: 52px; border: 1.5px solid #cbd5e1; border-radius: 10px; display: grid; place-items: center; font-size: 26px; background: #fff; }
+	.pinbox span.f { border-color: #0f766e; }
+	.keypad { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+	.keypad span { height: 52px; border-radius: 12px; background: #fff; border: 1px solid #e2e8f0; display: grid; place-items: center; font-size: 22px; font-weight: 500; }
+	.lockic { width: 56px; height: 56px; border-radius: 999px; background: #f0fdfa; color: #0f766e; display: grid; place-items: center; margin: 0 auto; }
+	.lockic svg { width: 28px; height: 28px; fill: none; stroke: currentColor; stroke-width: 2; }
+	.legend { display: flex; gap: 14px; font-size: 12px; color: #475569; }
+	.legend i { display: inline-block; width: 14px; height: 3px; border-radius: 2px; vertical-align: middle; margin-right: 5px; }
+	.sheet { display: flex; align-items: center; gap: 10px; padding: 9px 16px; font-size: 14px; }
+	.sheet .xl { width: 26px; height: 26px; border-radius: 6px; background: #dcfce7; color: #166534; display: grid; place-items: center; font-size: 11px; font-weight: 800; flex: none; }
+	.role { display: grid; grid-template-columns: 1fr 1fr; background: #f1f5f9; border-radius: 10px; padding: 3px; font-size: 15px; font-weight: 600; margin-top: 6px; }
+	.role span { text-align: center; padding: 9px; border-radius: 8px; color: #475569; }
+	.role span.on { background: #fff; color: #0f172a; box-shadow: 0 1px 2px rgba(0,0,0,.1); }
+	.err403 { text-align: center; padding: 40px 16px; display: flex; flex-direction: column; gap: 10px; align-items: center; }
+	.err403 b { font-size: 20px; }
+	.smallphone { height: 420px !important; }
+	.dhead { display: flex; justify-content: space-between; align-items: center; }
+</style>
+</head>
+<body>
+
+<template id="tabbar">
+	<nav class="tabbar">
+		<div class="tab t-start"><span class="ic"><svg class="i" viewBox="0 0 24 24"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg></span>Start</div>
+		<div class="tab t-kal"><span class="ic"><svg class="i" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg></span>Kalender</div>
+		<div class="tab t-todo"><span class="ic"><svg class="i" viewBox="0 0 24 24"><path d="M9 6h11M9 12h11M9 18h11M4 6l1 1 2-2M4 12l1 1 2-2M4 18l1 1 2-2"/></svg></span>Todos</div>
+		<div class="tab t-ein"><span class="ic"><svg class="i" viewBox="0 0 24 24"><path d="M3 4h2l2.5 11h11L21 8H6.2"/><circle cx="9" cy="19" r="1.5"/><circle cx="17" cy="19" r="1.5"/></svg></span>Einkauf</div>
+		<div class="tab t-ess"><span class="ic"><svg class="i" viewBox="0 0 24 24"><path d="M7 3v8M5 3v5a2 2 0 0 0 4 0V3M7 11v10M17 3c-2 2-3 4-3 7h3v11"/></svg></span>Essen</div>
+		<div class="tab t-auf"><span class="ic"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="13" r="8"/><path d="M8.5 13l2.5 2.5 4.5-5M12 3v2"/></svg></span>Aufgaben</div>
+		<div class="tab t-mehr"><span class="ic"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="5" r="1.2"/><circle cx="12" cy="12" r="1.2"/><circle cx="12" cy="19" r="1.2"/></svg></span>Mehr</div>
+	</nav>
+</template>
+
+<template id="top-fin">
+	<header class="topbar"><h1>Finanzen</h1><div class="right"><span class="help">?</span><span class="avatar a">A</span></div></header>
+</template>
+<template id="top-set">
+	<header class="topbar"><h1>Einstellungen</h1><div class="right"><span class="help">?</span><span class="avatar a">A</span></div></header>
+</template>
+
+<template id="rail">
+	<div class="rail">
+		<span class="k"><svg class="i" viewBox="0 0 24 24"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg></span>
+		<span class="k"><svg class="i" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg></span>
+		<span class="k"><svg class="i" viewBox="0 0 24 24"><path d="M9 6h11M9 12h11M9 18h11M4 6l1 1 2-2M4 12l1 1 2-2M4 18l1 1 2-2"/></svg></span>
+		<span class="k"><svg class="i" viewBox="0 0 24 24"><path d="M3 4h2l2.5 11h11L21 8H6.2"/><circle cx="9" cy="19" r="1.5"/><circle cx="17" cy="19" r="1.5"/></svg></span>
+		<span class="k"><svg class="i" viewBox="0 0 24 24"><path d="M7 3v8M5 3v5a2 2 0 0 0 4 0V3M7 11v10M17 3c-2 2-3 4-3 7h3v11"/></svg></span>
+		<span class="k"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="13" r="8"/><path d="M8.5 13l2.5 2.5 4.5-5M12 3v2"/></svg></span>
+		<span class="k"><svg class="i" viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg></span>
+		<span class="k on"><svg class="i" viewBox="0 0 24 24"><rect x="3" y="7" width="18" height="13" rx="2"/><path d="M5 7V6a2 2 0 0 1 2-2h11v3"/><circle cx="16.5" cy="13.5" r="1.3"/></svg></span>
+		<span class="k"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/></svg></span>
+	</div>
+</template>
+
+<div class="board">
+
+<!-- s1: Übersicht -->
+<section class="shot" id="s1">
+	<div class="phone">
+		<div data-fill="top-fin"></div>
+		<div class="content">
+			<div class="tabs"><span class="on">Übersicht</span><span>Plan</span><span>Konten</span><span>Kredite</span></div>
+			<div class="daynav">
+				<span class="arrow">‹</span>
+				<div class="daytitle"><b>Dezember 2026</b><span class="hint">Plan 2026</span></div>
+				<span class="arrow">›</span>
+			</div>
+			<div class="kpis">
+				<div class="kpi"><div class="l">Einnahmen</div><div class="v">6.088 €</div></div>
+				<div class="kpi"><div class="l">Ausgaben</div><div class="v">4.542 €</div></div>
+				<div class="kpi"><div class="l">Sparen</div><div class="v">1.185 €</div><div class="s">19 % der Einnahmen</div></div>
+				<div class="kpi"><div class="l">Rest</div><div class="v pos">+361 €</div><div class="s">1 Konto geht nicht auf</div></div>
+			</div>
+			<div class="list">
+				<div class="sec">Vermögen · Stand 30.11.</div>
+				<div class="li"><span class="ic2 ic-sv">€</span><span class="tt"><b>Spar- und Anlagekonten</b><span>4 Konten</span></span><span class="am">59.960 €<small class="neg">−739 € zum Soll</small></span><span class="chev">›</span></div>
+				<div class="li"><span class="ic2 ic-out">%</span><span class="tt"><b>Baudarlehen</b><span>Restschuld nach Rate 11/2026</span></span><span class="am">288.545 €<small>schuldenfrei 03/2043</small></span><span class="chev">›</span></div>
+			</div>
+			<div class="note"><span><b>Stände für November</b> fehlen bei 2 Konten</span><span class="link">Eintragen ›</span></div>
+			<div class="list">
+				<div class="li"><span class="tt"><b>Alles als Excel exportieren</b><span>Zuletzt 01.12.2026 von Ben</span></span><span class="chev">›</span></div>
+				<div class="li"><span class="tt"><b>Protokoll</b><span>Wer hat wann was geändert</span></span><span class="chev">›</span></div>
+			</div>
+		</div>
+		<div data-tabbar="t-mehr"></div>
+	</div>
+	<p class="caption"><b>1 · Übersicht (Handy)</b>Tabs Übersicht · Plan · Konten · Kredite. Monat auf einen Blick, Vermögen und Schulden, fehlende Stände als Status. Export und Protokoll unten.</p>
+</section>
+
+<!-- s2: Plan Monat -->
+<section class="shot" id="s2">
+	<div class="phone">
+		<div data-fill="top-fin"></div>
+		<div class="content" style="gap:12px">
+			<div class="tabs"><span>Übersicht</span><span class="on">Plan</span><span>Konten</span><span>Kredite</span></div>
+			<div class="head"><span class="vsel">Version 2026 ▾</span><span class="btn primary sm">＋ Posten</span></div>
+			<div class="row"><div class="seg" style="flex:1"><span class="on">Monat</span><span>Geldflüsse</span></div></div>
+			<div class="daynav"><span class="arrow">‹</span><div class="daytitle"><b>Dezember 2026</b></div><span class="arrow">›</span></div>
+			<div class="list">
+				<div class="sec">Einnahmen · 6.088,00 €</div>
+				<div class="li"><span class="ic2 ic-in">+</span><span class="tt"><b>Gehalt Anna</b><span>→ Giro Anna · monatlich</span></span><span class="am">3.420,00</span></div>
+				<div class="li"><span class="ic2 ic-in">+</span><span class="tt"><b>Gehalt Ben</b><span>→ Giro Ben · monatlich</span></span><span class="am">2.150,00</span></div>
+				<div class="li"><span class="ic2 ic-in">+</span><span class="tt"><b>Kindergeld Tom, Mia</b><span>→ Gemeinschaftskonto</span></span><span class="am">518,00</span></div>
+				<div class="sec">Ausgaben · 4.541,67 €</div>
+				<div class="li"><span class="ic2 ic-out">−</span><span class="tt"><b>Rate Baudarlehen</b><span>Kredit · Gemeinschaftskonto</span></span><span class="am">1.546,67</span></div>
+				<div class="li"><span class="ic2 ic-out">−</span><span class="tt"><b>Lebensmittel</b><span>Lebensmittel · Gemeinschaftskonto</span></span><span class="am">950,00</span></div>
+				<div class="li"><span class="ic2 ic-out">−</span><span class="tt"><b>Persönlich Anna</b><span>Sonstiges · Giro Anna</span></span><span class="am">400,00</span></div>
+				<div class="li"><span class="ic2 ic-out">−</span><span class="tt"><b>Freizeit, Ausflüge</b><span>Freizeit · Gemeinschaftskonto</span></span><span class="am">250,00</span></div>
+				<div class="li" style="color:#64748b"><span class="ic2 ic-ac">…</span><span class="tt"><b style="color:#475569">9 weitere</b><span>Strom, Hort, Sprit, Kleidung …</span></span><span class="am" style="color:#475569">1.395,00</span></div>
+				<div class="sec">Sparen und Umbuchungen</div>
+				<div class="li"><span class="ic2 ic-tr">⇄</span><span class="tt"><b>Notgroschen + Urlaub</b><span>Gemeinschaft → Tagesgeld</span></span><span class="am">550,00</span></div>
+			</div>
+		</div>
+		<div data-tabbar="t-mehr"></div>
+	</div>
+	<p class="caption"><b>2 · Plan: Monat (Handy)</b>Version wählen, Monat blättern. Posten nach Art mit Summe im Abschnittskopf, Konto und Rhythmus als Unterzeile. Tipp auf einen Posten öffnet ihn.</p>
+</section>
+
+<!-- s3: Geldflüsse -->
+<section class="shot" id="s3">
+	<div class="phone">
+		<div data-fill="top-fin"></div>
+		<div class="content" style="gap:12px">
+			<div class="tabs"><span>Übersicht</span><span class="on">Plan</span><span>Konten</span><span>Kredite</span></div>
+			<div class="head"><span class="vsel">Version 2026 ▾</span><span class="btn primary sm">＋ Posten</span></div>
+			<div class="row"><div class="seg" style="flex:1"><span>Monat</span><span class="on">Geldflüsse</span></div></div>
+			<div class="daynav"><span class="arrow">‹</span><div class="daytitle"><b>Dezember 2026</b></div><span class="arrow">›</span></div>
+			<div class="list">
+				<div class="sec">Konten im Monat</div>
+				<div class="acct"><div class="top"><b>Gemeinschaftskonto</b><span class="pill warn">fehlen 370,67 €</span></div>
+					<div class="bars"><span>Eingang</span><span class="bar2" style="background:#86efac;width:92%"></span><span class="num" style="text-align:right">4.318,00</span>
+					<span>Ausgang</span><span class="bar2" style="background:#fca5a5;width:100%"></span><span class="num" style="text-align:right">4.688,67</span></div></div>
+				<div class="acct"><div class="top"><b>Giro Anna</b><span class="pill ok">+642,00 €</span></div>
+					<div class="bars"><span>Eingang</span><span class="bar2" style="background:#86efac;width:73%"></span><span class="num" style="text-align:right">3.420,00</span>
+					<span>Ausgang</span><span class="bar2" style="background:#fca5a5;width:59%"></span><span class="num" style="text-align:right">2.778,00</span></div></div>
+				<div class="acct"><div class="top"><b>Giro Ben</b><span class="pill ok">+90,00 €</span></div></div>
+			</div>
+			<div class="list">
+				<div class="sec">Flüsse zwischen Konten</div>
+				<div class="flow"><span class="from">Giro Anna</span><span class="ar">→</span><span class="to">Gemeinschaft</span><span class="am">2.300,00</span></div>
+				<div class="flow"><span class="from">Giro Ben</span><span class="ar">→</span><span class="to">Gemeinschaft</span><span class="am">1.500,00</span></div>
+				<div class="flow"><span class="from">Gemeinschaft</span><span class="ar">→</span><span class="to">Tagesgeld</span><span class="am">550,00</span></div>
+				<div class="flow"><span class="from">Gemeinschaft</span><span class="ar">→</span><span class="to">ETF-Depot</span><span class="am">400,00</span></div>
+				<div class="flow"><span class="from">Giro Ben</span><span class="ar">→</span><span class="to">Riester Ben</span><span class="am">160,00</span></div>
+			</div>
+		</div>
+		<div data-tabbar="t-mehr"></div>
+	</div>
+	<p class="caption"><b>3 · Geldflüsse (Handy)</b>Je Konto Eingang, Ausgang und Saldo des Monats. Ein Konto, das nicht aufgeht, trägt eine Plakette. Darunter die Flüsse je Kontopaar.</p>
+</section>
+
+<!-- s4: Versionen -->
+<section class="shot" id="s4">
+	<div class="phone">
+		<div data-fill="top-fin"></div>
+		<div class="content">
+			<div><span class="back">‹ Plan</span><div class="head" style="margin-top:4px"><h2>Versionen</h2><span class="btn primary sm">Neue Version</span></div></div>
+			<div class="list">
+				<div class="li"><span class="tt"><b>2027</b><span>gilt ab Jan 2027 · 41 Posten · Entwurf</span></span><span class="pill info">ab 01/2027</span><span class="chev">›</span></div>
+				<div class="li"><span class="tt"><b>2026</b><span>Jan–Dez 2026 · 39 Posten</span></span><span class="pill ok">gilt jetzt</span><span class="chev">›</span></div>
+				<div class="li"><span class="tt"><b>2025</b><span>Jan–Dez 2025 · 37 Posten</span></span><span class="pill lock">🔒 abgeschlossen</span><span class="chev">›</span></div>
+				<div class="li"><span class="tt"><b>2024</b><span>Jan–Dez 2024 · 35 Posten</span></span><span class="pill lock">🔒 abgeschlossen</span><span class="chev">›</span></div>
+			</div>
+			<div class="card">
+				<div class="head"><h3>2027 gegenüber 2026</h3><span class="link">Alle ›</span></div>
+				<div class="kv" style="margin-top:10px">
+					<span>Gehalt Anna</span><span class="pos">+100,00 / Monat</span>
+					<span>Altersvorsorgedepot Anna <span class="pill info">neu</span></span><span>150,00 / Monat</span>
+					<span>Hort Mia</span><span class="neg">+15,00 / Monat</span>
+					<span>Kfz-Versicherung (Jan)</span><span class="neg">+48,00 / Jahr</span>
+					<span>Streaming <span class="pill">entfällt</span></span><span class="pos">−22,00 / Monat</span>
+					<span class="tot">Rest im Monatsdurchschnitt</span><span class="tot">+404,25 → +357,25</span>
+				</div>
+			</div>
+		</div>
+		<div data-tabbar="t-mehr"></div>
+	</div>
+	<p class="caption"><b>4 · Versionen (Handy)</b>Eine Version gilt ab einem Monat bis zur nächsten. Neue Version = Kopie. Abgeschlossene sind schreibgeschützt (E-4). Vergleich mit der Vorversion.</p>
+</section>
+
+<!-- s5: Posten bearbeiten -->
+<section class="shot" id="s5">
+	<div class="phone">
+		<div data-fill="top-fin"></div>
+		<div class="content" style="gap:14px">
+			<div><span class="back">‹ Plan</span><h2 style="margin-top:4px">Kfz-Versicherung</h2></div>
+			<div class="seg" style="grid-template-columns:1fr 1fr 1fr"><span>Einnahme</span><span class="on">Ausgabe</span><span>Umbuchung</span></div>
+			<div><span class="label">Name</span><div class="input">Kfz-Versicherung</div></div>
+			<div class="row" style="gap:10px">
+				<div style="flex:1"><span class="label">Betrag</span><div class="input"><span class="num">768,00</span><span class="muted">€</span></div></div>
+				<div style="flex:1"><span class="label">Kategorie</span><div class="input">Mobilität <span class="muted">▾</span></div></div>
+			</div>
+			<div><span class="label">Rhythmus</span>
+				<div class="chips" style="margin-top:6px"><span class="chip off">monatlich</span><span class="chip off">vierteljährlich</span><span class="chip off">halbjährlich</span><span class="chip on">jährlich</span><span class="chip off">Monate wählen</span></div>
+			</div>
+			<div><span class="label">Fällig im</span><div class="input">Januar <span class="muted">▾</span></div></div>
+			<div><span class="label">Von Konto</span><div class="input">Gemeinschaftskonto <span class="muted">▾</span></div></div>
+			<div><span class="label">Beschreibung</span><div class="input" style="min-height:64px;align-items:flex-start;font-size:15px">HUK, SF 14. Kündbar bis 30.11. – Angebot 2028 vergleichen.</div></div>
+			<span class="btn primary">Speichern</span>
+		</div>
+		<div data-tabbar="t-mehr"></div>
+	</div>
+	<p class="caption"><b>5 · Posten bearbeiten (Handy)</b>Eigene Seite, Art oben als Umschalter. Rhythmus als Chips, Fälligkeitsmonat nur bei nicht-monatlichen. Löschen ganz unten (nicht im Bild).</p>
+</section>
+
+<!-- s6: Sparkonto -->
+<section class="shot" id="s6">
+	<div class="phone">
+		<div data-fill="top-fin"></div>
+		<div class="content" style="gap:12px">
+			<div><span class="back">‹ Konten</span><div class="head" style="margin-top:4px"><h2>ETF-Depot</h2><span class="link">Bearbeiten</span></div>
+				<div class="hint">Depot · gemeinsam · Comdirect</div></div>
+			<div class="card" style="padding:14px">
+				<div class="row" style="justify-content:space-between"><div><div class="hint">Ist 30.11.</div><b class="num" style="font-size:22px">22.140,00 €</b></div><div style="text-align:right"><div class="hint">Soll</div><b class="num">22.878,65 €</b><div class="neg num" style="font-size:13px;font-weight:600">−738,65 € (−3,2 %)</div></div></div>
+				<svg viewBox="0 0 340 150" style="width:100%;height:132px;margin-top:6px">
+					<line x1="20" x2="330" y1="139.2" y2="139.2" stroke="#e2e8f0"/><line x1="20" x2="330" y1="96.2" y2="96.2" stroke="#f1f5f9"/><line x1="20" x2="330" y1="53.1" y2="53.1" stroke="#f1f5f9"/><line x1="20" x2="330" y1="10" y2="10" stroke="#f1f5f9"/>
+					<text x="0" y="99" font-size="9" fill="#94a3b8">16k</text><text x="0" y="56" font-size="9" fill="#94a3b8">20k</text><text x="0" y="13" font-size="9" fill="#94a3b8">24k</text>
+					<polyline fill="none" stroke="#94a3b8" stroke-width="2" stroke-dasharray="4 3" points="20.0,134.4 33.5,129.5 47.0,124.6 60.4,119.7 73.9,114.7 87.4,109.7 100.9,104.8 114.3,99.7 127.8,94.7 141.3,89.7 154.8,84.6 168.3,79.5 181.7,74.4 195.2,69.3 208.7,64.1 222.2,58.9 235.7,53.7 249.1,48.5 262.6,43.3 276.1,38.0 289.6,32.7 303.0,27.4 316.5,22.1"/>
+					<polyline fill="none" stroke="#0f766e" stroke-width="2.5" points="20.0,132.8 33.5,130.3 47.0,127.8 60.4,118.4 73.9,111.9 87.4,109.3 100.9,109.3 114.3,101.4 127.8,93.7 141.3,86.3 154.8,80.5 168.3,77.4 181.7,73.4 195.2,71.0 208.7,63.5 222.2,56.2 235.7,50.2 249.1,47.0 262.6,43.9 276.1,39.3 289.6,33.7 303.0,27.1 316.5,30.0"/>
+					<circle cx="316.5" cy="30" r="3.5" fill="#0f766e"/>
+					<text x="20" y="150" font-size="9" fill="#94a3b8">Jan 25</text><text x="168" y="150" font-size="9" fill="#94a3b8">Jan 26</text><text x="300" y="150" font-size="9" fill="#94a3b8">Nov 26</text>
+				</svg>
+				<div class="legend"><span><i style="background:#0f766e"></i>Ist</span><span><i style="background:#94a3b8"></i>Soll: 400 €/Monat, 5 % p. a.</span></div>
+			</div>
+			<div class="list">
+				<div class="mrow"><span class="mo">Nov 26</span><span></span><span class="v">22.140,00<div class="d neg">−270,00</div></span><span class="c">Kurse nach Zinsentscheid gefallen, Sparrate normal gelaufen.</span></div>
+				<div class="mrow"><span class="mo">Okt 26</span><span></span><span class="v">22.410,00<div class="d pos">+610,00</div></span><span class="c">Erstmals über Soll.</span></div>
+				<div class="mrow"><span class="mo">Sep 26</span><span></span><span class="v">21.800,00<div class="d pos">+520,00</div></span></div>
+				<div class="mrow"><span class="mo">Aug 26</span><span></span><span class="v">21.280,00<div class="d pos">+429,00</div></span><span class="c">Rate im Juli ausgesetzt (Waschmaschine), im August nachgeholt.</span></div>
+			</div>
+		</div>
+		<div data-tabbar="t-mehr"></div>
+	</div>
+	<p class="caption"><b>6 · Sparkonto (Handy)</b>Ist gegen Soll aus dem Sparplan, Abweichung als Zahl. Monatsliste mit Veränderung und Kommentar. Tipp auf einen Monat bearbeitet Stand und Kommentar.</p>
+</section>
+
+<!-- s7: Stände eintragen -->
+<section class="shot" id="s7">
+	<div class="phone">
+		<div data-fill="top-fin"></div>
+		<div class="content" style="gap:12px">
+			<div><span class="back">‹ Konten</span><h2 style="margin-top:4px">Stände eintragen</h2></div>
+			<div class="daynav"><span class="arrow">‹</span><div class="daytitle"><b>November 2026</b><span class="hint">Stichtag 30.11.</span></div><span class="arrow">›</span></div>
+			<div class="list">
+				<div class="inrow"><div><b style="font-size:15px">Tagesgeld</b><div class="hint">Okt: 14.100,00 · Soll 14.500,00</div></div><div class="money">14.650,00</div><div class="cm f">Urlaubsrücklage 250 € dazu</div></div>
+				<div class="inrow"><div><b style="font-size:15px">ETF-Depot</b><div class="hint">Okt: 22.410,00</div></div><div class="money">22.140,00</div><div class="cm f">Kurse nach Zinsentscheid gefallen …</div></div>
+				<div class="inrow"><div><b style="font-size:15px">Juniordepot Tom</b><div class="hint">Okt: 4.268,10</div></div><div class="money empty3">4.268,10</div><div class="cm">Kommentar</div></div>
+				<div class="inrow"><div><b style="font-size:15px">Riester Ben</b><div class="hint">Okt: 18.902,30</div></div><div class="money empty3">18.902,30</div><div class="cm">Kommentar</div></div>
+			</div>
+			<span class="btn primary">Speichern</span>
+		</div>
+		<div data-tabbar="t-mehr"></div>
+	</div>
+	<p class="caption"><b>7 · Stände eintragen (Handy)</b>Alle Konten eines Monats auf einer Seite, Vormonat und Soll daneben. Leere Felder zeigen den Vormonat als Platzhalter und werden nicht gespeichert.</p>
+</section>
+
+<!-- s8: Altersvorsorge -->
+<section class="shot" id="s8">
+	<div class="phone">
+		<div data-fill="top-fin"></div>
+		<div class="content" style="gap:12px">
+			<div><span class="back">‹ Konten</span><div class="head" style="margin-top:4px"><h2>Altersvorsorgedepot Anna</h2></div>
+				<div class="hint">Altersvorsorge · Anna · seit 01/2027</div></div>
+			<div class="list">
+				<div class="li"><span class="tt"><b>Fördermodell</b><span>Altersvorsorgedepot (ab 2027)</span></span><span class="chev">›</span></div>
+				<div class="li"><span class="tt"><b>Kinder mit Kinderzulage</b><span>Tom (2014), Mia (2020)</span></span><span class="chev">›</span></div>
+			</div>
+			<div class="card">
+				<div class="head"><h3>Beitragsjahr 2027</h3><span class="pill info">Zulage erwartet 2028</span></div>
+				<div class="kv" style="margin-top:10px">
+					<span>Eigenbeitrag (Plan: 150 €/Monat)</span><span>1.800,00</span>
+					<span>Grundzulage 50 % bis 360 €</span><span>180,00</span>
+					<span>Grundzulage 25 % bis 1.800 €</span><span>360,00</span>
+					<span>Kinderzulage Tom</span><span>300,00</span>
+					<span>Kinderzulage Mia</span><span>300,00</span>
+					<span>Mindesteigenbeitrag 120 €</span><span class="pos">erreicht</span>
+					<span class="tot">Erwartete Zulage</span><span class="tot">1.140,00</span>
+					<span>Erhaltene Zulage</span><span class="muted">–</span>
+				</div>
+			</div>
+			<div class="list">
+				<div class="sec">Frühere Jahre</div>
+				<div class="li"><span class="tt"><b>2026</b><span>kein Vertrag</span></span></div>
+			</div>
+			<p class="hint">Quelle: AltVRefG, BGBl. 2026 I Nr. 156 · Werte geprüft am 18.12.2026</p>
+		</div>
+		<div data-tabbar="t-mehr"></div>
+	</div>
+	<p class="caption"><b>8 · Altersvorsorge (Handy)</b>Zulage je Beitragsjahr aufgeschlüsselt nach den Stufen des Fördermodells. „Erhalten“ trägt man nach der Gutschrift ein. Steuer wird nicht gerechnet.</p>
+</section>
+
+<!-- s9: Fördermodell -->
+<section class="shot" id="s9">
+	<div class="phone">
+		<div data-fill="top-fin"></div>
+		<div class="content" style="gap:12px">
+			<div><span class="back">‹ Fördermodelle</span><h2 style="margin-top:4px">Altersvorsorgedepot</h2></div>
+			<div class="chips"><span class="chip on">ab 2027</span><span class="chip off">＋ Fassung ab …</span></div>
+			<div class="list">
+				<div class="sec">Grundzulage</div>
+				<div class="li"><span class="tt"><b>50 % des Eigenbeitrags</b><span>bis 360,00 €</span></span><span class="chev">›</span></div>
+				<div class="li"><span class="tt"><b>25 % des Eigenbeitrags</b><span>von 360,01 bis 1.800,00 €</span></span><span class="chev">›</span></div>
+				<div class="li" style="min-height:40px;padding:6px 16px"><span class="link">＋ Stufe</span></div>
+				<div class="sec">Kinderzulage je Kind</div>
+				<div class="li"><span class="tt"><b>100 % des Eigenbeitrags</b><span>höchstens 300,00 € je Kind</span></span><span class="chev">›</span></div>
+				<div class="sec">Bedingungen</div>
+				<div class="li"><span class="tt"><b>Mindesteigenbeitrag</b><span>fest</span></span><span class="am">120,00</span></div>
+				<div class="li"><span class="tt"><b>Einmalbonus unter 25</b><span>Alter zu Beginn des Beitragsjahres</span></span><span class="am">200,00</span></div>
+				<div class="li"><span class="tt"><b>Förderfähig höchstens</b><span>Eigenbeitrag pro Jahr</span></span><span class="am">1.800,00</span></div>
+			</div>
+			<div><span class="label">Quelle</span><div class="input" style="font-size:14px">AltVRefG, BGBl. 2026 I Nr. 156, §§ 84–86 EStG</div></div>
+		</div>
+		<div data-tabbar="t-mehr"></div>
+	</div>
+	<p class="caption"><b>9 · Fördermodell einstellen (Handy)</b>Fassungen „ab Jahr“ als Chips. Zulagen als Stufen, Bedingungen als Werte. Die App bringt Vorlagen mit, die Werte stehen in der Datenbank, nicht im Code.</p>
+</section>
+
+<!-- s10: Kredit -->
+<section class="shot" id="s10">
+	<div class="phone">
+		<div data-fill="top-fin"></div>
+		<div class="content" style="gap:12px">
+			<div class="tabs"><span>Übersicht</span><span>Plan</span><span>Konten</span><span class="on">Kredite</span></div>
+			<div class="head"><div><h2 style="font-size:20px">Baudarlehen</h2><div class="hint">3,800 % · Rate 1.546,67 € · Zinsbindung bis 10/2038</div></div><span class="link">Bearbeiten</span></div>
+			<div class="kpis">
+				<div class="kpi"><div class="l">Restschuld</div><div class="v">288.544,95</div><div class="s">nach Rate 11/2026</div></div>
+				<div class="kpi"><div class="l">Ende Zinsbindung</div><div class="v">97.334,93</div><div class="s">ohne Sondertilg. 190.874,95</div></div>
+				<div class="kpi"><div class="l">Schuldenfrei</div><div class="v">03/2043</div><div class="s">ohne Sondertilg. 11/2051</div></div>
+				<div class="kpi"><div class="l">Zinsersparnis</div><div class="v pos">66.752,06</div><div class="s">durch 5.000 € jeden Dezember</div></div>
+			</div>
+			<div class="list">
+				<div class="sec">Tilgungsplan je Jahr</div>
+				<div class="mrow" style="grid-template-columns:44px 1fr auto"><span class="mo">2025</span><span class="hint">Zins 11.559,26 · Tilg. 7.000,78 · Sonder 5.000</span><span class="v">295.376,86<div class="d pos">Bank: ±0,00</div></span></div>
+				<div class="mrow" style="grid-template-columns:44px 1fr auto;background:#f0fdfa"><span class="mo">2026</span><span class="hint">Zins 11.095,19 · Tilg. 7.464,85 · Sonder 5.000</span><span class="v">282.912,01</span></div>
+				<div class="mrow" style="grid-template-columns:44px 1fr auto"><span class="mo">2027</span><span class="hint">Zins 10.613,20 · Tilg. 7.946,84 · Sonder 5.000</span><span class="v">269.965,17</span></div>
+				<div class="mrow" style="grid-template-columns:44px 1fr auto"><span class="mo">2028</span><span class="hint">Zins 10.112,57 · Tilg. 8.447,47 · Sonder 5.000</span><span class="v">256.517,70</span></div>
+			</div>
+			<div class="list">
+				<div class="li"><span class="tt"><b>Sondertilgungen</b><span>5.000 € jeden Dezember ab 2024 · Recht 5 % p. a.</span></span><span class="chev">›</span></div>
+				<div class="li"><span class="tt"><b>Restschuld laut Bank</b><span>31.12.2025: 295.376,86 €</span></span><span class="chev">›</span></div>
+			</div>
+		</div>
+		<div data-tabbar="t-mehr"></div>
+	</div>
+	<p class="caption"><b>10 · Kredit (Handy)</b>Kennzahlen mit und ohne Sondertilgung, Tilgungsplan je Jahr (aufklappbar je Monat), Abgleich mit der Bank. Alle Zahlen berechnet, nichts davon gespeichert.</p>
+</section>
+
+<!-- s11: Rollen -->
+<section class="shot" id="s11">
+	<div class="phone">
+		<div data-fill="top-set"></div>
+		<div class="content" style="gap:14px">
+			<div><span class="back">‹ Personen</span><h2 style="margin-top:4px">Tom</h2></div>
+			<div class="card" style="display:flex;flex-direction:column;gap:12px">
+				<h3>Daten</h3>
+				<div><span class="label">Name</span><div class="input">Tom</div></div>
+				<div class="row" style="gap:10px"><div style="flex:1"><span class="label">Kürzel</span><div class="input">T</div></div><div style="flex:1"><span class="label">Farbe</span><div class="input"><span class="avatar sm t">T</span><span class="muted">▾</span></div></div></div>
+				<div><span class="label">Rolle</span><div class="role"><span>Eltern</span><span class="on">Kind</span></div></div>
+				<div class="row" style="gap:10px;color:#94a3b8"><span class="cb"></span><span style="font-size:14px">Admin (nur mit Rolle Eltern)</span></div>
+				<span class="btn primary">Speichern</span>
+			</div>
+			<div class="list">
+				<div class="sec">Personen</div>
+				<div class="li"><span class="avatar a">A</span><span class="tt"><b>Anna</b><span>Eltern · Admin</span></span><span class="chev">›</span></div>
+				<div class="li"><span class="avatar b">B</span><span class="tt"><b>Ben</b><span>Eltern</span></span><span class="chev">›</span></div>
+				<div class="li"><span class="avatar t">T</span><span class="tt"><b>Tom</b><span>Kind</span></span><span class="chev">›</span></div>
+				<div class="li"><span class="avatar m">M</span><span class="tt"><b>Mia</b><span>Kind</span></span><span class="chev">›</span></div>
+			</div>
+		</div>
+		<div data-tabbar="t-mehr"></div>
+	</div>
+	<p class="caption"><b>11 · Rollen (Admin, Handy)</b>Rolle als Umschalter Eltern/Kind auf der Personenseite, Admin nur zusammen mit Eltern (E-1). Die Personenliste zeigt die Rolle in der Unterzeile.</p>
+</section>
+
+<!-- s12: PIN-Freigabe und 403 -->
+<section class="shot" id="s12">
+	<div class="phone">
+		<div data-fill="top-fin"></div>
+		<div class="content" style="gap:18px;padding-top:36px">
+			<div class="lockic"><svg viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg></div>
+			<div style="text-align:center"><h2 style="font-size:21px">Finanzen entsperren</h2><p class="hint" style="margin-top:4px">PIN von Anna</p></div>
+			<div class="pinbox"><span class="f">•</span><span class="f">•</span><span></span><span></span></div>
+			<div class="keypad"><span>1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span><span>7</span><span>8</span><span>9</span><span></span><span>0</span><span style="font-size:16px">⌫</span></div>
+			<span class="btn primary">Entsperren</span>
+		</div>
+		<div data-tabbar="t-mehr"></div>
+	</div>
+	<p class="caption"><b>12 · Freigabe mit PIN (E-3)</b>Beim Öffnen des Bereichs, gilt 30 Minuten in dieser Sitzung. Zählt zu den Fehlversuchen der normalen Anmeldung (gleiche Sperre).</p>
+</section>
+
+<!-- s13: Export und Zustände -->
+<section class="shot" id="s13">
+	<div class="phone">
+		<div data-fill="top-fin"></div>
+		<div class="content" style="gap:12px">
+			<div><span class="back">‹ Übersicht</span><h2 style="margin-top:4px">Export</h2></div>
+			<div class="list">
+				<div class="sec">Inhalt der Datei</div>
+				<div class="sheet"><span class="xl">X</span>Übersicht, Konten mit Beschreibung</div>
+				<div class="sheet"><span class="xl">X</span>Plan 2024 … 2027, Geldflüsse</div>
+				<div class="sheet"><span class="xl">X</span>Kontostände mit Kommentaren, Sparpläne</div>
+				<div class="sheet"><span class="xl">X</span>Kredite mit Tilgungsplan</div>
+				<div class="sheet"><span class="xl">X</span>Altersvorsorge, Fördermodelle, Protokoll</div>
+			</div>
+			<span class="btn primary">Als Excel herunterladen</span>
+			<div class="list">
+				<div class="sec">Letzte Exporte</div>
+				<div class="li" style="min-height:44px"><span class="tt"><b style="font-weight:500">01.12.2026, 21:14</b></span><span class="hint">Ben</span></div>
+			</div>
+			<div class="card err403" style="padding:18px">
+				<span class="hint" style="font-weight:600">So sieht es ein Kind unter /finanzen:</span>
+				<b>Nur für Eltern</b><span class="hint">Diese Seite gibt es für dich nicht.</span><span class="link">Zur Startseite</span>
+			</div>
+		</div>
+		<div data-tabbar="t-mehr"></div>
+	</div>
+	<p class="caption"><b>13 · Export und „Nur für Eltern“</b>Ein Knopf, eine Datei mit allen Blättern. Exporte erscheinen im Protokoll. Unten die Fehlerseite (403) für Kinder und das Familiengerät, ohne Inhalt.</p>
+</section>
+
+<!-- s14: Desktop Jahresmatrix -->
+<section class="shot" id="s14">
+	<div class="desk">
+		<div data-fill="rail"></div>
+		<div class="dmain">
+			<header class="topbar"><h1>Finanzen</h1><div class="right"><span class="help">?</span><span class="avatar a">A</span></div></header>
+			<div style="padding:14px 28px 0"><div class="tabs" style="margin:0"><span>Übersicht</span><span class="on">Plan</span><span>Konten</span><span>Kredite</span></div></div>
+			<div style="padding:14px 28px;display:flex;flex-direction:column;gap:12px">
+				<div class="dhead">
+					<div class="row" style="gap:12px"><span class="vsel">Version 2027 ▾</span><span class="pill info">Entwurf · ab 01/2027</span><div class="seg" style="width:300px;grid-template-columns:1fr 1fr 1fr"><span>Monat</span><span class="on">Jahr</span><span>Geldflüsse</span></div></div>
+					<div class="row" style="gap:10px"><span class="chip on">im Monat fällig</span><span class="chip off">Monatsdurchschnitt</span><span class="btn secondary sm">Vergleich mit 2026</span><span class="btn primary sm">＋ Posten</span></div>
+				</div>
+				<div class="list" style="overflow:hidden">
+				<table class="tbl">
+					<tr><th>Posten</th><th>Konto</th><th>Jan</th><th>Feb</th><th>Mär</th><th>Apr</th><th>Mai</th><th>Jun</th><th>Jul</th><th>Aug</th><th>Sep</th><th>Okt</th><th>Nov</th><th>Dez</th><th>Jahr</th></tr>
+					<tr class="grp"><td colspan="15">Einnahmen</td></tr>
+					<tr><td>Gehalt Anna</td><td class="desc">Giro Anna</td><td>3.520</td><td>3.520</td><td>3.520</td><td>3.520</td><td>3.520</td><td>3.520</td><td>3.520</td><td>3.520</td><td>3.520</td><td>3.520</td><td>6.640</td><td>3.520</td><td>45.360</td></tr>
+					<tr><td>Gehalt Ben</td><td class="desc">Giro Ben</td><td>2.150</td><td>2.150</td><td>2.150</td><td>2.150</td><td>2.150</td><td>2.150</td><td>2.150</td><td>2.150</td><td>2.150</td><td>2.150</td><td>2.150</td><td>2.150</td><td>25.800</td></tr>
+					<tr><td>Kindergeld Tom, Mia</td><td class="desc">Gemeinschaft</td><td>518</td><td>518</td><td>518</td><td>518</td><td>518</td><td>518</td><td>518</td><td>518</td><td>518</td><td>518</td><td>518</td><td>518</td><td>6.216</td></tr>
+					<tr class="grp"><td colspan="15">Ausgaben</td></tr>
+					<tr><td>Rate Baudarlehen</td><td class="desc">Gemeinschaft</td><td>1.547</td><td>1.547</td><td>1.547</td><td>1.547</td><td>1.547</td><td>1.547</td><td>1.547</td><td>1.547</td><td>1.547</td><td>1.547</td><td>1.547</td><td>1.547</td><td>18.560</td></tr>
+					<tr><td>Lebensmittel</td><td class="desc">Gemeinschaft</td><td>950</td><td>950</td><td>950</td><td>950</td><td>950</td><td>950</td><td>950</td><td>950</td><td>950</td><td>950</td><td>950</td><td>950</td><td>11.400</td></tr>
+					<tr><td>Wohngebäudeversicherung</td><td class="desc">Gemeinschaft</td><td>640</td><td class="z">–</td><td class="z">–</td><td class="z">–</td><td class="z">–</td><td class="z">–</td><td class="z">–</td><td class="z">–</td><td class="z">–</td><td class="z">–</td><td class="z">–</td><td class="z">–</td><td>640</td></tr>
+					<tr><td>Kfz-Versicherung</td><td class="desc">Gemeinschaft</td><td>768</td><td class="z">–</td><td class="z">–</td><td class="z">–</td><td class="z">–</td><td class="z">–</td><td class="z">–</td><td class="z">–</td><td class="z">–</td><td class="z">–</td><td class="z">–</td><td class="z">–</td><td>768</td></tr>
+					<tr><td>Grundsteuer, Abwasser</td><td class="desc">Gemeinschaft</td><td class="z">–</td><td>210</td><td class="z">–</td><td class="z">–</td><td>210</td><td class="z">–</td><td class="z">–</td><td>210</td><td class="z">–</td><td class="z">–</td><td>210</td><td class="z">–</td><td>840</td></tr>
+					<tr><td>Hort Mia</td><td class="desc">Gemeinschaft</td><td>195</td><td>195</td><td>195</td><td>195</td><td>195</td><td>195</td><td>195</td><td>195</td><td>195</td><td>195</td><td>195</td><td>195</td><td>2.340</td></tr>
+					<tr><td style="color:#64748b">12 weitere …</td><td></td><td>1.873</td><td>1.818</td><td>1.903</td><td>1.873</td><td>1.818</td><td>1.818</td><td>1.873</td><td>1.818</td><td>1.818</td><td>1.873</td><td>1.818</td><td>2.218</td><td>22.521</td></tr>
+					<tr class="grp"><td colspan="15">Sparen</td></tr>
+					<tr><td>Tagesgeld (Notgroschen, Urlaub)</td><td class="desc">→ Tagesgeld</td><td>550</td><td>550</td><td>550</td><td>550</td><td>550</td><td>550</td><td>550</td><td>550</td><td>550</td><td>550</td><td>550</td><td>550</td><td>6.600</td></tr>
+					<tr><td>ETF-Sparplan</td><td class="desc">→ ETF-Depot</td><td>400</td><td>400</td><td>400</td><td>400</td><td>400</td><td>400</td><td>400</td><td>400</td><td>400</td><td>400</td><td>400</td><td>400</td><td>4.800</td></tr>
+					<tr><td>Altersvorsorge Anna, Ben, Kinder</td><td class="desc">→ 4 Konten</td><td>385</td><td>385</td><td>385</td><td>385</td><td>385</td><td>385</td><td>385</td><td>385</td><td>385</td><td>385</td><td>385</td><td>385</td><td>4.620</td></tr>
+					<tr class="sum"><td>Rest</td><td></td><td class="neg">−1.120</td><td>133</td><td>258</td><td>288</td><td>133</td><td>343</td><td>288</td><td>133</td><td>343</td><td>288</td><td>3.253</td><td class="neg">−57</td><td>4.287</td></tr>
+				</table>
+				</div>
+			</div>
+		</div>
+	</div>
+	<p class="caption"><b>14 · Plan als Jahresmatrix (Desktop 1280 × 800)</b>Wie die bisherige Excel-Tabelle: Posten × Monate mit Summen, negative Monate rot. Aufbau und Spalten richten sich nach der Tabelle des Nutzers (E-18).</p>
+</section>
+
+<!-- s15: Desktop Tilgungsplan -->
+<section class="shot" id="s15">
+	<div class="desk">
+		<div data-fill="rail"></div>
+		<div class="dmain">
+			<header class="topbar"><h1>Finanzen</h1><div class="right"><span class="help">?</span><span class="avatar a">A</span></div></header>
+			<div style="padding:14px 28px 0"><div class="tabs" style="margin:0"><span>Übersicht</span><span>Plan</span><span>Konten</span><span class="on">Kredite</span></div></div>
+			<div style="padding:14px 28px;display:grid;grid-template-columns:1fr 340px;gap:24px;align-items:start">
+				<div style="display:flex;flex-direction:column;gap:12px">
+					<div class="dhead"><div><h2 style="font-size:22px">Baudarlehen</h2><div class="hint">Sparkasse · 320.000 € ab 01.10.2023 · 3,800 % · Rate 1.546,67 € · Zinsbindung bis 10/2038</div></div>
+						<div class="row" style="gap:8px"><span class="chip on">mit Sondertilgung</span><span class="chip off">ohne</span></div></div>
+					<div class="list" style="overflow:hidden">
+					<table class="tbl">
+						<tr><th>Monat</th><th>Rate</th><th>Zins</th><th>Tilgung</th><th>Sondertilgung</th><th>Restschuld</th></tr>
+						<tr class="grp"><td colspan="6">2026 · Zins 11.095,19 · Tilgung 7.464,85 · Sondertilgung 5.000,00</td></tr>
+						<tr><td>Jan 2026</td><td>1.546,67</td><td>935,36</td><td>611,31</td><td class="z">–</td><td>294.765,55</td></tr>
+						<tr><td>Feb 2026</td><td>1.546,67</td><td>933,42</td><td>613,25</td><td class="z">–</td><td>294.152,30</td></tr>
+						<tr><td>Mär 2026</td><td>1.546,67</td><td>931,48</td><td>615,19</td><td class="z">–</td><td>293.537,11</td></tr>
+						<tr><td>Apr 2026</td><td>1.546,67</td><td>929,53</td><td>617,14</td><td class="z">–</td><td>292.919,97</td></tr>
+						<tr><td>Mai 2026</td><td>1.546,67</td><td>927,58</td><td>619,09</td><td class="z">–</td><td>292.300,88</td></tr>
+						<tr><td>Jun 2026</td><td>1.546,67</td><td>925,62</td><td>621,05</td><td class="z">–</td><td>291.679,83</td></tr>
+						<tr><td>Jul 2026</td><td>1.546,67</td><td>923,65</td><td>623,02</td><td class="z">–</td><td>291.056,81</td></tr>
+						<tr><td>Aug 2026</td><td>1.546,67</td><td>921,68</td><td>624,99</td><td class="z">–</td><td>290.431,82</td></tr>
+						<tr><td>Sep 2026</td><td>1.546,67</td><td>919,70</td><td>626,97</td><td class="z">–</td><td>289.804,85</td></tr>
+						<tr><td>Okt 2026</td><td>1.546,67</td><td>917,72</td><td>628,95</td><td class="z">–</td><td>289.175,90</td></tr>
+						<tr><td class="cur">Nov 2026</td><td class="cur">1.546,67</td><td class="cur">915,72</td><td class="cur">630,95</td><td class="cur z">–</td><td class="cur">288.544,95</td></tr>
+						<tr class="sp"><td>Dez 2026</td><td>1.546,67</td><td>913,73</td><td>632,94</td><td>5.000,00</td><td>282.912,01</td></tr>
+						<tr class="grp"><td colspan="6">2027 · Zins 10.613,20 · Tilgung 7.946,84 · Sondertilgung 5.000,00 ›</td></tr>
+						<tr class="grp"><td colspan="6">2028 · Zins 10.112,57 · Tilgung 8.447,47 · Sondertilgung 5.000,00 ›</td></tr>
+					</table>
+					</div>
+				</div>
+				<div style="display:flex;flex-direction:column;gap:14px">
+					<div class="card"><h3 style="margin-bottom:10px">Kennzahlen</h3>
+						<div class="kv">
+							<span>Restschuld heute</span><span>288.544,95</span>
+							<span>Ende Zinsbindung 10/2038</span><span>97.334,93</span>
+							<span>… ohne Sondertilgung</span><span class="muted">190.874,95</span>
+							<span>Schuldenfrei</span><span>03/2043</span>
+							<span>… ohne Sondertilgung</span><span class="muted">11/2051</span>
+							<span>Zinsen gesamt</span><span>134.097,56</span>
+							<span class="tot">Ersparnis</span><span class="tot pos">66.752,06</span>
+						</div></div>
+					<div class="card"><h3 style="margin-bottom:10px">Sondertilgungen</h3>
+						<div class="kv"><span>jährlich im Dezember, ab 2024</span><span>5.000,00</span><span>Sondertilgungsrecht 5 % p. a.</span><span>16.000,00</span></div>
+						<span class="link" style="display:block;margin-top:10px">＋ Sondertilgung</span></div>
+					<div class="card"><h3 style="margin-bottom:10px">Abgleich mit der Bank</h3>
+						<div class="kv"><span>31.12.2025 laut Bank</span><span>295.376,86</span><span>berechnet</span><span>295.376,86</span><span class="tot">Abweichung</span><span class="tot pos">0,00</span></div></div>
+				</div>
+			</div>
+		</div>
+	</div>
+	<p class="caption"><b>15 · Tilgungsplan (Desktop 1280 × 800)</b>Monatszeilen des laufenden Jahres, andere Jahre zugeklappt. Monat mit Sondertilgung hervorgehoben. Rechts Kennzahlen, Sondertilgungen und Bankabgleich.</p>
+</section>
+
+</div>
+
+<script>
+	const tpl = (id) => document.getElementById(id).content.cloneNode(true);
+	document.querySelectorAll('[data-fill]').forEach((el) => el.replaceWith(tpl(el.dataset.fill)));
+	document.querySelectorAll('[data-tabbar]').forEach((el) => {
+		const nav = tpl('tabbar');
+		nav.querySelector('.' + el.dataset.tabbar).classList.add('on');
+		el.replaceWith(nav);
+	});
+	const only = location.hash.slice(1);
+	if (only) {
+		document.body.classList.add('single');
+		document.querySelectorAll('.shot').forEach((s) => { if (s.id !== only) s.remove(); });
+	}
+</script>
+</body>
+</html>
