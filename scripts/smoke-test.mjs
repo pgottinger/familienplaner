@@ -175,6 +175,47 @@ async function waitForEvent(path, predicate, trigger, timeoutMs = 5000) {
 	}
 }
 
+/** Sammelt alle Ereignisse einer SSE-Verbindung mit eigenem Cookie für `ms` Millisekunden. */
+async function collectEvents(path, cookie, ms) {
+	const controller = new AbortController();
+	const events = [];
+	const res = await fetch(BASE + path, { headers: { cookie }, signal: controller.signal });
+	expect(res.status === 200, `Status ${res.status}`);
+	const reader = res.body.getReader();
+	const decoder = new TextDecoder();
+	let buffer = '';
+	await reader.read(); // `retry:` – Verbindung steht
+	const done = (async () => {
+		try {
+			for (;;) {
+				const { value, done: end } = await reader.read();
+				if (end) break;
+				buffer += decoder.decode(value);
+			}
+		} catch {
+			// abgebrochen
+		}
+	})();
+	return {
+		async stop() {
+			await new Promise((r) => setTimeout(r, ms));
+			controller.abort();
+			await done;
+			for (const line of buffer.split('\n')) {
+				if (line.startsWith('data: ')) events.push(JSON.parse(line.slice(6)));
+			}
+			return events;
+		}
+	};
+}
+
+/** UUID der ersten Fundstelle von `pattern` (z. B. Link auf eine Detailseite). */
+function firstId(html, pattern) {
+	return new RegExp(
+		`${pattern}([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})`
+	).exec(html)?.[1];
+}
+
 let exitCode = 0;
 try {
 	console.log(`Smoke-Test gegen ${BASE} (Datenbank ${tmp})`);
@@ -215,6 +256,8 @@ try {
 			expect(post.status === 401, `POST: Status ${post.status}`);
 			const data = await request('/finanzen/__data.json', { auth: false });
 			expect(data.status === 401, `__data.json: Status ${data.status}`);
+			const xlsx = await request('/api/finanzen/export', { auth: false });
+			expect(xlsx.status === 401, `Export: Status ${xlsx.status}`);
 		}
 	);
 	await check('Zugriff', 'Form Action ohne Anmeldung: 401', async () => {
@@ -243,6 +286,33 @@ try {
 	await check('Anmeldung', 'Ersteinrichtung danach gesperrt', async () => {
 		const res = await request('/einrichtung');
 		expect(res.status === 303, `Status ${res.status}`);
+	});
+
+	// --- Finanzen: Freigabe mit PIN (Issue #114, E-3, T-207) ---
+	await check('Finanzen', 'Eltern ohne Freigabe: Umleitung auf /finanzen/freigabe', async () => {
+		const res = await request('/finanzen/plan');
+		const location = res.headers.get('location') ?? '';
+		expect(
+			res.status === 303 && location === '/finanzen/freigabe?redirectTo=%2Ffinanzen%2Fplan',
+			`${res.status} → ${location}`
+		);
+		const post = await request('/finanzen/konten/neu?/save', { form: { name: 'X', kind: 'giro' } });
+		expect(post.status === 403, `POST ohne Freigabe: Status ${post.status}`);
+		const xlsx = await request('/api/finanzen/export');
+		expect(xlsx.status === 303, `Export ohne Freigabe: Status ${xlsx.status}`);
+	});
+	await check('Finanzen', 'Freigabe: falsche PIN abgelehnt, richtige gibt frei', async () => {
+		const wrong = await request('/finanzen/freigabe?/unlock', {
+			form: { pin: '9999', redirectTo: '/' }
+		});
+		expect(wrong.status === 400, `falsche PIN: Status ${wrong.status}`);
+		const ok = await request('/finanzen/freigabe?/unlock', {
+			form: { pin: '1234', redirectTo: 'https://evil.example/' }
+		});
+		const location = ok.headers.get('location') ?? '';
+		expect(ok.status === 303 && location === '/finanzen', `${ok.status} → ${location}`);
+		const page = await request('/finanzen/plan');
+		expect(page.status === 200, `danach: Status ${page.status}`);
 	});
 
 	// --- Alle Seiten rendern ---
@@ -481,8 +551,16 @@ try {
 	});
 	for (const [method, path] of [
 		['GET', '/finanzen/__data.json'],
+		['GET', '/finanzen/plan'],
+		['GET', '/finanzen/freigabe'],
+		['GET', '/finanzen/plan/__data.json'],
+		['GET', '/api/finanzen/export'],
 		['POST', '/finanzen'],
-		['POST', '/finanzen?/irgendwas']
+		['POST', '/finanzen?/irgendwas'],
+		['POST', '/finanzen/freigabe'],
+		['POST', '/finanzen/plan?/deleteItem'],
+		['POST', '/finanzen/konten/neu?/save'],
+		['POST', '/api/finanzen/aktiv']
 	]) {
 		await check('Finanzen', `Kind: ${method} ${path} → 403`, async () => {
 			const res =
@@ -513,9 +591,117 @@ try {
 		expect(login.status === 303 && jar.has('session'), `Login: Status ${login.status}`);
 		const html = await (await request('/')).text();
 		expect(menuLinks(html, 'finanzen'), 'Menüpunkt Finanzen fehlt');
+		const locked = await request('/finanzen');
+		expect(locked.status === 303, `ohne Freigabe: Status ${locked.status}`);
+		await request('/finanzen/freigabe?/unlock', { form: { pin: '1234', redirectTo: '/finanzen' } });
 		const res = await request('/finanzen');
 		expect(res.status === 200, `Status ${res.status}`);
 		expect((res.headers.get('cache-control') ?? '').includes('no-store'), 'ohne no-store');
+	});
+	await check(
+		'Finanzen',
+		'Live: Eltern bekommen „finance“, die Verbindung des Kindes nicht (T-205)',
+		async () => {
+			const child = await collectEvents('/api/events', `session=${childSession}`, 1500);
+			await waitForEvent(
+				'/api/events?topic=finance',
+				(e) => e.topic === 'finance',
+				async () => {
+					const res = await request('/finanzen/konten/neu?/save', {
+						form: {
+							name: 'Hauptgiro',
+							kind: 'giro',
+							isMain: 'on',
+							liquidity: 'on',
+							cycleStartDay: '28',
+							startBalance: '1.200,00',
+							buffer: '1.000'
+						}
+					});
+					expect(res.status === 303, `Konto anlegen: Status ${res.status}`);
+				}
+			);
+			const events = await child.stop();
+			expect(!events.some((e) => e.topic === 'finance'), 'Kind bekam ein Finanz-Ereignis');
+			const only = await collectEvents('/api/events?topic=finance', `session=${childSession}`, 1);
+			expect((await only.stop()).length === 0, 'Kind mit ?topic=finance bekam etwas');
+		}
+	);
+	await check(
+		'Finanzen',
+		'Version und Posten anlegen, Plan zeigt sie in allen Ansichten',
+		async () => {
+			const version = await request('/finanzen/plan/versionen/neu', {
+				form: { name: '2026', validFrom: '2026-01', copyFrom: '' }
+			});
+			const location = version.headers.get('location') ?? '';
+			expect(version.status === 303, `Version: Status ${version.status}`);
+			const versionId = /version=([0-9a-f-]{36})/.exec(location)?.[1];
+			const konten = await (await request('/finanzen/konten')).text();
+			const accountId = firstId(konten, '/finanzen/konten/');
+			const kategorie = await (
+				await request(`/finanzen/plan/posten/neu?version=${versionId}`)
+			).text();
+			const categoryId = /<option value="([0-9a-f-]{36})"[^>]*>Einnahmen</.exec(kategorie)?.[1];
+			expect(versionId && accountId && categoryId, 'IDs fehlen');
+			const item = await request(`/finanzen/plan/posten/neu?version=${versionId}&/create`, {
+				form: {
+					kind: 'income',
+					name: 'Gehalt Smoke',
+					categoryId,
+					amount: '3.420,00',
+					basis: 'month',
+					account: accountId,
+					bookingDay: '28'
+				}
+			});
+			expect(item.status === 303, `Posten: Status ${item.status}`);
+			for (const ansicht of ['kaskade', 'tabelle', 'konten', 'verlauf']) {
+				const res = await request(`/finanzen/plan?version=${versionId}&ansicht=${ansicht}`);
+				const html = await res.text();
+				expect(res.status === 200, `${ansicht}: Status ${res.status}`);
+				expect(html.includes('3.420,00'), `${ansicht}: Betrag fehlt`);
+			}
+			const plan = await (await request(`/finanzen/plan?version=${versionId}`)).text();
+			const itemId = firstId(plan, '/finanzen/plan/posten/');
+			for (const page of [
+				`/finanzen/plan/posten/${itemId}`,
+				`/finanzen/plan/versionen/${versionId}`,
+				`/finanzen/konten/${accountId}/bearbeiten`
+			]) {
+				const res = await request(page);
+				expect(res.status === 200, `${page}: Status ${res.status}`);
+			}
+		}
+	);
+	await check('Finanzen', 'Export als Eltern: xlsx, attachment, no-store (T-204)', async () => {
+		const res = await request('/api/finanzen/export');
+		expect(res.status === 200, `Status ${res.status}`);
+		expect(
+			res.headers.get('content-type') ===
+				'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+			`content-type ${res.headers.get('content-type')}`
+		);
+		expect(
+			/^attachment; filename="Familienfinanzen-\d{4}-\d{2}-\d{2}\.xlsx"$/.test(
+				res.headers.get('content-disposition') ?? ''
+			),
+			`content-disposition ${res.headers.get('content-disposition')}`
+		);
+		expect((res.headers.get('cache-control') ?? '').includes('no-store'), 'ohne no-store');
+		const foreign = await request('/api/finanzen/export', {
+			headers: { 'sec-fetch-site': 'cross-site' }
+		});
+		expect(foreign.status === 403, `von fremder Seite: Status ${foreign.status}`);
+		const touch = await request('/api/finanzen/aktiv', {
+			method: 'POST',
+			headers: { origin: BASE }
+		});
+		expect(touch.status === 204, `Nutzung melden: Status ${touch.status}`);
+		const body = Buffer.from(await res.arrayBuffer());
+		expect(body.subarray(0, 2).toString() === 'PK', 'keine ZIP-Datei');
+		const log = await (await request('/finanzen/protokoll')).text();
+		expect(log.includes('Finanzen als Excel exportiert'), 'Export fehlt im Protokoll');
 	});
 	await check(
 		'Finanzen',
@@ -525,11 +711,16 @@ try {
 				form: { name: 'Kind', kuerzel: 'KI', farbe: '#2563eb', rights: '1', role: 'parent' }
 			});
 			expect(res.status === 200, `Speichern: Status ${res.status}`);
+			// Statt 403 jetzt die Freigabe mit der eigenen PIN (E-3).
 			const page = await request('/finanzen', {
 				auth: false,
 				headers: { cookie: `session=${childSession}` }
 			});
-			expect(page.status === 200, `Status ${page.status}`);
+			const location = page.headers.get('location') ?? '';
+			expect(
+				page.status === 303 && location.startsWith('/finanzen/freigabe'),
+				`${page.status} → ${location}`
+			);
 		}
 	);
 	await check('Finanzen', 'Familiengerät: kein Menüpunkt, GET /finanzen → 403', async () => {
@@ -542,6 +733,8 @@ try {
 		expect(res.status === 403, `Status ${res.status}`);
 		const data = await request('/finanzen/__data.json');
 		expect(data.status === 403, `__data.json: Status ${data.status}`);
+		const xlsx = await request('/api/finanzen/export');
+		expect(xlsx.status === 403, `Export: Status ${xlsx.status}`);
 	});
 	await check(
 		'Finanzen',

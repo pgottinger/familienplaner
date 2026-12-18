@@ -52,4 +52,28 @@ describe('Migrationen mit Datenübernahme', () => {
 			{ id: 't', role: 'child' }
 		]);
 	});
+
+	it('Hauptkonto je Version: bestehende Versionen bekommen das aktuelle Hauptkonto (#114)', () => {
+		const tag = journal.entries.find((e) => e.tag.endsWith('_finanzen_hauptkonto'))?.tag ?? '';
+		const { client, apply } = dbBefore(tag);
+		const account = client.prepare(
+			`INSERT INTO fin_account (id, name, position, is_main, created_at, updated_at)
+			 VALUES (?, ?, ?, ?, 0, 0)`
+		);
+		account.run('g', 'Hauptgiro', 1, 1);
+		account.run('f', 'Fixkosten', 2, 0);
+		const plan = client.prepare(
+			`INSERT INTO fin_plan (id, name, valid_from, created_at) VALUES (?, ?, ?, 0)`
+		);
+		plan.run('p26', '2026', '2026-01');
+		plan.run('p27', '2027', '2027-01');
+
+		apply();
+
+		const rows = client.prepare('SELECT id, main_account_id FROM fin_plan ORDER BY id').all();
+		expect(rows).toEqual([
+			{ id: 'p26', main_account_id: 'g' },
+			{ id: 'p27', main_account_id: 'g' }
+		]);
+	});
 });

@@ -141,6 +141,9 @@ export function safeRedirectTarget(value: string | null | undefined): string {
 	if (!value || !value.startsWith('/') || value.startsWith('//') || value.startsWith('/\\')) {
 		return '/';
 	}
-	if (/[\r\n]/.test(value)) return '/';
+	// Nur sichtbare ASCII-Zeichen (0x21–0x7E): Browser entfernen Steuerzeichen wie Tab aus
+	// URLs (aus `/\t/evil` würde `//evil`, eine fremde Seite), und Zeichen wie ein
+	// Zero-Width-Space im Location-Header führten zu einem Serverfehler (Review K-d).
+	if (/[^\x21-\x7e]/.test(value)) return '/';
 	return value;
 }

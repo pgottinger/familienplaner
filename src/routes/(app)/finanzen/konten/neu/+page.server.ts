@@ -1,0 +1,41 @@
+import { fail, redirect } from '@sveltejs/kit';
+import { db } from '#lib/server/db/index.ts';
+import { createAccount, listAccounts, parseAccountForm } from '#lib/server/finance/index.ts';
+import { notifyFinance, ownerOptions, requireFinance } from '../../shared.server.ts';
+import type { Actions, PageServerLoad } from './$types';
+
+export const load: PageServerLoad = (event) => {
+	requireFinance(event);
+	const first = listAccounts(db).length === 0;
+	return {
+		persons: ownerOptions(),
+		values: {
+			name: '',
+			kind: 'giro',
+			bank: '',
+			ownerPersonId: '',
+			description: '',
+			isMain: first,
+			liquidity: first,
+			cycleStartDay: '1',
+			startBalance: '',
+			buffer: ''
+		}
+	};
+};
+
+export const actions: Actions = {
+	save: async (event) => {
+		const actor = requireFinance(event);
+		const persons = ownerOptions();
+		const { values, fields, errors } = parseAccountForm(
+			await event.request.formData(),
+			persons.map((p) => p.id)
+		);
+		if (!fields) return fail(400, { values, errors });
+		const result = createAccount(db, fields, actor);
+		if (!result.ok) return fail(409, { values, errors: { form: result.error } });
+		notifyFinance();
+		redirect(303, '/finanzen/konten');
+	}
+};

@@ -1,11 +1,13 @@
 import { error } from '@sveltejs/kit';
 import { subscribe, type LiveEvent, type LiveTopic } from '#lib/server/events.ts';
-import { LIVE_TOPICS } from '#lib/live-topics.ts';
+import { LIVE_TOPICS, PARENT_ONLY_TOPICS } from '#lib/live-topics.ts';
+import { parentAccess } from '#lib/server/auth/index.ts';
 import type { RequestHandler } from './$types';
 
 /**
  * Server-Sent Events: meldet Änderungen an Listen live an alle offenen Geräte.
- * `?topic=shopping` (mehrfach erlaubt) filtert die Bereiche.
+ * `?topic=shopping` (mehrfach erlaubt) filtert die Bereiche. Meldungen der Finanzen
+ * (`finance`) bekommen nur Eltern, nie Kinder oder das Familiengerät (Issue #114).
  */
 export const GET: RequestHandler = ({ locals, url, request }) => {
 	if (!locals.person) error(401, 'Nicht angemeldet');
@@ -13,7 +15,9 @@ export const GET: RequestHandler = ({ locals, url, request }) => {
 	const wanted = url.searchParams
 		.getAll('topic')
 		.filter((t): t is LiveTopic => (LIVE_TOPICS as readonly string[]).includes(t));
-	const topics = new Set<LiveTopic>(wanted.length ? wanted : LIVE_TOPICS);
+	const allowed = (t: LiveTopic) =>
+		!PARENT_ONLY_TOPICS.includes(t) || parentAccess(locals) === 'ok';
+	const topics = new Set<LiveTopic>((wanted.length ? wanted : LIVE_TOPICS).filter(allowed));
 
 	const encoder = new TextEncoder();
 	let cleanup = () => {};

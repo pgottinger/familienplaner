@@ -128,12 +128,13 @@ Abhängigkeiten zeigen nur nach unten: Routen kennen Fachmodule, Fachmodule kenn
 | `src/env.ts` | Umgebungsvariablen (`DATABASE_URL`, `MIGRATIONS_DIR`); Einstellungen wie der Google Kalender stehen in der Datenbank (`app_setting`) |
 | `src/app.d.ts` | `App.Locals` (`person`, `sessionId`, `device`, `actor`) und `CurrentPerson` |
 | `src/routes/(app)/` | alle geschützten Seiten; das Layout leitet ohne Anmeldung auf `/login` um |
-| `src/routes/api/` | `events` (Server-Sent Events), `einkauf/sync` (Offline-Abgleich), `sitzung` (Touch der Sitzung am Familiengerät, #94) |
+| `src/routes/api/` | `events` (Server-Sent Events), `einkauf/sync` (Offline-Abgleich), `sitzung` (Touch der Sitzung am Familiengerät, #94), `finanzen/export` (Excel-Export, nur Eltern) |
 | `src/routes/login`, `logout`, `einrichtung`, `geraet`, `healthz` | Anmeldung, Ersteinrichtung, Einstellungen des Familiengeräts, Healthcheck |
 | `src/lib/server/` | Fachlogik und Datenbank, nur auf dem Server |
 | `src/lib/components/` | gemeinsame Svelte-Komponenten (Listenzeilen, Formulare, Kalenderansichten, Kiosk) |
 | `src/lib/help/` | Hilfethemen je Seite (`topics.ts`, `Help<Bereich>.svelte`) |
 | `src/lib/calendar`, `chores`, `meals`, `score` | reine Funktionen für Client und Server (Raster, Zeiträume, Zutaten-Parser, Punkte) |
+| `src/lib/finance` | reine, deterministische Geldrechnung der Finanzen: Cent-Beträge und Rundung (`money.ts`), Monate (`months.ts`), Kaskade, Blöcke, Konten-Netto, Flüsse, Versionen (`plan.ts`), Liquiditätsverlauf (`liquidity.ts`), erfundene Beispieldaten (`fixture.ts`) |
 | `src/lib/shopping/` | Offline-Einkauf im Browser und Service Worker: Operationen, IndexedDB, Outbox |
 | `src/service-worker/` | Caching und Background Sync |
 | `static/` | Manifest, Icons, Monatsbilder, `offline.html` |
@@ -147,6 +148,7 @@ Abhängigkeiten zeigen nur nach unten: Routen kennen Fachmodule, Fachmodule kenn
 | Modul | Verantwortung | Wichtige Dateien |
 | --- | --- | --- |
 | `auth` | PIN-Hash, Anmeldung mit Sperre, Sitzungen, Personen, Familiengeräte | `pin.ts`, `login.ts`, `session.ts`, `persons.ts`, `devices.ts` |
+| `finance` | Familienfinanzen (Issue #114): Konten, Kategorien, Versionen und Posten des Plans, Freigabe mit PIN, Protokoll, Excel-Export (eigener XLSX-Schreiber) | `accounts.ts`, `categories.ts`, `plans.ts`, `parse.ts`, `view.ts`, `unlock.ts`, `audit.ts`, `export.ts`, `xlsx/` |
 | `todos` | Todo-Listen, Einträge, Zuständige, Fälligkeiten | `lists.ts`, `items.ts`, `dates.ts`, `stats.ts` |
 | `shopping` | Einkaufslisten, Artikelkatalog, Stammartikel, Kaufhistorie, Offline-Abgleich, Ausgaben | `lists.ts`, `items.ts`, `articles.ts`, `sync.ts`, `spending.ts`, `stats.ts`, `text.ts` |
 | `calendar` | Zugangsdaten (Einstellungen), Google-Client, Abgleich in den Cache, Personenzuordnung, Termine schreiben | `settings.ts`, `google.ts`, `sync.ts`, `store.ts`, `assign.ts`, `write.ts`, `edit.ts`, `index.ts` |
@@ -246,6 +248,11 @@ erDiagram
     chore ||--o{ chore_occurrence : ""
     person |o--o{ activity : ""
     person |o--o{ fin_audit : "handelt"
+    person |o--o{ fin_account : "Inhaber"
+    fin_plan ||--o{ fin_plan_item : "enthält"
+    fin_category ||--o{ fin_plan_item : "Block"
+    fin_plan_item ||--o{ fin_plan_leg : "Buchungen"
+    fin_account ||--o{ fin_plan_leg : "Spalte"
 ```
 
 Ohne Beziehungen im Bild: `calendar_event` und `calendar_sync_state` (Cache des Google-Kalenders), `shopping_sync_op` (Protokoll verarbeiteter Offline-Operationen).
@@ -265,7 +272,11 @@ Ohne Beziehungen im Bild: `calendar_event` und `calendar_sync_state` (Cache des 
 | `recipe`, `recipe_ingredient`, `tag`, `recipe_tag`, `recipe_rating` | Rezepte | Zutaten mit Zahl und normierter Einheit, verknüpft mit `article` |
 | `meal_plan_entry` | Essensplan | ein Eintrag pro Tag (Primärschlüssel `date`), Rezept oder Freitext |
 | `chore`, `chore_person`, `chore_occurrence` | Wochenaufgaben | Vorkommen entstehen erst beim Übernehmen oder Abhaken; `chore.points` = Punkte je Erledigung (Standard 10) |
-| `fin_audit` | Protokoll des Finanzbereichs (Issue #114) | wer, wann, Aktion, Objekt – **ohne Beträge**; Name der Person als Kopie. Heute: Rolle, Admin-Recht, Löschen eines Elternteils; Anzeige folgt mit Stufe 1 |
+| `fin_audit` | Protokoll des Finanzbereichs (Issue #114) | wer, wann, Aktion, Objekt – **ohne Beträge**; Name der Person als Kopie. Rollen, Konten, Kategorien, Versionen, Posten, Export, Freigabe; Anzeige unter Finanzen → Protokoll |
+| `fin_account` | Konto = Spalte des Plans (US-3) | Art, Bank, Inhaber (set null = gemeinsam), `position` = Spaltenreihenfolge, höchstens ein `is_main` (partieller Unique-Index), Liquiditätsverlauf mit Gehaltstag, Startstand und Puffer, `archived_at`; keine IBAN (E-8). Trägt ab Stufe 2 Monatsstände |
+| `fin_category` | Block des Plans mit Kaskadenstufe (`income`, `running`, `saving`, `other`) | Startliste per Migration 0018 |
+| `fin_plan` | Version des Plans | gilt ab `valid_from` (`YYYY-MM`, eindeutig) bis zum Vormonat der nächsten; `main_account_id` = Hauptkonto ihrer Kaskade (Migration 0019); `lock_mode` `auto` (gesperrt, sobald eine neuere gilt), `locked` (von Hand), `unlocked` (abgelöst, aber entsperrt; „Wieder sperren“ setzt zurück). Gesperrte Versionen sind unveränderlich, und keine Änderung darf eine andere gesperrte Version entsperren (E-4) |
+| `fin_plan_item`, `fin_plan_leg` | Posten (Zeile) und Buchungen je Konto (Zellen) | Betrag je Monat oder Jahr, Buchungstag, Gültigkeit mit „Ende unsicher“, Fälligkeitsmaske; Legs mit Vorzeichen, Summe 0 bei Umbuchungen. Monatsanteile werden berechnet, nie gespeichert |
 | `activity` | Protokoll erledigter Dinge | Grundlage für Wertung und Statistik, Punkte werden berechnet; nur bei Aufgaben steht deren Punktwert beim Abhaken in `points` |
 
 Die Felder sind in `src/lib/server/db/schema.ts` ausführlich kommentiert; das Schema ist die maßgebliche Quelle.
@@ -294,7 +305,7 @@ sequenceDiagram
 - **Server:** `publish()` aus `src/lib/server/events.ts` nach jeder erfolgreichen Änderung. Der Bus ist ein `EventEmitter` im Prozess – das genügt, weil die App als einzelner Prozess läuft.
 - **Endpunkt** `src/routes/api/events/+server.ts`: Filter nach `topic`, `retry: 3000`, Kommentarzeile alle 25 s gegen Proxy-Timeouts, `x-accel-buffering: no`. Caddy reicht mit `flush_interval -1` sofort durch.
 - **Client:** `live('<topic>')` aus `src/lib/live.svelte.ts` im Komponenten-Skript; im `load` `depends('live:<topic>')`. Mehrere Ereignisse in 150 ms ergeben ein Neuladen. Beim Zurückkehren in die App (`visibilitychange`) wird ohnehin neu geladen, weil Ereignisse verpasst sein können.
-- **Topics** (`src/lib/live-topics.ts`): `todos`, `shopping`, `calendar`, `meals`, `chores`.
+- **Topics** (`src/lib/live-topics.ts`): `todos`, `shopping`, `calendar`, `meals`, `chores`, `finance`. `finance` steht zusätzlich in `PARENT_ONLY_TOPICS`: `/api/events` liefert es nur an Eltern (nie an Kinder oder Familiengeräte), das Ereignis enthält nur das Topic.
 
 ## 7. Google-Kalender
 
@@ -449,6 +460,7 @@ sequenceDiagram
 - **Datenmodell:** `person.role` (`parent` | `child`, Standard `child`; Typ und Beschriftungen in `src/lib/roles.ts`), `CurrentPerson.role`. Admin ist ein eigenes Recht und setzt Eltern voraus. Migration `0017_rollen` hat alle Admins zu Eltern gemacht.
 - **Regeln** in `src/lib/server/auth/persons.ts`: `updatePerson`, `createPerson` und `deletePerson` prüfen (`personRightsError`, `deletePersonError`), speichern und protokollieren in **einer** Transaktion. Admin nur mit Eltern, mindestens ein Admin und eine Person mit Rolle Eltern bleiben, die eigenen Rechte ändert nur ein anderer Admin. Rolle ändern nur Admins (Einstellungen → Personen, Baustein `RoleFields.svelte`). Ein Wechsel wirkt sofort, weil `validateSessionToken` die Person bei jeder Anfrage frisch liest. Wechsel von Rolle und Admin-Recht und das Löschen eines Elternteils stehen in `fin_audit` (`src/lib/server/finance/audit.ts`, ohne Beträge; Anzeige folgt mit Stufe 1).
 - **Zugriff nur für Eltern** (`src/lib/server/auth/roles.ts`): `parentAccess(locals)` → `ok` / `unauthenticated` / `forbidden` (Kind, Familiengerät, Auswahl „Wer bist du?“, persönliche Anmeldung am Gerät mit `deviceSessionEndsAt`), `requireParent(locals)` wirft 401 bzw. 403 „Nur für Eltern“, `isFinanceRoute(routeId)` erkennt die Routen. Drei Schichten: Hook (weist alles außer Seitenaufrufen vor der Route ab; Endpunkte nur unter `/api/finanzen`), `finanzen/+layout.server.ts`, jedes `load`/jede Action (`finance-guard.spec.ts` führt alle Exporte als Kind, Gerät, Elternteil mit Gerätesitzung und ohne Anmeldung aus, Datenbank und `publish` gesperrt). Details in [sicherheit.md](sicherheit.md#rechte). Die Fehlerseite (`+error.svelte`) zeigt für diesen Fall „Nur für Eltern“ ohne Inhalt.
+- **Finanzbereich (Stufe 1, Plan):** Routen unter `(app)/finanzen/` rufen `requireFinance(event)` aus `finanzen/shared.server.ts`: Rolle (`requireParent`) und Freigabe mit PIN (`session.finance_unlocked_at`, 30 Minuten ohne Nutzung, `src/lib/server/finance/unlock.ts`). Verlängert wird nur bei echter Nutzung (Änderung, Seitenaufruf, `POST /api/finanzen/aktiv` aus `FinanceActivity.svelte` im Layout des Bereichs), nicht durch `__data.json`; der Browser wechselt nach Ablauf selbst zur PIN-Abfrage. Seiten: Übersicht, Plan (`?version=&ansicht=kaskade|tabelle|konten|verlauf`), Posten neu/bearbeiten, Versionen (Liste mit Vergleich, neu, bearbeiten/sperren/löschen), Konten (sortierbar = Spalten), Kategorien, Export, Protokoll, Freigabe. Gerechnet wird beim Laden: `view.ts` lädt je Tabelle einmal und rechnet mit `src/lib/finance/` (Kaskade, Blöcke, „Gesamt“, Flüsse, Liquidität). Konventionen: Beträge ganze Cent, Monate `YYYY-MM`, Jahresbeträge ÷ 12 kaufmännisch gerundet, Summen aus gerundeten Anteilen (T-6). Bei einer jährlichen Umbuchung bestimmt der gerundete Abgang die Summe; die Ziele bekommen ihren abgerundeten Anteil und die fehlenden Cent nach dem größten Rest (Hamilton-Verfahren, bei Gleichstand das frühere Ziel). **Liquiditätszyklus:** Liegt der Gehaltstag nach dem 15., beginnt der Zyklus im Vormonat (28.11.–27.12. für Dezember), sonst im Monat (5.12.–4.1.); Buchungstage, die es im Monat nicht gibt, fallen auf den Monatsletzten, und ein Posten zählt nach dem Monat seines Buchungstags. **Was für alle Versionen gilt:** Kaskadenstufe der Kategorie, Gehaltstag, Startstand und Puffer am Konto – ändert man sie, rechnen auch alte Versionen neu. Das Hauptkonto der Kaskade steht dagegen an der Version (`fin_plan.main_account_id`, beim Anlegen von der kopierten Version übernommen, wenn deren Konto noch aktiv ist, sonst das aktuelle Hauptkonto). Wird ein anderes Konto Hauptkonto (Bankwechsel), übernehmen es alle nicht gesperrten Versionen, die mit dem bisherigen rechneten (je ein Protokolleintrag); gesperrte behalten ihres; das Hauptkonto lässt sich erst archivieren, wenn ein anderes Hauptkonto ist. Der Export (`/api/finanzen/export`) baut die `.xlsx` im Speicher (`xlsx/zip.ts` mit `node:zlib`, `xlsx/xlsx.ts`).
 - **Menü:** `NavItem.parentOnly` neben `adminOnly`; `visibleNavItems(person, deviceBound)` filtert, am Familiengerät (`null`) erscheinen weder Einstellungen noch Finanzen, bei persönlicher Anmeldung am Gerät keine Finanzen.
 
 ### Familiengerät (Kioskmodus)

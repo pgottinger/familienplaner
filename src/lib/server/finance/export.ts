@@ -1,0 +1,435 @@
+/**
+ * Excel-Export der Finanzen (Issue #114, US-8, US-19; Stufe 1: Plan). Die Datei entsteht
+ * im Speicher beim Herunterladen und wird nicht gespeichert. Nur Werte (E-15): Summen
+ * kommen aus derselben Rechnung wie die Seiten (`view.ts`, T-197).
+ */
+import type { Db } from '../auth/db-type.ts';
+import { ACCOUNT_KIND_LABELS } from '../../finance/accounts.ts';
+import {
+	ITEM_KIND_LABELS,
+	STAGE_LABELS,
+	itemAmount,
+	monthlyLegs,
+	sorted,
+	type Category
+} from '../../finance/plan.ts';
+import { monthShort, monthsOfMask, MONTH_NAMES, ALL_MONTHS } from '../../finance/months.ts';
+import { listAccounts, type Account } from './accounts.ts';
+import { listAudit, writeAudit, type Actor } from './audit.ts';
+import { listCategories } from './categories.ts';
+import { itemsByPlan, listAllItems, listVersions, type FinItem } from './plans.ts';
+import { buildPlanView, type PlanView } from './view.ts';
+import { writeXlsx, type Cell, type Sheet } from './xlsx/xlsx.ts';
+
+export const XLSX_TYPE = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+
+/** Zustand einer Version wie auf der Seite: „gilt jetzt“, „ab 01/2027“, „abgeschlossen“. */
+function statusLabel(status: 'current' | 'future' | 'past', validFrom: string): string {
+	if (status === 'current') return 'gilt jetzt';
+	return status === 'future' ? `ab ${monthShort(validFrom)}` : 'abgeschlossen';
+}
+
+function berlinDate(date: Date): string {
+	return new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Berlin' }).format(date);
+}
+
+function berlinDateTime(date: Date): string {
+	return new Intl.DateTimeFormat('de-DE', {
+		timeZone: 'Europe/Berlin',
+		dateStyle: 'short',
+		timeStyle: 'short'
+	}).format(date);
+}
+
+const euro = (cents: number | undefined, bold = false): Cell =>
+	cents === undefined || cents === 0 ? null : { euro: cents, bold };
+const head = (text: string): Cell => ({ text, style: 'header' });
+const section = (text: string): Cell => ({ text, style: 'section' });
+const bold = (text: string): Cell => ({ text, style: 'bold' });
+
+export interface ExportData {
+	now: Date;
+	accounts: Account[];
+	categories: Category[];
+	views: PlanView[];
+	audit: ReturnType<typeof listAudit>;
+	persons: Map<string, string>;
+}
+
+function accountsSheet(data: ExportData): Sheet {
+	return {
+		name: 'Konten',
+		widths: [24, 16, 20, 16, 12, 12, 12, 14, 14, 14, 50],
+		rows: [
+			[
+				'Konto',
+				'Art',
+				'Bank',
+				'Inhaber',
+				'Hauptkonto',
+				'Verlauf',
+				'Gehaltstag',
+				'Startstand',
+				'Puffer',
+				'Archiviert am',
+				'Beschreibung'
+			].map(head),
+			...data.accounts.map((a): Cell[] => [
+				a.name,
+				ACCOUNT_KIND_LABELS[a.kind],
+				a.bank,
+				a.ownerPersonId ? (data.persons.get(a.ownerPersonId) ?? '') : 'gemeinsam',
+				a.isMain ? 'ja' : '',
+				a.liquidity ? 'ja' : '',
+				a.cycleStartDay,
+				{ euro: a.startBalanceCents },
+				{ euro: a.bufferCents },
+				a.archivedAt ? { date: berlinDate(a.archivedAt) } : null,
+				a.description
+			])
+		]
+	};
+}
+
+function dueLabel(item: FinItem): string {
+	if (item.dueMonths === ALL_MONTHS) return '';
+	return monthsOfMask(item.dueMonths)
+		.map((m) => MONTH_NAMES[m - 1])
+		.join(', ');
+}
+
+/**
+ * Blatt je Version im Aufbau der bisherigen Tabelle (T-199): Spalte A Posten, B pro Jahr,
+ * ab C je Konto eine Spalte, dann Blocksumme, Buchungstag, gültig von/bis, Beschreibung.
+ * Oben die Kaskade mit Zwischenständen und „Gesamt“, darunter die Blöcke.
+ */
+function planSheet(view: PlanView): Sheet {
+	const cols = view.columns;
+	const extra = [
+		'Blocksumme',
+		'Buchungstag',
+		'Fällig',
+		'Gültig ab',
+		'Gültig bis',
+		'Ende unsicher',
+		'Beschreibung'
+	];
+	const width = 2 + cols.length + extra.length;
+	const row = (
+		label: Cell,
+		year: Cell,
+		perAccount: (id: string) => Cell,
+		rest: Cell[] = []
+	): Cell[] => [label, year, ...cols.map((a) => perAccount(a.id)), ...rest];
+	const rows: Cell[][] = [
+		[head('Posten'), head('pro Jahr'), ...cols.map((a) => head(a.name)), ...extra.map(head)]
+	];
+	const c = view.cascade;
+	const main = view.main?.id;
+	const sumStage = (stage: Category['stage']) => {
+		const map = new Map<string, number>();
+		for (const b of view.blocks) {
+			if (b.category.stage !== stage) continue;
+			for (const [id, cents] of b.perAccount) map.set(id, (map.get(id) ?? 0) + cents);
+		}
+		return map;
+	};
+	rows.push([
+		section(`Kaskade (${view.main?.name ?? 'kein Hauptkonto'}) · ${monthShort(view.month)}`)
+	]);
+	if (c && main) {
+		const onlyMain =
+			(cents: number, b = true) =>
+			(id: string) =>
+				id === main ? euro(cents, b) : null;
+		const stageRow = (label: string, stage: Category['stage']) => {
+			const map = sumStage(stage);
+			return row(label, null, (id) => euro(map.get(id)));
+		};
+		rows.push(stageRow(STAGE_LABELS.income, 'income'));
+		rows.push(stageRow(STAGE_LABELS.running, 'running'));
+		rows.push(row(bold('Nach laufenden Kosten'), null, onlyMain(c.afterRunning)));
+		rows.push(stageRow(STAGE_LABELS.saving, 'saving'));
+		rows.push(row(bold('Nach Sparen'), null, onlyMain(c.afterSaving)));
+		for (const b of view.blocks.filter((x) => x.category.stage === 'other')) {
+			rows.push(row(b.category.name, null, (id) => euro(b.perAccount.get(id))));
+		}
+		rows.push(row(bold('Frei verfügbar'), null, onlyMain(c.free)));
+	}
+	rows.push(
+		row(bold('Gesamt'), null, (id) => ({ euro: view.totals.get(id)?.net ?? 0, bold: true }))
+	);
+	for (const b of view.blocks) {
+		rows.push([]);
+		rows.push([section(`${b.category.name} (${STAGE_LABELS[b.category.stage]})`)]);
+		for (const r of b.rows) {
+			const i = r.item as FinItem; // view.items sind FinItem
+			rows.push(
+				row(
+					r.active ? i.name : `${i.name} (nicht gültig)`,
+					r.yearCents === null ? null : { euro: r.yearCents },
+					(id) => euro(r.monthly.get(id)),
+					[
+						null,
+						i.bookingDay,
+						dueLabel(i),
+						i.validFrom ? monthShort(i.validFrom) : '',
+						i.validTo ? monthShort(i.validTo) : '',
+						i.endUncertain ? 'ja' : '',
+						i.description
+					]
+				)
+			);
+		}
+		rows.push(
+			row(bold(`Summe ${b.category.name}`), null, (id) => euro(b.perAccount.get(id), true), [
+				{ euro: b.sum, bold: true }
+			])
+		);
+	}
+	return {
+		name: `Plan ${view.version.name}`,
+		rows,
+		widths: [32, 12, ...cols.map(() => 14), 14, 12, 14, 11, 11, 13, 50].slice(0, width),
+		freezeRows: 1,
+		freezeCols: 1,
+		filter: false
+	};
+}
+
+function liquiditySheet(views: PlanView[]): Sheet {
+	const rows: Cell[][] = [
+		['Version', 'Konto', 'Datum', 'Posten', 'Betrag', 'Stand', 'Hinweis'].map(head)
+	];
+	for (const view of views) {
+		for (const { account, result } of view.liquidity) {
+			rows.push([
+				view.version.name,
+				account.name,
+				{ date: result.start },
+				'Startstand',
+				null,
+				{ euro: result.startCents },
+				''
+			]);
+			for (const day of result.days) {
+				day.bookings.forEach((b, i) => {
+					const last = i === day.bookings.length - 1;
+					const hint =
+						last && (day.belowZero ? 'unter 0 €' : day.belowBuffer ? 'unter dem Puffer' : '');
+					rows.push([
+						view.version.name,
+						account.name,
+						{ date: day.date },
+						b.name,
+						{ euro: b.cents },
+						last ? { euro: day.balance } : null,
+						hint || ''
+					]);
+				});
+			}
+			for (const [i, b] of (result.undated?.bookings ?? []).entries()) {
+				const last = i === result.undated!.bookings.length - 1;
+				rows.push([
+					view.version.name,
+					account.name,
+					'ohne Tag',
+					b.name,
+					{ euro: b.cents },
+					last ? { euro: result.undated!.balance } : null,
+					''
+				]);
+			}
+		}
+	}
+	return { name: 'Liquidität', rows, widths: [14, 20, 12, 32, 14, 14, 18] };
+}
+
+function flowsSheet(views: PlanView[], names: Map<string, string>): Sheet {
+	const rows: Cell[][] = [['Version', 'Von', 'Nach', 'Betrag je Monat', 'Posten'].map(head)];
+	for (const view of views) {
+		for (const f of view.flows) {
+			for (const t of f.to) {
+				rows.push([
+					view.version.name,
+					names.get(f.from) ?? '',
+					names.get(t.accountId) ?? '',
+					{ euro: t.amountCents },
+					f.items.join(', ')
+				]);
+			}
+		}
+	}
+	return { name: 'Geldflüsse', rows, widths: [14, 20, 20, 16, 50] };
+}
+
+function itemsSheet(views: PlanView[], names: Map<string, string>): Sheet {
+	const rows: Cell[][] = [
+		[
+			'Version',
+			'Kategorie',
+			'Posten',
+			'Art',
+			'Basis',
+			'Betrag',
+			'Monatsanteil',
+			'Von Konto',
+			'Auf Konto',
+			'Buchungstag',
+			'Fällig',
+			'Gültig ab',
+			'Gültig bis',
+			'Ende unsicher',
+			'Beschreibung'
+		].map(head)
+	];
+	for (const view of views) {
+		const cats = new Map(view.categories.map((c) => [c.id, c.name]));
+		for (const item of sorted(view.items, view.categories)) {
+			const legs = monthlyLegs(item);
+			const from = item.legs
+				.filter((l) => l.amountCents < 0)
+				.map((l) => names.get(l.accountId) ?? '');
+			const to = item.legs
+				.filter((l) => l.amountCents > 0)
+				.map((l) => names.get(l.accountId) ?? '');
+			rows.push([
+				view.version.name,
+				cats.get(item.categoryId) ?? '',
+				item.name,
+				ITEM_KIND_LABELS[item.kind],
+				item.basis === 'year' ? 'Jahr' : 'Monat',
+				{ euro: itemAmount(item) },
+				{
+					euro: Math.abs(
+						legs.find((l) => (item.kind === 'income' ? l.amountCents > 0 : l.amountCents < 0))
+							?.amountCents ?? 0
+					)
+				},
+				from.join(', '),
+				to.join(', '),
+				item.bookingDay,
+				dueLabel(item),
+				item.validFrom ? monthShort(item.validFrom) : '',
+				item.validTo ? monthShort(item.validTo) : '',
+				item.endUncertain ? 'ja' : '',
+				item.description
+			]);
+		}
+	}
+	return {
+		name: 'Posten',
+		rows,
+		widths: [14, 22, 30, 12, 8, 14, 14, 18, 24, 12, 12, 11, 11, 13, 50]
+	};
+}
+
+/** Alle Blätter der Datei (Stufe 1). */
+export function exportSheets(data: ExportData): Sheet[] {
+	const names = new Map(data.accounts.map((a) => [a.id, a.name]));
+	const views = [...data.views].sort((a, b) =>
+		b.version.validFrom.localeCompare(a.version.validFrom)
+	);
+	const overview: Sheet = {
+		name: 'Übersicht',
+		widths: [20, 14, 14, 16, 14, 16, 16, 16],
+		rows: [
+			[
+				'Version',
+				'Gilt ab',
+				'Gilt bis',
+				'Zustand',
+				'Posten',
+				'Einnahmen',
+				'Nach Sparen',
+				'Frei verfügbar'
+			].map(head),
+			...views.map((v): Cell[] => [
+				v.version.name,
+				monthShort(v.version.validFrom),
+				v.version.state.validTo ? monthShort(v.version.state.validTo) : 'offen',
+				statusLabel(v.version.state.status, v.version.validFrom) +
+					(v.version.state.locked ? ', gesperrt' : ''),
+				v.items.length,
+				v.cascade ? { euro: v.cascade.income } : null,
+				v.cascade ? { euro: v.cascade.afterSaving } : null,
+				v.cascade ? { euro: v.cascade.free } : null
+			]),
+			[],
+			[
+				`Erstellt am ${berlinDateTime(data.now)}. Beträge je Monat (Jahresbeträge ÷ 12), nur Werte, keine Formeln.`
+			]
+		]
+	};
+	const categories: Sheet = {
+		name: 'Kategorien',
+		widths: [28, 20],
+		rows: [
+			['Kategorie', 'Kaskadenstufe'].map(head),
+			...data.categories.map((c): Cell[] => [c.name, STAGE_LABELS[c.stage]])
+		]
+	};
+	const audit: Sheet = {
+		name: 'Protokoll',
+		widths: [18, 16, 60],
+		rows: [
+			['Zeitpunkt', 'Person', 'Was'].map(head),
+			...data.audit.map((e): Cell[] => [berlinDateTime(e.at), e.personName, e.label])
+		]
+	};
+	return [
+		overview,
+		accountsSheet(data),
+		categories,
+		...views.map(planSheet),
+		liquiditySheet(views),
+		flowsSheet(views, names),
+		itemsSheet(views, names),
+		audit
+	];
+}
+
+/** Daten für den Export aus der Datenbank laden (eine Abfrage je Tabelle). */
+export function loadExportData(db: Db, persons: Map<string, string>, now = new Date()): ExportData {
+	const accounts = listAccounts(db);
+	const categories = listCategories(db);
+	const byPlan = itemsByPlan(listAllItems(db));
+	const views = listVersions(db, now).map((v) =>
+		buildPlanView(v, byPlan.get(v.id) ?? [], accounts, categories, now)
+	);
+	// Protokoll vollständig (SQLite: LIMIT -1 = ohne Grenze).
+	return { now, accounts, categories, views, audit: listAudit(db, -1), persons };
+}
+
+/**
+ * Erzeugt die Datei und protokolliert den Export (wer, wann; US-8). Der Protokolleintrag
+ * des aktuellen Exports steht schon in der Datei.
+ */
+export function exportFinance(
+	db: Db,
+	actor: Actor,
+	persons: Map<string, string>,
+	now = new Date()
+): { filename: string; data: Buffer } {
+	writeAudit(db, {
+		actor,
+		action: 'export',
+		entity: 'export',
+		entityId: null,
+		label: 'Finanzen als Excel exportiert',
+		at: now
+	});
+	const data = writeXlsx(exportSheets(loadExportData(db, persons, now)));
+	return { filename: `Familienfinanzen-${berlinDate(now)}.xlsx`, data };
+}
+
+/**
+ * Export nur bei Aufruf aus der App selbst (Review S-K5): Browser schicken `Sec-Fetch-Site`;
+ * erlaubt sind `same-origin` (Knopf auf der Exportseite) und `none` (Adresse eingetippt).
+ * Fehlt der Header (ältere Browser, Werkzeuge), ist der Export erlaubt – die Anmeldung und
+ * `sameSite=lax` schützen dann wie überall.
+ */
+export function exportAllowed(headers: Headers): boolean {
+	const site = headers.get('sec-fetch-site');
+	return site === null || site === 'same-origin' || site === 'none';
+}

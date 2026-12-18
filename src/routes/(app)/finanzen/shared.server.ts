@@ -1,0 +1,70 @@
+/**
+ * Gemeinsames für die Routen der Finanzen (Issue #114). Jede Route ruft als erste Zeile
+ * `requireFinance(event)`: Das prüft die Rolle (`requireParent`, Schicht 3) und danach die
+ * Freigabe mit PIN (E-3). Ohne Freigabe leiten Seitenaufrufe auf `/finanzen/freigabe` um,
+ * Änderungen bekommen 403.
+ */
+import { error, redirect } from '@sveltejs/kit';
+import { db } from '#lib/server/db/index.ts';
+import { listPersons, requireParent } from '#lib/server/auth/index.ts';
+import { publish } from '#lib/server/events.ts';
+import { listAccounts, listCategories, type Actor } from '#lib/server/finance/index.ts';
+// Direkt aus unlock.ts, damit der Guard-Test die Freigabe gezielt ersetzen kann.
+import { checkFinanceUnlock } from '#lib/server/finance/unlock.ts';
+
+export const UNLOCK_EXPIRED =
+	'Die Freigabe ist abgelaufen. Bitte die Seite neu laden und die PIN eingeben.';
+
+/**
+ * Rolle und Freigabe prüfen. Verlängert wird die Freigabe nur durch echte Nutzung (wie
+ * `isSessionActivity`): Änderungen und Seitenaufrufe, nicht durch `__data.json`, das auch
+ * nach Live-Meldungen geladen wird – sonst hielte ein offener Tab sie ewig am Leben. Die
+ * Navigation im Browser meldet sich deshalb zusätzlich über `POST /api/finanzen/aktiv`.
+ */
+export function requireFinance(event: {
+	locals: App.Locals;
+	url: URL;
+	request: Request;
+	isDataRequest?: boolean;
+}): Actor {
+	const person = requireParent(event.locals);
+	const sessionId = event.locals.sessionId;
+	const read = event.request.method === 'GET' || event.request.method === 'HEAD';
+	const activity = !read || !event.isDataRequest;
+	if (!sessionId || !checkFinanceUnlock(db, sessionId, new Date(), activity)) {
+		if (read) {
+			const target = event.url.pathname + event.url.search;
+			redirect(303, `/finanzen/freigabe?redirectTo=${encodeURIComponent(target)}`);
+		}
+		error(403, UNLOCK_EXPIRED);
+	}
+	return { id: person.id, name: person.name };
+}
+
+/** Live-Meldung ohne IDs und Personen (Kommentar 3: nur `{ topic }`). */
+export function notifyFinance(): void {
+	publish({ topic: 'finance' });
+}
+
+/** Text-Wert eines Formularfelds oder null. */
+export function formId(form: FormData, key: string): string | null {
+	const v = form.get(key);
+	return typeof v === 'string' && v ? v : null;
+}
+
+/**
+ * Auswahl für das Posten-Formular: Kategorien und Konten, auf die gebucht werden darf
+ * (nicht archiviert, oder schon im Posten).
+ */
+export function itemFormOptions(own: string[] = []) {
+	const categories = listCategories(db).map((c) => ({ id: c.id, name: c.name, stage: c.stage }));
+	const accounts = listAccounts(db)
+		.filter((a) => !a.archivedAt || own.includes(a.id))
+		.map((a) => ({ id: a.id, name: a.name }));
+	return { categories, accounts };
+}
+
+/** Personen als mögliche Inhaber eines Kontos. */
+export function ownerOptions() {
+	return listPersons(db).map((p) => ({ id: p.id, name: p.name }));
+}

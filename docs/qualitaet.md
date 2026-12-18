@@ -98,6 +98,7 @@ Der Smoke-Test deckt ab, was Ebene 3 nicht erreicht: `hooks.server.ts`, Routen, 
 ### Ebene 5 – Oberflächenprüfung im Browser
 
 - Bei sichtbaren Änderungen, Änderungen an Service Worker oder Offline-Verhalten und am Familiengerät.
+- **Finanzseiten nur mit erfundenen Daten:** `node scripts/finance-fixture.mjs <neue-datei.db>` legt eine Test-Datenbank an (Anna und Ben Eltern mit PIN 1234, Tom und Mia Kind mit PIN 5678, Konten und Pläne 2026/2027 wie in den Mockups von #114). Nie eine Kopie der echten Datenbank verwenden.
 - Vorgehen: Kopie der lokalen Datenbank, Server gegen die Kopie, headless Chrome per DevTools-Protokoll mit Handy- (390 px) und Tablet-Größe (1180 × 820), echte Klicks, Screenshots, Konsolenfehler mitschreiben. Offline wird durch Stoppen des Servers nachgestellt (nur mit dem Produktions-Build).
 - Bewusst nicht automatisiert in der CI (siehe [Abschnitt 11](#11-bekannte-lücken-und-nächste-schritte)).
 
@@ -124,6 +125,7 @@ Der CI-Job „Docker-Image“ baut das Image für `linux/arm64` und `linux/amd64
 | Wochenaufgaben | Zeiträume, Rotation | `chores.spec.ts` | Seiten | – |
 | Wertung, Statistik | Punkte | `score.spec.ts`, `stats.spec.ts` | Seiten | Diagramme |
 | Hilfe | – | `help.spec.ts` (jede Seite hat ein Thema) | – | Popover |
+| Finanzen (Issue #114) | Geld, Monate, Kaskade, Liquidität (`src/lib/finance/*.spec.ts`, Referenzwerte der Mockups) | Konten, Versionen, Posten, Freigabe, Protokoll, Export (`server/finance/*.spec.ts`), Zugriff (`finance-guard.spec.ts`), Logs (`finance-logs.spec.ts`) | Kind/Gerät 403, Freigabe, Live-Filter, Export | Test-DB aus `finance-fixture.mjs` |
 | Live-Abgleich | – | – | SSE nach Änderung | zwei Geräte |
 | Migrationen | – | jede Testdatei | Start mit leerer DB | lokale App mit echten Daten |
 
@@ -172,6 +174,7 @@ Diese Regeln gelten für jeden neuen und geänderten Test.
 | --- | ---: | ---: | ---: |
 | Fachlogik `src/lib/server/**` | 85 % | 75 % | 80 % |
 | Reine Logik `src/lib/{calendar,chores,meals,score}/**` | 90 % | 80 % | – |
+| Geldrechnung `src/lib/finance/**` (Issue #114) | 95 % | 90 % | – |
 
 Routen, Hooks und Browser-Code (`src/routes`, `src/lib/shopping/offline*.ts`, Service Worker) haben keinen Mindestwert; sie prüfen Smoke-Test und Oberflächenprüfung.
 

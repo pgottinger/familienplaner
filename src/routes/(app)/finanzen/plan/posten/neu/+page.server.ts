@@ -1,0 +1,102 @@
+import { error, fail, redirect } from '@sveltejs/kit';
+import { db } from '#lib/server/db/index.ts';
+import {
+	createItem,
+	getVersion,
+	listItems,
+	listVersions,
+	parseItemForm,
+	readItemValues,
+	type ItemValues
+} from '#lib/server/finance/index.ts';
+import { itemFormOptions, notifyFinance, requireFinance } from '../../../shared.server.ts';
+import type { Actions, PageServerLoad, RequestEvent } from './$types';
+
+/** Version aus `?version=`, sonst die, die jetzt gilt. */
+function versionFor(url: URL) {
+	const id = url.searchParams.get('version');
+	const versions = listVersions(db);
+	return (
+		versions.find((v) => v.id === id) ??
+		versions.find((v) => v.state.status === 'current') ??
+		versions[0] ??
+		null
+	);
+}
+
+/**
+ * Neuer Posten (US-4): Name und Betrag genügen. Monatlich sowie Art, Kategorie und Konto
+ * des zuletzt angelegten oder geänderten Postens sind vorbelegt (schnelles Eintragen,
+ * Review K-5). Nach „Anlegen und nächster“ kommt man mit `?angelegt=<id>` hierher zurück.
+ */
+export const load: PageServerLoad = (event) => {
+	requireFinance(event);
+	const version = versionFor(event.url);
+	if (!version) redirect(303, '/finanzen/plan/versionen/neu');
+	const options = itemFormOptions();
+	const items = listItems(db, version.id);
+	const last = [...items].sort(
+		(a, b) => b.updatedAt.getTime() - a.updatedAt.getTime() || b.position - a.position
+	)[0];
+	const lastAccount =
+		last?.legs.find((l) => l.amountCents < 0)?.accountId ?? last?.legs[0]?.accountId;
+	const categoryId =
+		options.categories.find((c) => c.id === event.url.searchParams.get('kategorie'))?.id ??
+		options.categories.find((c) => c.id === last?.categoryId)?.id ??
+		options.categories.find((c) => c.stage === 'other')?.id ??
+		options.categories[0]?.id ??
+		'';
+	const created = event.url.searchParams.get('angelegt');
+	const values: ItemValues = {
+		kind: last?.kind ?? 'expense',
+		name: '',
+		categoryId,
+		amount: '',
+		basis: 'month',
+		account: options.accounts.some((a) => a.id === lastAccount)
+			? (lastAccount ?? '')
+			: (options.accounts[0]?.id ?? ''),
+		to: [],
+		toAmount: [],
+		bookingDay: '',
+		dueMonths: [],
+		validFrom: '',
+		validTo: '',
+		endUncertain: false,
+		description: ''
+	};
+	return {
+		version: { id: version.id, name: version.name, locked: version.state.locked },
+		created: (created && items.find((i) => i.id === created)?.name) || null,
+		values,
+		...options
+	};
+};
+
+/**
+ * Zwei Knöpfe: „Anlegen“ (zurück zum Plan) und „Anlegen und nächster“ (wieder hierher, mit
+ * denselben Vorbelegungen und der Meldung „‹Name› angelegt“).
+ */
+async function create(event: RequestEvent, next: boolean) {
+	const actor = requireFinance(event);
+	const version = versionFor(event.url);
+	if (!version || !getVersion(db, version.id)) error(404, 'Version nicht gefunden');
+	const values = readItemValues(await event.request.formData());
+	const options = itemFormOptions();
+	const { fields, errors } = parseItemForm(
+		values,
+		options.categories.map((c) => c.id),
+		options.accounts.map((a) => a.id)
+	);
+	if (!fields) return fail(400, { values, errors });
+	const result = createItem(db, version.id, fields, actor);
+	if (!result.ok) return fail(409, { values, errors: { form: result.error } });
+	notifyFinance();
+	if (next) redirect(303, `/finanzen/plan/posten/neu?version=${version.id}&angelegt=${result.id}`);
+	redirect(303, `/finanzen/plan?version=${version.id}`);
+}
+
+export const actions: Actions = {
+	create: (event) => create(event, false),
+	next: (event) => create(event, true)
+};

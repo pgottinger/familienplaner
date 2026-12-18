@@ -63,7 +63,13 @@ export const session = sqliteTable(
 		 * spätestens zu `maxExpiresAt`. Wird das Gerät entfernt, endet auch die Sitzung.
 		 */
 		deviceId: text('device_id').references(() => device.id, { onDelete: 'cascade' }),
-		maxExpiresAt: integer('max_expires_at', { mode: 'timestamp_ms' })
+		maxExpiresAt: integer('max_expires_at', { mode: 'timestamp_ms' }),
+		/**
+		 * Freigabe der Finanzen mit der eigenen PIN (Issue #114, E-3): letzte Nutzung des
+		 * freigegebenen Bereichs. Gilt 30 Minuten ohne Nutzung, hängt an der Sitzung (nicht an
+		 * der Person) und endet mit ihr (Abmelden, PIN ändern).
+		 */
+		financeUnlockedAt: integer('finance_unlocked_at', { mode: 'timestamp_ms' })
 	},
 	(t) => [index('session_person_id_idx').on(t.personId)]
 );
@@ -658,3 +664,158 @@ export const finAudit = sqliteTable(
 );
 
 export type FinAudit = typeof finAudit.$inferSelect;
+
+// ---------------------------------------------------------------------------
+// Familienfinanzen (Issue #114, Stufe 1: Plan). Beträge immer als ganze Cent (integer),
+// Monate als Text "YYYY-MM". Abgeleitetes (Monatsanteile, Kaskade, Konten-Netto,
+// Liquiditätsverlauf) wird in src/lib/finance/ berechnet, nie gespeichert.
+
+/**
+ * Konto (US-3). **Jedes Konto ist eine Spalte des Plans**; es gibt keine Spaltenliste je
+ * Version. Dieselbe Tabelle trägt ab Stufe 2 Monatsstände und Sparpläne. Bewusst ohne
+ * IBAN, Kontonummer und Zugangsdaten (E-8).
+ */
+export const finAccount = sqliteTable(
+	'fin_account',
+	{
+		id: text('id')
+			.primaryKey()
+			.$defaultFn(() => crypto.randomUUID()),
+		name: text('name').notNull(),
+		/** giro, savings, fixed, depot, building_savings, pension, other (src/lib/finance/accounts.ts). */
+		kind: text('kind').notNull().default('giro'),
+		bank: text('bank').notNull().default(''),
+		/** Inhaber; null = gemeinsam. */
+		ownerPersonId: text('owner_person_id').references(() => person.id, { onDelete: 'set null' }),
+		description: text('description').notNull().default(''),
+		/** Spaltenreihenfolge im Plan. */
+		position: real('position').notNull(),
+		/** Hauptkonto der Kaskade (E-21), höchstens eines (Index unten). */
+		isMain: integer('is_main', { mode: 'boolean' }).notNull().default(false),
+		/** Liquiditätsverlauf zeigen (US-22; Standard nur für das Hauptkonto). */
+		liquidity: integer('liquidity', { mode: 'boolean' }).notNull().default(false),
+		/** Tag des Gehaltseingangs, Beginn des Liquiditätszyklus im Vormonat (E-19), 1–31. */
+		cycleStartDay: integer('cycle_start_day').notNull().default(1),
+		/** Startstand des Zyklus (von Hand, bis Stufe 2 Monatsstände bringt). */
+		startBalanceCents: integer('start_balance_cents').notNull().default(0),
+		/** Puffer im Liquiditätsverlauf (U-9). */
+		bufferCents: integer('buffer_cents').notNull().default(0),
+		archivedAt: integer('archived_at', { mode: 'timestamp_ms' }),
+		createdBy: text('created_by').references(() => person.id, { onDelete: 'set null' }),
+		createdAt: integer('created_at', { mode: 'timestamp_ms' }).notNull(),
+		updatedBy: text('updated_by').references(() => person.id, { onDelete: 'set null' }),
+		updatedAt: integer('updated_at', { mode: 'timestamp_ms' }).notNull()
+	},
+	(t) => [
+		uniqueIndex('fin_account_main_idx')
+			.on(t.isMain)
+			.where(sql`${t.isMain} = 1`)
+	]
+);
+
+/** Kategorie = Block des Plans mit Kaskadenstufe (AN-4, E-9). */
+export const finCategory = sqliteTable('fin_category', {
+	id: text('id')
+		.primaryKey()
+		.$defaultFn(() => crypto.randomUUID()),
+	name: text('name').notNull(),
+	/** income, running, saving, other (src/lib/finance/plan.ts). */
+	stage: text('stage').notNull().default('other'),
+	position: real('position').notNull()
+});
+
+/**
+ * Version des Plans (US-7): gilt ab `valid_from` bis zum Vormonat der nächsten Version.
+ * Gesperrte Versionen sind schreibgeschützt (E-4).
+ */
+export const finPlan = sqliteTable(
+	'fin_plan',
+	{
+		id: text('id')
+			.primaryKey()
+			.$defaultFn(() => crypto.randomUUID()),
+		name: text('name').notNull(),
+		validFrom: text('valid_from').notNull(),
+		/**
+		 * Schreibschutz (E-4): `auto` = gesperrt, sobald eine neuere Version gilt; `locked` =
+		 * von Hand gesperrt; `unlocked` = trotz neuerer Version bearbeitbar (Entsperren).
+		 */
+		lockMode: text('lock_mode').notNull().default('auto'),
+		/** Zeitpunkt des Sperrens von Hand (für die Spalten neuer Konten, E-23). */
+		lockedAt: integer('locked_at', { mode: 'timestamp_ms' }),
+		copiedFromId: text('copied_from_id'),
+		/**
+		 * Hauptkonto dieser Version, aus dessen Sicht die Kaskade rechnet. Wird beim Anlegen
+		 * mit dem aktuellen Hauptkonto bzw. dem der kopierten Version vorbelegt, damit spätere
+		 * Änderungen an den Konten alte Versionen nicht verändern.
+		 */
+		mainAccountId: text('main_account_id').references(() => finAccount.id, {
+			onDelete: 'set null'
+		}),
+		createdBy: text('created_by').references(() => person.id, { onDelete: 'set null' }),
+		createdAt: integer('created_at', { mode: 'timestamp_ms' }).notNull()
+	},
+	(t) => [uniqueIndex('fin_plan_valid_from_idx').on(t.validFrom)]
+);
+
+/** Posten = eine Zeile der Tabelle (US-4). Der Monatsanteil wird berechnet (T-6). */
+export const finPlanItem = sqliteTable(
+	'fin_plan_item',
+	{
+		id: text('id')
+			.primaryKey()
+			.$defaultFn(() => crypto.randomUUID()),
+		planId: text('plan_id')
+			.notNull()
+			.references(() => finPlan.id, { onDelete: 'cascade' }),
+		/** income, expense, transfer. */
+		kind: text('kind').notNull(),
+		name: text('name').notNull(),
+		categoryId: text('category_id')
+			.notNull()
+			.references(() => finCategory.id, { onDelete: 'restrict' }),
+		/** Beträge der Buchungen gelten je Monat (`month`) oder je Jahr (`year`, ÷ 12). */
+		amountBasis: text('amount_basis').notNull().default('month'),
+		/** Fälligkeitsmonate als Bitmaske (Bit 0 = Januar), nur Information; 4095 = jeden Monat. */
+		dueMonths: integer('due_months').notNull().default(4095),
+		/** Buchungstag 1–31 (31 = Monatsletzter) für den Liquiditätsverlauf; null = ohne Tag. */
+		bookingDay: integer('booking_day'),
+		validFrom: text('valid_from'),
+		validTo: text('valid_to'),
+		/** Ende ist unsicher (E-22): zählt weiter, wird als Hinweis gezeigt. */
+		endUncertain: integer('end_uncertain', { mode: 'boolean' }).notNull().default(false),
+		description: text('description').notNull().default(''),
+		position: real('position').notNull(),
+		updatedBy: text('updated_by').references(() => person.id, { onDelete: 'set null' }),
+		updatedAt: integer('updated_at', { mode: 'timestamp_ms' }).notNull()
+	},
+	(t) => [index('fin_plan_item_plan_idx').on(t.planId)]
+);
+
+/**
+ * Buchung eines Postens auf ein Konto = eine Zelle der Tabelle (Betrag mit Vorzeichen auf
+ * der Basis des Postens). Regeln (Summe 0 bei Umbuchungen usw.) in src/lib/finance/plan.ts.
+ */
+export const finPlanLeg = sqliteTable(
+	'fin_plan_leg',
+	{
+		itemId: text('item_id')
+			.notNull()
+			.references(() => finPlanItem.id, { onDelete: 'cascade' }),
+		accountId: text('account_id')
+			.notNull()
+			.references(() => finAccount.id, { onDelete: 'restrict' }),
+		amountCents: integer('amount_cents').notNull(),
+		/** Reihenfolge der Zielkonten (für den Restcent, T-120). */
+		position: integer('position').notNull().default(0)
+	},
+	(t) => [
+		primaryKey({ columns: [t.itemId, t.accountId] }),
+		index('fin_plan_leg_account_idx').on(t.accountId)
+	]
+);
+
+export type FinAccount = typeof finAccount.$inferSelect;
+export type FinCategory = typeof finCategory.$inferSelect;
+export type FinPlan = typeof finPlan.$inferSelect;
+export type FinPlanItem = typeof finPlanItem.$inferSelect;

@@ -1,0 +1,132 @@
+/**
+ * Liquiditätsverlauf eines Kontos (Issue #114, US-22, F-10): Startstand am Tag des
+ * Gehaltseingangs, dann je Buchungstag die Buchungen und der laufende Stand bis zum
+ * Vortag des nächsten Gehaltseingangs (E-19). Rein und deterministisch.
+ */
+import { addMonths, dayInMonth, previousDay } from './months.ts';
+import { isActive, monthlyLegs, type PlanItem } from './plan.ts';
+
+export interface Booking {
+	itemId: string;
+	name: string;
+	cents: number;
+}
+
+export interface LiquidityDay {
+	date: string;
+	bookings: Booking[];
+	/** Stand am Ende des Tages. */
+	balance: number;
+	belowBuffer: boolean;
+	belowZero: boolean;
+}
+
+export interface Liquidity {
+	/** Erster und letzter Tag des Zyklus. */
+	start: string;
+	end: string;
+	startCents: number;
+	bufferCents: number;
+	days: LiquidityDay[];
+	/** Posten ohne Buchungstag, gerechnet am Zyklusende. */
+	undated: { bookings: Booking[]; balance: number } | null;
+	endCents: number;
+	/** Tiefster Stand und sein Tag (Startstand zählt mit). */
+	min: number;
+	minDate: string;
+}
+
+/**
+ * Zyklus zum Monat `month` bei Gehaltseingang am Tag `startDay`: Liegt der Tag in der
+ * zweiten Monatshälfte (wie der 28. in der Tabelle), beginnt der Zyklus im Vormonat
+ * (28.11.–27.12. für Dezember); sonst im Monat selbst (1.12.–31.12., 5.12.–4.1.).
+ */
+export function cycle(month: string, startDay: number): { start: string; end: string } {
+	const first = startDay > 15 ? addMonths(month, -1) : month;
+	const start = dayInMonth(first, startDay);
+	const end = previousDay(dayInMonth(addMonths(first, 1), startDay));
+	return { start, end };
+}
+
+/**
+ * Datum eines Buchungstags im Zyklus: im Startmonat, wenn er dort nicht vor dem Beginn
+ * liegt, sonst im Folgemonat; Tag 29–31 in kürzeren Monaten = Monatsletzter. Fällt er
+ * durch das Kürzen aus dem Zyklus, gilt das Zyklusende.
+ */
+export function bookingDate(range: { start: string; end: string }, day: number): string {
+	const first = range.start.slice(0, 7);
+	for (const m of [first, addMonths(first, 1)]) {
+		const date = dayInMonth(m, day);
+		if (date >= range.start && date <= range.end) return date;
+	}
+	return range.end;
+}
+
+export interface LiquidityInput {
+	items: PlanItem[];
+	accountId: string;
+	month: string;
+	startDay: number;
+	startCents: number;
+	bufferCents: number;
+}
+
+/**
+ * Verlauf für ein Konto. Monatsanteile wie in der Kaskade (T-269); ein Posten zählt nach
+ * dem Monat, in dem sein Buchungstag liegt (T-267). Am selben Tag erst Eingänge, dann
+ * Abgänge – es zählt nur der Stand am Tagesende (T-263).
+ */
+export function liquidity(input: LiquidityInput): Liquidity {
+	const range = cycle(input.month, input.startDay);
+	const byDate = new Map<string, Booking[]>();
+	const undated: Booking[] = [];
+	for (const item of [...input.items].sort((a, b) => a.position - b.position)) {
+		const leg = monthlyLegs(item).find((l) => l.accountId === input.accountId);
+		if (!leg) continue;
+		const booking = { itemId: item.id, name: item.name, cents: leg.amountCents };
+		if (item.bookingDay == null) {
+			if (isActive(item, input.month)) undated.push(booking);
+			continue;
+		}
+		const date = bookingDate(range, item.bookingDay);
+		if (!isActive(item, date.slice(0, 7))) continue;
+		byDate.set(date, [...(byDate.get(date) ?? []), booking]);
+	}
+
+	let balance = input.startCents;
+	let min = balance;
+	let minDate = range.start;
+	const flag = (cents: number) => ({
+		belowBuffer: cents < input.bufferCents,
+		belowZero: cents < 0
+	});
+	const days: LiquidityDay[] = [...byDate.keys()].sort().map((date) => {
+		const bookings = byDate.get(date)!.sort((a, b) => Number(b.cents > 0) - Number(a.cents > 0));
+		balance += bookings.reduce((s, b) => s + b.cents, 0);
+		if (balance < min) {
+			min = balance;
+			minDate = date;
+		}
+		return { date, bookings, balance, ...flag(balance) };
+	});
+	let undatedResult: Liquidity['undated'] = null;
+	if (undated.length) {
+		balance += undated.reduce((s, b) => s + b.cents, 0);
+		if (balance < min) {
+			min = balance;
+			minDate = range.end;
+		}
+		undatedResult = { bookings: undated, balance };
+	}
+	return {
+		start: range.start,
+		end: range.end,
+		startCents: input.startCents,
+		bufferCents: input.bufferCents,
+		days,
+		undated: undatedResult,
+		endCents: balance,
+		min,
+		minDate
+	};
+}

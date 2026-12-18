@@ -31,6 +31,19 @@ vi.mock('#lib/server/events.ts', () => ({
 	}
 }));
 
+// Freigabe mit PIN (E-3): für den Fall „Eltern ohne Freigabe“ nie freigegeben. Die übrigen
+// Funktionen dürfen vor der Prüfung gar nicht laufen.
+vi.mock('#lib/server/finance/unlock.ts', () => ({
+	FINANCE_UNLOCK_MS: 30 * 60 * 1000,
+	checkFinanceUnlock: () => false,
+	unlockFinance: () => {
+		throw new Error('Freigabe vor der Rechteprüfung');
+	},
+	lockFinance: () => {
+		throw new Error('Sperren vor der Rechteprüfung');
+	}
+}));
+
 const serverFiles = import.meta.glob<Record<string, unknown>>(
 	'/src/routes/**/+{page.server,layout.server,server}.ts'
 );
@@ -142,7 +155,12 @@ async function outcome(fn: () => unknown): Promise<string> {
 
 const expected = (who: Who) => (who === 'ohne Anmeldung' ? ['HTTP 401', 'Login'] : ['HTTP 403']);
 
-type Call = { path: string; name: string; run: (locals: App.Locals) => unknown };
+type Call = {
+	path: string;
+	name: string;
+	method: string;
+	run: (locals: App.Locals) => unknown;
+};
 const calls: Call[] = [];
 
 beforeAll(async () => {
@@ -151,7 +169,7 @@ beforeAll(async () => {
 		const fns = (value: unknown, name: string, method = 'GET') => {
 			if (typeof value === 'function') {
 				const fn = value as (e: ReturnType<typeof event>) => unknown;
-				calls.push({ path, name, run: (l) => fn(event(l, method)) });
+				calls.push({ path, name, method, run: (l) => fn(event(l, method)) });
 			}
 		};
 		fns(mod.load, 'load');
@@ -194,6 +212,33 @@ describe('Zugriffsschutz der Finanzen', () => {
 					wrong.push(`${call.path} ${call.name} als ${who}: ${result}`);
 				}
 			}
+		}
+		expect(wrong).toEqual([]);
+	});
+
+	it('Eltern ohne Freigabe: Seiten leiten zur PIN-Abfrage um, Änderungen und Endpunkte 403', async () => {
+		const parent: App.Locals = {
+			person: person('parent'),
+			sessionId: 's1',
+			device: null,
+			actor: false,
+			deviceSessionEndsAt: null
+		};
+		// Ausnahmen: das Layout (nur Rolle) und die Freigabe-Seite selbst.
+		const guarded = calls.filter(
+			(c) =>
+				!c.path.endsWith('/finanzen/+layout.server.ts') &&
+				!c.path.startsWith('/src/routes/(app)/finanzen/freigabe/')
+		);
+		expect(guarded.length).toBeGreaterThan(20);
+		const wrong: string[] = [];
+		for (const call of guarded) {
+			const result = await outcome(() => call.run(parent));
+			const read = call.method === 'GET' || call.method === 'HEAD';
+			const ok = read
+				? result.startsWith('→ /finanzen/freigabe?redirectTo=')
+				: result === 'HTTP 403';
+			if (!ok) wrong.push(`${call.path} ${call.name}: ${result}`);
 		}
 		expect(wrong).toEqual([]);
 	});

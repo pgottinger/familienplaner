@@ -1,7 +1,8 @@
 /**
  * Protokoll des Finanzbereichs (Issue #114, US-20): wer wann was getan hat. Einträge
  * enthalten **nie Beträge** (E-16) – nur Person, Zeitpunkt, Aktion und Objekt.
- * Stufe 0 protokolliert Rollenwechsel; Export und Änderungen an Finanzdaten folgen.
+ * Rollenwechsel (Stufe 0), Konten, Kategorien, Versionen, Posten, Export und Freigabe
+ * (Stufe 1).
  */
 import { desc } from 'drizzle-orm';
 import { finAudit } from '../db/schema.ts';
@@ -9,13 +10,35 @@ import type { Db } from '../auth/db-type.ts';
 import { ROLE_LABELS, type Role } from '../../roles.ts';
 
 export type AuditAction =
-	'role_set' | 'role_change' | 'admin_grant' | 'admin_revoke' | 'person_delete';
+	| 'role_set'
+	| 'role_change'
+	| 'admin_grant'
+	| 'admin_revoke'
+	| 'person_delete'
+	| 'create'
+	| 'update'
+	| 'delete'
+	| 'restore'
+	| 'archive'
+	| 'unarchive'
+	| 'reorder'
+	| 'lock'
+	| 'unlock'
+	| 'export'
+	| 'finance_unlock'
+	| 'finance_unlock_failed';
+
+export type AuditEntity =
+	'person' | 'account' | 'category' | 'plan' | 'item' | 'export' | 'session';
+
+/** Wer handelt: Person mit Namen (der Name wird ins Protokoll kopiert). */
+export type Actor = { id: string; name: string };
 
 export interface AuditEntry {
 	/** Wer gehandelt hat; null, wenn niemand angemeldet war. */
 	actor: { id: string; name: string } | null;
 	action: AuditAction;
-	entity: 'person';
+	entity: AuditEntity;
 	entityId: string | null;
 	/** Kurzbeschreibung für die Anzeige, ohne Beträge. */
 	label: string;

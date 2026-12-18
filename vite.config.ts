@@ -60,7 +60,9 @@ export default defineConfig({
 				'src/lib/server/**/*.ts': { lines: 85, branches: 75, functions: 80, statements: 85 },
 				'src/lib/{calendar,chores,meals,score}/**/*.ts': { lines: 90, branches: 80 },
 				// Zugriff nur für Eltern (Issue #114): klein und sicherheitskritisch.
-				'src/lib/{roles.ts,server/auth/roles.ts}': { lines: 100, branches: 100 }
+				'src/lib/{roles.ts,server/auth/roles.ts}': { lines: 100, branches: 100 },
+				// Geldrechnung der Finanzen (Issue #114, Kommentar 4): höher als die übrige reine Logik.
+				'src/lib/finance/**/*.ts': { lines: 95, branches: 90 }
 			}
 		},
 		projects: [
