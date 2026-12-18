@@ -30,12 +30,74 @@ export function nextFailureState(
 	return { failedAttempts: attempts, lockedUntil: null };
 }
 
+/** Globales Limit für PIN-Prüfungen über alle Personen zusammen (TM-01, #93). */
+export const GLOBAL_PIN_CHECK_LIMIT = 20;
+export const GLOBAL_PIN_CHECK_WINDOW_MS = 60 * 1000;
+export const GLOBAL_LIMIT_MESSAGE =
+	'Zu viele Anmeldeversuche. Bitte in einer Minute erneut versuchen.';
+
+/**
+ * Zeitpunkte der letzten PIN-Prüfungen, je Datenbank (in der App gibt es genau eine;
+ * in Tests bekommt jede Test-DB ihr eigenes Fenster). Liegt nur im Speicher: Nach
+ * einem Neustart beginnt das Fenster leer, die Sperre je Person steht in der DB.
+ */
+const recentChecks = new WeakMap<Db, number[]>();
+
+/** Reserviert synchron einen Platz im globalen Fenster; false = Limit erreicht. */
+function reserveGlobalSlot(db: Db, now: Date): boolean {
+	const since = now.getTime() - GLOBAL_PIN_CHECK_WINDOW_MS;
+	const times = (recentChecks.get(db) ?? []).filter((t) => t > since);
+	recentChecks.set(db, times);
+	if (times.length >= GLOBAL_PIN_CHECK_LIMIT) return false;
+	times.push(now.getTime());
+	return true;
+}
+
 export type PinCheckResult =
 	| { ok: true; person: typeof person.$inferSelect }
 	| { ok: false; reason: 'unknown' | 'wrong' | 'locked'; message: string };
 
+type Reservation =
+	| { ok: true; person: typeof person.$inferSelect; state: ReturnType<typeof nextFailureState> }
+	| { ok: false; result: PinCheckResult & { ok: false } };
+
 /**
- * Prüft die PIN einer Person inkl. Sperre (5 Fehlversuche → 15 Minuten gesperrt).
+ * Sperre prüfen und den Versuch **vor** dem scrypt-Vergleich als Fehlversuch verbuchen
+ * (TM-01, #93). Läuft synchron in einer Transaktion; da `better-sqlite3` synchron ist,
+ * kann keine parallele Anfrage dazwischenkommen. So werden je Sperrfenster höchstens
+ * `MAX_FAILED_ATTEMPTS` PINs geprüft, egal wie viele Anfragen gleichzeitig eintreffen.
+ */
+function reserveAttempt(db: Db, personId: string, now: Date): Reservation {
+	return db.transaction((tx) => {
+		const p = tx.select().from(person).where(eq(person.id, personId)).get();
+		if (!p) {
+			return {
+				ok: false,
+				result: { ok: false, reason: 'unknown', message: 'Person nicht gefunden.' }
+			} as const;
+		}
+		const remaining = remainingLockMs(p.lockedUntil, now);
+		if (remaining > 0) {
+			return {
+				ok: false,
+				result: { ok: false, reason: 'locked', message: lockMessage(remaining) }
+			} as const;
+		}
+		if (!reserveGlobalSlot(db, now)) {
+			return {
+				ok: false,
+				result: { ok: false, reason: 'locked', message: GLOBAL_LIMIT_MESSAGE }
+			} as const;
+		}
+		const state = nextFailureState(p.failedAttempts, now);
+		tx.update(person).set(state).where(eq(person.id, p.id)).run();
+		return { ok: true, person: p, state } as const;
+	});
+}
+
+/**
+ * Prüft die PIN einer Person inkl. Sperre (5 Fehlversuche → 15 Minuten gesperrt) und
+ * globalem Limit (20 Prüfungen je Minute für alle Personen zusammen).
  * Wird für die Anmeldung und für „PIN ändern“ (alte PIN) verwendet.
  */
 export async function checkPersonPin(
@@ -44,30 +106,21 @@ export async function checkPersonPin(
 	pin: string,
 	now = new Date()
 ): Promise<PinCheckResult> {
-	const p = db.select().from(person).where(eq(person.id, personId)).get();
-	if (!p) return { ok: false, reason: 'unknown', message: 'Person nicht gefunden.' };
-
-	const remaining = remainingLockMs(p.lockedUntil, now);
-	if (remaining > 0) return { ok: false, reason: 'locked', message: lockMessage(remaining) };
+	const reservation = reserveAttempt(db, personId, now);
+	if (!reservation.ok) return reservation.result;
+	const { person: p, state } = reservation;
 
 	if (await verifyPin(pin, p.pinHash)) {
-		if (p.failedAttempts !== 0 || p.lockedUntil !== null) {
-			db.update(person)
-				.set({ failedAttempts: 0, lockedUntil: null })
-				.where(eq(person.id, p.id))
-				.run();
-		}
-		return { ok: true, person: p };
+		// Richtige PIN: reservierten Fehlversuch (und ggf. die dadurch gesetzte Sperre) zurücknehmen.
+		// Das Zurücksetzen ist absolut, wie bisher: Ein Angreifer bekommt höchstens so viele
+		// neue Runden, wie es echte Anmeldungen gibt.
+		db.update(person)
+			.set({ failedAttempts: 0, lockedUntil: null })
+			.where(eq(person.id, p.id))
+			.run();
+		return { ok: true, person: { ...p, failedAttempts: 0, lockedUntil: null } };
 	}
 
-	// Zähler frisch lesen, falls parallel ein anderer Versuch lief (scrypt ist asynchron).
-	const current = db
-		.select({ failedAttempts: person.failedAttempts })
-		.from(person)
-		.where(eq(person.id, p.id))
-		.get();
-	const state = nextFailureState(current?.failedAttempts ?? p.failedAttempts, now);
-	db.update(person).set(state).where(eq(person.id, p.id)).run();
 	if (state.lockedUntil) {
 		return {
 			ok: false,

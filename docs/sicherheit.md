@@ -57,7 +57,8 @@ Daraus folgt: Die App darf **nie öffentlich** erreichbar sein, Schlüssel und T
 
 ### Anmeldung und Sitzungen
 
-- Jede Person hat einen eigenen Login mit **PIN** (4–8 Ziffern), gespeichert als scrypt-Hash. Nach **5 Fehlversuchen** ist die Person **15 Minuten** gesperrt.
+- Jede Person hat einen eigenen Login mit **PIN** (4–8 Ziffern), gespeichert als scrypt-Hash. Nach **5 Fehlversuchen** ist die Person **15 Minuten** gesperrt. Jeder Versuch wird **vor** dem scrypt-Vergleich synchron als Fehlversuch verbucht und bei richtiger PIN zurückgenommen; so lässt sich die Sperre auch mit vielen gleichzeitigen Anfragen nicht umgehen (TM-01, #93).
+- Zusätzlich gilt ein **globales Limit** von 20 PIN-Prüfungen je Minute für alle Personen zusammen (Login und „PIN ändern“); darüber antwortet die App mit 429. Abgelehnte Versuche zählen nicht zur Sperre der Person. Das Fenster liegt nur im Speicher und beginnt nach einem Neustart leer.
 - Sitzungen: zufälliges Token (24 Byte) im Cookie `session` (`httpOnly`, `secure`, `sameSite=lax`); in der Datenbank steht nur der SHA-256-Hash. Laufzeit 30 Tage, gleitend verlängert.
 - **PIN ändern** beendet alle anderen Sitzungen der Person; **PIN zurücksetzen** (Admin) beendet alle Sitzungen der betroffenen Person und hebt die Sperre auf.
 - Abmelden löscht die Sitzung auf dem Server und schickt `Clear-Site-Data: "storage"` (Offline-Daten, Service Worker).
@@ -204,6 +205,7 @@ Diese Regeln gelten für jede Änderung. Sie sind Teil der [Definition of Done](
 
 - [ ] Neue Seiten liegen unter `src/routes/(app)/`, neue Endpunkte unter `/api/` – dann greift die zentrale Anmeldeprüfung. Ausnahmen (ohne Anmeldung) nur bewusst und begründet.
 - [ ] Admin-Funktionen prüfen `requireAdmin()` in **jedem** `load` **und** jeder Action.
+- [ ] PINs nur über `checkPersonPin()` prüfen (Sperre und globales Limit). Neue Sperren und Zähler **atomar** umsetzen: prüfen und verbuchen synchron in einer Transaktion **vor** jedem `await` (TM-01).
 - [ ] Am Familiengerät: Zählt bei einer neuen Action die Person (Punkte, Zuständigkeit, Bewertung), gehört sie in `ACTOR_ACTIONS` (`src/lib/kiosk.ts`); sonst speichert sie mit `actingPersonId(locals)` (am Gerät `null`). Geräteweite Einstellungen nur außerhalb von `(app)` und nur für `locals.device`.
 - [ ] Smoke-Test um neue Endpunkte ergänzen (ohne Anmeldung → 401, ohne Rechte → 403).
 
@@ -250,8 +252,8 @@ Jeder Vorfall wird als (privates) Issue festgehalten; Maßnahmen fließen in die
 
 | Punkt | Bewertung | Vorschlag |
 | --- | --- | --- |
-| Kurze PINs: Bei 4 Ziffern und 5 Versuchen je 15 Minuten ist eine PIN im Mittel nach etwa 10 Tagen erraten, wenn jemand im Tailnet es gezielt versucht | mittel (nur aus dem Tailnet/Heimnetz) | Issue #58: für Admins mindestens 6 Ziffern, Sperrzeit mit jeder weiteren Sperre verlängern |
-| Sperre nach Fehlversuchen lässt sich missbrauchen, um jemanden auszusperren | gering | akzeptiert (Familie); Admin kann die Sperre per PIN-Zurücksetzen aufheben |
+| Kurze PINs: Bei 4 Ziffern und 5 Versuchen je 15 Minuten (480 je Tag) ist eine PIN im Mittel nach etwa 10 Tagen erraten (5 000 Versuche), wenn jemand im Tailnet es gezielt versucht. Seit #93 gilt die Rechnung auch bei gleichzeitigen Anfragen; vorher fiel eine PIN in Minuten bis Stunden (TM-01). Wer mehrere Personen gleichzeitig angreift, findet schneller **irgendeine** PIN: bei 5 Personen im Mittel nach etwa 3,5 Tagen. Das globale Limit (20/min = 28 800 je Tag) ändert daran in einer Familie nichts: Unterhalb von etwa 60 Personen ist es nur eine Zusatzsicherung | mittel (nur aus dem Tailnet/Heimnetz) | Issue #58: für Admins (und künftig Eltern) mindestens 6 Ziffern, Sperrzeit mit jeder weiteren Sperre verlängern – bleibt sinnvoll, weil die Sperrzeit nicht wächst |
+| Sperre nach Fehlversuchen lässt sich missbrauchen, um jemanden auszusperren. Das globale Limit (#93) verschlimmert das unterhalb von etwa 60 Personen praktisch nicht: Es wird nur verbraucht, wenn die Person existiert und nicht gesperrt ist, ein Angreifer belegt also höchstens 5 × Personenzahl Plätze je 15 Minuten und blockiert andere Anmeldungen damit höchstens etwa 1 Minute je 15 Minuten – die angegriffenen Personen sind in dieser Zeit ohnehin gesperrt | gering | akzeptiert (Familie); Admin kann die Sperre per PIN-Zurücksetzen aufheben; bestehende Sitzungen sind nicht betroffen |
 | Kein Branch-Schutz für `main` | gering (ein Entwickler) | GitHub Pro, falls weitere Personen mitarbeiten |
 | CSP erlaubt Inline-Styles (`style-src 'unsafe-inline'`) | gering | nötig für Svelte; Skripte bleiben streng |
 | Offline-Daten auf den Handys unverschlüsselt | gering | Gerätesperre; nur Einkaufslisten und Startseite betroffen |
