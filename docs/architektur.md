@@ -426,11 +426,10 @@ sequenceDiagram
     participant D as SQLite
 
     B->>L: Person + PIN
-    L->>D: Person laden (Sperre? Fehlversuche?)
+    L->>D: Transaktion: Person laden, Sperre und globales Limit prüfen,<br/>failed_attempts + 1 vorab verbuchen (ab 5 → 15 Min. gesperrt)
     L->>L: verifyPin (scrypt, timingSafeEqual)
     alt PIN falsch
-        L->>D: failed_attempts + 1, ab 5 → 15 Min. gesperrt
-        L-->>B: Fehler
+        L-->>B: Fehler (gesperrt: 429)
     else PIN richtig
         L->>D: Zähler zurücksetzen, session(id = sha256(token))
         L-->>B: Set-Cookie session=token (httpOnly, secure, sameSite=lax), Umleitung
@@ -455,7 +454,7 @@ Ein Tablet in der Küche ist **ohne Person** angemeldet, über das Cookie `devic
 | --- | --- |
 | Zugriff aus dem Internet | App lauscht nur auf `127.0.0.1`; Zugang nur über Tailnet (ACLs) oder Heimnetz |
 | Mitlesen | durchgehend HTTPS (Tailscale-Zertifikat, auch für Caddy) |
-| PIN-Raten | Sperre nach 5 Fehlversuchen für 15 Minuten, scrypt |
+| PIN-Raten | Sperre nach 5 Fehlversuchen für 15 Minuten, vor dem scrypt-Vergleich atomar verbucht (auch bei parallelen Anfragen, #93); zusätzlich höchstens 20 PIN-Prüfungen je Minute für alle Personen (unterhalb von ~60 Personen nur Zusatzsicherung) |
 | Gestohlene Datenbank | nur Hashes von PINs, Sitzungs- und Geräte-Tokens |
 | CSRF | SvelteKit-Origin-Prüfung für Formulare (`ORIGIN`), Cookies `sameSite=lax` |
 | Offene Weiterleitung | `safeRedirectTarget` für `redirectTo` |

@@ -19,17 +19,17 @@ Dieses Dokument ist das Ergebnis eines Threat Modellings (STRIDE) des aktuellen 
 
 Die Grundarchitektur ist für eine Familien-App solide: kein Port im Internet, Zugang nur über Tailscale (optional Heimnetz), zentrale Anmeldeprüfung in `hooks.server.ts`, gehashte Tokens und PINs, strenge CSP, gehärteter Container, kaum Laufzeit-Abhängigkeiten, Actions per SHA, Geheimnissuche in der CI. Die meisten Bedrohungen aus dem [Sicherheitskonzept](sicherheit.md#2-bedrohungen-und-maßnahmen) sind wirksam abgedeckt.
 
-Es gibt aber **einen Befund mit hohem Schweregrad**: Die Sperre nach 5 falschen PINs lässt sich mit **gleichzeitigen Anfragen umgehen** (TM-01, im Test nachgewiesen: 200 parallele Versuche werden alle geprüft, die richtige PIN wird gefunden). Damit ist jede 4-stellige PIN – auch die eines Admins – für jemanden im Tailnet oder (mit Heimnetz-Zugang) im WLAN in kurzer Zeit zu erraten. Die Annahme „im Mittel etwa 10 Tage“ aus dem Sicherheitskonzept gilt dadurch nicht.
+Es gab aber **einen Befund mit hohem Schweregrad**: Die Sperre nach 5 falschen PINs ließ sich mit **gleichzeitigen Anfragen umgehen** (TM-01, im Test nachgewiesen: 200 parallele Versuche → 161 geprüft, die richtige PIN wurde gefunden). Damit war jede 4-stellige PIN – auch die eines Admins – für jemanden im Tailnet oder (mit Heimnetz-Zugang) im WLAN in kurzer Zeit zu erraten. **Behoben in #93:** Der Versuch wird jetzt vor dem scrypt-Vergleich synchron verbucht, dazu kommt ein globales Limit; die Annahme „im Mittel etwa 10 Tage“ aus dem Sicherheitskonzept gilt wieder.
 
 Dazu kommen **zwei mittlere Befunde** rund um Admin-Rechte: Eine persönliche Anmeldung am Familiengerät bleibt 30 Tage bestehen (TM-02), und Admin-Aktionen brauchen keine erneute PIN, sodass eine übernommene Admin-Sitzung sich dauerhaft festsetzen kann (TM-03). Die übrigen acht Befunde sind niedrig: Härtungen, Abweichungen zwischen Doku und Code, Betrieb.
 
 | Schweregrad | Anzahl | Befunde |
 | --- | --- | --- |
-| hoch | 1 | TM-01 |
+| hoch | 1 | TM-01 (behoben in #93) |
 | mittel | 2 | TM-02, TM-03 |
 | niedrig | 8 | TM-04 bis TM-11 |
 
-Empfohlene Reihenfolge: TM-01 sofort (kleine Änderung in `checkPersonPin`, dazu Issue #58), dann TM-02 und TM-03, danach die niedrigen nach Gelegenheit.
+Empfohlene Reihenfolge: TM-01 sofort (kleine Änderung in `checkPersonPin`, dazu Issue #58; erledigt), dann TM-02 und TM-03, danach die niedrigen nach Gelegenheit.
 
 ## 2. Umfang und Stand
 
@@ -38,9 +38,10 @@ Empfohlene Reihenfolge: TM-01 sofort (kleine Änderung in `checkPersonPin`, dazu
 - **Geprüft:** `src/hooks.server.ts`, `src/lib/server/auth/**`, `src/lib/kiosk.ts`, alle Form Actions und `+server.ts`-Endpunkte unter `src/routes`, Live-Abgleich (`src/lib/server/events.ts`, `/api/events`), Offline-Abgleich (`/api/einkauf/sync`, `src/lib/server/shopping/sync.ts`), Google-Kalender (`src/lib/server/calendar/`), Service Worker, CSP (`vite.config.ts`), `Dockerfile`, `docker-compose.yml`, `caddy/Caddyfile`, `scripts/` (`update.sh`, `backup.sh`, `status.sh`, `lan-cert.sh`), `.github/` (Workflow, Dependabot), `package.json`, die Dokumente unter `docs/`.
 - **Nachtrag 17.12.2026 (Issue #57):** Mit dem Einstellungsmenü liegen Kalender-ID und Schlüssel des Google-Dienstkontos nicht mehr in `.env`/`secrets/`, sondern in der Datenbank (`app_setting`); Admins laden die JSON-Datei in der App hoch. Diagramm, TB4–TB6 und TM-08 sind darauf angepasst; die übrigen Befunde ändern sich dadurch nicht.
 - **Issues:** Alle Befunde sind als #93–#103 angelegt (Label `security`), siehe Befundliste.
+- **Nachtrag 18.12.2026 (Issue #93):** TM-01 behoben; der Nachweis ist jetzt als Regressionstest eingecheckt (`src/lib/server/auth/login.spec.ts`, „bei gleichzeitigen Anfragen“).
 - **Nicht geprüft:** Tailscale-Admin-Konsole und tatsächliche Zugriffsregeln, Zustand des Pi (Dateirechte, Crontabs, sudoers), Google-Cloud-Projekt, NAS. Diese Punkte stehen als „zu prüfen“ bei den Befunden.
 - **Methode:** STRIDE (Spoofing, Tampering, Repudiation, Information Disclosure, Denial of Service, Elevation of Privilege) je Vertrauensgrenze. Befunde nur mit Beleg im Code und nachvollziehbarem Szenario. Schweregrad = Eintrittswahrscheinlichkeit × Auswirkung, jeweils niedrig/mittel/hoch, im Familienkontext bewertet.
-- **Nachweis:** TM-01 wurde mit einem kurzen Vitest-Test gegen `createTestDb()` nachgestellt (nicht eingecheckt, siehe Befund). TM-05 wurde am Quelltext von SvelteKit 3.5 nachvollzogen (`node_modules/@sveltejs/kit/src/runtime/server/respond.js`, Zeilen 304–306), nicht gegen den laufenden Server.
+- **Nachweis:** TM-01 wurde mit einem kurzen Vitest-Test gegen `createTestDb()` nachgestellt (damals nicht eingecheckt; seit #93 als Regressionstest in `src/lib/server/auth/login.spec.ts` eingecheckt). TM-05 wurde am Quelltext von SvelteKit 3.5 nachvollzogen (`node_modules/@sveltejs/kit/src/runtime/server/respond.js`, Zeilen 304–306), nicht gegen den laufenden Server.
 
 ## 3. Systemüberblick, Vertrauensgrenzen und Datenflüsse
 
@@ -128,7 +129,7 @@ Legende: ✅ wirksam umgesetzt · ⚠️ Befund (siehe Abschnitt 7) · ➖ akzep
 
 | STRIDE | Bedrohung | Bewertung |
 | --- | --- | --- |
-| S | PIN einer anderen Person erraten | ⚠️ **TM-01**: Sperre per parallele Anfragen umgehbar; ➖ kurze PINs (Issue #58) |
+| S | PIN einer anderen Person erraten | ✅ Sperre atomar vor dem scrypt-Vergleich, globales Limit 20/min (TM-01, behoben in #93, mit Regressionstest); ➖ kurze PINs (Issue #58) |
 | S | Sitzungs-Token stehlen oder erraten | ✅ 24 Byte Zufall, nur SHA-256 in der DB, `httpOnly`, `secure`, `sameSite=lax` (`session.ts`) |
 | S | Open Redirect nach dem Login | ✅ `safeRedirectTarget` (`login.ts`) mit Test |
 | T | CSRF von fremden Seiten | ✅ Origin-Prüfung von SvelteKit für Formular-Content-Types; JSON-Endpunkt braucht Preflight; `sameSite=lax`; `form-action 'self'` |
@@ -208,7 +209,7 @@ Legende: ✅ wirksam umgesetzt · ⚠️ Befund (siehe Abschnitt 7) · ➖ akzep
 
 | ID | Titel | STRIDE | Schweregrad | Beleg | Empfehlung |
 | --- | --- | --- | --- | --- | --- |
-| TM-01 (#93) | PIN-Sperre lässt sich mit gleichzeitigen Anfragen umgehen | S, E | **hoch** | `src/lib/server/auth/login.ts:50-69`, `src/routes/login/+page.server.ts:44` | Fehlversuch vor dem scrypt-Vergleich synchron verbuchen bzw. Prüfungen je Person serialisieren; Regressionstest |
+| TM-01 (#93) | PIN-Sperre lässt sich mit gleichzeitigen Anfragen umgehen – **behoben in #93** | S, E | **hoch** | `src/lib/server/auth/login.ts:50-69`, `src/routes/login/+page.server.ts:44` | Fehlversuch vor dem scrypt-Vergleich synchron verbuchen bzw. Prüfungen je Person serialisieren; Regressionstest |
 | TM-02 (#94) | Persönliche Anmeldung am Familiengerät bleibt 30 Tage aktiv | S, E | **mittel** | `src/hooks.server.ts:75`, `src/routes/login/+page.server.ts:17-18, 52-53`, `src/lib/server/auth/session.ts:10`, `src/lib/components/KioskShell.svelte:190-196` | Sitzungen am Familiengerät kurz und ohne Verlängerung, automatisch zurück in den Kioskmodus |
 | TM-03 (#95) | Admin-Aktionen ohne erneute PIN; übernommene Sitzung kann sich festsetzen | E, S | **mittel** | `src/routes/(app)/einstellungen/geraete/+page.server.ts:27-36`, `.../personen/[id]/+page.server.ts:67-80`, `.../personen/neu/+page.server.ts:14-27`, `docs/sicherheit.md` Abschnitt 8 | PIN der handelnden Admin-Person für kritische Aktionen; Vorfall-Ablauf ergänzen |
 | TM-04 (#96) | „Wer bist du?“ übernimmt das Admin-Flag der gewählten Person | E | niedrig | `src/lib/server/auth/devices.ts:113-116`, `src/hooks.server.ts:85, 96-98` | `actorPerson` liefert immer `isAdmin: false`; Test |
@@ -235,6 +236,12 @@ Legende: ✅ wirksam umgesetzt · ⚠️ Befund (siehe Abschnitt 7) · ➖ akzep
 2. Zusätzlich ein globales Limit für Login-Versuche (z. B. höchstens 20 je Minute für alle Personen zusammen), damit auch verteilte Versuche über mehrere Personen begrenzt sind.
 3. Regressionstest: viele gleichzeitige Versuche → höchstens 5 werden geprüft.
 4. Danach die Rechnung in [sicherheit.md, Abschnitt 9](sicherheit.md#9-restrisiken-und-offene-punkte) und Issue #58 (längere Admin-PINs, wachsende Sperrzeit) neu bewerten. #58 behebt TM-01 **nicht**.
+
+**Behoben in #93 (18.12.2026):**
+- `checkPersonPin` prüft die Sperre und verbucht den Versuch als Fehlversuch synchron in einer Transaktion **vor** dem scrypt-Vergleich (`reserveAttempt` in `login.ts`); der fünfte reservierte Versuch setzt sofort `lockedUntil`. Bei richtiger PIN werden Zähler und Sperre zurückgesetzt. Damit werden je Sperrfenster höchstens 5 PINs geprüft, egal wie viele Anfragen gleichzeitig kommen.
+- Globales Limit: höchstens 20 PIN-Prüfungen je Minute für alle Personen zusammen (gleitendes Fenster im Speicher); darüber `reason: 'locked'` und HTTP 429, ohne den Zähler der Person zu erhöhen.
+- Regressionstest: 200 gleichzeitige Versuche (4600–4799, richtig 4711) → 4× `wrong`, 196× `locked`, keine Anmeldung; dazu Tests für die richtige PIN unter den ersten 5 und für das globale Limit.
+- Neubewertung: Die Rechnung „im Mittel etwa 10 Tage je 4-stelliger PIN“ gilt wieder (sicherheit.md, Abschnitt 9). #58 bleibt sinnvoll, weil die Sperrzeit nicht wächst und das Raten über mehrere Personen verteilt schneller zu irgendeiner PIN führt (5 Personen: im Mittel ~3,5 Tage; das globale Limit ist unterhalb von ~60 Personen nur eine Zusatzsicherung); mit dem Rollenmodell aus #114 sollte die Mindestlänge 6 für Eltern statt nur für Admins gelten. Aussperren: Das globale Limit wird nur von Prüfungen bei existierenden, nicht gesperrten Personen verbraucht; ein Angreifer belegt höchstens 5 × Personenzahl Plätze je 15 Minuten und blockiert andere Anmeldungen so höchstens etwa 1 Minute je 15 Minuten, während die angegriffenen Personen ohnehin gesperrt sind. Unterhalb von ~60 Personen verschlimmert das Limit das Aussperren also praktisch nicht (siehe Abschnitt 9).
 
 ### TM-02 Persönliche Anmeldung am Familiengerät bleibt 30 Tage aktiv (mittel) – #94
 
@@ -390,7 +397,7 @@ Diese Punkte sind bekannt und bewusst so entschieden (oder schon als Issue erfas
 | --- | --- | --- |
 | Am Familiengerät kann jeder für jede Person handeln | Entscheidung #12/#65; Gerät steht in privaten Räumen | sicherheit.md, Abschnitt 3 |
 | Innerhalb der Familie keine privaten Daten (alle sehen und ändern alles, auch Google-Termine; Kinder sehen Ausgaben und Google-Adressen) | Familien-App; gelöschte Termine liegen 30 Tage im Google-Papierkorb | sicherheit.md, Abschnitt 3 |
-| Kurze PINs, Sperre missbrauchbar zum Aussperren | Issue #58; Wirkung erst nach TM-01 sinnvoll zu bewerten | sicherheit.md, Abschnitt 9 |
+| Kurze PINs, Sperre (und seit #93 das globale Limit) missbrauchbar zum Aussperren | Issue #58; nach TM-01 neu bewertet (im Mittel ~10 Tage je 4-stelliger PIN) | sicherheit.md, Abschnitt 9 |
 | Offline-Daten (Startseite, Einkauf) unverschlüsselt; bleiben auf einem verlorenen Handy auch nach PIN-Reset im Cache | Gerätesperre; geringer Umfang | sicherheit.md, Abschnitt 9 |
 | Viele SSE-Verbindungen eines angemeldeten Geräts belasten den Pi | nur nach Anmeldung, Familie | – |
 | `style-src 'unsafe-inline'` | nötig für Svelte, Skripte bleiben streng | sicherheit.md, Abschnitt 9 |
@@ -405,4 +412,4 @@ Diese Punkte sind bekannt und bewusst so entschieden (oder schon als Issue erfas
 
 - **Wann überarbeiten:** bei jeder neuen Vertrauensgrenze oder Rolle (z. B. Claude-API in Phase 6, E-Ink-Display in Phase 5, weitere Admin-Funktionen), bei neuen Endpunkten außerhalb von `(app)`/`/api`, bei Änderungen an `hooks.server.ts`, `src/lib/server/auth/`, `src/lib/kiosk.ts`, Netz- oder Betriebsweg; nach jedem Sicherheitsvorfall; sonst einmal im Jahr zusammen mit der GitHub-Prüfung aus [sicherheit.md, Abschnitt 6](sicherheit.md#6-github-repository).
 - **Wie:** Abschnitt 6 je Grenze durchgehen, neue Befunde mit fortlaufender ID (TM-12 …) und Beleg ergänzen. Erledigte Befunde nicht löschen, sondern in der Befundliste mit „behoben in #<Issue>“ kennzeichnen, damit die IDs stabil bleiben; Stand und Commit in Abschnitt 2 aktualisieren.
-- **Zusammenspiel:** Neue Maßnahmen und Regeln gehören ins [Sicherheitskonzept](sicherheit.md) (dort ist die Definition of Done verankert), dieses Dokument verweist darauf. Die [Sicherheitsregeln für neue Features](sicherheit.md#7-sicherheitsregeln-für-neue-features) sollten nach TM-01, TM-04 und TM-05 um je einen Punkt ergänzt werden (Sperren atomar, Auswahl nie Admin, Zugriffsentscheidungen über Route-IDs).
+- **Zusammenspiel:** Neue Maßnahmen und Regeln gehören ins [Sicherheitskonzept](sicherheit.md) (dort ist die Definition of Done verankert), dieses Dokument verweist darauf. Die [Sicherheitsregeln für neue Features](sicherheit.md#7-sicherheitsregeln-für-neue-features) sollten nach TM-01, TM-04 und TM-05 um je einen Punkt ergänzt werden (Sperren atomar – mit #93 ergänzt –, Auswahl nie Admin, Zugriffsentscheidungen über Route-IDs).
