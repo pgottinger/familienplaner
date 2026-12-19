@@ -5,7 +5,7 @@ import { createTestDb } from '../auth/test-db.ts';
 import type { Db } from '../auth/db-type.ts';
 import { listAudit } from './audit.ts';
 import { exportAllowed, exportFinance, exportSheets, loadExportData } from './export.ts';
-import { seedFinanceFixture } from './fixture.ts';
+import { seedFinanceFixture, seedSavingsFixture } from './fixture.ts';
 import { listAllItems } from './plans.ts';
 import {
 	centsToDecimal,
@@ -85,7 +85,8 @@ describe('ZIP und XLSX (T-190 bis T-195)', () => {
 						{ date: '2026-12-18' },
 						'Text',
 						7,
-						{ text: 'Kopf', style: 'header' }
+						{ text: 'Kopf', style: 'header' },
+						{ dateTime: '2026-12-18 18:00' }
 					]
 				])
 			]),
@@ -97,6 +98,8 @@ describe('ZIP und XLSX (T-190 bis T-195)', () => {
 		expect(xml).toContain('<c r="D1" t="inlineStr"><is><t xml:space="preserve">Text</t></is></c>');
 		expect(xml).toContain('<c r="E1" s="5"><v>7</v></c>');
 		expect(xml).toContain('<c r="F1" t="inlineStr" s="6">');
+		// Datum mit Uhrzeit: Bruchteil des Tages (18:00 = 0,75), Stil 9 (F-K8).
+		expect(xml).toContain(`<c r="G1" s="9"><v>${dateSerial('2026-12-18') + 0.75}</v></c>`);
 		expect(dateSerial('1900-03-01')).toBe(61);
 		expect(dateSerial('2026-12-18')).toBe(46374);
 		expect(centsToDecimal(0)).toBe('0.00');
@@ -132,9 +135,9 @@ describe('ZIP und XLSX (T-190 bis T-195)', () => {
 		expect(xml).toContain('<c r="B1" t="inlineStr"><is>');
 		const styles = text(data, 'xl/styles.xml');
 		const xfs = [...styles.split('<cellXfs')[1].matchAll(/<xf [^>]*>/g)].map((m) => m[0]);
-		expect(xfs).toHaveLength(8);
+		expect(xfs).toHaveLength(10);
 		for (const i of [0, 1, 6, 7]) expect(xfs[i]).toContain('quotePrefix="1"');
-		for (const i of [2, 3, 4, 5]) expect(xfs[i]).not.toContain('quotePrefix');
+		for (const i of [2, 3, 4, 5, 8, 9]) expect(xfs[i]).not.toContain('quotePrefix');
 	});
 
 	it('S-K4: Blattnamen enthalten nach dem Kürzen keine halben Emoji', () => {
@@ -238,7 +241,7 @@ describe('Export der Finanzen (US-8, T-196 bis T-199)', () => {
 		const { filename, data } = exportFinance(db, anna, new Map(), NOW);
 		expect(filename).toBe('Familienfinanzen-2026-12-18.xlsx');
 		const all = files(data);
-		expect(all.size).toBe(5 + 7);
+		expect(all.size).toBe(5 + 10);
 		expect(text(data, 'xl/worksheets/sheet2.xml')).toContain('Beschreibung');
 	});
 
@@ -267,6 +270,9 @@ describe('Export der Finanzen (US-8, T-196 bis T-199)', () => {
 				'Liquidität',
 				'Geldflüsse',
 				'Posten',
+				'Kontostände',
+				'Stände',
+				'Sparpläne',
 				'Protokoll'
 			]);
 			const plan = sheets.find((s) => s.name === 'Plan 2026')!;
@@ -407,5 +413,104 @@ describe('Export nur aus der App (S-K5)', () => {
 	])('Sec-Fetch-Site %s → %s', (site, allowed) => {
 		const headers = new Headers(site === null ? {} : { 'sec-fetch-site': site });
 		expect(exportAllowed(headers)).toBe(allowed);
+	});
+});
+
+describe('Export Stufe 2: Monatsstände und Sparpläne (US-19)', () => {
+	let db: Db;
+	let anna: { id: string; name: string };
+	beforeEach(() => {
+		db = createTestDb();
+		anna = db
+			.insert(person)
+			.values({ name: 'Anna', kuerzel: 'A', farbe: '#2563eb', pinHash: 'x', role: 'parent' })
+			.returning({ id: person.id, name: person.name })
+			.get();
+		const seeded = seedFinanceFixture(db, anna, new Map([['Anna', anna.id]]));
+		seedSavingsFixture(db, anna, seeded);
+	});
+	const plain = (c: unknown) => (c && typeof c === 'object' && 'text' in c ? c.text : c);
+
+	it('Kontostände als Matrix Monat × Konto, Lücke leer statt 0', () => {
+		const sheets = exportSheets(loadExportData(db, new Map(), NOW));
+		const matrix = sheets.find((s) => s.name === 'Kontostände')!;
+		expect(matrix.rows[0].map(plain)).toEqual([
+			'Monatsende',
+			'Hauptgiro',
+			'Tagesgeld',
+			'ETF-Depot'
+		]);
+		expect(matrix.rows[1]).toEqual([
+			{ date: '2026-11-30' },
+			{ euro: 498000 },
+			{ euro: 1695000 },
+			{ euro: 2214000 }
+		]);
+		const august = matrix.rows.find(
+			(r) => r[0] && typeof r[0] === 'object' && 'date' in r[0] && r[0].date === '2026-08-31'
+		)!;
+		expect(august[3]).toBeNull();
+		expect(matrix.rows).toHaveLength(1 + 23);
+	});
+
+	it('Stände mit Soll, Abweichung und Kommentar als eigener Spalte (T-270)', () => {
+		const sheets = exportSheets(loadExportData(db, new Map(), NOW));
+		const list = sheets.find((s) => s.name === 'Stände')!;
+		expect(list.rows).toHaveLength(1 + 22 + 11 + 2);
+		const nov = list.rows.find(
+			(r) =>
+				r[0] === 'ETF-Depot' &&
+				typeof r[1] === 'object' &&
+				r[1] !== null &&
+				'date' in r[1] &&
+				r[1].date === '2026-11-30'
+		)!;
+		expect(nov.slice(2, 9)).toEqual([
+			{ euro: 2214000 },
+			{ euro: 40000 },
+			{ euro: 42000 },
+			{ euro: 2000 },
+			{ euro: 2287865 },
+			{ euro: -73865 },
+			{ pct: -0.032 }
+		]);
+		expect(list.rows.some((r) => r[9] === 'Waschmaschine bezahlt')).toBe(true);
+		expect(nov[10]).toBe('Anna');
+		// Echtes Datum mit Uhrzeit (Ortszeit Berlin), nicht Text (F-K8).
+		const changed = nov[11] as { dateTime: string };
+		expect(changed.dateTime).toMatch(/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}$/);
+	});
+
+	it('Sparpläne mit Abschnitten, Rendite als Prozent und Soll/Ist im letzten Monat', () => {
+		const sheets = exportSheets(loadExportData(db, new Map(), NOW));
+		const plans = sheets.find((s) => s.name === 'Sparpläne')!;
+		expect(plans.rows.slice(1).map((r) => [r[0], r[1], r[2]])).toEqual([
+			['Tagesgeld', { date: '2025-01-01' }, { euro: 800000 }],
+			['Tagesgeld', { date: '2026-07-01' }, 'läuft weiter'],
+			['ETF-Depot', { date: '2025-01-01' }, { euro: 1200000 }]
+		]);
+		expect(plans.rows[3].slice(5)).toEqual([
+			{ pct: 0.05 },
+			{ euro: 3000000 },
+			{ date: '2028-12-31' },
+			{ euro: 2287865 },
+			{ euro: 2214000 }
+		]);
+	});
+
+	it('Liquidität beginnt mit dem Startstand aus dem Monatsstand', () => {
+		const sheets = exportSheets(loadExportData(db, new Map(), NOW));
+		const liquidity = sheets.find((s) => s.name === 'Liquidität')!;
+		const start = liquidity.rows.find((r) => r[0] === '2026' && r[3] === 'Startstand')!;
+		expect(start[5]).toEqual({ euro: 156000 });
+	});
+
+	it('die Datei mit Prozentformat ist gültiges XML', () => {
+		const { data } = exportFinance(db, anna, new Map(), NOW);
+		for (const [name, content] of files(data)) {
+			if (name.endsWith('.xml')) expect(wellFormed(content.toString('utf8'))).toBe(true);
+		}
+		expect(text(data, 'xl/styles.xml')).toContain('numFmtId="10"');
+		expect(text(data, 'xl/styles.xml')).toContain('formatCode="DD.MM.YYYY\\ hh:mm"');
 	});
 });

@@ -6,7 +6,7 @@
 import { and, asc, count, eq, isNull, max, ne } from 'drizzle-orm';
 import { monthOfDate } from '../../finance/months.ts';
 import { toLockMode, versionState } from '../../finance/plan.ts';
-import { finAccount, finPlan, finPlanLeg } from '../db/schema.ts';
+import { finAccount, finBalance, finPlan, finPlanLeg } from '../db/schema.ts';
 import type { Db } from '../auth/db-type.ts';
 import { toAccountKind, type AccountKind } from '../../finance/accounts.ts';
 import { writeAudit, type Actor } from './audit.ts';
@@ -32,6 +32,7 @@ export interface Account {
 	liquidity: boolean;
 	cycleStartDay: number;
 	startBalanceCents: number;
+	startFromBalance: boolean;
 	bufferCents: number;
 	archivedAt: Date | null;
 	createdAt: Date;
@@ -51,6 +52,7 @@ function toAccount(row: typeof finAccount.$inferSelect): Account {
 		liquidity: row.liquidity,
 		cycleStartDay: row.cycleStartDay,
 		startBalanceCents: row.startBalanceCents,
+		startFromBalance: row.startFromBalance,
 		bufferCents: row.bufferCents,
 		archivedAt: row.archivedAt,
 		createdAt: row.createdAt,
@@ -287,6 +289,13 @@ export function deleteAccount(db: Db, id: string, actor: Actor, now = new Date()
 		if (!old) return { ok: false, error: 'Konto nicht gefunden.' };
 		if (accountLegCount(tx, id) > 0) {
 			return { ok: false, error: 'Das Konto hat Buchungen im Plan. Bitte archivieren.' };
+		}
+		// Monatsstände sind Geschichte: nicht mit dem Konto löschen (Entscheidung E1). Ein
+		// Sparplan allein hindert nicht, er geht mit (cascade).
+		if (
+			tx.select({ m: finBalance.month }).from(finBalance).where(eq(finBalance.accountId, id)).get()
+		) {
+			return { ok: false, error: 'Das Konto hat Monatsstände. Bitte archivieren.' };
 		}
 		// Hauptkonto einer Version oder ein aktuelles Hauptkonto: nicht löschen (Review K-a).
 		if (old.isMain || isMainOfAnyVersion(tx, id)) {

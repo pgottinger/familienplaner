@@ -85,6 +85,7 @@ const accountFields = (name: string, extra: Partial<AccountFields> = {}): Accoun
 	liquidity: false,
 	cycleStartDay: 1,
 	startBalanceCents: 0,
+	startFromBalance: false,
 	bufferCents: 0,
 	...extra
 });

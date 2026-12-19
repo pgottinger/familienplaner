@@ -1,6 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { planFixture, toPlanItem, type FixtureItem } from './fixture.ts';
-import { bookingDate, cycle, liquidity, type LiquidityInput } from './liquidity.ts';
+import {
+	bookingDate,
+	cycle,
+	liquidity,
+	isStaleStart,
+	pickStartBalance,
+	startFromBalance,
+	type LiquidityInput
+} from './liquidity.ts';
 import { cascade } from './plan.ts';
 
 const fx = planFixture();
@@ -154,5 +162,56 @@ describe('Liquiditätsverlauf (US-22)', () => {
 				belowZero: false
 			}
 		]);
+	});
+});
+
+describe('Startstand aus dem Monatsstand (Stufe 2, US-22)', () => {
+	const input = {
+		items: fx.items,
+		accountId: 'main',
+		month: '2026-12',
+		startDay: 28,
+		bufferCents: 100000
+	};
+
+	it('nimmt den letzten Stand, dessen Monatsletzter nicht nach dem Zyklusende liegt', () => {
+		const balances = [
+			{ month: '2026-10', balanceCents: 1 },
+			{ month: '2026-12', balanceCents: 3 },
+			{ month: '2026-11', balanceCents: 2 }
+		];
+		expect(pickStartBalance(balances, '2026-12-27')?.month).toBe('2026-11');
+		expect(pickStartBalance(balances, '2026-12-31')?.month).toBe('2026-12');
+		expect(pickStartBalance(balances, '2026-10-30')).toBeNull();
+	});
+
+	it('Stichtag im Zyklus: Der Verlauf trifft am 30.11. genau den eingetragenen Stand', () => {
+		// Am 28.11. +3.420,00 (T-260: 1.200,00 → 4.620,00), bis zum 30.11. sonst nichts.
+		const start = startFromBalance(input, '2026-11-30', 498000);
+		expect(start).toBe(156000);
+		const result = liquidity({ ...input, startCents: start });
+		expect(result.days.filter((d) => d.date <= '2026-11-30').at(-1)?.balance).toBe(498000);
+	});
+
+	it('Stichtag vor dem Zyklus: Der Stand selbst ist der Startstand', () => {
+		expect(startFromBalance({ ...input, startDay: 1 }, '2026-11-30', 250000)).toBe(250000);
+		expect(startFromBalance(input, '2026-10-31', 315000)).toBe(315000);
+	});
+
+	it('Stichtag am Zyklusende: auch Posten ohne Buchungstag zählen, Endstand = Stand (F-K1)', () => {
+		const items = [
+			item({ kind: 'income', name: 'Gehalt', day: 1, legs: [['main', 300000]] }, 0),
+			item({ name: 'Streaming', day: null, legs: [['main', -1500]] }, 1)
+		];
+		const dec = { ...input, items, startDay: 1 };
+		const start = startFromBalance(dec, '2026-12-31', 500000);
+		expect(liquidity({ ...dec, startCents: start }).endCents).toBe(500000);
+	});
+
+	it('ein Stand älter als der Zyklus ist „veraltet“, der Vortag des Beginns nicht (F-K2)', () => {
+		expect(isStaleStart('2026-11-30', '2026-12-01')).toBe(false);
+		expect(isStaleStart('2026-10-31', '2026-12-01')).toBe(true);
+		expect(isStaleStart('2026-11-30', '2026-11-28')).toBe(false);
+		expect(isStaleStart('2026-10-31', '2026-11-28')).toBe(true);
 	});
 });

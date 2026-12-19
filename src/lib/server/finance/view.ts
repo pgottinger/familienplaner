@@ -4,7 +4,7 @@
  * `src/lib/finance/` rechnen (T-252). Für Seiten und Export gemeinsam.
  */
 import type { Db } from '../auth/db-type.ts';
-import { monthOfDate } from '../../finance/months.ts';
+import { dayInMonth, monthOfDate } from '../../finance/months.ts';
 import {
 	accountTotals,
 	blocks,
@@ -19,7 +19,16 @@ import {
 	type Category,
 	type Flow
 } from '../../finance/plan.ts';
-import { liquidity, type Liquidity } from '../../finance/liquidity.ts';
+import {
+	cycle,
+	liquidity,
+	isStaleStart,
+	pickStartBalance,
+	startFromBalance,
+	type Liquidity,
+	type LiquidityStart
+} from '../../finance/liquidity.ts';
+import { balancesByAccount } from './balances.ts';
 import { listAccounts, type Account } from './accounts.ts';
 import { listCategories } from './categories.ts';
 import { listItems, listVersions, type FinItem, type VersionWithState } from './plans.ts';
@@ -40,15 +49,19 @@ export interface PlanView {
 	flows: Flow[];
 	uncertain: FinItem[];
 	/** Liquiditätsverlauf je Konto mit eingeschaltetem Verlauf (US-22). */
-	liquidity: { account: Account; result: Liquidity }[];
+	liquidity: { account: Account; result: Liquidity; start: LiquidityStart }[];
 }
+
+/** Monatsstände je Konto, soweit der Verlauf sie braucht (Startstand, Stufe 2). */
+export type BalancesForLiquidity = Map<string, { month: string; balanceCents: number }[]>;
 
 export function buildPlanView(
 	version: VersionWithState,
 	items: FinItem[],
 	accounts: Account[],
 	categories: Category[],
-	now: Date
+	now: Date,
+	balances: BalancesForLiquidity = new Map()
 ): PlanView {
 	const month = referenceMonth(version.state, version.validFrom, monthOfDate(now));
 	const columns: Account[] = planColumns(
@@ -90,17 +103,35 @@ export function buildPlanView(
 		uncertain: uncertainItems(items, month),
 		liquidity: columns
 			.filter((a) => a.liquidity)
-			.map((account) => ({
-				account,
-				result: liquidity({
+			.map((account) => {
+				const input = {
 					items,
 					accountId: account.id,
 					month,
 					startDay: account.cycleStartDay,
-					startCents: account.startBalanceCents,
 					bufferCents: account.bufferCents
-				})
-			}))
+				};
+				// Startstand aus dem letzten Monatsstand bis zum Zyklusende (US-22), sonst von Hand.
+				const range = cycle(month, account.cycleStartDay);
+				const picked = account.startFromBalance
+					? pickStartBalance(balances.get(account.id) ?? [], range.end)
+					: null;
+				const date = picked ? dayInMonth(picked.month, 31) : '';
+				const start: LiquidityStart = picked
+					? {
+							kind: 'balance',
+							month: picked.month,
+							date,
+							balanceCents: picked.balanceCents,
+							stale: isStaleStart(date, range.start)
+						}
+					: { kind: 'manual' };
+				const startCents =
+					start.kind === 'balance'
+						? startFromBalance(input, start.date, start.balanceCents)
+						: account.startBalanceCents;
+				return { account, start, result: liquidity({ ...input, startCents }) };
+			})
 	};
 }
 
@@ -129,7 +160,8 @@ export function loadPlanView(
 			listItems(db, version.id),
 			listAccounts(db),
 			listCategories(db),
-			now
+			now,
+			balancesByAccount(db)
 		)
 	};
 }

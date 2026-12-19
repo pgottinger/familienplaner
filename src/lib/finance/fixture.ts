@@ -236,3 +236,134 @@ export function toPlanItem(i: FixtureItem, index: number): PlanItem {
 		legs: i.legs.map(([accountId, amountCents]) => ({ accountId, amountCents }))
 	};
 }
+
+// ---------------------------------------------------------------------------
+// Stufe 2: Monatsstände und Sparpläne (erfunden, Bild 6/7, T-127 bis T-129, T-270).
+
+export interface FixtureBalance {
+	account: string;
+	month: string;
+	cents: number;
+	contribution?: number;
+	comment?: string;
+}
+
+const series = (
+	account: string,
+	from: [number, number],
+	values: (number | null)[],
+	extra: { contribution?: number; comments?: Record<string, string> } = {}
+): FixtureBalance[] => {
+	const out: FixtureBalance[] = [];
+	let [y, m] = from;
+	for (const cents of values) {
+		const month = `${y}-${String(m).padStart(2, '0')}`;
+		if (cents !== null) {
+			out.push({
+				account,
+				month,
+				cents,
+				...(extra.contribution ? { contribution: extra.contribution } : {}),
+				...(extra.comments?.[month] ? { comment: extra.comments[month] } : {})
+			});
+		}
+		m++;
+		if (m > 12) {
+			m = 1;
+			y++;
+		}
+	}
+	return out;
+};
+
+/**
+ * ETF-Depot 01/2025–11/2026 mit Lücke im August 2026 (US-10), 11/2026 = 22.140,00 € (T-270);
+ * Tagesgeld 01–11/2026 mit Entnahme im Mai; Hauptgiro 10–11/2026 (Startstand des Verlaufs).
+ */
+export const FIXTURE_BALANCES: FixtureBalance[] = [
+	...series(
+		'etf',
+		[2025, 1],
+		[
+			1245000,
+			1261000,
+			1328000,
+			1392000,
+			1430000,
+			1459000,
+			1518000,
+			1554000,
+			1601000,
+			1670000,
+			1725000,
+			1748000,
+			1805000,
+			1821000,
+			1764000,
+			1833000,
+			1912000,
+			1980000,
+			2041000,
+			null,
+			2115000,
+			2172000,
+			2214000
+		],
+		{
+			contribution: 40000,
+			comments: {
+				'2026-03': 'Kursrutsch nach Zinsentscheid',
+				'2026-09': 'August vergessen einzutragen'
+			}
+		}
+	),
+	...series(
+		'savings',
+		[2026, 1],
+		[
+			1450000, 1500000, 1550000, 1600000, 1370000, 1420000, 1475000, 1530000, 1585000, 1640000,
+			1695000
+		],
+		{ comments: { '2026-05': 'Waschmaschine bezahlt' } }
+	),
+	...series('main', [2026, 10], [315000, 498000], {
+		comments: { '2026-11': 'Weihnachtsgeld kommt im Dezember' }
+	})
+];
+
+export interface FixtureSection {
+	account: string;
+	fromMonth: string;
+	startCents: number | null;
+	rateCents: number;
+	returnMilliPct: number;
+	targetCents?: number;
+	targetMonth?: string;
+}
+
+/** ETF: 12.000 € + 400 €/Monat, 5 % p. a. ab 01/2025 (T-128); Tagesgeld: 500 €, ab 07/2026 550 €. */
+export const FIXTURE_SECTIONS: FixtureSection[] = [
+	{
+		account: 'etf',
+		fromMonth: '2025-01',
+		startCents: 1200000,
+		rateCents: 40000,
+		returnMilliPct: 5000,
+		targetCents: 3000000,
+		targetMonth: '2028-12'
+	},
+	{
+		account: 'savings',
+		fromMonth: '2025-01',
+		startCents: 800000,
+		rateCents: 50000,
+		returnMilliPct: 0
+	},
+	{
+		account: 'savings',
+		fromMonth: '2026-07',
+		startCents: null,
+		rateCents: 55000,
+		returnMilliPct: 0
+	}
+];

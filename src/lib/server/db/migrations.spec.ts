@@ -113,4 +113,30 @@ describe('Migrationen mit Datenübernahme', () => {
 			client.prepare(`UPDATE fin_account SET is_main = 1 WHERE id = 'b'`).run()
 		).not.toThrow();
 	});
+
+	it('Sparkonten: Konten mit Liquiditätsverlauf nehmen den Startstand aus dem Monatsstand (#114, 0021, E3)', () => {
+		const tag = journal.entries.find((e) => e.tag.endsWith('_finanzen_sparkonten'))?.tag ?? '';
+		const { client, apply } = dbBefore(tag);
+		client
+			.prepare(
+				`INSERT INTO fin_account (id, name, position, is_main, liquidity, start_balance_cents, created_at, updated_at)
+				 VALUES ('g', 'Hauptgiro', 1, 1, 1, 120000, 0, 0), ('t', 'Tagesgeld', 2, 0, 0, 0, 0, 0)`
+			)
+			.run();
+
+		apply();
+
+		expect(
+			client
+				.prepare(
+					'SELECT id, start_balance_cents AS s, start_from_balance AS b FROM fin_account ORDER BY id'
+				)
+				.all()
+		).toEqual([
+			{ id: 'g', s: 120000, b: 1 },
+			{ id: 't', s: 0, b: 0 }
+		]);
+		expect(client.prepare('SELECT count(*) AS n FROM fin_balance').get()).toEqual({ n: 0 });
+		expect(client.prepare('SELECT count(*) AS n FROM fin_savings_plan').get()).toEqual({ n: 0 });
+	});
 });

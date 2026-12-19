@@ -6,11 +6,14 @@
 	import SortableList from '#lib/components/SortableList.svelte';
 	import FinanzTabs from '#lib/components/finance/FinanzTabs.svelte';
 	import { live } from '#lib/live.svelte.ts';
+	import { formatEuro } from '#lib/finance/money.ts';
+	import { monthShort } from '#lib/finance/months.ts';
+	import { formatTenthsPct } from '#lib/finance/savings.ts';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
 	live('finance');
-	const editHref = (id: string) => resolve('/(app)/finanzen/konten/[id]/bearbeiten', { id });
+	const accountHref = (id: string) => resolve('/(app)/finanzen/konten/[id]', { id });
 	type Row = (typeof data.active)[number];
 </script>
 
@@ -20,7 +23,7 @@
 
 {#snippet row(a: Row)}
 	<a
-		href={editHref(a.id)}
+		href={accountHref(a.id)}
 		class="flex min-h-14 items-center gap-3 py-3 pr-4 pl-1 hover:bg-slate-50 dark:hover:bg-slate-800/50"
 	>
 		<span class="min-w-0 flex-1">
@@ -36,6 +39,20 @@
 				{[a.kind, a.bank, a.owner].filter(Boolean).join(' · ')}{a.liquidity ? ' · Verlauf' : ''}
 			</span>
 		</span>
+		{#if a.latest}
+			<span class="text-right tabular-nums">
+				<span
+					class={['block font-semibold', a.latest.cents < 0 && 'text-red-700 dark:text-red-400']}
+				>
+					{formatEuro(a.latest.cents, { whole: true })}
+				</span>
+				<span class="block text-sm text-slate-600 dark:text-slate-400">
+					{monthShort(a.latest.month)}{a.deviation && a.deviation.tenthsPct !== null
+						? ` · ${formatTenthsPct(a.deviation.tenthsPct)}`
+						: ''}
+				</span>
+			</span>
+		{/if}
 		<Icon name="chevronRight" class="size-4 text-slate-400" />
 	</a>
 {/snippet}
@@ -44,9 +61,16 @@
 	<FinanzTabs active="konten" />
 	<div class="flex items-center justify-between gap-2">
 		<h2 class="text-xl font-bold">Konten</h2>
-		<a href={resolve('/(app)/finanzen/konten/neu')} class="ui-btn-primary py-2">
-			<Icon name="plus" class="size-5" /> Konto
-		</a>
+		<div class="flex gap-2">
+			<a href={resolve('/(app)/finanzen/konten/neu')} class="ui-btn-secondary py-2">
+				<Icon name="plus" class="size-5" /> Konto
+			</a>
+			{#if data.active.length}
+				<a href={resolve('/(app)/finanzen/konten/staende')} class="ui-btn-primary py-2">
+					Stände eintragen
+				</a>
+			{/if}
+		</div>
 	</div>
 
 	{#if data.active.length === 0}

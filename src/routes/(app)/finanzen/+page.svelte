@@ -142,6 +142,72 @@
 		</section>
 	{/if}
 
+	{#if data.savings.latestMonth || data.savings.withPlan}
+		{@const s = data.savings}
+		<section class="space-y-3 ui-card">
+			<div class="flex items-baseline justify-between gap-2">
+				<h2 class="text-lg font-semibold">Konten</h2>
+				{#if s.latestMonth}
+					<span class="text-sm text-slate-600 dark:text-slate-400">
+						{s.mixedMonths ? 'letzte Stände' : `Ende ${monthLabel(s.latestMonth)}`}
+					</span>
+				{/if}
+			</div>
+			{#if s.latestMonth}
+				<div class="rounded-xl bg-slate-50 p-3 dark:bg-slate-800/60">
+					<p class="text-sm text-slate-600 dark:text-slate-400">Vermögen</p>
+					<p
+						class={[
+							'text-xl font-semibold tabular-nums',
+							s.totalCents < 0 && 'text-red-700 dark:text-red-400'
+						]}
+					>
+						{whole(s.totalCents)}
+					</p>
+				</div>
+			{/if}
+			{#if s.missing.length || s.belowTarget.length}
+				<ul class="space-y-2">
+					{#if s.missing.length}
+						<li>
+							<a
+								href="{resolve('/(app)/finanzen/konten/staende')}?monat={s.month}"
+								class="flex items-center gap-2 ui-alert-warning"
+							>
+								<span class="flex-1">
+									Stände für {monthLabel(s.month)} fehlen:
+									{s.missing.length <= 2 ? s.missing.join(', ') : `${s.missing.length} Konten`}
+								</span>
+								<Icon name="chevronRight" class="size-4" />
+							</a>
+						</li>
+					{/if}
+					{#if s.belowTarget.length}
+						<li>
+							<a
+								href={resolve('/(app)/finanzen/konten')}
+								class="flex items-center gap-2 ui-alert-warning"
+							>
+								<span class="flex-1">
+									Unter Soll: {s.belowTarget.length <= 2
+										? s.belowTarget.join(', ')
+										: `${s.belowTarget.length} Konten`}
+								</span>
+								<Icon name="chevronRight" class="size-4" />
+							</a>
+						</li>
+					{/if}
+				</ul>
+			{/if}
+			<a
+				href={resolve('/(app)/finanzen/konten/staende')}
+				class="inline-flex min-h-11 items-center gap-1 ui-link"
+			>
+				Stände eintragen <Icon name="chevronRight" class="size-4" />
+			</a>
+		</section>
+	{/if}
+
 	<ul class="ui-list">
 		<li>
 			<a

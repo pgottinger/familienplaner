@@ -3,9 +3,10 @@
  * Test-Datenbank mit **erfundenen** Familienfinanzen für die Oberflächenprüfung (Issue #114,
  * Kommentar 4, Ebene 5). Legt eine neue SQLite-Datei an, wendet alle Migrationen an und
  * füllt sie über die Fachfunktionen: Personen Anna und Ben (Eltern, PIN 1234), Tom und Mia
- * (Kind, PIN 5678), sieben Konten, Plan 2026 und Plan 2027 wie in den Mockups.
+ * (Kind, PIN 5678), sieben Konten, Plan 2026 und Plan 2027 wie in den Mockups, dazu
+ * Monatsstände und Sparpläne (Stufe 2: ETF-Depot mit Lücke, Tagesgeld, Hauptgiro).
  *
- * Aufruf:  node scripts/finance-fixture.mjs <neue-datei.db> [--zwei-gehaltskonten]
+ * Aufruf:  node scripts/finance-fixture.mjs <neue-datei.db> [--zwei-gehaltskonten] [--ohne-staende]
  * Mit `--zwei-gehaltskonten` kommt „Giro Ben“ als zweites Hauptkonto dazu (Gehalt Ben dort,
  * Haushaltsbeitrag aufs Hauptgiro; mehrere Hauptkonten, E-21).
  * Die Datei darf noch nicht existieren (nie gegen die echte Datenbank). Sie wird nicht
@@ -21,6 +22,7 @@ import { createServer } from 'vite';
 const ROOT = new URL('..', import.meta.url).pathname;
 const args = process.argv.slice(2);
 const secondMain = args.includes('--zwei-gehaltskonten');
+const noSavings = args.includes('--ohne-staende');
 const file = args.find((a) => !a.startsWith('--'));
 if (!file) {
 	console.error('Aufruf: node scripts/finance-fixture.mjs <neue-datei.db>');
@@ -43,7 +45,9 @@ const vite = await createServer({
 try {
 	const schema = await vite.ssrLoadModule('/src/lib/server/db/schema.ts');
 	const { hashPin } = await vite.ssrLoadModule('/src/lib/server/auth/pin.ts');
-	const { seedFinanceFixture } = await vite.ssrLoadModule('/src/lib/server/finance/fixture.ts');
+	const { seedFinanceFixture, seedSavingsFixture } = await vite.ssrLoadModule(
+		'/src/lib/server/finance/fixture.ts'
+	);
 
 	const client = new Database(target);
 	client.pragma('journal_mode = WAL');
@@ -68,6 +72,7 @@ try {
 	}
 	const anna = { id: persons.get('Anna'), name: 'Anna' };
 	const seeded = seedFinanceFixture(db, anna, persons, undefined, { secondMain });
+	if (!noSavings) seedSavingsFixture(db, anna, seeded);
 	client.close();
 	console.log(`Test-Datenbank angelegt: ${target}`);
 	console.log(`Plan 2026: ${seeded.plan2026}, Plan 2027: ${seeded.plan2027}`);

@@ -1,9 +1,11 @@
 /**
- * Excel-Export der Finanzen (Issue #114, US-8, US-19; Stufe 1: Plan). Die Datei entsteht
+ * Excel-Export der Finanzen (Issue #114, US-8, US-19; Stufe 1: Plan, Stufe 2: Stände und
+ * Sparpläne). Die Datei entsteht
  * im Speicher beim Herunterladen und wird nicht gespeichert. Nur Werte (E-15): Summen
  * kommen aus derselben Rechnung wie die Seiten (`view.ts`, T-197).
  */
 import type { Db } from '../auth/db-type.ts';
+import { berlinDateTime as berlinWall } from '../calendar/time.ts';
 import { ACCOUNT_KIND_LABELS } from '../../finance/accounts.ts';
 import {
 	ITEM_KIND_LABELS,
@@ -13,11 +15,22 @@ import {
 	sorted,
 	type Category
 } from '../../finance/plan.ts';
-import { monthShort, monthsOfMask, MONTH_NAMES, ALL_MONTHS } from '../../finance/months.ts';
+import {
+	dayInMonth,
+	monthRange,
+	monthShort,
+	monthsOfMask,
+	MONTH_NAMES,
+	ALL_MONTHS
+} from '../../finance/months.ts';
+import { RHYTHM_LABELS, rhythmOf } from '../../finance/savings.ts';
 import { listAccounts, type Account } from './accounts.ts';
 import { listAudit, writeAudit, type Actor } from './audit.ts';
 import { listCategories } from './categories.ts';
 import { itemsByPlan, listAllItems, listVersions, type FinItem } from './plans.ts';
+import { balancesByAccount } from './balances.ts';
+import { buildAccountSavings, type AccountSavings } from './savings-view.ts';
+import { sectionsByAccount } from './savings-plans.ts';
 import { buildPlanView, type PlanView } from './view.ts';
 import { writeXlsx, type Cell, type Sheet } from './xlsx/xlsx.ts';
 
@@ -31,6 +44,12 @@ function statusLabel(status: 'current' | 'future' | 'past', validFrom: string): 
 
 function berlinDate(date: Date): string {
 	return new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Berlin' }).format(date);
+}
+
+/** Zeitpunkt als echtes Excel-Datum mit Uhrzeit (Ortszeit Berlin, Review F-K8). */
+function stamp(date: Date): Cell {
+	const wall = berlinWall(date);
+	return { dateTime: `${wall.date} ${wall.time}` };
 }
 
 function berlinDateTime(date: Date): string {
@@ -54,12 +73,14 @@ export interface ExportData {
 	views: PlanView[];
 	audit: ReturnType<typeof listAudit>;
 	persons: Map<string, string>;
+	/** Monatsstände und Sparpläne je Konto (Stufe 2), in Kontenreihenfolge. */
+	savings: AccountSavings[];
 }
 
 function accountsSheet(data: ExportData): Sheet {
 	return {
 		name: 'Konten',
-		widths: [24, 16, 20, 16, 12, 12, 12, 14, 14, 14, 50],
+		widths: [24, 16, 20, 16, 12, 12, 12, 14, 18, 14, 14, 50],
 		rows: [
 			[
 				'Konto',
@@ -70,6 +91,7 @@ function accountsSheet(data: ExportData): Sheet {
 				'Verlauf',
 				'Gehaltstag',
 				'Startstand',
+				'Startstand aus Monatsstand',
 				'Puffer',
 				'Archiviert am',
 				'Beschreibung'
@@ -83,6 +105,7 @@ function accountsSheet(data: ExportData): Sheet {
 				a.liquidity ? 'ja' : '',
 				a.cycleStartDay,
 				{ euro: a.startBalanceCents },
+				a.startFromBalance ? 'ja' : '',
 				{ euro: a.bufferCents },
 				a.archivedAt ? { date: berlinDate(a.archivedAt) } : null,
 				a.description
@@ -388,7 +411,116 @@ function itemsSheet(views: PlanView[], names: Map<string, string>): Sheet {
 	};
 }
 
-/** Alle Blätter der Datei (Stufe 1). */
+const monthEnd = (month: string): Cell => ({ date: dayInMonth(month, 31) });
+
+/** Kontostände als Matrix Monat × Konto (US-19); Lücken bleiben leer, nicht 0. */
+function balanceMatrixSheet(savings: AccountSavings[]): Sheet {
+	const withData = savings.filter((s) => s.balances.length);
+	const months = withData.flatMap((s) => s.balances.map((b) => b.month)).sort();
+	const rows: Cell[][] = [[head('Monatsende'), ...withData.map((s) => head(s.account.name))]];
+	if (months.length) {
+		const lookup = withData.map((s) => new Map(s.balances.map((b) => [b.month, b.balanceCents])));
+		for (const month of monthRange(months[0], months.at(-1)!).reverse()) {
+			rows.push([
+				monthEnd(month),
+				...lookup.map((m): Cell => (m.has(month) ? { euro: m.get(month)! } : null))
+			]);
+		}
+	}
+	return {
+		name: 'Kontostände',
+		rows,
+		widths: [14, ...withData.map(() => 16)],
+		freezeCols: 1
+	};
+}
+
+const pct = (tenths: number | null | undefined): Cell =>
+	tenths === null || tenths === undefined ? null : { pct: tenths / 1000 };
+
+/** Stände je Konto und Monat mit Soll/Ist und Kommentar als eigener Spalte (US-19). */
+function balancesSheet(savings: AccountSavings[]): Sheet {
+	const rows: Cell[][] = [
+		[
+			'Konto',
+			'Monatsende',
+			'Stand',
+			'davon eingezahlt',
+			'Veränderung',
+			'Wertänderung',
+			'Soll',
+			'Abweichung',
+			'Abweichung %',
+			'Kommentar',
+			'Geändert von',
+			'Geändert am'
+		].map(head)
+	];
+	for (const s of savings) {
+		for (const h of [...s.history].reverse()) {
+			const e = h.entry;
+			if (!e) continue;
+			rows.push([
+				s.account.name,
+				monthEnd(h.month),
+				{ euro: e.balanceCents },
+				e.contributionCents === null ? null : { euro: e.contributionCents },
+				h.change === null ? null : { euro: h.change },
+				h.valueChange === null ? null : { euro: h.valueChange },
+				h.soll === null ? null : { euro: h.soll },
+				h.deviation ? { euro: h.deviation.cents } : null,
+				pct(h.deviation?.tenthsPct),
+				e.comment,
+				e.updatedByName ?? '',
+				stamp(e.updatedAt)
+			]);
+		}
+	}
+	return {
+		name: 'Stände',
+		rows,
+		widths: [22, 13, 14, 14, 14, 14, 14, 14, 12, 50, 14, 17]
+	};
+}
+
+/** Sparpläne mit ihren Abschnitten (US-11, US-19). */
+function savingsPlansSheet(savings: AccountSavings[]): Sheet {
+	const rows: Cell[][] = [
+		[
+			'Konto',
+			'Ab',
+			'Startstand',
+			'Rate',
+			'Rhythmus',
+			'Rendite p. a.',
+			'Ziel',
+			'Ziel bis',
+			'Soll im letzten Monat',
+			'Ist im letzten Monat'
+		].map(head)
+	];
+	for (const s of savings) {
+		const last = s.sections.at(-1);
+		for (const sec of s.sections) {
+			const isLast = sec === last;
+			rows.push([
+				s.account.name,
+				{ date: `${sec.fromMonth}-01` },
+				sec.startCents === null ? 'läuft weiter' : { euro: sec.startCents },
+				{ euro: sec.rateCents },
+				RHYTHM_LABELS[rhythmOf(sec.rateMonths, sec.fromMonth)],
+				{ pct: sec.returnMilliPct / 100_000 },
+				sec.targetCents === null ? null : { euro: sec.targetCents },
+				sec.targetMonth ? monthEnd(sec.targetMonth) : null,
+				isLast && s.sollAtLatest !== null ? { euro: s.sollAtLatest } : null,
+				isLast && s.latest && s.sollAtLatest !== null ? { euro: s.latest.balanceCents } : null
+			]);
+		}
+	}
+	return { name: 'Sparpläne', rows, widths: [22, 12, 14, 14, 16, 12, 14, 12, 18, 18] };
+}
+
+/** Alle Blätter der Datei (Stufe 1 und 2). */
 export function exportSheets(data: ExportData): Sheet[] {
 	const names = new Map(data.accounts.map((a) => [a.id, a.name]));
 	const views = [...data.views].sort((a, b) =>
@@ -448,7 +580,7 @@ export function exportSheets(data: ExportData): Sheet[] {
 		widths: [18, 16, 60],
 		rows: [
 			['Zeitpunkt', 'Person', 'Was'].map(head),
-			...data.audit.map((e): Cell[] => [berlinDateTime(e.at), e.personName, e.label])
+			...data.audit.map((e): Cell[] => [stamp(e.at), e.personName, e.label])
 		]
 	};
 	return [
@@ -459,6 +591,9 @@ export function exportSheets(data: ExportData): Sheet[] {
 		liquiditySheet(views),
 		flowsSheet(views, names),
 		itemsSheet(views, names),
+		balanceMatrixSheet(data.savings),
+		balancesSheet(data.savings),
+		savingsPlansSheet(data.savings),
 		audit
 	];
 }
@@ -468,11 +603,16 @@ export function loadExportData(db: Db, persons: Map<string, string>, now = new D
 	const accounts = listAccounts(db);
 	const categories = listCategories(db);
 	const byPlan = itemsByPlan(listAllItems(db));
+	const balances = balancesByAccount(db);
+	const sections = sectionsByAccount(db);
 	const views = listVersions(db, now).map((v) =>
-		buildPlanView(v, byPlan.get(v.id) ?? [], accounts, categories, now)
+		buildPlanView(v, byPlan.get(v.id) ?? [], accounts, categories, now, balances)
+	);
+	const savings = accounts.map((a) =>
+		buildAccountSavings(a, balances.get(a.id) ?? [], sections.get(a.id) ?? [], now)
 	);
 	// Protokoll vollständig (SQLite: LIMIT -1 = ohne Grenze).
-	return { now, accounts, categories, views, audit: listAudit(db, -1), persons };
+	return { now, accounts, categories, views, audit: listAudit(db, -1), persons, savings };
 }
 
 /**

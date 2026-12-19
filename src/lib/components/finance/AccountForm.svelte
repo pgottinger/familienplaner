@@ -14,6 +14,7 @@
 			liquidity: boolean;
 			cycleStartDay: string;
 			startBalance: string;
+			startFromBalance: boolean;
 			buffer: string;
 		};
 		errors?: Record<string, string>;
@@ -141,6 +142,20 @@
 			Liquiditätsverlauf zeigen
 		</label>
 		<input type="hidden" name="liquidityChosen" value={liquidityChosen ? '1' : ''} />
+		<label class="flex min-h-11 items-center gap-3">
+			<input
+				type="checkbox"
+				name="startFromBalance"
+				checked={values.startFromBalance}
+				class="ui-checkbox"
+			/>
+			<span>
+				Startstand aus dem letzten Monatsstand
+				<span class="block text-sm text-slate-600 dark:text-slate-400">
+					sonst und ohne Monatsstand gilt der Startstand unten
+				</span>
+			</span>
+		</label>
 		<div class="grid grid-cols-3 gap-3">
 			<div>
 				<label for="acc-day" class="ui-label">Gehaltstag</label>

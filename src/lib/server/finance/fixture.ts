@@ -6,6 +6,8 @@
  */
 import type { Db } from '../auth/db-type.ts';
 import {
+	FIXTURE_BALANCES,
+	FIXTURE_SECTIONS,
 	FIXTURE_ACCOUNTS,
 	FIXTURE_ACCOUNTS_TWO_MAIN,
 	FIXTURE_ITEMS_2026,
@@ -15,7 +17,9 @@ import {
 } from '../../finance/fixture.ts';
 import { ALL_MONTHS } from '../../finance/months.ts';
 import type { Actor } from './audit.ts';
-import { createAccount, listAccounts } from './accounts.ts';
+import { createAccount, getAccount, listAccounts, updateAccount } from './accounts.ts';
+import { saveBalances } from './balances.ts';
+import { createSection } from './savings-plans.ts';
 import { listCategories } from './categories.ts';
 import { createItem, createVersion } from './plans.ts';
 import type { ItemFields } from './parse.ts';
@@ -85,6 +89,7 @@ export function seedFinanceFixture(
 				liquidity: a.liquidity ?? false,
 				cycleStartDay: a.cycleStartDay ?? 1,
 				startBalanceCents: a.startBalanceCents ?? 0,
+				startFromBalance: false,
 				bufferCents: a.bufferCents ?? 0
 			},
 			actor,
@@ -109,4 +114,62 @@ export function seedFinanceFixture(
 	const plan2026 = plan('2026', '2026-01', variant(FIXTURE_ITEMS_2026));
 	const plan2027 = plan('2027', '2027-01', variant(FIXTURE_ITEMS_2027));
 	return { accounts, categories, plan2026, plan2027 };
+}
+
+/**
+ * Stufe 2: Monatsstände und Sparpläne (`FIXTURE_BALANCES`, `FIXTURE_SECTIONS`) zu den Konten
+ * aus `seedFinanceFixture`. Das Hauptgiro nimmt danach den Startstand des Verlaufs aus dem
+ * letzten Monatsstand.
+ */
+export function seedSavingsFixture(
+	db: Db,
+	actor: Actor,
+	seeded: SeededFinance,
+	now = new Date('2026-12-18T10:00:00Z')
+): void {
+	for (const s of FIXTURE_SECTIONS) {
+		const r = createSection(
+			db,
+			seeded.accounts.get(s.account)!,
+			{
+				fromMonth: s.fromMonth,
+				startBalanceCents: s.startCents,
+				rateCents: s.rateCents,
+				rateMonths: ALL_MONTHS,
+				returnMilliPct: s.returnMilliPct,
+				targetCents: s.targetCents ?? null,
+				targetMonth: s.targetMonth ?? null
+			},
+			actor,
+			now
+		);
+		if (!r.ok) throw new Error(r.error);
+	}
+	const months = [...new Set(FIXTURE_BALANCES.map((b) => b.month))].sort();
+	for (const month of months) {
+		const rows = FIXTURE_BALANCES.filter((b) => b.month === month).map((b) => ({
+			accountId: seeded.accounts.get(b.account)!,
+			balanceCents: b.cents,
+			contributionCents: b.contribution ?? null,
+			comment: b.comment ?? '',
+			loadedAt: null
+		}));
+		const r = saveBalances(db, month, rows, actor, now);
+		if (!r.ok) throw new Error(r.error);
+	}
+	const main = getAccount(db, seeded.accounts.get('main')!)!;
+	const fields = {
+		name: main.name,
+		kind: main.kind,
+		bank: main.bank,
+		ownerPersonId: main.ownerPersonId,
+		description: main.description,
+		isMain: main.isMain,
+		liquidity: main.liquidity,
+		cycleStartDay: main.cycleStartDay,
+		startBalanceCents: main.startBalanceCents,
+		startFromBalance: true,
+		bufferCents: main.bufferCents
+	};
+	updateAccount(db, main.id, fields, actor, now, { liquidityChosen: true });
 }

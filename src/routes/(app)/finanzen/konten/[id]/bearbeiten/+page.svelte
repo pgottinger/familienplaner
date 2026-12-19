@@ -7,6 +7,9 @@
 	import type { PageProps } from './$types';
 
 	let { data, form }: PageProps = $props();
+
+	/** Folgen des Löschens (US-21): Ein Sparplan geht mit (E1). */
+	const consequences = $derived(data.sectionCount ? 'dem Sparplan' : '');
 </script>
 
 <svelte:head>
@@ -15,7 +18,9 @@
 
 <div class="mx-auto max-w-xl space-y-4">
 	<div>
-		<BackLink href={resolve('/(app)/finanzen/konten')}>Konten</BackLink>
+		<BackLink href={resolve('/(app)/finanzen/konten/[id]', { id: data.id })}>
+			{data.values.name}
+		</BackLink>
 		<h2 class="mt-1 text-2xl font-bold">{data.values.name} bearbeiten</h2>
 	</div>
 	{#key data.id}
@@ -44,16 +49,18 @@
 				<button type="submit" class="ui-btn-secondary w-full">Archivieren</button>
 			</form>
 		{/if}
-		{#if data.legCount === 0}
+		{#if data.legCount === 0 && data.balanceCount === 0}
 			<form
 				method="POST"
 				action="?/delete"
 				use:enhance={({ cancel }) => {
-					if (!confirm(`Konto „${data.values.name}“ löschen?`)) cancel();
+					const what = consequences ? ` mit ${consequences}` : '';
+					if (!confirm(`Konto „${data.values.name}“${what} löschen?`)) cancel();
 				}}
 			>
 				<p class="mb-2 text-sm text-slate-600 dark:text-slate-400">
-					Löscht das Konto. Es hat keine Buchungen im Plan.
+					Löscht das Konto{consequences ? ` mit ${consequences}` : ''}. Es hat keine Buchungen im
+					Plan und keine Monatsstände.
 				</p>
 				{#if form && 'deleteError' in form}<p role="alert" class="mb-2 ui-alert-error">
 						{form.deleteError}
@@ -64,7 +71,16 @@
 			</form>
 		{:else}
 			<p class="text-sm text-slate-600 dark:text-slate-400">
-				Das Konto hat {data.legCount} Buchungen im Plan und lässt sich deshalb nur archivieren.
+				Das Konto hat {[
+					data.legCount ? `${data.legCount} Buchungen im Plan` : '',
+					data.balanceCount === 1
+						? '1 Monatsstand'
+						: data.balanceCount
+							? `${data.balanceCount} Monatsstände`
+							: ''
+				]
+					.filter(Boolean)
+					.join(' und ')} und lässt sich deshalb nur archivieren.
 			</p>
 		{/if}
 	</section>

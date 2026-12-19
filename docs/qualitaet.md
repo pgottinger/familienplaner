@@ -98,7 +98,7 @@ Der Smoke-Test deckt ab, was Ebene 3 nicht erreicht: `hooks.server.ts`, Routen, 
 ### Ebene 5 – Oberflächenprüfung im Browser
 
 - Bei sichtbaren Änderungen, Änderungen an Service Worker oder Offline-Verhalten und am Familiengerät.
-- **Finanzseiten nur mit erfundenen Daten:** `node scripts/finance-fixture.mjs <neue-datei.db>` legt eine Test-Datenbank an (Anna und Ben Eltern mit PIN 1234, Tom und Mia Kind mit PIN 5678, Konten und Pläne 2026/2027 wie in den Mockups von #114; mit `--zwei-gehaltskonten` zusätzlich „Giro Ben“ als zweites Hauptkonto). Nie eine Kopie der echten Datenbank verwenden.
+- **Finanzseiten nur mit erfundenen Daten:** `node scripts/finance-fixture.mjs <neue-datei.db>` legt eine Test-Datenbank an (Anna und Ben Eltern mit PIN 1234, Tom und Mia Kind mit PIN 5678, Konten und Pläne 2026/2027 wie in den Mockups von #114; mit `--zwei-gehaltskonten` zusätzlich „Giro Ben“ als zweites Hauptkonto; Monatsstände und Sparpläne von ETF-Depot (mit Lücke im August 2026), Tagesgeld und Hauptgiro kommen immer mit, außer mit `--ohne-staende`). Nie eine Kopie der echten Datenbank verwenden.
 - Vorgehen: Kopie der lokalen Datenbank, Server gegen die Kopie, headless Chrome per DevTools-Protokoll mit Handy- (390 px) und Tablet-Größe (1180 × 820), echte Klicks, Screenshots, Konsolenfehler mitschreiben. Offline wird durch Stoppen des Servers nachgestellt (nur mit dem Produktions-Build).
 - Bewusst nicht automatisiert in der CI (siehe [Abschnitt 11](#11-bekannte-lücken-und-nächste-schritte)).
 
@@ -125,7 +125,7 @@ Der CI-Job „Docker-Image“ baut das Image für `linux/arm64` und `linux/amd64
 | Wochenaufgaben | Zeiträume, Rotation | `chores.spec.ts` | Seiten | – |
 | Wertung, Statistik | Punkte | `score.spec.ts`, `stats.spec.ts` | Seiten | Diagramme |
 | Hilfe | – | `help.spec.ts` (jede Seite hat ein Thema) | – | Popover |
-| Finanzen (Issue #114) | Geld, Monate, Kaskade, Liquidität (`src/lib/finance/*.spec.ts`, Referenzwerte der Mockups) | Konten, Versionen, Posten, Freigabe, Protokoll, Export (`server/finance/*.spec.ts`), Zugriff (`finance-guard.spec.ts`), Logs (`finance-logs.spec.ts`) | Kind/Gerät 403, Freigabe, Live-Filter, Export | Test-DB aus `finance-fixture.mjs` |
+| Finanzen (Issue #114) | Geld, Monate, Kaskade, Liquidität, Soll-Kurve (`src/lib/finance/*.spec.ts`, Referenzwerte der Mockups bzw. einer Python-Nachrechnung) | Konten, Versionen, Posten, Stände, Sparpläne, Freigabe, Protokoll, Export (`server/finance/*.spec.ts`), Zugriff (`finance-guard.spec.ts`), Logs (`finance-logs.spec.ts`) | Kind/Gerät 403, Freigabe, Live-Filter, Export | Test-DB aus `finance-fixture.mjs` |
 | Live-Abgleich | – | – | SSE nach Änderung | zwei Geräte |
 | Migrationen | – | jede Testdatei | Start mit leerer DB | lokale App mit echten Daten |
 

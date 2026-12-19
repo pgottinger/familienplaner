@@ -148,6 +148,13 @@
       "when": 1797668864658,
       "tag": "0020_finanzen_hauptkonten",
       "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "6",
+      "when": 1797686730018,
+      "tag": "0021_finanzen_sparkonten",
+      "breakpoints": true
     }
   ]
 }

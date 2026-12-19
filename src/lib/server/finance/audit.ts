@@ -2,7 +2,7 @@
  * Protokoll des Finanzbereichs (Issue #114, US-20): wer wann was getan hat. Einträge
  * enthalten **nie Beträge** (E-16) – nur Person, Zeitpunkt, Aktion und Objekt.
  * Rollenwechsel (Stufe 0), Konten, Kategorien, Versionen, Posten, Export und Freigabe
- * (Stufe 1).
+ * (Stufe 1), Monatsstände und Sparpläne (Stufe 2).
  */
 import { desc } from 'drizzle-orm';
 import { finAudit } from '../db/schema.ts';
@@ -29,7 +29,15 @@ export type AuditAction =
 	| 'finance_unlock_failed';
 
 export type AuditEntity =
-	'person' | 'account' | 'category' | 'plan' | 'item' | 'export' | 'session';
+	| 'person'
+	| 'account'
+	| 'category'
+	| 'plan'
+	| 'item'
+	| 'balance'
+	| 'savings_plan'
+	| 'export'
+	| 'session';
 
 /** Wer handelt: Person mit Namen (der Name wird ins Protokoll kopiert). */
 export type Actor = { id: string; name: string };

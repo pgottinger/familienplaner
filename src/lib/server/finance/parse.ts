@@ -6,6 +6,7 @@
  */
 import { parseEuro } from '../../finance/money.ts';
 import { isMonth, maskOf, ALL_MONTHS } from '../../finance/months.ts';
+import { RHYTHMS, rhythmMask, type Rhythm } from '../../finance/savings.ts';
 import {
 	ITEM_KINDS,
 	STAGES,
@@ -30,7 +31,11 @@ export const LIMITS = {
 	categoryName: 40,
 	versionName: 40,
 	itemName: 60,
-	description: 1000
+	description: 1000,
+	comment: 500,
+	savingsSections: 20,
+	/** Rendite p. a. höchstens ±20 % (in Tausendstel Prozent). */
+	returnMilliPct: 20_000
 } as const;
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -85,6 +90,7 @@ export interface AccountValues {
 	liquidity: boolean;
 	cycleStartDay: string;
 	startBalance: string;
+	startFromBalance: boolean;
 	buffer: string;
 }
 
@@ -98,6 +104,7 @@ export interface AccountFields {
 	liquidity: boolean;
 	cycleStartDay: number;
 	startBalanceCents: number;
+	startFromBalance: boolean;
 	bufferCents: number;
 }
 
@@ -116,6 +123,7 @@ export function parseAccountForm(
 		liquidity: form.get('liquidity') === 'on',
 		cycleStartDay: text(form, 'cycleStartDay'),
 		startBalance: text(form, 'startBalance'),
+		startFromBalance: form.get('startFromBalance') === 'on',
 		buffer: text(form, 'buffer')
 	};
 	const errors: FieldErrors = {};
@@ -151,6 +159,7 @@ export function parseAccountForm(
 			liquidity: values.liquidity,
 			cycleStartDay,
 			startBalanceCents: start.cents,
+			startFromBalance: values.startFromBalance,
 			bufferCents: buffer.cents
 		}
 	};
@@ -349,6 +358,230 @@ export function parseItemForm(
 			validTo: values.validTo || null,
 			endUncertain: values.endUncertain,
 			description: values.description
+		}
+	};
+}
+
+// ---------------------------------------------------------------------------
+// Monatsstände (Stufe 2, US-9)
+
+/** Eingabe eines Kontos auf „Stände eintragen“ bzw. der Seite eines Monats. */
+export interface BalanceRowValues {
+	accountId: string;
+	balance: string;
+	contribution: string;
+	comment: string;
+	/** `updated_at` (ms) des Stands beim Laden des Formulars, leer = es gab keinen. */
+	loaded: string;
+	/** Vorbelegung von „davon eingezahlt“ (fällige Rate); zählt allein nicht als Eingabe. */
+	suggested: string;
+}
+
+export interface BalanceRowFields {
+	accountId: string;
+	balanceCents: number;
+	contributionCents: number | null;
+	comment: string;
+	loadedAt: number | null;
+}
+
+/**
+ * Formular mit einer Zeile je Konto (parallele Felder `account`, `balance`, `contribution`,
+ * `comment`, `loaded`, `suggested`). **Leerer Stand = keine Änderung** (keine falsche Null,
+ * Bild 7). Fehler je Feld als `balance-<id>`, `contribution-<id>`, `comment-<id>`; ist ein
+ * Feld falsch, wird nichts gespeichert. Ebenso abgewiesen: Kommentar oder Einzahlung ohne
+ * Stand (Review F-M1, die Vorbelegung der Einzahlung zählt nicht) und ein geleertes Feld, in
+ * dem schon ein Stand stand – gelöscht wird nur auf der Seite des Monats (Annahme 1).
+ */
+/** Fehler am geleerten Feld; die Seite zeigt dazu den Link zum Monat. */
+export const BALANCE_CLEARED =
+	'Ein leeres Feld löscht nicht. Löschen geht auf der Seite des Monats.';
+
+export function parseBalanceForm(
+	form: FormData,
+	accountIds: string[]
+): {
+	month: string;
+	values: BalanceRowValues[];
+	rows: BalanceRowFields[] | null;
+	errors: FieldErrors;
+} {
+	const month = text(form, 'month');
+	const ids = texts(form, 'account');
+	const balance = texts(form, 'balance');
+	const contribution = texts(form, 'contribution');
+	const comment = texts(form, 'comment');
+	const loaded = texts(form, 'loaded');
+	const suggested = texts(form, 'suggested');
+	const values: BalanceRowValues[] = ids.map((accountId, i) => ({
+		accountId,
+		balance: balance[i] ?? '',
+		contribution: contribution[i] ?? '',
+		comment: comment[i] ?? '',
+		loaded: loaded[i] ?? '',
+		suggested: suggested[i] ?? ''
+	}));
+	const errors: FieldErrors = {};
+	if (!isMonth(month)) errors.month = 'Bitte einen Monat wählen.';
+	const rows: BalanceRowFields[] = [];
+	const seen = new Set<string>();
+	for (const v of values) {
+		if (!accountIds.includes(v.accountId) || seen.has(v.accountId)) {
+			errors.form = 'Unbekanntes Konto. Bitte die Seite neu laden.';
+			continue;
+		}
+		seen.add(v.accountId);
+		checkText(errors, `comment-${v.accountId}`, v.comment, LIMITS.comment);
+		let contributionCents: number | null = null;
+		if (v.contribution) {
+			const c = parseEuro(v.contribution);
+			if (!c.ok) errors[`contribution-${v.accountId}`] = c.error;
+			else contributionCents = c.cents;
+		}
+		if (!v.balance) {
+			if (v.loaded) {
+				errors[`balance-${v.accountId}`] = BALANCE_CLEARED;
+			} else if (v.comment || (v.contribution && v.contribution !== v.suggested)) {
+				errors[`balance-${v.accountId}`] = 'Bitte auch den Stand eintragen.';
+			}
+			continue;
+		}
+		const b = parseEuro(v.balance);
+		if (!b.ok) {
+			errors[`balance-${v.accountId}`] = b.error;
+			continue;
+		}
+		const loadedAt = v.loaded ? Number(v.loaded) : null;
+		if (loadedAt !== null && !Number.isSafeInteger(loadedAt)) {
+			errors.form = 'Bitte die Seite neu laden.';
+			continue;
+		}
+		rows.push({
+			accountId: v.accountId,
+			balanceCents: b.cents,
+			contributionCents,
+			comment: v.comment,
+			loadedAt
+		});
+	}
+	return { month, values, rows: Object.keys(errors).length ? null : rows, errors };
+}
+
+// ---------------------------------------------------------------------------
+// Sparplan (Stufe 2, US-11)
+
+/** „5“, „2,75“, „-1,5“ → Tausendstel Prozent; leer = 0. */
+export function parseMilliPct(
+	input: string
+): { ok: true; milli: number } | { ok: false; error: string } {
+	const t = input.replace(/\s|%/g, '').replace('−', '-').replace('.', ',');
+	if (!t) return { ok: true, milli: 0 };
+	const m = /^(-?)(\d{1,2})(?:,(\d{1,3}))?$/.exec(t);
+	if (!m) return { ok: false, error: 'Bitte wie 5 oder 2,75 eingeben.' };
+	const milli = (Number(m[2]) * 1000 + Number((m[3] ?? '').padEnd(3, '0'))) * (m[1] ? -1 : 1);
+	if (Math.abs(milli) > LIMITS.returnMilliPct) {
+		return { ok: false, error: 'Höchstens 20 % im Jahr.' };
+	}
+	return { ok: true, milli: milli || 0 };
+}
+
+export interface SectionValues {
+	fromMonth: string;
+	start: string;
+	rate: string;
+	/** Rhythmus oder `keep` = Ratenmonate aus `mask` übernehmen (Review F-K7). */
+	rhythm: string;
+	/** Bisherige Ratenmonate (Bitmaske) für `keep`. */
+	mask: string;
+	returnPct: string;
+	target: string;
+	targetMonth: string;
+	loaded: string;
+}
+
+export interface SectionFields {
+	fromMonth: string;
+	startBalanceCents: number | null;
+	rateCents: number;
+	rateMonths: number;
+	returnMilliPct: number;
+	targetCents: number | null;
+	targetMonth: string | null;
+}
+
+/** Abschnitt eines Sparplans. Startstand leer = das Soll läuft weiter. */
+export function parseSectionForm(form: FormData): {
+	values: SectionValues;
+	fields: SectionFields | null;
+	loadedAt: number | null;
+	errors: FieldErrors;
+} {
+	const values: SectionValues = {
+		fromMonth: text(form, 'fromMonth'),
+		start: text(form, 'start'),
+		rate: text(form, 'rate'),
+		rhythm: text(form, 'rhythm') || 'monthly',
+		mask: text(form, 'mask'),
+		returnPct: text(form, 'returnPct'),
+		target: text(form, 'target'),
+		targetMonth: text(form, 'targetMonth'),
+		loaded: text(form, 'loaded')
+	};
+	const errors: FieldErrors = {};
+	if (!isMonth(values.fromMonth)) errors.fromMonth = 'Bitte einen Monat wählen.';
+	let start: number | null = null;
+	if (values.start) {
+		const s = parseEuro(values.start);
+		if (!s.ok) errors.start = s.error;
+		else start = s.cents;
+	}
+	let rate = 0;
+	if (values.rate) {
+		const r = parseEuro(values.rate);
+		if (!r.ok) errors.rate = r.error;
+		else if (r.cents < 0) errors.rate = 'Die Rate kann nicht negativ sein.';
+		else rate = r.cents;
+	}
+	// „wie bisher“: dieselben Monate wie im vorigen Abschnitt, auch wenn der neue in einem
+	// anderen Monat beginnt (sonst verschöbe ein vierteljährlicher Rhythmus still die Monate).
+	const keptMask = /^\d{1,4}$/.test(values.mask) ? Number(values.mask) : 0;
+	if (values.rhythm === 'keep') {
+		if (keptMask < 1 || keptMask > ALL_MONTHS) errors.rhythm = 'Bitte einen Rhythmus wählen.';
+	} else if (!(RHYTHMS as readonly string[]).includes(values.rhythm)) {
+		errors.rhythm = 'Bitte einen Rhythmus wählen.';
+	}
+	const ret = parseMilliPct(values.returnPct);
+	if (!ret.ok) errors.returnPct = ret.error;
+	let target: number | null = null;
+	if (values.target) {
+		const t = parseEuro(values.target);
+		if (!t.ok) errors.target = t.error;
+		else if (t.cents <= 0) errors.target = 'Bitte ein Ziel über 0 eingeben.';
+		else target = t.cents;
+	}
+	if (values.targetMonth) {
+		if (!isMonth(values.targetMonth)) errors.targetMonth = 'Bitte einen Monat wählen.';
+		else if (!values.target) errors.target = 'Zum Zielmonat bitte einen Betrag angeben.';
+		else if (isMonth(values.fromMonth) && values.targetMonth < values.fromMonth) {
+			errors.targetMonth = 'Der Zielmonat liegt vor dem Beginn.';
+		}
+	}
+	const loadedAt = values.loaded ? Number(values.loaded) : null;
+	if (loadedAt !== null && !Number.isSafeInteger(loadedAt)) errors.form = 'Bitte neu laden.';
+	if (Object.keys(errors).length || !ret.ok) return { values, fields: null, loadedAt, errors };
+	return {
+		values,
+		loadedAt,
+		errors,
+		fields: {
+			fromMonth: values.fromMonth,
+			startBalanceCents: start,
+			rateCents: rate,
+			rateMonths:
+				values.rhythm === 'keep' ? keptMask : rhythmMask(values.rhythm as Rhythm, values.fromMonth),
+			returnMilliPct: ret.milli,
+			targetCents: target,
+			targetMonth: values.targetMonth || null
 		}
 	};
 }

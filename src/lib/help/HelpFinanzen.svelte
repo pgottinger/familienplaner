@@ -5,14 +5,19 @@
 {#if key === 'uebersicht'}
 	<p>
 		Die Finanzen der Familie an einem Ort: der Monatsplan wie bisher in der Excel-Tabelle, mit
-		Kaskade, Konten als Spalten und Liquiditätsverlauf. Sparkonten, Kredite und Altersvorsorge
-		folgen in den nächsten Ausbaustufen.
+		Kaskade, Konten als Spalten und Liquiditätsverlauf, dazu die Monatsstände der Konten mit
+		Sparplan. Kredite und Altersvorsorge folgen in den nächsten Ausbaustufen.
 	</p>
 	<ul>
 		<li>
 			Oben stehen die Stufen der Kaskade der Version, die jetzt gilt. Gelbe Zeilen sind Hinweise:
 			ein Konto geht im Monat nicht auf, das Hauptkonto fällt im Verlauf unter den Puffer oder ein
 			Posten hat ein unsicheres Ende. Ein Tipp führt zur passenden Ansicht.
+		</li>
+		<li>
+			<strong>Konten:</strong> Das Vermögen ist die Summe der letzten Stände aller aktiven Konten. Fehlt
+			bei einem Konto, das schon Stände hat, der Stand des Vormonats, erinnert eine gelbe Zeile daran;
+			ebenso, wenn ein Konto unter seinem Soll liegt.
 		</li>
 		<li>
 			<strong>Nur für Eltern:</strong> Kinder sehen weder den Menüpunkt noch die Seiten. Am Familiengerät
@@ -86,7 +91,8 @@
 			die Daten des Zyklus stehen oben (z. B. 28.11.–27.12.). Liegt der Gehaltstag nach dem 15., beginnt
 			der Zyklus im Vormonat (Gehalt am 28. November gehört zum Dezember), sonst im Monat selbst. Am selben
 			Tag zählen erst die Eingänge, dann die Abgänge. Posten ohne Buchungstag stehen als „ohne Tag“ am
-			Ende. Tage unter dem Puffer sind gelb.
+			Ende. Tage unter dem Puffer sind gelb. Der Startstand kommt von Hand oder aus dem letzten Monatsstand
+			(unter Konten einstellbar); der Verlauf wird immer neu gerechnet, auch für abgeschlossene Versionen.
 		</li>
 		<li>
 			Ein Buchungstag, den es im Monat nicht gibt (31. im November, 30. im Februar), fällt auf den
@@ -180,12 +186,101 @@
 			trägt man Gehaltstag, Startstand und Puffer ein – sie gelten für alle Versionen. Mindestens ein
 			Konto bleibt Hauptkonto.
 		</li>
+		<li>
+			<strong>Startstand aus dem letzten Monatsstand:</strong> Der Verlauf nimmt den letzten Stand, dessen
+			Monatsletzter nicht nach dem Ende des Zyklus liegt. Liegt dieser Tag im Zyklus (Gehalt am 28., Stand
+			vom 30.), wird der Startstand so gerechnet, dass der Verlauf am 30. genau den eingetragenen Stand
+			hat. Ist der Stand älter als der Zyklus, nimmt der Verlauf ihn trotzdem und sagt das dazu. Ohne
+			Stand gilt der Startstand von Hand. Der Verlauf wird immer neu gerechnet, auch bei abgeschlossenen
+			Versionen: Ein neuer Stand ändert also auch den Verlauf alter Monate.
+		</li>
+		<li>
+			Ein Tipp auf ein Konto öffnet seine Seite mit Monatsständen und Sparplan. <strong>
+				Stände eintragen
+			</strong> nimmt alle Konten eines Monats auf einmal auf.
+		</li>
 		<li>Keine IBAN, Kontonummern oder Zugangsdaten eintragen – Name und Bank genügen.</li>
 		<li>
-			Konten mit Buchungen lassen sich nur <strong>archivieren</strong>: Sie bleiben in alten
-			Versionen sichtbar, neue Posten buchen nicht mehr darauf. Ein Hauptkonto verliert dabei das
-			Kennzeichen; das letzte Hauptkonto lässt sich nicht archivieren.
+			Löschen geht nur ohne Buchungen im Plan und ohne Monatsstände, mit Rückfrage; ein Sparplan
+			wird mit gelöscht. Konten mit Buchungen oder Ständen lassen sich nur <strong>
+				archivieren
+			</strong>: Sie bleiben in alten Versionen sichtbar, neue Posten buchen nicht mehr darauf. Ein
+			Hauptkonto verliert dabei das Kennzeichen; das letzte Hauptkonto lässt sich nicht archivieren.
+			Stände und Sparplan archivierter Konten lassen sich über die Kontoseite weiter korrigieren.
 		</li>
+	</ul>
+{:else if key === 'konto'}
+	<ul>
+		<li>
+			Oben steht der letzte Stand, darunter das <strong>Soll</strong> aus dem Sparplan im selben Monat
+			und die Abweichung in Euro und Prozent.
+		</li>
+		<li>
+			Das Diagramm zeigt den Stand (durchgezogen) gegen das Soll (gestrichelt). Fehlt ein Monat, hat
+			die Linie dort eine Lücke – ein fehlender Stand zählt nie als 0.
+		</li>
+		<li>
+			Die Monatsliste zeigt je Monat Stand, Veränderung zum Vormonat und Kommentar. Ist „davon
+			eingezahlt“ eingetragen, steht die <strong>Wertänderung</strong> daneben (Veränderung ohne Einzahlung,
+			z. B. Kursgewinn oder Zinsen). Ein Tipp öffnet den Monat zum Ändern oder Löschen, auch einen Monat
+			ohne Stand.
+		</li>
+		<li>
+			Unter <strong>Bearbeiten</strong> stehen Name, Beschreibung, Hauptkonto und Liquiditätsverlauf.
+		</li>
+	</ul>
+{:else if key === 'staende'}
+	<ul>
+		<li>
+			Am Monatsende alle Stände auf einer Seite eintragen und einmal speichern. Stichtag ist der
+			Monatsletzte; mit den Pfeilen wählt ihr einen anderen Monat. Vorgewählt ist der Vormonat, den
+			laufenden Monat gibt es ab dem 25.
+		</li>
+		<li>
+			Ein <strong>leeres Feld speichert nichts</strong>. Grau steht dort der Stand des Vormonats als
+			Hilfe. Ein Kommentar oder „davon eingezahlt“ braucht auch einen Stand. Einen vorhandenen Stand
+			löscht man auf der Seite des Monats (Tipp in der Monatsliste des Kontos), mit „Rückgängig“ –
+			ein geleertes Feld löscht nichts.
+		</li>
+		<li>
+			<strong>davon eingezahlt</strong> (bei Konten mit Sparplan) trennt Einzahlungen von Wertänderungen;
+			es ist mit der Rate des Sparplans vorbelegt. Der Kommentar hält fest, warum sich etwas geändert
+			hat („Waschmaschine bezahlt“).
+		</li>
+		<li>
+			Unter jedem Konto steht, wer den Stand zuletzt geändert hat. Ändert jemand anderes denselben
+			Monat, während ihr tippt, bleibt eure Eingabe stehen und die Zeile sagt es. Beim Speichern
+			speichert die App dann nichts: In den betroffenen Zeilen steht danach der neue Stand, eure
+			Eingabe steht im Hinweis darunter.
+		</li>
+	</ul>
+{:else if key === 'sparplan'}
+	<p>
+		Der Sparplan ist das Soll eines Kontos. Er besteht aus <strong>Abschnitten</strong>: Ändert sich
+		die Rate, legt ihr ab dem Monat einen neuen Abschnitt an; die früheren bleiben.
+	</p>
+	<ul>
+		<li>
+			<strong>Startstand</strong> ist der Stand vor der ersten Rate des Abschnitts. Bleibt er bei einem
+			späteren Abschnitt leer, läuft das Soll ohne Sprung weiter.
+		</li>
+		<li>
+			<strong>Rechnung:</strong> Die Rate geht am Monatsanfang ein (vierteljährlich usw. ab dem
+			Monat des Abschnitts; <strong>wie bisher</strong> behält die Monate des vorigen Abschnitts). Danach
+			wächst der Stand einen Monat um die angenommene Rendite ÷ 12, auf den Cent gerundet. Das Soll gilt
+			am Monatsletzten wie die Stände. Bei 5 % p. a. und 400 € im Monat ab 12.000 € ergibt das nach 23
+			Monaten 22.878,65 €.
+		</li>
+		<li>
+			Die Rendite ist eine <strong>Annahme</strong> für Depots, keine Prognose. Eine negative Rendite
+			ist möglich.
+		</li>
+		<li>
+			<strong>Ziel:</strong> Betrag und optional ein Monat. Die Kontoseite zeigt, wann das Soll das Ziel
+			erreicht bzw. wie viel im Zielmonat noch fehlt. Ohne Monat rechnet sie bis zu 50 Jahre voraus („voraussichtlich
+			01/2028“).
+		</li>
+		<li>Löschen geht sofort; auf der Sparplan-Seite lässt es sich 8 Sekunden rückgängig machen.</li>
 	</ul>
 {:else if key === 'kategorien'}
 	<ul>
@@ -200,7 +295,8 @@
 	<ul>
 		<li>
 			<strong>Als Excel herunterladen</strong> erzeugt eine Datei mit allen Versionen im Aufbau der bisherigen
-			Tabelle, nur mit Werten (keine Formeln). Sie wird nicht auf dem Server gespeichert.
+			Tabelle, den Monatsständen mit Kommentaren, Soll und Abweichung sowie den Sparplänen, nur mit Werten
+			(keine Formeln). Sie wird nicht auf dem Server gespeichert.
 		</li>
 		<li>Die Datei landet im Download-Ordner des Geräts – dort gut aufbewahren oder löschen.</li>
 		<li>

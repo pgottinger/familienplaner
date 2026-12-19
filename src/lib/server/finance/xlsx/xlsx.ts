@@ -6,7 +6,16 @@
 import { zip } from './zip.ts';
 
 export type CellStyle =
-	'text' | 'bold' | 'euro' | 'euroBold' | 'date' | 'int' | 'header' | 'section';
+	| 'text'
+	| 'bold'
+	| 'euro'
+	| 'euroBold'
+	| 'date'
+	| 'int'
+	| 'header'
+	| 'section'
+	| 'pct'
+	| 'dateTime';
 
 export type Cell =
 	| null
@@ -14,7 +23,11 @@ export type Cell =
 	| number
 	| { text: string; style?: 'bold' | 'header' | 'section' }
 	| { euro: number; bold?: boolean }
-	| { date: string };
+	| { date: string }
+	/** Ortszeit `YYYY-MM-DD HH:MM` (Europe/Berlin), Format „TT.MM.JJJJ hh:mm“. */
+	| { dateTime: string }
+	/** Anteil als Dezimalzahl (−0,032 = −3,2 %), Format „0.00%“. */
+	| { pct: number };
 
 export interface Sheet {
 	name: string;
@@ -38,7 +51,9 @@ const STYLE_INDEX: Record<CellStyle, number> = {
 	date: 4,
 	int: 5,
 	header: 6,
-	section: 7
+	section: 7,
+	pct: 8,
+	dateTime: 9
 };
 
 // Erlaubt sind Tab, LF, CR und alles ab U+0020 außer den Nicht-Zeichen U+FFFE/U+FFFF.
@@ -121,6 +136,14 @@ function cellXml(cell: Cell, ref: string): string {
 	if (typeof cell === 'number') return Number.isFinite(cell) ? number(String(cell), 'int') : '';
 	if ('text' in cell) return text(cell.text, cell.style ?? 'text');
 	if ('euro' in cell) return number(centsToDecimal(cell.euro), cell.bold ? 'euroBold' : 'euro');
+	if ('pct' in cell) return Number.isFinite(cell.pct) ? number(String(cell.pct), 'pct') : '';
+	if ('dateTime' in cell) {
+		const [date, time] = cell.dateTime.split(' ');
+		const [h, m] = (time ?? '00:00').split(':').map(Number);
+		// Bruchteil des Tages auf 10 Stellen: genau genug für Minuten, ohne lange Binärreste.
+		const serial = dateSerial(date) + Math.round(((h * 60 + m) / 1440) * 1e10) / 1e10;
+		return number(String(serial), 'dateTime');
+	}
 	return number(String(dateSerial(cell.date)), 'date');
 }
 
@@ -174,7 +197,7 @@ function filterRef(sheet: Sheet, width: number): string {
 const STYLES =
 	'<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n' +
 	'<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">' +
-	'<numFmts count="2"><numFmt numFmtId="164" formatCode="#,##0.00\\ &quot;€&quot;;\\-#,##0.00\\ &quot;€&quot;"/><numFmt numFmtId="165" formatCode="DD.MM.YYYY"/></numFmts>' +
+	'<numFmts count="3"><numFmt numFmtId="164" formatCode="#,##0.00\\ &quot;€&quot;;\\-#,##0.00\\ &quot;€&quot;"/><numFmt numFmtId="165" formatCode="DD.MM.YYYY"/><numFmt numFmtId="166" formatCode="DD.MM.YYYY\\ hh:mm"/></numFmts>' +
 	'<fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font></fonts>' +
 	'<fills count="4"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill>' +
 	'<fill><patternFill patternType="solid"><fgColor rgb="FFE2E8F0"/><bgColor indexed="64"/></patternFill></fill>' +
@@ -183,7 +206,7 @@ const STYLES =
 	'<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>' +
 	// Alle Text-Stile (0, 1, 6, 7) mit quotePrefix: Texte wie „=1+1“ bleiben auch beim
 	// späteren Bearbeiten in Excel Text – auch Kopfzellen wie Kontonamen (Review K-c).
-	'<cellXfs count="8">' +
+	'<cellXfs count="10">' +
 	'<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0" quotePrefix="1"/>' +
 	'<xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1" quotePrefix="1"/>' +
 	'<xf numFmtId="164" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/>' +
@@ -192,6 +215,8 @@ const STYLES =
 	'<xf numFmtId="1" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/>' +
 	'<xf numFmtId="0" fontId="1" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1" quotePrefix="1"/>' +
 	'<xf numFmtId="0" fontId="1" fillId="3" borderId="0" xfId="0" applyFont="1" applyFill="1" quotePrefix="1"/>' +
+	'<xf numFmtId="10" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/>' +
+	'<xf numFmtId="166" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/>' +
 	'</cellXfs>' +
 	'<cellStyles count="1"><cellStyle name="Standard" xfId="0" builtinId="0"/></cellStyles>' +
 	'</styleSheet>';

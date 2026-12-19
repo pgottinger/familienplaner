@@ -821,7 +821,24 @@
 							<span class="font-semibold">{l.name}</span> · Zyklus {dayLabel(l.start)}–{dayLabel(
 								l.end
 							)} · Start
-							<span class="tabular-nums">{formatEuro(l.startCents)}</span>
+							<span class="whitespace-nowrap tabular-nums">{formatEuro(l.startCents)}</span>
+							{#if l.startFrom.kind === 'balance'}
+								{#if l.startFrom.stale}
+									<span class="block text-amber-800 dark:text-amber-300">
+										aus dem Stand vom {dayLabel(l.startFrom.date)}{l.startFrom.date.slice(0, 4)},
+										<a class="underline" href={resolve('/(app)/finanzen/konten/staende')}>
+											älter als der Zyklus
+										</a>
+									</span>
+								{:else}
+									<span class="block text-slate-600 dark:text-slate-400">
+										passend zum Stand vom {dayLabel(l.startFrom.date)}:
+										<span class="whitespace-nowrap tabular-nums">
+											{formatEuro(l.startFrom.balanceCents)}
+										</span>
+									</span>
+								{/if}
+							{/if}
 						</span>
 						<span
 							class={l.min < l.bufferCents ? 'font-semibold text-red-700 dark:text-red-400' : ''}

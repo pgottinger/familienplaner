@@ -1,0 +1,743 @@
+import { beforeEach, describe, expect, it } from 'vitest';
+import { eq } from 'drizzle-orm';
+import { finAccount, finBalance, finSavingsPlan, person } from '../db/schema.ts';
+import { createTestDb } from '../auth/test-db.ts';
+import type { Db } from '../auth/db-type.ts';
+import { ALL_MONTHS } from '../../finance/months.ts';
+import { rhythmMask } from '../../finance/savings.ts';
+import { createAccount, deleteAccount, getAccount, updateAccount } from './accounts.ts';
+import { listAudit } from './audit.ts';
+import {
+	balanceCount,
+	deleteBalance,
+	getBalance,
+	listBalances,
+	restoreBalance,
+	latestEntryMonth,
+	saveBalances
+} from './balances.ts';
+import { seedFinanceFixture, seedSavingsFixture } from './fixture.ts';
+import {
+	BALANCE_CLEARED,
+	LIMITS,
+	parseBalanceForm,
+	parseMilliPct,
+	parseSectionForm,
+	type AccountFields,
+	type BalanceRowFields,
+	type SectionFields
+} from './parse.ts';
+import {
+	createSection,
+	deleteSection,
+	getSection,
+	listSections,
+	restoreSection,
+	sectionCount,
+	updateSection
+} from './savings-plans.ts';
+import { lastClosedMonth, loadSavings, savingsOverview } from './savings-view.ts';
+import { UNDO_MS } from './undo.ts';
+import { loadPlanView } from './view.ts';
+
+/** Issue #114, Stufe 2 (US-9 bis US-11, US-21): Monatsstände und Sparpläne. Nur erfundene Daten. */
+const NOW = new Date('2026-12-18T10:00:00Z');
+const LATER = new Date('2026-12-18T10:05:00Z');
+let db: Db;
+let anna: { id: string; name: string };
+let ben: { id: string; name: string };
+
+function addPerson(name: string) {
+	return db
+		.insert(person)
+		.values({ name, kuerzel: name.slice(0, 2), farbe: '#2563eb', pinHash: 'x', role: 'parent' })
+		.returning({ id: person.id, name: person.name })
+		.get();
+}
+
+const accountFields = (name: string, extra: Partial<AccountFields> = {}): AccountFields => ({
+	name,
+	kind: 'savings',
+	bank: '',
+	ownerPersonId: null,
+	description: '',
+	isMain: false,
+	liquidity: false,
+	cycleStartDay: 1,
+	startBalanceCents: 0,
+	startFromBalance: false,
+	bufferCents: 0,
+	...extra
+});
+
+function account(name: string): string {
+	const r = createAccount(db, accountFields(name), anna, NOW);
+	if (!r.ok) throw new Error(r.error);
+	return r.id;
+}
+
+const row = (accountId: string, balanceCents: number, extra: Partial<BalanceRowFields> = {}) => ({
+	accountId,
+	balanceCents,
+	contributionCents: null,
+	comment: '',
+	loadedAt: null,
+	...extra
+});
+
+const sectionFields = (extra: Partial<SectionFields> = {}): SectionFields => ({
+	fromMonth: '2025-01',
+	startBalanceCents: 1200000,
+	rateCents: 40000,
+	rateMonths: ALL_MONTHS,
+	returnMilliPct: 5000,
+	targetCents: null,
+	targetMonth: null,
+	...extra
+});
+
+function form(entries: [string, string][]): FormData {
+	const f = new FormData();
+	for (const [k, v] of entries) f.append(k, v);
+	return f;
+}
+
+const loadedOf = (accountId: string, month: string) =>
+	getBalance(db, accountId, month)!.updatedAt.getTime();
+
+beforeEach(() => {
+	db = createTestDb();
+	anna = addPerson('Anna');
+	ben = addPerson('Ben');
+});
+
+describe('Monatsabschluss (US-9, T-179)', () => {
+	it('schreibt nur ausgefüllte Konten, in einer Transaktion, mit Bearbeiter und Protokoll', () => {
+		const [a, b, c, d] = ['Hauptgiro', 'Tagesgeld', 'ETF', 'Bauspar'].map(account);
+		void c;
+		void d;
+		const result = saveBalances(
+			db,
+			'2026-11',
+			[row(a, 498000), row(b, 1695000, { comment: 'Zinsen gutgeschrieben' })],
+			anna,
+			NOW
+		);
+		expect(result).toEqual({ ok: true, saved: 2 });
+		expect(listBalances(db).map((x) => [x.month, x.balanceCents, x.updatedByName])).toEqual([
+			['2026-11', 498000, 'Anna'],
+			['2026-11', 1695000, 'Anna']
+		]);
+		expect(
+			listAudit(db)
+				.filter((e) => e.entity === 'balance')
+				.map((e) => e.label)
+				.sort()
+		).toEqual(['Stand „Hauptgiro“ 11/2026 eingetragen', 'Stand „Tagesgeld“ 11/2026 eingetragen']);
+	});
+
+	it('erneutes Speichern mit neuem Wert ändert Bearbeiter und Zeitpunkt; unverändert bleibt unberührt', () => {
+		const a = account('Tagesgeld');
+		saveBalances(db, '2026-11', [row(a, 100000)], anna, NOW);
+		const loaded = getBalance(db, a, '2026-11')!.updatedAt.getTime();
+		expect(saveBalances(db, '2026-11', [row(a, 100000, { loadedAt: loaded })], ben, LATER)).toEqual(
+			{ ok: true, saved: 0 }
+		);
+		expect(getBalance(db, a, '2026-11')!.updatedByName).toBe('Anna');
+		expect(saveBalances(db, '2026-11', [row(a, 110000, { loadedAt: loaded })], ben, LATER)).toEqual(
+			{ ok: true, saved: 1 }
+		);
+		const b = getBalance(db, a, '2026-11')!;
+		expect([b.balanceCents, b.updatedByName, b.updatedAt]).toEqual([110000, 'Ben', LATER]);
+		expect(listAudit(db)[0].label).toBe('Stand „Tagesgeld“ 11/2026 geändert');
+	});
+
+	it('Konflikt: inzwischen geänderter oder neu angelegter Stand → nichts gespeichert', () => {
+		const a = account('Tagesgeld');
+		const b = account('ETF');
+		saveBalances(db, '2026-11', [row(a, 100000)], anna, NOW);
+		// Formular wurde vor Annas Eintrag geladen (loadedAt null) und schreibt zwei Konten.
+		const result = saveBalances(db, '2026-11', [row(b, 500000), row(a, 90000)], ben, LATER);
+		expect(result).toEqual({
+			ok: false,
+			conflicts: [a],
+			error:
+				'Inzwischen hat jemand anderes Stände geändert („Tagesgeld“). Dort steht jetzt der neue Stand; bitte prüfen und noch einmal speichern.'
+		});
+		expect(getBalance(db, b, '2026-11')).toBeNull();
+		expect(getBalance(db, a, '2026-11')!.balanceCents).toBe(100000);
+		// Veralteter Zeitstempel ebenso.
+		expect(saveBalances(db, '2026-11', [row(a, 90000, { loadedAt: 1 })], ben, LATER).ok).toBe(
+			false
+		);
+		// Gelöscht, während das Formular offen war.
+		const loaded = loadedOf(a, '2026-11');
+		deleteBalance(db, a, '2026-11', loaded, anna, NOW);
+		expect(saveBalances(db, '2026-11', [row(a, 90000, { loadedAt: loaded })], ben, LATER).ok).toBe(
+			false
+		);
+	});
+
+	it('alle Konflikte auf einmal: jede betroffene Zeile wird genannt (S-M1)', () => {
+		const [a, b, c] = ['Tagesgeld', 'ETF', 'Bauspar'].map(account);
+		saveBalances(db, '2026-11', [row(a, 1), row(b, 2)], anna, NOW);
+		const result = saveBalances(db, '2026-11', [row(a, 3), row(c, 4), row(b, 5)], ben, LATER);
+		expect(result).toMatchObject({ ok: false, conflicts: [a, b] });
+		expect(getBalance(db, c, '2026-11')).toBeNull();
+	});
+
+	it('laufender Monat erst ab dem 25. (Berliner Zeit), künftige nie (E2)', () => {
+		const a = account('Tagesgeld');
+		expect(saveBalances(db, '2027-01', [row(a, 1)], anna, NOW)).toEqual({
+			ok: false,
+			error: 'Für künftige Monate lassen sich keine Stände eintragen.'
+		});
+		expect(saveBalances(db, '2026-12', [row(a, 1)], anna, NOW)).toEqual({
+			ok: false,
+			error: 'Dezember 2026 lässt sich erst ab dem 25. eintragen.'
+		});
+		expect(latestEntryMonth(new Date('2026-12-24T22:59:00Z'))).toBe('2026-11');
+		// 25.12. 0:00 in Berlin = 24.12. 23:00 UTC.
+		expect(latestEntryMonth(new Date('2026-12-24T23:00:00Z'))).toBe('2026-12');
+		expect(
+			saveBalances(db, '2026-12', [row(a, 1)], anna, new Date('2026-12-25T08:00:00Z')).ok
+		).toBe(true);
+		expect(
+			saveBalances(db, '2026-11', [row('00000000-0000-4000-8000-000000000000', 1)], anna, NOW)
+		).toEqual({ ok: false, error: 'Konto nicht gefunden.' });
+	});
+
+	it('negative Stände (Dispo) und „davon eingezahlt“ werden gespeichert', () => {
+		const a = account('Giro');
+		saveBalances(db, '2026-11', [row(a, -2500, { contributionCents: 40000 })], anna, NOW);
+		expect(getBalance(db, a, '2026-11')).toMatchObject({
+			balanceCents: -2500,
+			contributionCents: 40000
+		});
+	});
+});
+
+describe('Formular „Stände eintragen“ (US-9, T-179)', () => {
+	it('leere Felder speichern nichts; vorbelegte Einzahlung allein zählt nicht', () => {
+		const ids = ['a', 'b', 'c'].map(account);
+		const parsed = parseBalanceForm(
+			form([
+				['month', '2026-11'],
+				['suggested', ''],
+				['suggested', '400,00'],
+				['suggested', ''],
+				['account', ids[0]],
+				['balance', '1.234,56'],
+				['contribution', '400'],
+				['comment', 'Zinsen'],
+				['loaded', ''],
+				['account', ids[1]],
+				['balance', ''],
+				['contribution', '400,00'],
+				['comment', ''],
+				['loaded', ''],
+				['account', ids[2]],
+				['balance', '-12,30'],
+				['contribution', ''],
+				['comment', ''],
+				['loaded', '1797672440561']
+			]),
+			ids
+		);
+		expect(parsed.errors).toEqual({});
+		expect(parsed.rows).toEqual([
+			{
+				accountId: ids[0],
+				balanceCents: 123456,
+				contributionCents: 40000,
+				comment: 'Zinsen',
+				loadedAt: null
+			},
+			{
+				accountId: ids[2],
+				balanceCents: -1230,
+				contributionCents: null,
+				comment: '',
+				loadedAt: 1797672440561
+			}
+		]);
+	});
+
+	it('Kommentar oder eigene Einzahlung ohne Stand → Fehler, nichts gespeichert (F-M1)', () => {
+		const [a, b] = ['a', 'b'].map(account);
+		const parsed = parseBalanceForm(
+			form([
+				['month', '2026-11'],
+				['account', a],
+				['balance', ''],
+				['contribution', ''],
+				['comment', 'nur Kommentar'],
+				['loaded', ''],
+				['suggested', ''],
+				['account', b],
+				['balance', ' '],
+				['contribution', '450'],
+				['comment', ''],
+				['loaded', ''],
+				['suggested', '400,00']
+			]),
+			[a, b]
+		);
+		expect(parsed.rows).toBeNull();
+		expect(parsed.errors).toEqual({
+			[`balance-${a}`]: 'Bitte auch den Stand eintragen.',
+			[`balance-${b}`]: 'Bitte auch den Stand eintragen.'
+		});
+	});
+
+	it('geleertes Feld mit bisherigem Stand löscht nicht, sondern verweist auf den Monat (Annahme 1)', () => {
+		const a = account('a');
+		const parsed = parseBalanceForm(
+			form([
+				['month', '2026-11'],
+				['account', a],
+				['balance', ''],
+				['contribution', ''],
+				['comment', 'nur Kommentar geändert'],
+				['loaded', '123']
+			]),
+			[a]
+		);
+		expect(parsed.errors).toEqual({ [`balance-${a}`]: BALANCE_CLEARED });
+		// Bei bestehendem Stand geht der Kommentar allein natürlich.
+		const comment = parseBalanceForm(
+			form([
+				['month', '2026-11'],
+				['account', a],
+				['balance', '100'],
+				['comment', 'nur Kommentar geändert'],
+				['loaded', '123']
+			]),
+			[a]
+		);
+		expect(comment.rows).toEqual([
+			{
+				accountId: a,
+				balanceCents: 10000,
+				contributionCents: null,
+				comment: 'nur Kommentar geändert',
+				loadedAt: 123
+			}
+		]);
+	});
+
+	it('ein ungültiges Feld → nichts gespeichert, Fehler am Feld', () => {
+		const [a, b] = ['a', 'b'].map(account);
+		const parsed = parseBalanceForm(
+			form([
+				['month', '2026-13'],
+				['account', a],
+				['balance', '12,345'],
+				['contribution', 'x'],
+				['comment', 'y'.repeat(LIMITS.comment + 1)],
+				['loaded', ''],
+				['account', b],
+				['balance', '5'],
+				['contribution', ''],
+				['comment', ''],
+				['loaded', 'abc']
+			]),
+			[a, b]
+		);
+		expect(parsed.rows).toBeNull();
+		expect(Object.keys(parsed.errors).sort()).toEqual(
+			['month', `balance-${a}`, `contribution-${a}`, `comment-${a}`, 'form'].sort()
+		);
+		const foreign = parseBalanceForm(
+			form([
+				['month', '2026-11'],
+				['account', 'fremd'],
+				['balance', '1']
+			]),
+			[a]
+		);
+		expect(foreign.errors.form).toBe('Unbekanntes Konto. Bitte die Seite neu laden.');
+		const twice = parseBalanceForm(
+			form([
+				['month', '2026-11'],
+				['account', a],
+				['balance', '1'],
+				['account', a],
+				['balance', '2']
+			]),
+			[a]
+		);
+		expect(twice.rows).toBeNull();
+	});
+});
+
+describe('Stand löschen und Rückgängig (US-21)', () => {
+	it('löscht sofort, Rückgängig holt alle Felder samt Bearbeiter zurück, einmal', () => {
+		const a = account('Tagesgeld');
+		saveBalances(db, '2026-05', [row(a, 1370000, { comment: 'Waschmaschine bezahlt' })], ben, NOW);
+		const before = getBalance(db, a, '2026-05');
+		const del = deleteBalance(db, a, '2026-05', loadedOf(a, '2026-05'), anna, LATER);
+		if (!del.ok) throw new Error(del.error);
+		expect(del.label).toBe('Stand „Tagesgeld“ 05/2026');
+		expect(getBalance(db, a, '2026-05')).toBeNull();
+		// Nur für das Konto der Seite und die Person, die gelöscht hat (S-K1).
+		expect(restoreBalance(db, del.token, account('Fremd'), anna, LATER).ok).toBe(false);
+		expect(restoreBalance(db, del.token, a, ben, LATER).ok).toBe(false);
+		expect(restoreBalance(db, del.token, a, anna, LATER)).toEqual({
+			ok: true,
+			accountId: a,
+			month: '2026-05'
+		});
+		expect(getBalance(db, a, '2026-05')).toEqual(before);
+		expect(restoreBalance(db, del.token, a, anna, LATER).ok).toBe(false);
+		expect(listAudit(db)[0].label).toBe('Stand „Tagesgeld“ 05/2026 wiederhergestellt');
+	});
+
+	it('Rückgängig scheitert nach Ablauf, bei neuem Stand im Monat und bei gelöschtem Konto', () => {
+		account('Hauptgiro'); // erstes Konto = Hauptkonto, nicht löschbar
+		const a = account('Tagesgeld');
+		saveBalances(db, '2026-05', [row(a, 1)], anna, NOW);
+		const del = deleteBalance(db, a, '2026-05', loadedOf(a, '2026-05'), anna, NOW);
+		if (!del.ok) throw new Error();
+		const late = new Date(NOW.getTime() + UNDO_MS + 1);
+		expect(restoreBalance(db, del.token, a, anna, late).ok).toBe(false);
+		saveBalances(db, '2026-05', [row(a, 2)], anna, NOW);
+		expect(restoreBalance(db, del.token, a, anna, NOW)).toEqual({
+			ok: false,
+			error: 'Für den Monat gibt es inzwischen einen neuen Stand.'
+		});
+		const second = deleteBalance(db, a, '2026-05', loadedOf(a, '2026-05'), anna, NOW);
+		if (!second.ok) throw new Error();
+		expect(deleteAccount(db, a, anna, NOW).ok).toBe(true);
+		expect(restoreBalance(db, second.token, a, anna, NOW)).toEqual({
+			ok: false,
+			error: 'Das Konto gibt es nicht mehr.'
+		});
+		expect(restoreBalance(db, 'unbekannt', a, anna, NOW).ok).toBe(false);
+	});
+
+	it('veralteter Stand oder fehlender Monat wird nicht gelöscht', () => {
+		const a = account('Tagesgeld');
+		saveBalances(db, '2026-05', [row(a, 1)], anna, NOW);
+		expect(deleteBalance(db, a, '2026-05', 1, anna, NOW).ok).toBe(false);
+		// Ohne Zeitpunkt des Ladens keine Löschung (S-K3).
+		expect(deleteBalance(db, a, '2026-05', null, anna, NOW)).toEqual({
+			ok: false,
+			error: 'Bitte die Seite neu laden.'
+		});
+		expect(getBalance(db, a, '2026-05')).not.toBeNull();
+		expect(deleteBalance(db, a, '2026-04', 1, anna, NOW)).toEqual({
+			ok: false,
+			error: 'Stand nicht gefunden.'
+		});
+	});
+
+	it('Wiederherstellen ohne die gelöschte Person: Bearbeiter bleibt leer (S-K2)', () => {
+		const a = account('Tagesgeld');
+		saveBalances(db, '2026-05', [row(a, 1)], ben, NOW);
+		const del = deleteBalance(db, a, '2026-05', loadedOf(a, '2026-05'), anna, NOW);
+		if (!del.ok) throw new Error();
+		db.delete(person).where(eq(person.id, ben.id)).run();
+		expect(restoreBalance(db, del.token, a, anna, NOW).ok).toBe(true);
+		expect(getBalance(db, a, '2026-05')).toMatchObject({ updatedBy: null, updatedByName: null });
+	});
+});
+
+describe('Sparplan (US-11)', () => {
+	it('Abschnitte anlegen; gleicher Monat doppelt und mehr als 20 werden abgelehnt', () => {
+		const a = account('ETF');
+		expect(createSection(db, a, sectionFields(), anna, NOW).ok).toBe(true);
+		expect(createSection(db, a, sectionFields(), anna, NOW)).toEqual({
+			ok: false,
+			field: 'fromMonth',
+			error: 'Ab diesem Monat gibt es schon einen Abschnitt.'
+		});
+		for (let i = 1; i < LIMITS.savingsSections; i++) {
+			const month = `2026-${String(i % 12 || 12).padStart(2, '0')}`;
+			const year = i > 12 ? '2027' : '2026';
+			expect(
+				createSection(db, a, sectionFields({ fromMonth: `${year}${month.slice(4)}` }), anna, NOW).ok
+			).toBe(true);
+		}
+		expect(sectionCount(db, a)).toBe(LIMITS.savingsSections);
+		expect(createSection(db, a, sectionFields({ fromMonth: '2030-01' }), anna, NOW)).toEqual({
+			ok: false,
+			error: 'Höchstens 20 Abschnitte je Konto.'
+		});
+		expect(createSection(db, 'fehlt', sectionFields(), anna, NOW).ok).toBe(false);
+	});
+
+	it('Ändern mit Konfliktprüfung; Protokoll ohne Beträge', () => {
+		const a = account('ETF');
+		const r = createSection(db, a, sectionFields(), anna, NOW);
+		if (!r.ok) throw new Error();
+		const loaded = getSection(db, r.id)!.updatedAt.getTime();
+		expect(
+			updateSection(db, r.id, sectionFields({ rateCents: 50000 }), null, ben, LATER)
+		).toMatchObject({ ok: false, field: 'form' });
+		expect(
+			updateSection(db, r.id, sectionFields({ rateCents: 50000 }), loaded, ben, LATER).ok
+		).toBe(true);
+		expect(getSection(db, r.id)!.rateCents).toBe(50000);
+		// Formular von vorher ist jetzt veraltet.
+		expect(
+			updateSection(db, r.id, sectionFields({ rateCents: 60000 }), loaded, anna, LATER).ok
+		).toBe(false);
+		const other = createSection(db, a, sectionFields({ fromMonth: '2026-07' }), anna, NOW);
+		if (!other.ok) throw new Error();
+		const fresh = getSection(db, r.id)!.updatedAt.getTime();
+		expect(
+			updateSection(db, r.id, sectionFields({ fromMonth: '2026-07' }), fresh, anna, LATER)
+		).toMatchObject({ ok: false, field: 'fromMonth' });
+		expect(updateSection(db, 'fehlt', sectionFields(), 1, anna, LATER).ok).toBe(false);
+		expect(listAudit(db).map((e) => e.label)).toContain('Sparplan „ETF“ ab 01/2025 geändert');
+	});
+
+	it('Löschen sofort mit Rückgängig, gleiche ID und Felder', () => {
+		const a = account('ETF');
+		const r = createSection(
+			db,
+			a,
+			sectionFields({ targetCents: 3000000, targetMonth: '2028-12' }),
+			anna,
+			NOW
+		);
+		if (!r.ok) throw new Error();
+		const before = getSection(db, r.id);
+		const del = deleteSection(db, r.id, anna, NOW);
+		if (!del.ok) throw new Error();
+		expect(del).toMatchObject({ accountId: a, label: 'Abschnitt ab 01/2025' });
+		expect(listSections(db, a)).toEqual([]);
+		expect(restoreSection(db, del.token, account('Fremd'), anna, NOW).ok).toBe(false);
+		expect(restoreSection(db, del.token, a, ben, NOW).ok).toBe(false);
+		expect(restoreSection(db, del.token, a, anna, NOW)).toEqual({ ok: true, id: r.id });
+		expect(getSection(db, r.id)).toEqual(before);
+		expect(restoreSection(db, del.token, a, anna, NOW).ok).toBe(false);
+		expect(deleteSection(db, 'fehlt', anna, NOW).ok).toBe(false);
+	});
+
+	it('Rückgängig scheitert, wenn es den Monat inzwischen wieder gibt oder das Konto fehlt', () => {
+		account('Hauptgiro');
+		const a = account('ETF');
+		const r = createSection(db, a, sectionFields(), anna, NOW);
+		if (!r.ok) throw new Error();
+		const del = deleteSection(db, r.id, anna, NOW);
+		if (!del.ok) throw new Error();
+		createSection(db, a, sectionFields(), anna, NOW);
+		expect(restoreSection(db, del.token, a, anna, NOW)).toEqual({
+			ok: false,
+			error: 'Ab diesem Monat gibt es schon einen Abschnitt.'
+		});
+		const again = deleteSection(db, listSections(db, a)[0].id, anna, NOW);
+		if (!again.ok) throw new Error();
+		deleteAccount(db, a, anna, NOW);
+		expect(restoreSection(db, again.token, a, anna, NOW).ok).toBe(false);
+	});
+
+	it('Formular: Rendite in Prozent, Rhythmus, Ziel mit Monat, Fehler je Feld', () => {
+		const ok = parseSectionForm(
+			form([
+				['fromMonth', '2026-02'],
+				['start', ''],
+				['rate', '1.000'],
+				['rhythm', 'quarterly'],
+				['returnPct', '2,75'],
+				['target', '30.000'],
+				['targetMonth', '2028-12'],
+				['loaded', '123']
+			])
+		);
+		expect(ok.fields).toEqual({
+			fromMonth: '2026-02',
+			startBalanceCents: null,
+			rateCents: 100000,
+			rateMonths: rhythmMask('quarterly', '2026-02'),
+			returnMilliPct: 2750,
+			targetCents: 3000000,
+			targetMonth: '2028-12'
+		});
+		expect(ok.loadedAt).toBe(123);
+		const bad = parseSectionForm(
+			form([
+				['fromMonth', '2026-13'],
+				['start', 'x'],
+				['rate', '-5'],
+				['rhythm', 'weekly'],
+				['returnPct', '25'],
+				['target', '0'],
+				['targetMonth', 'irgendwann'],
+				['loaded', 'abc']
+			])
+		);
+		expect(bad.fields).toBeNull();
+		expect(Object.keys(bad.errors).sort()).toEqual(
+			['fromMonth', 'start', 'rate', 'rhythm', 'returnPct', 'target', 'targetMonth', 'form'].sort()
+		);
+		const order = parseSectionForm(
+			form([
+				['fromMonth', '2026-02'],
+				['targetMonth', '2025-12'],
+				['target', '100']
+			])
+		);
+		expect(order.errors).toEqual({ targetMonth: 'Der Zielmonat liegt vor dem Beginn.' });
+		expect(
+			parseSectionForm(
+				form([
+					['fromMonth', '2026-02'],
+					['targetMonth', '2027-12']
+				])
+			).errors
+		).toEqual({ target: 'Zum Zielmonat bitte einen Betrag angeben.' });
+	});
+
+	it('„wie bisher“ übernimmt die Ratenmonate, statt sie mit dem Beginn zu verschieben (F-K7)', () => {
+		const jan = rhythmMask('quarterly', '2025-01');
+		const kept = parseSectionForm(
+			form([
+				['fromMonth', '2026-02'],
+				['rhythm', 'keep'],
+				['mask', String(jan)]
+			])
+		);
+		expect(kept.fields?.rateMonths).toBe(jan);
+		expect(kept.fields?.rateMonths).not.toBe(rhythmMask('quarterly', '2026-02'));
+		for (const mask of ['', '0', '4096', 'x']) {
+			const bad = parseSectionForm(
+				form([
+					['fromMonth', '2026-02'],
+					['rhythm', 'keep'],
+					['mask', mask]
+				])
+			);
+			expect(bad.errors.rhythm).toBe('Bitte einen Rhythmus wählen.');
+		}
+	});
+
+	it('Rendite: Komma, Punkt, Minus, Prozentzeichen; höchstens ±20 %', () => {
+		expect(parseMilliPct('')).toEqual({ ok: true, milli: 0 });
+		expect(parseMilliPct('5')).toEqual({ ok: true, milli: 5000 });
+		expect(parseMilliPct('3.8 %')).toEqual({ ok: true, milli: 3800 });
+		expect(parseMilliPct('−1,5')).toEqual({ ok: true, milli: -1500 });
+		expect(parseMilliPct('-0')).toEqual({ ok: true, milli: 0 });
+		expect(parseMilliPct('20,001').ok).toBe(false);
+		expect(parseMilliPct('1,2345').ok).toBe(false);
+		expect(parseMilliPct('abc').ok).toBe(false);
+	});
+});
+
+describe('Sicht auf die Sparkonten (Bilder 1, 6)', () => {
+	beforeEach(() => {
+		const seeded = seedFinanceFixture(db, anna, new Map([['Anna', anna.id]]));
+		seedSavingsFixture(db, anna, seeded);
+	});
+
+	it('ETF-Depot: Stand 11/2026 22.140,00 gegen Soll 22.878,65 (T-270), Lücke im August', () => {
+		const etf = loadSavings(db, NOW).find((s) => s.account.name === 'ETF-Depot')!;
+		expect(etf.latest?.balanceCents).toBe(2214000);
+		expect(etf.sollAtLatest).toBe(2287865);
+		expect(etf.deviation).toEqual({ cents: -73865, tenthsPct: -32 });
+		const august = etf.history.find((h) => h.month === '2026-08')!;
+		expect(august).toMatchObject({ entry: null, change: null, soll: 2140001 });
+		expect(etf.history.find((h) => h.month === '2026-09')!.change).toBeNull();
+		expect(etf.target).toMatchObject({ targetCents: 3000000, targetMonth: '2028-12' });
+		expect(lastClosedMonth(NOW)).toBe('2026-11');
+	});
+
+	it('Übersicht: Vermögen aus den letzten Ständen, fehlende Stände und Konten unter Soll', () => {
+		const overview = savingsOverview(loadSavings(db, NOW), NOW);
+		expect(overview).toEqual({
+			month: '2026-11',
+			totalCents: 498000 + 1695000 + 2214000,
+			latestMonth: '2026-11',
+			mixedMonths: false,
+			missing: [],
+			belowTarget: ['Tagesgeld', 'ETF-Depot'],
+			withPlan: 2
+		});
+		const january = savingsOverview(
+			loadSavings(db, new Date('2027-01-05T10:00:00Z')),
+			new Date('2027-01-05T10:00:00Z')
+		);
+		expect(january.missing).toEqual(['Hauptgiro', 'Tagesgeld', 'ETF-Depot']);
+	});
+
+	it('fehlende Stände: früherer Stand oder laufender Sparplan nötig, spätere zählen nicht (F-M3)', () => {
+		const [late, plan, future] = ['Erst Dezember', 'Neuer Plan', 'Plan ab 2027'].map(account);
+		// Nur ein Stand nach dem geprüften Monat → nicht „fehlend“.
+		saveBalances(db, '2026-12', [row(late, 1)], anna, new Date('2026-12-28T10:00:00Z'));
+		createSection(db, plan, sectionFields({ fromMonth: '2026-11' }), anna, NOW);
+		createSection(db, future, sectionFields({ fromMonth: '2027-01' }), anna, NOW);
+		const overview = savingsOverview(loadSavings(db, NOW), NOW);
+		expect(overview.missing).toEqual(['Neuer Plan']);
+	});
+
+	it('Liquiditätsverlauf nimmt den Startstand aus dem Monatsstand (US-22)', () => {
+		const view = loadPlanView(db, null, NOW).view!;
+		const main = view.liquidity.find((l) => l.account.name === 'Hauptgiro')!;
+		expect(main.start).toEqual({
+			kind: 'balance',
+			month: '2026-11',
+			date: '2026-11-30',
+			balanceCents: 498000,
+			stale: false
+		});
+		// 4.980,00 am 30.11. minus Gehalt 3.420,00 am 28.11. (T-260).
+		expect(main.result.startCents).toBe(156000);
+		// Ohne Haken gilt wieder der Startstand von Hand.
+		const acc = getAccount(db, main.account.id)!;
+		updateAccount(
+			db,
+			acc.id,
+			{
+				...accountFields(acc.name),
+				isMain: true,
+				liquidity: true,
+				cycleStartDay: 28,
+				startBalanceCents: 120000,
+				bufferCents: 100000
+			},
+			anna,
+			NOW,
+			{ liquidityChosen: true }
+		);
+		const manual = loadPlanView(db, null, NOW).view!.liquidity.find(
+			(l) => l.account.id === acc.id
+		)!;
+		expect(manual.start).toEqual({ kind: 'manual' });
+		expect(manual.result.startCents).toBe(120000);
+	});
+
+	it('Konto mit Ständen nur archivieren; mit Sparplan allein löschbar, er geht mit (E1, T-178)', () => {
+		const a = account('Bauspar');
+		saveBalances(db, '2026-11', [row(a, 1)], anna, NOW);
+		createSection(db, a, sectionFields(), anna, NOW);
+		expect([balanceCount(db, a), sectionCount(db, a)]).toEqual([1, 1]);
+		expect(deleteAccount(db, a, anna, NOW)).toEqual({
+			ok: false,
+			error: 'Das Konto hat Monatsstände. Bitte archivieren.'
+		});
+		// Auch die Datenbank lässt es nicht zu (Fremdschlüssel restrict).
+		expect(() => db.delete(finAccount).where(eq(finAccount.id, a)).run()).toThrow();
+		deleteBalance(db, a, '2026-11', loadedOf(a, '2026-11'), anna, NOW);
+		expect(deleteAccount(db, a, anna, NOW).ok).toBe(true);
+		expect(db.select().from(finBalance).where(eq(finBalance.accountId, a)).all()).toEqual([]);
+		expect(db.select().from(finSavingsPlan).where(eq(finSavingsPlan.accountId, a)).all()).toEqual(
+			[]
+		);
+	});
+
+	it('kein Protokolleintrag enthält einen Betrag (E-16, T-184)', () => {
+		const amounts = [
+			...listBalances(db).map((b) => b.balanceCents),
+			...listSections(db).map((s) => s.rateCents)
+		];
+		const digits = amounts.flatMap((c) => [
+			String(Math.abs(c)),
+			(Math.abs(c) / 100).toFixed(2).replace('.', ',')
+		]);
+		for (const entry of listAudit(db, -1)) {
+			for (const d of digits.filter((x) => x.length >= 4)) expect(entry.label).not.toContain(d);
+		}
+	});
+});
