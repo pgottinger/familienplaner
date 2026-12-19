@@ -98,7 +98,7 @@ Der Smoke-Test deckt ab, was Ebene 3 nicht erreicht: `hooks.server.ts`, Routen, 
 ### Ebene 5 – Oberflächenprüfung im Browser
 
 - Bei sichtbaren Änderungen, Änderungen an Service Worker oder Offline-Verhalten und am Familiengerät.
-- **Finanzseiten nur mit erfundenen Daten:** `node scripts/finance-fixture.mjs <neue-datei.db>` legt eine Test-Datenbank an (Anna und Ben Eltern mit PIN 1234, Tom und Mia Kind mit PIN 5678, Konten und Pläne 2026/2027 wie in den Mockups von #114). Nie eine Kopie der echten Datenbank verwenden.
+- **Finanzseiten nur mit erfundenen Daten:** `node scripts/finance-fixture.mjs <neue-datei.db>` legt eine Test-Datenbank an (Anna und Ben Eltern mit PIN 1234, Tom und Mia Kind mit PIN 5678, Konten und Pläne 2026/2027 wie in den Mockups von #114; mit `--zwei-gehaltskonten` zusätzlich „Giro Ben“ als zweites Hauptkonto). Nie eine Kopie der echten Datenbank verwenden.
 - Vorgehen: Kopie der lokalen Datenbank, Server gegen die Kopie, headless Chrome per DevTools-Protokoll mit Handy- (390 px) und Tablet-Größe (1180 × 820), echte Klicks, Screenshots, Konsolenfehler mitschreiben. Offline wird durch Stoppen des Servers nachgestellt (nur mit dem Produktions-Build).
 - Bewusst nicht automatisiert in der CI (siehe [Abschnitt 11](#11-bekannte-lücken-und-nächste-schritte)).
 

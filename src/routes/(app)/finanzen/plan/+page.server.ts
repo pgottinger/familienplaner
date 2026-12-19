@@ -54,10 +54,10 @@ export const load: PageServerLoad = (event) => {
 			columns: view.columns.map((a) => ({
 				id: a.id,
 				name: a.name,
-				isMain: a.id === view.main?.id,
+				isMain: view.mains.includes(a),
 				archived: !!a.archivedAt
 			})),
-			mainName: view.main?.name ?? null,
+			mains: view.mains.map((a) => ({ id: a.id, name: a.name })),
 			cascade: c && {
 				income: c.income,
 				running: c.running,
@@ -66,6 +66,8 @@ export const load: PageServerLoad = (event) => {
 				afterSaving: c.afterSaving,
 				other: c.other,
 				free: c.free,
+				// Anteil je Hauptkonto (Spalten), nur bei mehreren Hauptkonten gezeigt.
+				accounts: Object.fromEntries(c.accounts),
 				lines: Object.fromEntries(
 					Object.entries(c.lines).map(([stage, lines]) => [
 						stage,

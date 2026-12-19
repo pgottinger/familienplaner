@@ -8,8 +8,8 @@ import {
 	setVersionLock,
 	updateVersion
 } from '#lib/server/finance/index.ts';
-import { isUuid } from '#lib/server/finance/parse.ts';
-import { formId, notifyFinance, requireFinance } from '../../../shared.server.ts';
+import { isUuid, LIMITS } from '#lib/server/finance/parse.ts';
+import { notifyFinance, requireFinance } from '../../../shared.server.ts';
 import type { Actions, PageServerLoad } from './$types';
 
 function version(id: string) {
@@ -18,7 +18,7 @@ function version(id: string) {
 	return v;
 }
 
-/** Version bearbeiten (Name, Beginn, Hauptkonto), sperren/entsperren (E-4) und löschen (US-21). */
+/** Version bearbeiten (Name, Beginn, Hauptkonten), sperren/entsperren (E-4) und löschen (US-21). */
 export const load: PageServerLoad = (event) => {
 	requireFinance(event);
 	event.depends('live:finance');
@@ -33,11 +33,11 @@ export const load: PageServerLoad = (event) => {
 			locked: v.state.locked,
 			superseded: v.state.superseded,
 			lockMode: v.lockMode,
-			mainAccountId: v.mainAccountId ?? '',
+			mainAccountIds: v.mainAccountIds,
 			itemCount: v.itemCount
 		},
 		accounts: listAccounts(db)
-			.filter((a) => !a.archivedAt || a.id === v.mainAccountId)
+			.filter((a) => !a.archivedAt || v.mainAccountIds.includes(a.id))
 			.map((a) => ({ id: a.id, name: a.name }))
 	};
 };
@@ -49,18 +49,26 @@ export const actions: Actions = {
 		const form = await event.request.formData();
 		form.set('copyFrom', '');
 		const { values, fields, errors } = parseVersionForm(form);
-		const mainAccountId = formId(form, 'mainAccountId');
-		if (!fields)
-			return fail(400, { values: { ...values, mainAccountId: mainAccountId ?? '' }, errors });
+		// Mehrfachauswahl (Kontrollkästchen); nur UUIDs, höchstens so viele wie Konten.
+		const mainAccountIds = [
+			...new Set(form.getAll('mainAccountIds').filter((x): x is string => isUuid(x)))
+		].slice(0, LIMITS.accounts);
+		// Stand beim Laden des Formulars (verstecktes Feld): veraltete Formulare ablehnen.
+		const loaded = form.get('loadedMainAccountIds');
+		const loadedMainAccountIds =
+			typeof loaded === 'string'
+				? loaded.split(',').filter(isUuid).slice(0, LIMITS.accounts)
+				: undefined;
+		if (!fields) return fail(400, { values: { ...values, mainAccountIds }, errors });
 		const result = updateVersion(
 			db,
 			v.id,
-			{ name: fields.name, validFrom: fields.validFrom, mainAccountId },
+			{ name: fields.name, validFrom: fields.validFrom, mainAccountIds, loadedMainAccountIds },
 			actor
 		);
 		if (!result.ok) {
 			return fail(409, {
-				values: { ...values, mainAccountId: mainAccountId ?? '' },
+				values: { ...values, mainAccountIds },
 				errors: { [result.field ?? 'form']: result.error }
 			});
 		}

@@ -269,65 +269,108 @@ function byCategory(categories: Category[]): Map<string, Category> {
 
 export interface CascadeLine {
 	item: PlanItem;
-	/** Monatsanteil auf dem Hauptkonto (mit Vorzeichen). */
+	/** Monatsanteil auf den Hauptkonten zusammen (mit Vorzeichen). */
 	cents: number;
-	/** Die anderen Buchungen des Postens (z. B. Ziele einer Umbuchung), Monatsanteile. */
+	/** Monatsanteil je Hauptkonto, nur Hauptkonten mit Buchung. */
+	perAccount: Map<string, number>;
+	/** Buchungen auf anderen Konten (z. B. Ziele einer Umbuchung), Monatsanteile. */
 	others: Leg[];
 }
 
-export interface Cascade {
-	mainAccountId: string;
+/** Stufen und Zwischenstände der Kaskade (gemeinsam oder für ein Hauptkonto). */
+export interface CascadeSums {
 	income: number;
 	running: number;
 	afterRunning: number;
 	saving: number;
 	afterSaving: number;
 	other: number;
-	/** Frei verfügbarer Rest = Nettoveränderung des Hauptkontos (Invariante, T-111). */
+	/** Frei verfügbarer Rest = Nettoveränderung (der Hauptkonten bzw. des Kontos, T-111). */
 	free: number;
-	lines: Record<Stage, CascadeLine[]>;
 }
 
-/**
- * Kaskade aus Sicht des Hauptkontos (US-5, AN-2 bis AN-5): Einnahmen → nach laufenden
- * Kosten → nach Sparen → frei verfügbar. Die Stufe kommt aus der Kategorie (AN-4); es
- * zählen nur Buchungen auf dem Hauptkonto. Ohne Hauptkonto: null (T-125).
- */
-export function cascade(
-	items: PlanItem[],
-	categories: Category[],
-	mainAccountId: string | null,
-	month: string
-): Cascade | null {
-	if (!mainAccountId) return null;
-	const cats = byCategory(categories);
-	const lines: Record<Stage, CascadeLine[]> = { income: [], running: [], saving: [], other: [] };
-	const sums: Record<Stage, number> = { income: 0, running: 0, saving: 0, other: 0 };
-	for (const item of sorted(items, categories)) {
-		if (!isActive(item, month)) continue;
-		const legs = monthlyLegs(item);
-		const main = legs.find((l) => l.accountId === mainAccountId);
-		if (!main) continue;
-		const stage = stageOf(cats, item);
-		sums[stage] += main.amountCents;
-		lines[stage].push({
-			item,
-			cents: main.amountCents,
-			others: legs.filter((l) => l.accountId !== mainAccountId)
-		});
-	}
+export interface Cascade extends CascadeSums {
+	/** Hauptkonten der Version in der übergebenen Reihenfolge. */
+	mainAccountIds: string[];
+	/**
+	 * Posten der gemeinsamen Kaskade je Stufe. Umbuchungen nur zwischen Hauptkonten heben
+	 * sich auf und fehlen hier; sie stehen nur in den Anteilen je Konto.
+	 */
+	lines: Record<Stage, CascadeLine[]>;
+	/**
+	 * Anteil je Hauptkonto (Spalte je Konto): dieselben Stufen, nur mit den Buchungen auf
+	 * diesem Konto. Eine Umbuchung zwischen Hauptkonten zählt beim Quellkonto als Abgang und
+	 * beim Zielkonto als Eingang, **beide in der Stufe ihrer Kategorie**. So ist die Summe der
+	 * Spalten in jeder Stufe gleich der gemeinsamen Kaskade, und `free` je Konto ist dessen
+	 * Nettoveränderung. Mit nur einem Hauptkonto ist der Anteil gleich der Kaskade.
+	 */
+	accounts: Map<string, CascadeSums>;
+}
+
+function emptySums(): Record<Stage, number> {
+	return { income: 0, running: 0, saving: 0, other: 0 };
+}
+
+function withSubtotals(sums: Record<Stage, number>): CascadeSums {
 	const afterRunning = sums.income + sums.running;
 	const afterSaving = afterRunning + sums.saving;
 	return {
-		mainAccountId,
 		income: sums.income,
 		running: sums.running,
 		afterRunning,
 		saving: sums.saving,
 		afterSaving,
 		other: sums.other,
-		free: afterSaving + sums.other,
-		lines
+		free: afterSaving + sums.other
+	};
+}
+
+/**
+ * Kaskade über die Hauptkonten einer Version (US-5, AN-2 bis AN-5, E-21): Einnahmen → nach
+ * laufenden Kosten → nach Sparen → frei verfügbar. Die Stufe kommt aus der Kategorie
+ * (AN-4); es zählen nur Buchungen auf Hauptkonten, Umbuchungen zwischen ihnen heben sich
+ * also auf. Dazu der Anteil je Hauptkonto (`accounts`). Ohne Hauptkonto: null (T-125).
+ * `mainAccountIds` darf ein einzelnes Konto sein (Stand vor mehreren Hauptkonten).
+ */
+export function cascade(
+	items: PlanItem[],
+	categories: Category[],
+	mainAccountIds: string | readonly string[] | null,
+	month: string
+): Cascade | null {
+	const ids = [
+		...new Set(typeof mainAccountIds === 'string' ? [mainAccountIds] : (mainAccountIds ?? []))
+	];
+	if (ids.length === 0) return null;
+	const mains = new Set(ids);
+	const cats = byCategory(categories);
+	const lines: Record<Stage, CascadeLine[]> = { income: [], running: [], saving: [], other: [] };
+	const sums = emptySums();
+	const perAccount = new Map(ids.map((id) => [id, emptySums()]));
+	for (const item of sorted(items, categories)) {
+		if (!isActive(item, month)) continue;
+		const legs = monthlyLegs(item);
+		const own = legs.filter((l) => mains.has(l.accountId));
+		if (own.length === 0) continue;
+		const stage = stageOf(cats, item);
+		for (const l of own) perAccount.get(l.accountId)![stage] += l.amountCents;
+		const cents = own.reduce((s, l) => s + l.amountCents, 0);
+		const others = legs.filter((l) => !mains.has(l.accountId));
+		// Nur zwischen Hauptkonten: gemeinsam 0, gehört nicht in die gemeinsame Kaskade.
+		if (cents === 0 && others.length === 0 && own.length > 1) continue;
+		sums[stage] += cents;
+		lines[stage].push({
+			item,
+			cents,
+			perAccount: new Map(own.map((l) => [l.accountId, l.amountCents])),
+			others
+		});
+	}
+	return {
+		mainAccountIds: ids,
+		...withSubtotals(sums),
+		lines,
+		accounts: new Map([...perAccount].map(([id, s]) => [id, withSubtotals(s)]))
 	};
 }
 
@@ -358,13 +401,41 @@ export interface Block {
 	/**
 	 * Blocksumme (rechts): Abgänge der Konten (AN-12); Eingänge auf Konten aus einer
 	 * Umbuchung im Block erhöhen sie nicht. Bei Einnahmen die Summe der Eingänge.
+	 * Umbuchungen von einem Hauptkonto auf Hauptkonten zählen nicht (intern, E-21); bei
+	 * gemischten zählt nur der Anteil an die anderen Konten.
 	 */
 	sum: number;
 	yearlyCount: number;
 }
 
-/** Blöcke je Kategorie in Kategorie-Reihenfolge, nur Kategorien mit Posten (US-5). */
-export function blocks(items: PlanItem[], categories: Category[], month: string): Block[] {
+/**
+ * Buchungen für die Blocksumme: Bei einer Umbuchung von einem Hauptkonto fallen die Ziele
+ * auf Hauptkonten weg, und der Abgang sinkt um ihren Betrag (E-21). Mit einem Hauptkonto
+ * gibt es solche Ziele nicht, dann bleibt alles wie es ist.
+ */
+function legsForBlockSum(item: PlanItem, legs: Leg[], mains: ReadonlySet<string>): Leg[] {
+	if (item.kind !== 'transfer' || mains.size < 2) return legs;
+	const source = legs.find((l) => l.amountCents < 0);
+	if (!source || !mains.has(source.accountId)) return legs;
+	const internal = legs
+		.filter((l) => l.amountCents > 0 && mains.has(l.accountId))
+		.reduce((s, l) => s + l.amountCents, 0);
+	return legs
+		.filter((l) => !(l.amountCents > 0 && mains.has(l.accountId)))
+		.map((l) => (l === source ? { ...l, amountCents: l.amountCents + internal } : l));
+}
+
+/**
+ * Blöcke je Kategorie in Kategorie-Reihenfolge, nur Kategorien mit Posten (US-5).
+ * `mainAccountIds`: Hauptkonten der Version (für die Blocksumme, siehe `Block.sum`).
+ */
+export function blocks(
+	items: PlanItem[],
+	categories: Category[],
+	month: string,
+	mainAccountIds: readonly string[] = []
+): Block[] {
+	const mains = new Set(mainAccountIds);
 	const out: Block[] = [];
 	for (const category of [...categories].sort((a, b) => a.position - b.position)) {
 		const own = items
@@ -375,10 +446,13 @@ export function blocks(items: PlanItem[], categories: Category[], month: string)
 		let sum = 0;
 		const rows = own.map((item) => {
 			const active = isActive(item, month);
-			const monthly = new Map(monthlyLegs(item).map((l) => [l.accountId, l.amountCents]));
+			const legs = monthlyLegs(item);
+			const monthly = new Map(legs.map((l) => [l.accountId, l.amountCents]));
 			if (active) {
 				for (const [acc, cents] of monthly) {
 					perAccount.set(acc, (perAccount.get(acc) ?? 0) + cents);
+				}
+				for (const { amountCents: cents } of legsForBlockSum(item, legs, mains)) {
 					if (category.stage === 'income' ? cents > 0 : cents < 0) sum += Math.abs(cents);
 				}
 			}

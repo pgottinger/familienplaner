@@ -73,6 +73,23 @@
 		return key === 'tabelle' ? ON : OFF;
 	}
 
+	/** Mehrere Hauptkonten: Kaskade gemeinsam plus eine Spalte je Hauptkonto (E-21). */
+	const multi = $derived((data.plan?.mains.length ?? 0) > 1);
+	const mainLabel = $derived(data.plan?.mains.map((m) => m.name).join(' + ') ?? '');
+	/** Summe einer Zeile über die Hauptkonten (Spalte „Hauptkonten“ der Tabelle). */
+	function joint(values: Record<string, number | undefined>): number {
+		return data.plan?.mains.reduce((s, m) => s + (values[m.id] ?? 0), 0) ?? 0;
+	}
+	const SPLIT_ROWS = [
+		['Einnahmen', 'income', false],
+		['Laufende Kosten', 'running', false],
+		['Nach laufenden Kosten', 'afterRunning', true],
+		['Sparen', 'saving', false],
+		['Nach Sparen', 'afterSaving', true],
+		['Sonstige Ausgaben', 'other', false],
+		['Frei verfügbar', 'free', true]
+	] as const;
+
 	const stageNames = {
 		running: 'Laufende Kosten',
 		saving: 'Sparen',
@@ -108,6 +125,25 @@
 
 {#snippet signed(cents: number, cls = '')}
 	<Money {cents} class={cls} />
+{/snippet}
+
+<!-- Betrag in „Je Hauptkonto“: 0 als „–“ wie in der Tabelle. -->
+{#snippet splitCell(cents: number)}
+	{#if cents}<Money {cents} />{:else}<span class="text-slate-400">–</span>{/if}
+{/snippet}
+
+<!-- Zelle der Spalte „Hauptkonten“ (Summe über die Hauptkonten, nur bei mehreren). -->
+{#snippet jointCell(v: number, strong = false)}
+	<td
+		class={[
+			'px-3 py-1.5 text-right',
+			strong && 'font-semibold',
+			v < 0 && 'text-red-700 dark:text-red-400',
+			!v && 'text-slate-400'
+		]}
+	>
+		{v ? amount(v) : '–'}
+	</td>
 {/snippet}
 
 <!-- eslint-disable svelte/no-navigation-without-resolve -- Pfade aus resolve(), nur Query ergänzt -->
@@ -216,7 +252,7 @@
 							id="kaskade-titel"
 							class="bg-slate-50 px-4 py-2 ui-section-title dark:bg-slate-800/50"
 						>
-							{p.mainName} · {monthLabel(p.month)}
+							{multi ? `Hauptkonten: ${mainLabel}` : mainLabel} · {monthLabel(p.month)}
 						</h3>
 						<div class="flex items-center gap-3 px-4 py-3">
 							<span
@@ -251,7 +287,8 @@
 									<p class="font-medium">{stageNames[stage]}</p>
 									<p class="text-sm text-slate-600 dark:text-slate-400">
 										{#if stage === 'other'}
-											direkt vom {p.mainName}, {lines.length} Posten
+											{multi ? 'direkt von den Hauptkonten' : `direkt vom ${mainLabel}`}, {lines.length}
+											Posten
 										{:else}
 											{lines
 												.map((l) =>
@@ -286,6 +323,76 @@
 							{@render signed(c.free)}
 						</div>
 					</section>
+					{#if multi}
+						<!-- Anteil je Hauptkonto: geht jedes Konto auf? Die Spalte „Hauptkonten“ wiederholt die
+						     Kaskade darüber und fehlt am Handy, damit zwei Konten ohne Scrollen passen. -->
+						<section class="space-y-2" aria-labelledby="je-konto-titel">
+							<h3 id="je-konto-titel" class="px-1 ui-section-title">Je Hauptkonto</h3>
+							<div
+								class="overflow-x-auto rounded-2xl border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900"
+							>
+								<table class="w-full text-sm tabular-nums">
+									<caption class="sr-only">
+										Kaskade der Hauptkonten und je Hauptkonto, je Monat
+									</caption>
+									<thead>
+										<tr
+											class="border-b border-slate-200 text-slate-600 dark:border-slate-800 dark:text-slate-400"
+										>
+											<th
+												scope="col"
+												class="sticky left-0 bg-white px-3 py-2 text-left font-medium dark:bg-slate-900"
+											>
+												<span class="sr-only">Stufe</span>
+											</th>
+											<th scope="col" class="hidden px-3 py-2 text-right font-medium md:table-cell">
+												Hauptkonten
+											</th>
+											{#each p.mains as m (m.id)}
+												<th scope="col" class="px-3 py-2 text-right font-medium">{m.name}</th>
+											{/each}
+										</tr>
+									</thead>
+									<tbody>
+										{#each SPLIT_ROWS as [label, key, strong] (key)}
+											<tr
+												class={[
+													'border-b border-slate-100 last:border-0 dark:border-slate-800',
+													key === 'free' && 'bg-teal-50 dark:bg-teal-950'
+												]}
+											>
+												<th
+													scope="row"
+													class={[
+														'sticky left-0 px-3 py-1.5 text-left',
+														key === 'free'
+															? 'bg-teal-50 dark:bg-teal-950'
+															: 'bg-white dark:bg-slate-900',
+														strong ? 'font-semibold' : 'font-normal'
+													]}
+												>
+													{label}
+												</th>
+												<td
+													class={[
+														'hidden px-3 py-1.5 text-right md:table-cell',
+														strong && 'font-semibold'
+													]}
+												>
+													{@render splitCell(c[key])}
+												</td>
+												{#each p.mains as m (m.id)}
+													<td class={['px-3 py-1.5 text-right', strong && 'font-semibold']}>
+														{@render splitCell(c.accounts[m.id]?.[key] ?? 0)}
+													</td>
+												{/each}
+											</tr>
+										{/each}
+									</tbody>
+								</table>
+							</div>
+						</section>
+					{/if}
 				{:else}
 					<p class="ui-alert-warning">
 						Kein Hauptkonto festgelegt. Unter
@@ -318,7 +425,7 @@
 												: ''}
 										</span>
 									</span>
-									<span class="font-semibold tabular-nums">{amount(b.sum)}</span>
+									<span class="font-semibold tabular-nums">{b.sum ? amount(b.sum) : '–'}</span>
 									<Icon
 										name="chevronRight"
 										class="size-4 text-slate-400 transition-transform group-open:rotate-90"
@@ -365,6 +472,7 @@
 		{#if chosen === 'tabelle' || !chosen}
 			{@const cols = p.columns}
 			{@const cell = (cents: number | undefined) => (cents ? amount(cents) : '–')}
+			{@const extraCols = multi ? 1 : 0}
 			<div
 				class={[
 					'hidden overflow-x-auto rounded-2xl border border-slate-200 bg-white shadow-sm md:block dark:border-slate-800 dark:bg-slate-900'
@@ -385,6 +493,9 @@
 								Posten
 							</th>
 							<th scope="col" class="px-3 py-2 text-right font-medium">pro Jahr</th>
+							{#if multi}
+								<th scope="col" class="px-3 py-2 text-right font-medium">Hauptkonten</th>
+							{/if}
 							{#each cols as a (a.id)}
 								<th scope="col" class="px-3 py-2 text-right font-medium">{a.name}</th>
 							{/each}
@@ -400,32 +511,35 @@
 							<tr class="bg-slate-50 dark:bg-slate-800/50">
 								<th
 									scope="rowgroup"
-									colspan={2 + cols.length}
+									colspan={2 + extraCols + cols.length}
 									class="sticky left-0 px-3 py-1.5 text-left ui-section-title"
 								>
-									Kaskade ({p.mainName})
+									Kaskade ({multi ? `Hauptkonten: ${mainLabel}` : mainLabel})
 								</th>
 							</tr>
-							{#each [['Einnahmen', 'income'], ['Laufende Kosten', 'running'], ['Nach laufenden Kosten', c.afterRunning], ['Sparen', 'saving'], ['Nach Sparen', c.afterSaving]] as const as [label, what] (label)}
+							{#each [['Einnahmen', 'income'], ['Laufende Kosten', 'running'], ['Nach laufenden Kosten', 'afterRunning'], ['Sparen', 'saving'], ['Nach Sparen', 'afterSaving']] as const as [label, what] (label)}
+								{@const subtotal = what === 'afterRunning' || what === 'afterSaving'}
 								<tr class="border-b border-slate-100 dark:border-slate-800">
 									<th
 										scope="row"
 										class={[
 											'sticky left-0 bg-white px-3 py-1.5 text-left dark:bg-slate-900',
-											typeof what === 'number' ? 'font-semibold' : 'font-normal'
+											subtotal ? 'font-semibold' : 'font-normal'
 										]}
 									>
 										{label}
 									</th>
 									<td></td>
+									{#if multi}
+										{@render jointCell(c[what], subtotal)}
+									{/if}
 									{#each cols as a (a.id)}
-										{@const v =
-											typeof what === 'number' ? (a.isMain ? what : 0) : stageSum(what, a.id)}
+										{@const v = subtotal ? (c.accounts[a.id]?.[what] ?? 0) : stageSum(what, a.id)}
 										<td
 											class={[
 												'px-3 py-1.5 text-right',
 												v < 0 && 'text-red-700 dark:text-red-400',
-												typeof what === 'number' && 'font-semibold',
+												subtotal && 'font-semibold',
 												!v && 'text-slate-400'
 											]}
 										>
@@ -443,6 +557,9 @@
 										<a href="#block-{b.id}" class="hover:underline">{b.name}</a>
 									</th>
 									<td></td>
+									{#if multi}
+										{@render jointCell(joint(b.perAccount))}
+									{/if}
 									{#each cols as a (a.id)}
 										{@const v = b.perAccount[a.id] ?? 0}
 										<td
@@ -465,15 +582,19 @@
 									Frei verfügbar
 								</th>
 								<td></td>
+								{#if multi}
+									{@render jointCell(c.free, true)}
+								{/if}
 								{#each cols as a (a.id)}
+									{@const free = c.accounts[a.id]?.free ?? 0}
 									<td
 										class={[
 											'px-3 py-1.5 text-right font-semibold',
-											a.isMain && c.free < 0 && 'text-red-700 dark:text-red-400',
+											a.isMain && free < 0 && 'text-red-700 dark:text-red-400',
 											!a.isMain && 'text-slate-400'
 										]}
 									>
-										{a.isMain ? cell(c.free) : '–'}
+										{a.isMain ? cell(free) : '–'}
 									</td>
 								{/each}
 							</tr>
@@ -486,6 +607,17 @@
 								Gesamt
 							</th>
 							<td></td>
+							{#if multi}
+								{@const net = p.mains.reduce((sum, m) => sum + (p.totals[m.id]?.net ?? 0), 0)}
+								<td
+									class={[
+										'px-3 py-2 text-right font-bold',
+										net < 0 && 'text-red-700 dark:text-red-400'
+									]}
+								>
+									{amount(net)}
+								</td>
+							{/if}
 							{#each cols as a (a.id)}
 								{@const v = p.totals[a.id]?.net ?? 0}
 								<td
@@ -503,7 +635,7 @@
 							<tr id="block-{b.id}" class="bg-slate-50 dark:bg-slate-800">
 								<th
 									scope="rowgroup"
-									colspan={shut ? 2 : 2 + cols.length}
+									colspan={shut ? 2 : 2 + extraCols + cols.length}
 									class="sticky left-0 bg-slate-50 px-3 py-0.5 text-left ui-section-title dark:bg-slate-800"
 								>
 									<button
@@ -516,11 +648,14 @@
 											name="chevronRight"
 											class={`size-4 transition-transform ${shut ? '' : 'rotate-90'}`}
 										/>
-										{b.name} · {amount(b.sum)}
+										{b.name} · {b.sum ? amount(b.sum) : '–'}
 									</button>
 								</th>
 								{#if shut}
 									<!-- Eingeklappt: Summen je Konto in der Kopfzeile des Blocks. -->
+									{#if multi}
+										{@render jointCell(joint(b.perAccount), true)}
+									{/if}
 									{#each cols as a (a.id)}
 										{@const v = b.perAccount[a.id] ?? 0}
 										<td
@@ -559,6 +694,9 @@
 									<td class="px-3 py-1.5 text-right">
 										{r.yearCents !== null ? amount(r.yearCents) : ''}
 									</td>
+									{#if multi}
+										{@render jointCell(joint(r.monthly))}
+									{/if}
 									{#each cols as a (a.id)}
 										{@const v = r.monthly[a.id] ?? 0}
 										<td

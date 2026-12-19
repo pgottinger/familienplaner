@@ -18,12 +18,13 @@ import {
 	type VersionState
 } from '../../finance/plan.ts';
 import { writeAudit, type Actor } from './audit.ts';
+import { accountNames, currentMainIds, setVersionMains, versionMainIds } from './main-accounts.ts';
 import { LIMITS, parseItemForm, type ItemFields, type ItemValues } from './parse.ts';
 
 export interface Version extends PlanVersion {
 	name: string;
-	/** Hauptkonto der Kaskade dieser Version. */
-	mainAccountId: string | null;
+	/** Hauptkonten der Kaskade dieser Version, in Spaltenreihenfolge (E-21). */
+	mainAccountIds: string[];
 	copiedFromId: string | null;
 	createdAt: Date;
 }
@@ -41,22 +42,31 @@ export interface FinItem extends PlanItem {
 	updatedAt: Date;
 }
 
-function toVersion(row: typeof finPlan.$inferSelect): Version {
+function toVersion(row: typeof finPlan.$inferSelect, mains: Map<string, string[]>): Version {
 	return {
 		id: row.id,
 		name: row.name,
 		validFrom: row.validFrom,
 		lockMode: toLockMode(row.lockMode),
 		lockedAt: row.lockedAt,
-		mainAccountId: row.mainAccountId,
+		mainAccountIds: mains.get(row.id) ?? [],
 		copiedFromId: row.copiedFromId,
 		createdAt: row.createdAt
 	};
 }
 
+function allVersions(db: Db): Version[] {
+	const mains = versionMainIds(db);
+	return db
+		.select()
+		.from(finPlan)
+		.all()
+		.map((r) => toVersion(r, mains));
+}
+
 /** Alle Versionen, neueste zuerst, mit Zustand am Tag `now` und Zahl der Posten. */
 export function listVersions(db: Db, now = new Date()): VersionWithState[] {
-	const rows = db.select().from(finPlan).all().map(toVersion);
+	const rows = allVersions(db);
 	const counts = new Map(
 		db
 			.select({ id: finPlanItem.planId, n: count() })
@@ -78,22 +88,21 @@ export function getVersion(db: Db, id: string, now = new Date()): VersionWithSta
 export type PlanResult = { ok: true; id: string } | { ok: false; error: string; field?: string };
 
 /**
- * Hauptkonto einer neuen Version: das der Vorlage, wenn es noch aktiv ist, sonst das
- * aktuelle Hauptkonto (Review N-1: nach einem Bankwechsel nicht das archivierte alte).
+ * Hauptkonten einer neuen Version: die der Vorlage, soweit noch aktiv; bleibt keins übrig
+ * (oder ohne Vorlage), die aktuellen Hauptkonten (Review N-1: nach einem Bankwechsel nicht
+ * das archivierte alte).
  */
-function initialMain(db: Db, fromSource: string | null): string | null {
-	if (fromSource) {
-		const account = db
-			.select({ archivedAt: finAccount.archivedAt })
+function initialMains(db: Db, fromSource: string[]): string[] {
+	const active = new Set(
+		db
+			.select({ id: finAccount.id, archivedAt: finAccount.archivedAt })
 			.from(finAccount)
-			.where(eq(finAccount.id, fromSource))
-			.get();
-		if (account && !account.archivedAt) return fromSource;
-	}
-	return (
-		db.select({ id: finAccount.id }).from(finAccount).where(eq(finAccount.isMain, true)).get()
-			?.id ?? null
+			.all()
+			.filter((a) => !a.archivedAt)
+			.map((a) => a.id)
 	);
+	const kept = fromSource.filter((id) => active.has(id));
+	return kept.length ? kept : currentMainIds(db);
 }
 
 /**
@@ -124,14 +133,14 @@ export function createVersion(
 				error: 'Ab diesem Monat gibt es schon eine Version.'
 			};
 		}
-		const rows = tx.select().from(finPlan).all().map(toVersion);
+		const rows = allVersions(tx);
 		const candidate: Version = {
 			id: '',
 			name: fields.name,
 			validFrom: fields.validFrom,
 			lockMode: 'auto',
 			lockedAt: null,
-			mainAccountId: null,
+			mainAccountIds: [],
 			copiedFromId: null,
 			createdAt: now
 		};
@@ -149,11 +158,15 @@ export function createVersion(
 				name: fields.name,
 				validFrom: fields.validFrom,
 				copiedFromId: source?.id ?? null,
-				mainAccountId: initialMain(tx, source?.mainAccountId ?? null),
 				createdBy: actor.id,
 				createdAt: now
 			})
 			.run();
+		setVersionMains(
+			tx,
+			id,
+			initialMains(tx, source ? (versionMainIds(tx).get(source.id) ?? []) : [])
+		);
 		if (source) {
 			const items = tx.select().from(finPlanItem).where(eq(finPlanItem.planId, source.id)).all();
 			const legs = items.length
@@ -242,10 +255,17 @@ function lockedPeriodError(before: Version[], after: Version[], todayMonth: stri
 	return null;
 }
 
+/** Gleiche Menge von IDs (Reihenfolge egal)? */
+function sameIds(a: string[], b: string[]): boolean {
+	const x = new Set(a);
+	const y = new Set(b);
+	return x.size === y.size && [...x].every((id) => y.has(id));
+}
+
 const LOCKED_VERSION = 'Diese Version ist gesperrt. Zum Ändern bitte erst entsperren.';
 
 /**
- * Name, Beginn und Hauptkonto einer Version ändern. Gesperrte Versionen bleiben unverändert
+ * Name, Beginn und Hauptkonten einer Version ändern. Gesperrte Versionen bleiben unverändert
  * (E-4), und eine Änderung des Beginns darf keine **andere** gesperrte Version entsperren
  * (sonst ließe sich die Sperre über einen Umweg umgehen: Beginn verschieben, Posten
  * ändern, Beginn zurück).
@@ -253,12 +273,21 @@ const LOCKED_VERSION = 'Diese Version ist gesperrt. Zum Ändern bitte erst entsp
 export function updateVersion(
 	db: Db,
 	id: string,
-	fields: { name: string; validFrom: string; mainAccountId: string | null },
+	fields: {
+		name: string;
+		validFrom: string;
+		mainAccountIds: string[];
+		/**
+		 * Hauptkonten, wie das Formular sie geladen hat. Weichen die aktuellen ab (inzwischen am
+		 * Konto markiert oder abgewählt), wird abgelehnt statt still zurückgesetzt.
+		 */
+		loadedMainAccountIds?: string[];
+	},
 	actor: Actor,
 	now = new Date()
 ): PlanResult {
 	return db.transaction((tx) => {
-		const rows = tx.select().from(finPlan).all().map(toVersion);
+		const rows = allVersions(tx);
 		const old = rows.find((v) => v.id === id);
 		if (!old) return { ok: false, error: 'Version nicht gefunden.' };
 		const today = monthOfDate(now);
@@ -276,27 +305,45 @@ export function updateVersion(
 			today
 		);
 		if (periodError) return { ok: false, field: 'validFrom', error: periodError };
-		if (fields.mainAccountId) {
-			const account = tx
-				.select({ archivedAt: finAccount.archivedAt })
+		if (fields.loadedMainAccountIds && !sameIds(fields.loadedMainAccountIds, old.mainAccountIds)) {
+			return {
+				ok: false,
+				field: 'mainAccountIds',
+				error:
+					'Die Hauptkonten dieser Version wurden inzwischen geändert. Bitte die Seite neu laden und noch einmal versuchen.'
+			};
+		}
+		const accounts = new Map(
+			tx
+				.select({ id: finAccount.id, archivedAt: finAccount.archivedAt })
 				.from(finAccount)
-				.where(eq(finAccount.id, fields.mainAccountId))
-				.get();
-			// Ein archiviertes Konto nur, wenn es schon das Hauptkonto der Version ist (N-1).
-			if (!account || (account.archivedAt && fields.mainAccountId !== old.mainAccountId)) {
-				return { ok: false, field: 'mainAccountId', error: 'Bitte ein Konto wählen.' };
+				.all()
+				.map((a) => [a.id, a])
+		);
+		for (const accountId of fields.mainAccountIds) {
+			const account = accounts.get(accountId);
+			// Ein archiviertes Konto nur, wenn es schon Hauptkonto der Version ist (N-1).
+			if (!account || (account.archivedAt && !old.mainAccountIds.includes(accountId))) {
+				return { ok: false, field: 'mainAccountIds', error: 'Bitte nur vorhandene Konten wählen.' };
 			}
 		}
-		tx.update(finPlan).set(fields).where(eq(finPlan.id, id)).run();
+		tx.update(finPlan)
+			.set({ name: fields.name, validFrom: fields.validFrom })
+			.where(eq(finPlan.id, id))
+			.run();
+		setVersionMains(tx, id, fields.mainAccountIds);
+		const mains = versionMainIds(tx).get(id) ?? [];
+		const mainsChanged = !sameIds(mains, old.mainAccountIds);
 		writeAudit(tx, {
 			actor,
 			action: 'update',
 			entity: 'plan',
 			entityId: id,
 			label:
-				old.name === fields.name
+				(old.name === fields.name
 					? `Version „${fields.name}“ geändert`
-					: `Version „${old.name}“ geändert (jetzt „${fields.name}“)`,
+					: `Version „${old.name}“ geändert (jetzt „${fields.name}“)`) +
+				(mainsChanged ? `; Hauptkonten jetzt ${accountNames(tx, mains) || 'keine'}` : ''),
 			at: now
 		});
 		return { ok: true, id };
@@ -319,7 +366,7 @@ export function setVersionLock(
 	now = new Date()
 ): boolean {
 	return db.transaction((tx) => {
-		const rows = tx.select().from(finPlan).all().map(toVersion);
+		const rows = allVersions(tx);
 		const old = rows.find((v) => v.id === id);
 		if (!old) return false;
 		const state = versionState(rows, old, monthOfDate(now));
@@ -347,7 +394,7 @@ export function setVersionLock(
 /** Version mit allen Posten löschen (Rückfrage in der Oberfläche, US-21); gesperrte erst nach dem Entsperren. */
 export function deleteVersion(db: Db, id: string, actor: Actor, now = new Date()): PlanResult {
 	return db.transaction((tx) => {
-		const rows = tx.select().from(finPlan).all().map(toVersion);
+		const rows = allVersions(tx);
 		const old = rows.find((v) => v.id === id);
 		if (!old) return { ok: false, error: 'Version nicht gefunden.' };
 		if (versionState(rows, old, monthOfDate(now)).locked) {

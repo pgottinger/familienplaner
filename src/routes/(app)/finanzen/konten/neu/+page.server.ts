@@ -28,12 +28,15 @@ export const actions: Actions = {
 	save: async (event) => {
 		const actor = requireFinance(event);
 		const persons = ownerOptions();
+		const form = await event.request.formData();
 		const { values, fields, errors } = parseAccountForm(
-			await event.request.formData(),
+			form,
 			persons.map((p) => p.id)
 		);
 		if (!fields) return fail(400, { values, errors });
-		const result = createAccount(db, fields, actor);
+		const result = createAccount(db, fields, actor, undefined, {
+			liquidityChosen: form.get('liquidityChosen') === '1'
+		});
 		if (!result.ok) return fail(409, { values, errors: { form: result.error } });
 		notifyFinance();
 		redirect(303, '/finanzen/konten');

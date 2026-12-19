@@ -21,14 +21,23 @@ export const load: PageServerLoad = (event) => {
 				afterRunning: view.cascade.afterRunning,
 				afterSaving: view.cascade.afterSaving,
 				saving: -view.cascade.saving,
-				free: view.cascade.free
+				free: view.cascade.free,
+				// Frei verfügbar je Hauptkonto, nur bei mehreren gezeigt.
+				perAccount:
+					view.mains.length > 1
+						? view.mains.map((a) => ({
+								id: a.id,
+								name: a.name,
+								free: view.cascade?.accounts.get(a.id)?.free ?? 0
+							}))
+						: []
 			},
-			mainName: view.main?.name ?? null,
 			short: view.columns.filter((a) => (view.totals.get(a.id)?.net ?? 0) < 0).map((a) => a.name),
 			uncertain: view.uncertain.length,
 			liquidity: view.liquidity
 				.filter((l) => l.result.min < l.result.bufferCents || l.result.min < 0)
 				.map((l) => ({
+					accountId: l.account.id,
 					account: l.account.name,
 					min: l.result.min,
 					minDate: l.result.minDate,

@@ -101,7 +101,9 @@ function dueLabel(item: FinItem): string {
 /**
  * Blatt je Version im Aufbau der bisherigen Tabelle (T-199): Spalte A Posten, B pro Jahr,
  * ab C je Konto eine Spalte, dann Blocksumme, Buchungstag, gültig von/bis, Beschreibung.
- * Oben die Kaskade mit Zwischenständen und „Gesamt“, darunter die Blöcke.
+ * Oben die Kaskade mit Zwischenständen und „Gesamt“, darunter die Blöcke. Bei mehreren
+ * Hauptkonten (E-21) steht nach „pro Jahr“ die Spalte „Hauptkonten“ (Summe über die
+ * Hauptkonten), und die Zwischenstände stehen je Hauptkonto in dessen Spalte.
  */
 function planSheet(view: PlanView): Sheet {
 	const cols = view.columns;
@@ -114,18 +116,36 @@ function planSheet(view: PlanView): Sheet {
 		'Ende unsicher',
 		'Beschreibung'
 	];
-	const width = 2 + cols.length + extra.length;
+	const mainIds = view.mains.map((a) => a.id);
+	const multi = mainIds.length > 1;
+	const width = 2 + (multi ? 1 : 0) + cols.length + extra.length;
+	/** Spalte „Hauptkonten“: Summe der Zeile über die Hauptkonten (nur bei mehreren). */
+	const jointOf = (perAccount: (id: string) => Cell, b = false): Cell[] => {
+		if (!multi) return [];
+		const sum = mainIds.reduce((s, id) => {
+			const cell = perAccount(id);
+			return s + (cell && typeof cell === 'object' && 'euro' in cell ? cell.euro : 0);
+		}, 0);
+		return [euro(sum, b)];
+	};
 	const row = (
 		label: Cell,
 		year: Cell,
 		perAccount: (id: string) => Cell,
-		rest: Cell[] = []
-	): Cell[] => [label, year, ...cols.map((a) => perAccount(a.id)), ...rest];
+		rest: Cell[] = [],
+		joint: Cell[] = jointOf(perAccount)
+	): Cell[] => [label, year, ...joint, ...cols.map((a) => perAccount(a.id)), ...rest];
 	const rows: Cell[][] = [
-		[head('Posten'), head('pro Jahr'), ...cols.map((a) => head(a.name)), ...extra.map(head)]
+		[
+			head('Posten'),
+			head('pro Jahr'),
+			...(multi ? [head('Hauptkonten')] : []),
+			...cols.map((a) => head(a.name)),
+			...extra.map(head)
+		]
 	];
 	const c = view.cascade;
-	const main = view.main?.id;
+	const mainLabel = view.mains.map((a) => a.name).join(' + ');
 	const sumStage = (stage: Category['stage']) => {
 		const map = new Map<string, number>();
 		for (const b of view.blocks) {
@@ -135,29 +155,57 @@ function planSheet(view: PlanView): Sheet {
 		return map;
 	};
 	rows.push([
-		section(`Kaskade (${view.main?.name ?? 'kein Hauptkonto'}) · ${monthShort(view.month)}`)
+		section(
+			`Kaskade (${mainLabel ? (multi ? `Hauptkonten: ${mainLabel}` : mainLabel) : 'kein Hauptkonto'}) · ${monthShort(view.month)}`
+		)
 	]);
-	if (c && main) {
+	if (c) {
 		const onlyMain =
-			(cents: number, b = true) =>
-			(id: string) =>
-				id === main ? euro(cents, b) : null;
+			(key: 'afterRunning' | 'afterSaving' | 'free', b = true) =>
+			(id: string) => {
+				const sums = c.accounts.get(id);
+				return sums ? euro(sums[key], b) : null;
+			};
 		const stageRow = (label: string, stage: Category['stage']) => {
 			const map = sumStage(stage);
 			return row(label, null, (id) => euro(map.get(id)));
 		};
 		rows.push(stageRow(STAGE_LABELS.income, 'income'));
 		rows.push(stageRow(STAGE_LABELS.running, 'running'));
-		rows.push(row(bold('Nach laufenden Kosten'), null, onlyMain(c.afterRunning)));
+		rows.push(
+			row(
+				bold('Nach laufenden Kosten'),
+				null,
+				onlyMain('afterRunning'),
+				[],
+				jointOf(onlyMain('afterRunning'), true)
+			)
+		);
 		rows.push(stageRow(STAGE_LABELS.saving, 'saving'));
-		rows.push(row(bold('Nach Sparen'), null, onlyMain(c.afterSaving)));
+		rows.push(
+			row(
+				bold('Nach Sparen'),
+				null,
+				onlyMain('afterSaving'),
+				[],
+				jointOf(onlyMain('afterSaving'), true)
+			)
+		);
 		for (const b of view.blocks.filter((x) => x.category.stage === 'other')) {
 			rows.push(row(b.category.name, null, (id) => euro(b.perAccount.get(id))));
 		}
-		rows.push(row(bold('Frei verfügbar'), null, onlyMain(c.free)));
+		rows.push(
+			row(bold('Frei verfügbar'), null, onlyMain('free'), [], jointOf(onlyMain('free'), true))
+		);
 	}
 	rows.push(
-		row(bold('Gesamt'), null, (id) => ({ euro: view.totals.get(id)?.net ?? 0, bold: true }))
+		row(
+			bold('Gesamt'),
+			null,
+			(id) => ({ euro: view.totals.get(id)?.net ?? 0, bold: true }),
+			[],
+			jointOf((id) => ({ euro: view.totals.get(id)?.net ?? 0 }), true)
+		)
 	);
 	for (const b of view.blocks) {
 		rows.push([]);
@@ -182,15 +230,31 @@ function planSheet(view: PlanView): Sheet {
 			);
 		}
 		rows.push(
-			row(bold(`Summe ${b.category.name}`), null, (id) => euro(b.perAccount.get(id), true), [
-				{ euro: b.sum, bold: true }
-			])
+			row(
+				bold(`Summe ${b.category.name}`),
+				null,
+				(id) => euro(b.perAccount.get(id), true),
+				[euro(b.sum, true)],
+				jointOf((id) => euro(b.perAccount.get(id)), true)
+			)
 		);
 	}
 	return {
 		name: `Plan ${view.version.name}`,
 		rows,
-		widths: [32, 12, ...cols.map(() => 14), 14, 12, 14, 11, 11, 13, 50].slice(0, width),
+		widths: [
+			32,
+			12,
+			...(multi ? [14] : []),
+			...cols.map(() => 14),
+			14,
+			12,
+			14,
+			11,
+			11,
+			13,
+			50
+		].slice(0, width),
 		freezeRows: 1,
 		freezeCols: 1,
 		filter: false
@@ -330,9 +394,14 @@ export function exportSheets(data: ExportData): Sheet[] {
 	const views = [...data.views].sort((a, b) =>
 		b.version.validFrom.localeCompare(a.version.validFrom)
 	);
+	// Bei mehreren Hauptkonten (in irgendeiner Version): „Frei“ je Hauptkonto als Spalten
+	// (E-21), in Kontenreihenfolge über alle Versionen.
+	const splitMains = views.some((v) => v.mains.length > 1)
+		? data.accounts.filter((a) => views.some((v) => v.mains.some((m) => m.id === a.id)))
+		: [];
 	const overview: Sheet = {
 		name: 'Übersicht',
-		widths: [20, 14, 14, 16, 14, 16, 16, 16],
+		widths: [20, 14, 14, 16, 14, 16, 16, 16, ...splitMains.map(() => 16)],
 		rows: [
 			[
 				'Version',
@@ -342,7 +411,8 @@ export function exportSheets(data: ExportData): Sheet[] {
 				'Posten',
 				'Einnahmen',
 				'Nach Sparen',
-				'Frei verfügbar'
+				'Frei verfügbar',
+				...splitMains.map((a) => `Frei ${a.name}`)
 			].map(head),
 			...views.map((v): Cell[] => [
 				v.version.name,
@@ -353,7 +423,11 @@ export function exportSheets(data: ExportData): Sheet[] {
 				v.items.length,
 				v.cascade ? { euro: v.cascade.income } : null,
 				v.cascade ? { euro: v.cascade.afterSaving } : null,
-				v.cascade ? { euro: v.cascade.free } : null
+				v.cascade ? { euro: v.cascade.free } : null,
+				...splitMains.map((a): Cell => {
+					const free = v.cascade?.accounts.get(a.id)?.free;
+					return free === undefined ? null : { euro: free };
+				})
 			]),
 			[],
 			[

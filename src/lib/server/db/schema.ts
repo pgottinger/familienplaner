@@ -675,43 +675,39 @@ export type FinAudit = typeof finAudit.$inferSelect;
  * Version. Dieselbe Tabelle trägt ab Stufe 2 Monatsstände und Sparpläne. Bewusst ohne
  * IBAN, Kontonummer und Zugangsdaten (E-8).
  */
-export const finAccount = sqliteTable(
-	'fin_account',
-	{
-		id: text('id')
-			.primaryKey()
-			.$defaultFn(() => crypto.randomUUID()),
-		name: text('name').notNull(),
-		/** giro, savings, fixed, depot, building_savings, pension, other (src/lib/finance/accounts.ts). */
-		kind: text('kind').notNull().default('giro'),
-		bank: text('bank').notNull().default(''),
-		/** Inhaber; null = gemeinsam. */
-		ownerPersonId: text('owner_person_id').references(() => person.id, { onDelete: 'set null' }),
-		description: text('description').notNull().default(''),
-		/** Spaltenreihenfolge im Plan. */
-		position: real('position').notNull(),
-		/** Hauptkonto der Kaskade (E-21), höchstens eines (Index unten). */
-		isMain: integer('is_main', { mode: 'boolean' }).notNull().default(false),
-		/** Liquiditätsverlauf zeigen (US-22; Standard nur für das Hauptkonto). */
-		liquidity: integer('liquidity', { mode: 'boolean' }).notNull().default(false),
-		/** Tag des Gehaltseingangs, Beginn des Liquiditätszyklus im Vormonat (E-19), 1–31. */
-		cycleStartDay: integer('cycle_start_day').notNull().default(1),
-		/** Startstand des Zyklus (von Hand, bis Stufe 2 Monatsstände bringt). */
-		startBalanceCents: integer('start_balance_cents').notNull().default(0),
-		/** Puffer im Liquiditätsverlauf (U-9). */
-		bufferCents: integer('buffer_cents').notNull().default(0),
-		archivedAt: integer('archived_at', { mode: 'timestamp_ms' }),
-		createdBy: text('created_by').references(() => person.id, { onDelete: 'set null' }),
-		createdAt: integer('created_at', { mode: 'timestamp_ms' }).notNull(),
-		updatedBy: text('updated_by').references(() => person.id, { onDelete: 'set null' }),
-		updatedAt: integer('updated_at', { mode: 'timestamp_ms' }).notNull()
-	},
-	(t) => [
-		uniqueIndex('fin_account_main_idx')
-			.on(t.isMain)
-			.where(sql`${t.isMain} = 1`)
-	]
-);
+export const finAccount = sqliteTable('fin_account', {
+	id: text('id')
+		.primaryKey()
+		.$defaultFn(() => crypto.randomUUID()),
+	name: text('name').notNull(),
+	/** giro, savings, fixed, depot, building_savings, pension, other (src/lib/finance/accounts.ts). */
+	kind: text('kind').notNull().default('giro'),
+	bank: text('bank').notNull().default(''),
+	/** Inhaber; null = gemeinsam. */
+	ownerPersonId: text('owner_person_id').references(() => person.id, { onDelete: 'set null' }),
+	description: text('description').notNull().default(''),
+	/** Spaltenreihenfolge im Plan. */
+	position: real('position').notNull(),
+	/**
+	 * Hauptkonto (Gehaltseingang, E-21). Mehrere möglich (z. B. zwei Gehaltskonten);
+	 * sobald es Konten gibt, ist mindestens eins Hauptkonto. Welche Konten die Kaskade
+	 * einer Version zusammenfasst, steht in `fin_plan_main_account`.
+	 */
+	isMain: integer('is_main', { mode: 'boolean' }).notNull().default(false),
+	/** Liquiditätsverlauf zeigen (US-22; wird beim Markieren als Hauptkonto eingeschaltet). */
+	liquidity: integer('liquidity', { mode: 'boolean' }).notNull().default(false),
+	/** Tag des Gehaltseingangs, Beginn des Liquiditätszyklus im Vormonat (E-19), 1–31. */
+	cycleStartDay: integer('cycle_start_day').notNull().default(1),
+	/** Startstand des Zyklus (von Hand, bis Stufe 2 Monatsstände bringt). */
+	startBalanceCents: integer('start_balance_cents').notNull().default(0),
+	/** Puffer im Liquiditätsverlauf (U-9). */
+	bufferCents: integer('buffer_cents').notNull().default(0),
+	archivedAt: integer('archived_at', { mode: 'timestamp_ms' }),
+	createdBy: text('created_by').references(() => person.id, { onDelete: 'set null' }),
+	createdAt: integer('created_at', { mode: 'timestamp_ms' }).notNull(),
+	updatedBy: text('updated_by').references(() => person.id, { onDelete: 'set null' }),
+	updatedAt: integer('updated_at', { mode: 'timestamp_ms' }).notNull()
+});
 
 /** Kategorie = Block des Plans mit Kaskadenstufe (AN-4, E-9). */
 export const finCategory = sqliteTable('fin_category', {
@@ -745,9 +741,10 @@ export const finPlan = sqliteTable(
 		lockedAt: integer('locked_at', { mode: 'timestamp_ms' }),
 		copiedFromId: text('copied_from_id'),
 		/**
-		 * Hauptkonto dieser Version, aus dessen Sicht die Kaskade rechnet. Wird beim Anlegen
-		 * mit dem aktuellen Hauptkonto bzw. dem der kopierten Version vorbelegt, damit spätere
-		 * Änderungen an den Konten alte Versionen nicht verändern.
+		 * **Veraltet** (Migration 0020): Die Hauptkonten einer Version stehen in
+		 * `fin_plan_main_account`. Die Spalte wird nur noch mitgeschrieben (erstes Hauptkonto
+		 * der Version), damit ein Zurückrollen auf den Stand vor 0020 weiter rechnet; sie fällt
+		 * in einem späteren Release weg (docs/betrieb.md, Migrationen in zwei Schritten).
 		 */
 		mainAccountId: text('main_account_id').references(() => finAccount.id, {
 			onDelete: 'set null'
@@ -756,6 +753,28 @@ export const finPlan = sqliteTable(
 		createdAt: integer('created_at', { mode: 'timestamp_ms' }).notNull()
 	},
 	(t) => [uniqueIndex('fin_plan_valid_from_idx').on(t.validFrom)]
+);
+
+/**
+ * Hauptkonten einer Version (E-21, mehrere Gehaltskonten): Die Kaskade der Version fasst
+ * diese Konten zusammen. Beim Anlegen der Version vorbelegt (Vorlage bzw. aktuelle
+ * Hauptkonten), damit spätere Änderungen an den Konten gesperrte Versionen nicht verändern.
+ * Konten mit Eintrag lassen sich nicht löschen (`restrict`).
+ */
+export const finPlanMainAccount = sqliteTable(
+	'fin_plan_main_account',
+	{
+		planId: text('plan_id')
+			.notNull()
+			.references(() => finPlan.id, { onDelete: 'cascade' }),
+		accountId: text('account_id')
+			.notNull()
+			.references(() => finAccount.id, { onDelete: 'restrict' })
+	},
+	(t) => [
+		primaryKey({ columns: [t.planId, t.accountId] }),
+		index('fin_plan_main_account_account_idx').on(t.accountId)
+	]
 );
 
 /** Posten = eine Zeile der Tabelle (US-4). Der Monatsanteil wird berechnet (T-6). */

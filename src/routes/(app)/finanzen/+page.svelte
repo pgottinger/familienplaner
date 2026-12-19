@@ -76,11 +76,22 @@
 						>
 							{whole(c.free)}
 						</dd>
+						{#each c.perAccount as a (a.id)}
+							<dd
+								class={[
+									'text-sm tabular-nums',
+									a.free < 0 ? 'text-red-700 dark:text-red-400' : 'text-teal-800 dark:text-teal-200'
+								]}
+							>
+								{a.name}
+								{whole(a.free)}
+							</dd>
+						{/each}
 					</div>
 				</dl>
 			{:else}
 				<p class="ui-alert-warning">
-					Kein Hauptkonto festgelegt – die Kaskade braucht ein Konto mit „Hauptkonto“.
+					Kein Hauptkonto festgelegt – die Kaskade braucht mindestens ein Konto mit „Hauptkonto“.
 				</p>
 			{/if}
 			{#if data.plan.short.length || data.plan.liquidity.length || data.plan.uncertain}
@@ -97,7 +108,7 @@
 							</a>
 						</li>
 					{/if}
-					{#each data.plan.liquidity as l (l.account)}
+					{#each data.plan.liquidity as l (l.accountId)}
 						<li>
 							<a href="{planHref}?ansicht=verlauf" class="flex items-center gap-2 ui-alert-warning">
 								<span class="flex-1">

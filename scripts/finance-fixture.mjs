@@ -5,7 +5,9 @@
  * füllt sie über die Fachfunktionen: Personen Anna und Ben (Eltern, PIN 1234), Tom und Mia
  * (Kind, PIN 5678), sieben Konten, Plan 2026 und Plan 2027 wie in den Mockups.
  *
- * Aufruf:  node scripts/finance-fixture.mjs <neue-datei.db>
+ * Aufruf:  node scripts/finance-fixture.mjs <neue-datei.db> [--zwei-gehaltskonten]
+ * Mit `--zwei-gehaltskonten` kommt „Giro Ben“ als zweites Hauptkonto dazu (Gehalt Ben dort,
+ * Haushaltsbeitrag aufs Hauptgiro; mehrere Hauptkonten, E-21).
  * Die Datei darf noch nicht existieren (nie gegen die echte Datenbank). Sie wird nicht
  * eingecheckt. Anmelden ohne PIN-Eingabe: siehe docs/qualitaet.md (Ebene 5).
  */
@@ -17,7 +19,9 @@ import { migrate } from 'drizzle-orm/better-sqlite3/migrator';
 import { createServer } from 'vite';
 
 const ROOT = new URL('..', import.meta.url).pathname;
-const file = process.argv[2];
+const args = process.argv.slice(2);
+const secondMain = args.includes('--zwei-gehaltskonten');
+const file = args.find((a) => !a.startsWith('--'));
 if (!file) {
 	console.error('Aufruf: node scripts/finance-fixture.mjs <neue-datei.db>');
 	process.exit(2);
@@ -63,7 +67,7 @@ try {
 		persons.set(name, row.id);
 	}
 	const anna = { id: persons.get('Anna'), name: 'Anna' };
-	const seeded = seedFinanceFixture(db, anna, persons);
+	const seeded = seedFinanceFixture(db, anna, persons, undefined, { secondMain });
 	client.close();
 	console.log(`Test-Datenbank angelegt: ${target}`);
 	console.log(`Plan 2026: ${seeded.plan2026}, Plan 2027: ${seeded.plan2027}`);

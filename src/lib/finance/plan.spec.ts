@@ -4,6 +4,7 @@ import {
 	FIXTURE_ITEMS_2027,
 	planFixture,
 	toPlanItem,
+	withSecondMain,
 	type FixtureItem
 } from './fixture.ts';
 import {
@@ -109,6 +110,159 @@ describe('Kaskade (US-5)', () => {
 	it('eine Kategorie, die es nicht gibt, zählt zu den sonstigen Ausgaben', () => {
 		const lost = item({ category: 'weg', legs: [['main', -100]] });
 		expect(cascade([lost], fx.categories, 'main', MONTH)!.other).toBe(-100);
+	});
+});
+
+describe('Kaskade über mehrere Hauptkonten (E-21)', () => {
+	const two = planFixture(withSecondMain(FIXTURE_ITEMS_2026));
+	const MAINS = ['main', 'ben'];
+	const KEYS = [
+		'income',
+		'running',
+		'afterRunning',
+		'saving',
+		'afterSaving',
+		'other',
+		'free'
+	] as const;
+
+	/** Prüft alle Invarianten: Spalten summieren sich je Stufe zur gemeinsamen Kaskade, Rest = Netto. */
+	function expectInvariants(items: PlanItem[], mains: string[]) {
+		const c = cascade(items, two.categories, mains, MONTH)!;
+		const totals = accountTotals(items, [...two.accountIds, 'ben'], MONTH);
+		for (const key of KEYS) {
+			const sum = mains.reduce((s, id) => s + c.accounts.get(id)![key], 0);
+			expect(sum, key).toBe(c[key]);
+		}
+		for (const id of mains) expect(c.accounts.get(id)!.free, id).toBe(totals.get(id)!.net);
+		expect(c.free).toBe(mains.reduce((s, id) => s + totals.get(id)!.net, 0));
+		return c;
+	}
+
+	it('zwei Gehaltskonten: gemeinsam wie mit einem Hauptkonto (T-110), je Konto 325,00 und 650,00', () => {
+		const c = expectInvariants(two.items, MAINS);
+		expect([c.income, c.running, c.saving, c.other, c.free]).toEqual([
+			608800, -373000, -102500, -35800, 97500
+		]);
+		expect(c.accounts.get('main')).toEqual({
+			income: 543800,
+			running: -373000,
+			afterRunning: 170800,
+			saving: -102500,
+			afterSaving: 68300,
+			other: -35800,
+			free: 32500
+		});
+		expect(c.accounts.get('ben')!.income).toBe(65000);
+		expect(c.accounts.get('ben')!.free).toBe(65000);
+		expect(c.mainAccountIds).toEqual(MAINS);
+	});
+
+	it('eine Umbuchung nur zwischen Hauptkonten hebt sich auf und fehlt in den gemeinsamen Posten', () => {
+		const c = cascade(two.items, two.categories, MAINS, MONTH)!;
+		const names = Object.values(c.lines).flatMap((lines) => lines.map((l) => l.item.name));
+		expect(names).not.toContain('Haushaltsbeitrag Ben');
+		expect(c.lines.income.find((l) => l.item.name === 'Gehalt Ben')!.perAccount).toEqual(
+			new Map([['ben', 215000]])
+		);
+	});
+
+	it('der Eingang beim Zielkonto steht in derselben Stufe wie der Abgang (Stufe der Kategorie)', () => {
+		const rent = item({
+			kind: 'transfer',
+			name: 'Beitrag Miete',
+			category: 'running',
+			legs: [
+				['ben', -80000],
+				['main', 50000],
+				['joint', 30000]
+			]
+		});
+		const c = expectInvariants([...two.items, rent], MAINS);
+		expect(c.accounts.get('ben')!.running).toBe(-80000);
+		expect(c.accounts.get('main')!.running).toBe(-373000 + 50000);
+		// Gemeinsam zählt nur der Teil, der die Hauptkonten verlässt.
+		expect(c.running).toBe(-373000 - 30000);
+		const line = c.lines.running.find((l) => l.item.name === 'Beitrag Miete')!;
+		expect(line.cents).toBe(-30000);
+		expect(line.others).toEqual([{ accountId: 'joint', amountCents: 30000 }]);
+	});
+
+	it('Hamilton-Rundung: jährliche Umbuchung zwischen Hauptkonten und auf ein Nebenkonto bleibt exakt', () => {
+		// 1.000,01 € im Jahr von Ben auf Hauptgiro (333,34) und Tagesgeld (666,67).
+		const yearly = item({
+			kind: 'transfer',
+			name: 'Rücklage',
+			category: 'saving',
+			basis: 'year',
+			legs: [
+				['ben', -100001],
+				['main', 33334],
+				['savings', 66667]
+			]
+		});
+		const legs = monthlyLegs(yearly);
+		expect(legs.reduce((s, l) => s + l.amountCents, 0)).toBe(0);
+		const c = expectInvariants([...two.items, yearly], MAINS);
+		const share = legs.find((l) => l.accountId === 'savings')!.amountCents;
+		expect(c.saving).toBe(-102500 - share);
+		expect(c.accounts.get('ben')!.saving).toBe(legs[0].amountCents);
+	});
+
+	it('Blocksumme: Umbuchungen zwischen Hauptkonten zählen nicht, gemischte nur mit dem Anteil ans Nebenkonto', () => {
+		const sumOf = (items: PlanItem[], name: string) =>
+			blocks(items, two.categories, MONTH, MAINS).find((b) => b.category.name === name)!.sum;
+		// Haushaltsbeitrag liegt in Einnahmen: Blocksumme = gemeinsame Einnahmen.
+		expect(sumOf(two.items, 'Einnahmen')).toBe(608800);
+		// Ohne Hauptkonten (Stand vorher) zählte der Eingang mit.
+		expect(
+			blocks(two.items, two.categories, MONTH).find((b) => b.category.name === 'Einnahmen')!.sum
+		).toBe(758800);
+		const internal = item({
+			kind: 'transfer',
+			name: 'Beitrag',
+			category: 'running',
+			legs: [
+				['ben', -50000],
+				['main', 50000]
+			]
+		});
+		const mixed = item({
+			kind: 'transfer',
+			name: 'Beitrag Miete',
+			category: 'saving',
+			legs: [
+				['ben', -80000],
+				['main', 50000],
+				['savings', 30000]
+			]
+		});
+		const items = [...two.items, internal, mixed];
+		expect(sumOf(items, 'Laufende Kosten')).toBe(373000);
+		expect(sumOf(items, 'Sparen')).toBe(102500 + 30000);
+		// Die Zellen je Konto bleiben vollständig.
+		const saving = blocks(items, two.categories, MONTH, MAINS).find(
+			(b) => b.category.name === 'Sparen'
+		)!;
+		expect(saving.perAccount.get('ben')).toBe(-80000);
+		// Mit einem Hauptkonto ändert sich nichts.
+		expect(blocks(fx.items, fx.categories, MONTH, ['main'])).toEqual(
+			blocks(fx.items, fx.categories, MONTH)
+		);
+	});
+
+	it('mit einem Hauptkonto sind Liste und einzelnes Konto gleich, der Anteil ist die Kaskade', () => {
+		const one = cascade(fx.items, fx.categories, ['main'], MONTH)!;
+		const legacy = cascade(fx.items, fx.categories, 'main', MONTH)!;
+		expect(one).toEqual(legacy);
+		const { accounts, mainAccountIds, lines, ...sums } = one;
+		expect(mainAccountIds).toEqual(['main']);
+		expect(lines.other).toHaveLength(6);
+		expect(accounts.get('main')).toEqual(sums);
+		expect(cascade(fx.items, fx.categories, [], MONTH)).toBeNull();
+		expect(cascade(fx.items, fx.categories, ['main', 'main'], MONTH)!.mainAccountIds).toEqual([
+			'main'
+		]);
 	});
 });
 

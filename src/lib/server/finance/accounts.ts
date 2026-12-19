@@ -1,14 +1,22 @@
 /**
  * Konten (Issue #114, US-3). Jedes Konto ist eine Spalte des Plans; die Reihenfolge der
- * Konten ist die Spaltenreihenfolge. Höchstens ein Hauptkonto (Kaskade, E-21).
+ * Konten ist die Spaltenreihenfolge. Ein oder mehrere Hauptkonten (Gehaltskonten, E-21);
+ * sobald es Konten gibt, ist mindestens eins Hauptkonto.
  */
-import { asc, count, eq, isNull, max, ne } from 'drizzle-orm';
+import { and, asc, count, eq, isNull, max, ne } from 'drizzle-orm';
 import { monthOfDate } from '../../finance/months.ts';
 import { toLockMode, versionState } from '../../finance/plan.ts';
 import { finAccount, finPlan, finPlanLeg } from '../db/schema.ts';
 import type { Db } from '../auth/db-type.ts';
 import { toAccountKind, type AccountKind } from '../../finance/accounts.ts';
 import { writeAudit, type Actor } from './audit.ts';
+import {
+	accountNames,
+	currentMainIds,
+	isMainOfAnyVersion,
+	setVersionMains,
+	versionMainIds
+} from './main-accounts.ts';
 import { reorderPositions } from './order.ts';
 import { LIMITS, type AccountFields } from './parse.ts';
 
@@ -68,17 +76,22 @@ export function getAccount(db: Db, id: string): Account | null {
 export type AccountResult = { ok: true; id: string } | { ok: false; error: string };
 
 /**
- * Macht `id` zum einzigen Hauptkonto (Bankwechsel, Review N-1). Alle **nicht gesperrten**
- * Versionen, die bisher mit dem alten Hauptkonto (oder ohne) rechneten, rechnen ab jetzt mit
- * dem neuen – je ein Protokolleintrag. Gesperrte Versionen behalten ihr Konto.
+ * `liquidityChosen`: Im Formular wurde der Haken „Liquiditätsverlauf“ von Hand gesetzt oder
+ * entfernt. Dann gilt er, auch wenn das Konto gerade Hauptkonto wird; sonst schaltet das
+ * Markieren als Hauptkonto den Verlauf ein (E-21).
  */
-function makeMain(db: Db, id: string, name: string, actor: Actor, now: Date): void {
-	const previous = db
-		.select({ id: finAccount.id })
-		.from(finAccount)
-		.where(eq(finAccount.isMain, true))
-		.get()?.id;
-	db.update(finAccount).set({ isMain: false }).where(ne(finAccount.id, id)).run();
+export interface AccountOptions {
+	liquidityChosen?: boolean;
+}
+
+/**
+ * Überträgt das Markieren bzw. Abwählen eines Hauptkontos auf die Versionen (E-21): Alle
+ * **nicht gesperrten** Versionen nehmen das Konto auf bzw. geben es ab – je ein
+ * Protokolleintrag. Bliebe einer Version so kein Hauptkonto, bekommt sie die aktuellen.
+ * Gesperrte Versionen behalten ihre Hauptkonten (E-4). Aufruf **nach** dem Ändern des
+ * Kennzeichens am Konto, in derselben Transaktion.
+ */
+function syncVersionMains(db: Db, id: string, isMain: boolean, actor: Actor, now: Date): void {
 	const plans = db.select().from(finPlan).all();
 	const versions = plans.map((p) => ({
 		id: p.id,
@@ -86,28 +99,49 @@ function makeMain(db: Db, id: string, name: string, actor: Actor, now: Date): vo
 		lockMode: toLockMode(p.lockMode),
 		lockedAt: p.lockedAt
 	}));
+	const mains = versionMainIds(db);
+	const current = currentMainIds(db);
 	const today = monthOfDate(now);
 	for (const p of plans) {
 		const v = versions.find((x) => x.id === p.id)!;
-		const follows = !p.mainAccountId || (previous && p.mainAccountId === previous);
-		if (!follows || p.mainAccountId === id || versionState(versions, v, today).locked) continue;
-		db.update(finPlan).set({ mainAccountId: id }).where(eq(finPlan.id, p.id)).run();
+		if (versionState(versions, v, today).locked) continue;
+		const before = mains.get(p.id) ?? [];
+		let after = isMain ? [...before, id] : before.filter((x) => x !== id);
+		if (after.length === 0) after = current;
+		if (new Set(after).size === new Set(before).size && after.every((x) => before.includes(x))) {
+			continue;
+		}
+		setVersionMains(db, p.id, after);
+		const ordered = versionMainIds(db).get(p.id) ?? [];
 		writeAudit(db, {
 			actor,
 			action: 'update',
 			entity: 'plan',
 			entityId: p.id,
-			label: `Version „${p.name}“: Hauptkonto jetzt „${name}“`,
+			label: `Version „${p.name}“: Hauptkonten jetzt ${accountNames(db, ordered) || 'keine'}`,
 			at: now
 		});
 	}
 }
 
+/** Gibt es außer `id` noch ein aktives Hauptkonto? */
+function otherMainExists(db: Db, id: string): boolean {
+	return !!db
+		.select({ id: finAccount.id })
+		.from(finAccount)
+		.where(and(eq(finAccount.isMain, true), isNull(finAccount.archivedAt), ne(finAccount.id, id)))
+		.get();
+}
+
+const LAST_MAIN =
+	'Mindestens ein Konto muss Hauptkonto sein. Bitte erst ein anderes Konto als Hauptkonto markieren.';
+
 export function createAccount(
 	db: Db,
 	fields: AccountFields,
 	actor: Actor,
-	now = new Date()
+	now = new Date(),
+	options: AccountOptions = {}
 ): AccountResult {
 	return db.transaction((tx) => {
 		const n = tx.select({ n: count() }).from(finAccount).get()?.n ?? 0;
@@ -120,13 +154,13 @@ export function createAccount(
 		// Das erste Konto wird Hauptkonto, damit die Kaskade sofort rechnet (E-21).
 		const isMain = fields.isMain || n === 0;
 		const id = crypto.randomUUID();
-		// Erst ohne Hauptkonto-Kennzeichen einfügen (eindeutiger Index), dann umstellen.
 		tx.insert(finAccount)
 			.values({
 				id,
 				...fields,
-				isMain: false,
-				liquidity: fields.liquidity || (isMain && n === 0),
+				isMain,
+				// Hauptkonten zeigen den Liquiditätsverlauf zunächst (E-21), abschaltbar.
+				liquidity: fields.liquidity || (isMain && !options.liquidityChosen),
 				position: last + 1,
 				createdBy: actor.id,
 				createdAt: now,
@@ -134,10 +168,6 @@ export function createAccount(
 				updatedAt: now
 			})
 			.run();
-		if (isMain) {
-			makeMain(tx, id, fields.name, actor, now);
-			tx.update(finAccount).set({ isMain: true }).where(eq(finAccount.id, id)).run();
-		}
 		writeAudit(tx, {
 			actor,
 			action: 'create',
@@ -146,6 +176,7 @@ export function createAccount(
 			label: `Konto „${fields.name}“ angelegt`,
 			at: now
 		});
+		if (isMain) syncVersionMains(tx, id, true, actor, now);
 		return { ok: true, id };
 	});
 }
@@ -155,7 +186,8 @@ export function updateAccount(
 	id: string,
 	fields: AccountFields,
 	actor: Actor,
-	now = new Date()
+	now = new Date(),
+	options: AccountOptions = {}
 ): AccountResult {
 	return db.transaction((tx) => {
 		const old = tx.select().from(finAccount).where(eq(finAccount.id, id)).get();
@@ -163,9 +195,18 @@ export function updateAccount(
 		if (fields.isMain && old.archivedAt) {
 			return { ok: false, error: 'Ein archiviertes Konto kann nicht Hauptkonto sein.' };
 		}
-		if (fields.isMain && !old.isMain) makeMain(tx, id, fields.name, actor, now);
+		if (!fields.isMain && old.isMain && !otherMainExists(tx, id)) {
+			return { ok: false, error: LAST_MAIN };
+		}
+		const becomesMain = fields.isMain && !old.isMain;
 		tx.update(finAccount)
-			.set({ ...fields, updatedBy: actor.id, updatedAt: now })
+			.set({
+				...fields,
+				// Beim Markieren als Hauptkonto den Verlauf einschalten (E-21), abschaltbar.
+				liquidity: fields.liquidity || (becomesMain && !options.liquidityChosen),
+				updatedBy: actor.id,
+				updatedAt: now
+			})
 			.where(eq(finAccount.id, id))
 			.run();
 		writeAudit(tx, {
@@ -179,13 +220,15 @@ export function updateAccount(
 					: `Konto „${old.name}“ geändert (jetzt „${fields.name}“)`,
 			at: now
 		});
+		if (fields.isMain !== old.isMain) syncVersionMains(tx, id, fields.isMain, actor, now);
 		return { ok: true, id };
 	});
 }
 
 /**
  * Archivieren bzw. zurückholen (US-3). Archivierte Konten bekommen keine neuen Buchungen.
- * Das Hauptkonto lässt sich erst archivieren, wenn ein anderes Konto Hauptkonto ist.
+ * Ein Hauptkonto verliert beim Archivieren das Kennzeichen (auch in den nicht gesperrten
+ * Versionen); das letzte Hauptkonto lässt sich nicht archivieren.
  */
 export function setAccountArchived(
 	db: Db,
@@ -198,15 +241,17 @@ export function setAccountArchived(
 		const old = tx.select().from(finAccount).where(eq(finAccount.id, id)).get();
 		if (!old) return { ok: false, error: 'Konto nicht gefunden.' };
 		if (!!old.archivedAt === archived) return { ok: true, id };
-		if (archived && old.isMain) {
+		if (archived && old.isMain && !otherMainExists(tx, id)) {
 			return {
 				ok: false,
-				error: 'Das Hauptkonto lässt sich erst archivieren, wenn ein anderes Konto Hauptkonto ist.'
+				error:
+					'Das letzte Hauptkonto lässt sich nicht archivieren. Bitte erst ein anderes Konto als Hauptkonto markieren.'
 			};
 		}
 		tx.update(finAccount)
 			.set({
 				archivedAt: archived ? now : null,
+				isMain: archived ? false : old.isMain,
 				updatedBy: actor.id,
 				updatedAt: now
 			})
@@ -220,6 +265,7 @@ export function setAccountArchived(
 			label: `Konto „${old.name}“ ${archived ? 'archiviert' : 'zurückgeholt'}`,
 			at: now
 		});
+		if (archived && old.isMain) syncVersionMains(tx, id, false, actor, now);
 		return { ok: true, id };
 	});
 }
@@ -242,13 +288,8 @@ export function deleteAccount(db: Db, id: string, actor: Actor, now = new Date()
 		if (accountLegCount(tx, id) > 0) {
 			return { ok: false, error: 'Das Konto hat Buchungen im Plan. Bitte archivieren.' };
 		}
-		// Hauptkonto einer Version oder das aktuelle Hauptkonto: nicht löschen (Review K-a).
-		const usedAsMain = tx
-			.select({ id: finPlan.id })
-			.from(finPlan)
-			.where(eq(finPlan.mainAccountId, id))
-			.get();
-		if (old.isMain || usedAsMain) {
+		// Hauptkonto einer Version oder ein aktuelles Hauptkonto: nicht löschen (Review K-a).
+		if (old.isMain || isMainOfAnyVersion(tx, id)) {
 			return { ok: false, error: 'Das Konto ist Hauptkonto und lässt sich nicht löschen.' };
 		}
 		tx.delete(finAccount).where(eq(finAccount.id, id)).run();
