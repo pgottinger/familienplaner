@@ -111,6 +111,7 @@ Erledigte Einträge stehen **unter** den offenen in einem aufklappbaren Abschnit
 - Sortierbare Listen ohne eigene Logik nutzen `SortableList.svelte` (Griff, Ziehen, ↑↓ ohne JavaScript).
 - **Schnelles Eintragen:** Formulare, mit denen man viele Einträge hintereinander anlegt (Posten), belegen Art, Kategorie und Konto des zuletzt bearbeiteten Eintrags vor und haben einen zweiten Knopf **„Anlegen und nächster“**; die Bestätigung „‹Name› angelegt.“ kommt als Leiste unten (`Toast`), die Seite springt nicht.
 - Zustand einer Version wie in den Mockups: „gilt jetzt“, „ab 01/2027“ (künftig), „abgeschlossen“.
+- **Monatsstände** (Stufe 2): Ein fehlender Monat ist eine **Lücke**, nie 0 – in der Monatsliste als eigene Zeile „kein Stand“, im Diagramm als Unterbrechung der Linie. Auf „Stände eintragen“ steht der Vormonat nur als Platzhalter; leere Felder speichern nichts, ein geleertes Feld verweist auf die Seite des Monats. Getipptes ersetzt keine Live-Meldung; die Zeile sagt stattdessen „Inzwischen von … geändert“. Die Zeile „geändert von …“ hat immer ihren Platz, damit nach dem Speichern nichts springt. Abweichungen vom Soll immer als Text („738,65 € unter Soll (−3,2 %)“), Farbe nur zusätzlich.
 
 ## Hilfe
 

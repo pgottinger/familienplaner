@@ -2,6 +2,8 @@ import { error, fail, redirect } from '@sveltejs/kit';
 import { db } from '#lib/server/db/index.ts';
 import {
 	accountLegCount,
+	balanceCount,
+	sectionCount,
 	deleteAccount,
 	getAccount,
 	parseAccountForm,
@@ -27,6 +29,8 @@ export const load: PageServerLoad = (event) => {
 		id: a.id,
 		archived: !!a.archivedAt,
 		legCount: accountLegCount(db, a.id),
+		balanceCount: balanceCount(db, a.id),
+		sectionCount: sectionCount(db, a.id),
 		persons: ownerOptions(),
 		values: {
 			name: a.name,
@@ -38,6 +42,7 @@ export const load: PageServerLoad = (event) => {
 			liquidity: a.liquidity,
 			cycleStartDay: String(a.cycleStartDay),
 			startBalance: euroInput(a.startBalanceCents),
+			startFromBalance: a.startFromBalance,
 			buffer: euroInput(a.bufferCents)
 		}
 	};
@@ -58,7 +63,7 @@ export const actions: Actions = {
 		});
 		if (!result.ok) return fail(409, { values, errors: { form: result.error } });
 		notifyFinance();
-		redirect(303, '/finanzen/konten');
+		redirect(303, `/finanzen/konten/${a.id}`);
 	},
 	archive: (event) => {
 		const actor = requireFinance(event);

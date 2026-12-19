@@ -20,6 +20,8 @@
 		'Konten mit Beschreibung, Kategorien',
 		'Je Version ein Blatt im Aufbau der bisherigen Tabelle',
 		'Liquiditätsverlauf, Geldflüsse, alle Posten',
+		'Kontostände je Monat mit Kommentar, Soll und Abweichung',
+		'Sparpläne',
 		'Protokoll'
 	];
 </script>

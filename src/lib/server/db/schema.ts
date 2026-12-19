@@ -698,8 +698,14 @@ export const finAccount = sqliteTable('fin_account', {
 	liquidity: integer('liquidity', { mode: 'boolean' }).notNull().default(false),
 	/** Tag des Gehaltseingangs, Beginn des Liquiditätszyklus im Vormonat (E-19), 1–31. */
 	cycleStartDay: integer('cycle_start_day').notNull().default(1),
-	/** Startstand des Zyklus (von Hand, bis Stufe 2 Monatsstände bringt). */
+	/** Startstand des Zyklus von Hand (auch Ersatz, wenn noch kein Monatsstand da ist). */
 	startBalanceCents: integer('start_balance_cents').notNull().default(0),
+	/**
+	 * Startstand aus dem letzten Monatsstand (Stufe 2, US-22): Der Verlauf wird so
+	 * verschoben, dass er am Stichtag des letzten Stands bis zum Zyklusende durch diesen Stand
+	 * geht (src/lib/finance/liquidity.ts). Ohne passenden Stand gilt `start_balance_cents`.
+	 */
+	startFromBalance: integer('start_from_balance', { mode: 'boolean' }).notNull().default(false),
 	/** Puffer im Liquiditätsverlauf (U-9). */
 	bufferCents: integer('buffer_cents').notNull().default(0),
 	archivedAt: integer('archived_at', { mode: 'timestamp_ms' }),
@@ -838,3 +844,64 @@ export type FinAccount = typeof finAccount.$inferSelect;
 export type FinCategory = typeof finCategory.$inferSelect;
 export type FinPlan = typeof finPlan.$inferSelect;
 export type FinPlanItem = typeof finPlanItem.$inferSelect;
+
+// ---------------------------------------------------------------------------
+// Familienfinanzen Stufe 2: Sparkonten (Issue #114, US-9 bis US-11).
+
+/**
+ * Monatsstand eines Kontos (US-9): Stichtag ist der Monatsletzte. Ein fehlender Monat hat
+ * **keine Zeile** (Lücke, nicht 0, US-10). `contribution_cents` = „davon eingezahlt“ (E-11),
+ * optional, trennt Einzahlungen von Wertänderungen. Ein Konto mit Ständen lässt sich nicht
+ * löschen, nur archivieren (Entscheidung E1, Fremdschlüssel `restrict`).
+ */
+export const finBalance = sqliteTable(
+	'fin_balance',
+	{
+		accountId: text('account_id')
+			.notNull()
+			.references(() => finAccount.id, { onDelete: 'restrict' }),
+		/** Monat `YYYY-MM`. */
+		month: text('month').notNull(),
+		/** Stand in Cent, darf negativ sein (Dispo). */
+		balanceCents: integer('balance_cents').notNull(),
+		contributionCents: integer('contribution_cents'),
+		comment: text('comment').notNull().default(''),
+		updatedBy: text('updated_by').references(() => person.id, { onDelete: 'set null' }),
+		updatedAt: integer('updated_at', { mode: 'timestamp_ms' }).notNull()
+	},
+	(t) => [primaryKey({ columns: [t.accountId, t.month] })]
+);
+
+/**
+ * Abschnitt eines Sparplans (US-11): gilt ab `from_month` bis zum nächsten Abschnitt
+ * desselben Kontos. Das Soll je Monat wird berechnet (src/lib/finance/savings.ts), nie
+ * gespeichert. `start_balance_cents` null = das Soll läuft aus dem vorigen Abschnitt weiter
+ * (beim ersten Abschnitt: 0).
+ */
+export const finSavingsPlan = sqliteTable(
+	'fin_savings_plan',
+	{
+		id: text('id')
+			.primaryKey()
+			.$defaultFn(() => crypto.randomUUID()),
+		accountId: text('account_id')
+			.notNull()
+			.references(() => finAccount.id, { onDelete: 'cascade' }),
+		fromMonth: text('from_month').notNull(),
+		startBalanceCents: integer('start_balance_cents'),
+		/** Rate je Fälligkeit (Rate am Monatsanfang). */
+		rateCents: integer('rate_cents').notNull().default(0),
+		/** Monate mit Rate als Bitmaske (Bit 0 = Januar; 4095 = monatlich). */
+		rateMonths: integer('rate_months').notNull().default(4095),
+		/** Angenommene Rendite p. a. in Tausendstel Prozent (5 % = 5000), Monatszins = ÷ 12 (T-2). */
+		returnMilliPct: integer('return_milli_pct').notNull().default(0),
+		targetCents: integer('target_cents'),
+		targetMonth: text('target_month'),
+		updatedBy: text('updated_by').references(() => person.id, { onDelete: 'set null' }),
+		updatedAt: integer('updated_at', { mode: 'timestamp_ms' }).notNull()
+	},
+	(t) => [uniqueIndex('fin_savings_plan_account_month_idx').on(t.accountId, t.fromMonth)]
+);
+
+export type FinBalance = typeof finBalance.$inferSelect;
+export type FinSavingsPlan = typeof finSavingsPlan.$inferSelect;

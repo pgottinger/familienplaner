@@ -130,3 +130,60 @@ export function liquidity(input: LiquidityInput): Liquidity {
 		minDate
 	};
 }
+
+/** Startstand von Hand oder aus einem Monatsstand (Stufe 2, US-22). */
+export type LiquidityStart =
+	| { kind: 'manual' }
+	| {
+			kind: 'balance';
+			/** Monat des Stands; Stichtag ist der Monatsletzte. */
+			month: string;
+			date: string;
+			balanceCents: number;
+			/**
+			 * Stichtag liegt vor dem Vortag des Zyklusbeginns: Der Stand ist älter als der
+			 * Zyklus und wird unverändert als Startstand genommen (Hinweis auf der Seite, F-K2).
+			 */
+			stale: boolean;
+	  };
+
+/**
+ * Monatsstand für den Startstand: der letzte, dessen Stichtag (Monatsletzter) nicht nach dem
+ * Zyklusende liegt; sonst null (dann gilt der Startstand von Hand).
+ */
+export function pickStartBalance<T extends { month: string; balanceCents: number }>(
+	balances: T[],
+	cycleEnd: string
+): T | null {
+	let found: T | null = null;
+	for (const b of balances) {
+		if (dayInMonth(b.month, 31) > cycleEnd) continue;
+		if (!found || b.month > found.month) found = b;
+	}
+	return found;
+}
+
+/**
+ * Startstand aus einem Monatsstand: Liegt der Stichtag im Zyklus, wird der Verlauf so
+ * verschoben, dass er am Ende dieses Tages genau den eingetragenen Stand hat (Startstand =
+ * Stand − Buchungen vom Zyklusbeginn bis zum Stichtag). Ist der Stichtag das Zyklusende,
+ * zählen auch die Posten ohne Buchungstag mit (Endstand = Stand, Review F-K1). Liegt er
+ * davor (z. B. 30.11. bei Gehaltstag 1.), ist der Stand selbst der Startstand.
+ */
+export function startFromBalance(
+	input: Omit<LiquidityInput, 'startCents'>,
+	date: string,
+	balanceCents: number
+): number {
+	const base = liquidity({ ...input, startCents: 0 });
+	if (date < base.start) return balanceCents;
+	if (date >= base.end) return balanceCents - base.endCents;
+	let running = 0;
+	for (const day of base.days) if (day.date <= date) running = day.balance;
+	return balanceCents - running;
+}
+
+/** Ist ein Stand zum Stichtag `date` älter als der Zyklus (vor dem Vortag des Beginns)? */
+export function isStaleStart(date: string, cycleStart: string): boolean {
+	return date < previousDay(cycleStart);
+}

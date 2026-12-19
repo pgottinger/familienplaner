@@ -19,6 +19,8 @@ export const load: PageServerLoad = (event) => {
 			liquidity: first,
 			cycleStartDay: '1',
 			startBalance: '',
+			// Startstand des Verlaufs aus dem letzten Monatsstand, solange es einen gibt (US-22).
+			startFromBalance: true,
 			buffer: ''
 		}
 	};

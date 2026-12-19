@@ -116,6 +116,7 @@ export const load: PageServerLoad = (event) => {
 			liquidity: view.liquidity.map((l) => ({
 				accountId: l.account.id,
 				name: l.account.name,
+				startFrom: l.start,
 				...l.result
 			})),
 			selectedLiquidity:

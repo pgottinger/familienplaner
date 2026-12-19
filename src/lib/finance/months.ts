@@ -71,6 +71,16 @@ export function monthOfDate(date: Date): string {
 	return `${get('year')}-${get('month')}`;
 }
 
+/** Kalendertag (`YYYY-MM-DD`) eines Zeitpunkts in Europe/Berlin. */
+export function dateOfDate(date: Date): string {
+	return new Intl.DateTimeFormat('en-CA', {
+		timeZone: 'Europe/Berlin',
+		year: 'numeric',
+		month: '2-digit',
+		day: '2-digit'
+	}).format(date);
+}
+
 /** Erster Tag eines Monats als Zeitpunkt (Mitternacht UTC, genügt für Vergleiche). */
 export function monthStart(month: string): Date {
 	const [y, m] = split(month);

@@ -1,9 +1,17 @@
 import { db } from '#lib/server/db/index.ts';
-import { listAudit, loadPlanView } from '#lib/server/finance/index.ts';
+import {
+	listAudit,
+	loadPlanView,
+	loadSavings,
+	savingsOverview
+} from '#lib/server/finance/index.ts';
 import { requireFinance } from './shared.server.ts';
 import type { PageServerLoad } from './$types';
 
-/** Übersicht (Bild 1): Kaskade der geltenden Version, Hinweise, Export und Protokoll. */
+/**
+ * Übersicht (Bild 1): Kaskade der geltenden Version, Hinweise, Vermögen aus den Monatsständen
+ * (Stufe 2), Export und Protokoll.
+ */
 export const load: PageServerLoad = (event) => {
 	requireFinance(event);
 	event.depends('live:finance');
@@ -44,6 +52,7 @@ export const load: PageServerLoad = (event) => {
 					buffer: l.result.bufferCents
 				}))
 		},
+		savings: savingsOverview(loadSavings(db), new Date()),
 		lastExport: lastExport && { at: lastExport.at, by: lastExport.personName }
 	};
 };

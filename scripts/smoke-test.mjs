@@ -560,6 +560,8 @@ try {
 		['POST', '/finanzen/freigabe'],
 		['POST', '/finanzen/plan?/deleteItem'],
 		['POST', '/finanzen/konten/neu?/save'],
+		['POST', '/finanzen/konten/staende'],
+		['GET', '/finanzen/konten/staende/__data.json'],
 		['POST', '/api/finanzen/aktiv']
 	]) {
 		await check('Finanzen', `Kind: ${method} ${path} → 403`, async () => {
@@ -672,6 +674,60 @@ try {
 				const res = await request(page);
 				expect(res.status === 200, `${page}: Status ${res.status}`);
 			}
+		}
+	);
+	await check(
+		'Finanzen',
+		'Stände eintragen, Kontoseite, Monat und Sparplan (Stufe 2, US-9 bis US-11)',
+		async () => {
+			const konten = await (await request('/finanzen/konten')).text();
+			const accountId = firstId(konten, '/finanzen/konten/');
+			// Vormonat: lässt sich immer eintragen (der laufende erst ab dem 25., E2).
+			const current = new Intl.DateTimeFormat('en-CA', {
+				timeZone: 'Europe/Berlin',
+				year: 'numeric',
+				month: '2-digit'
+			})
+				.format(new Date())
+				.slice(0, 7);
+			const [y, m] = current.split('-').map(Number);
+			const month = m === 1 ? `${y - 1}-12` : `${y}-${String(m - 1).padStart(2, '0')}`;
+			const save = await request('/finanzen/konten/staende', {
+				form: {
+					month,
+					account: accountId,
+					balance: '1.234,56',
+					contribution: '',
+					comment: 'Smoke',
+					loaded: ''
+				}
+			});
+			expect(save.status === 200, `Stände speichern: Status ${save.status}`);
+			const page = await (await request(`/finanzen/konten/${accountId}`)).text();
+			expect(page.includes('1.234,56'), 'Stand fehlt auf der Kontoseite');
+			const plan = await request(`/finanzen/konten/${accountId}/sparplan/neu?/save`, {
+				form: { fromMonth: month, start: '1.000', rate: '100', rhythm: 'monthly', returnPct: '5' }
+			});
+			expect(plan.status === 303, `Sparplan: Status ${plan.status}`);
+			for (const path of [
+				`/finanzen/konten/${accountId}/sparplan`,
+				`/finanzen/konten/${accountId}/sparplan/neu`,
+				`/finanzen/konten/${accountId}/stand/${month}`,
+				`/finanzen/konten/staende?monat=${month}`
+			]) {
+				const res = await request(path);
+				expect(res.status === 200, `${path}: Status ${res.status}`);
+				expect(
+					(res.headers.get('cache-control') ?? '').includes('no-store'),
+					`${path}: ohne no-store`
+				);
+			}
+			const sections = await (await request(`/finanzen/konten/${accountId}/sparplan`)).text();
+			const sectionId = firstId(sections, `/finanzen/konten/${accountId}/sparplan/`);
+			const edit = await request(`/finanzen/konten/${accountId}/sparplan/${sectionId}`);
+			expect(edit.status === 200, `Abschnitt: Status ${edit.status}`);
+			const future = await request(`/finanzen/konten/${accountId}/stand/2099-12`);
+			expect(future.status === 404, `künftiger Monat: Status ${future.status}`);
 		}
 	);
 	await check('Finanzen', 'Export als Eltern: xlsx, attachment, no-store (T-204)', async () => {

@@ -112,6 +112,28 @@ export const HELP_TOPICS: Record<string, HelpTopic> = {
 		key: 'konten',
 		title: 'Konto bearbeiten'
 	},
+	'/(app)/finanzen/konten/[id]': { area: 'finanzen', key: 'konto', title: 'Konto' },
+	'/(app)/finanzen/konten/staende': {
+		area: 'finanzen',
+		key: 'staende',
+		title: 'Stände eintragen'
+	},
+	'/(app)/finanzen/konten/[id]/stand/[monat]': {
+		area: 'finanzen',
+		key: 'staende',
+		title: 'Monatsstand'
+	},
+	'/(app)/finanzen/konten/[id]/sparplan': { area: 'finanzen', key: 'sparplan', title: 'Sparplan' },
+	'/(app)/finanzen/konten/[id]/sparplan/neu': {
+		area: 'finanzen',
+		key: 'sparplan',
+		title: 'Neuer Abschnitt'
+	},
+	'/(app)/finanzen/konten/[id]/sparplan/[abschnitt]': {
+		area: 'finanzen',
+		key: 'sparplan',
+		title: 'Abschnitt bearbeiten'
+	},
 	'/(app)/finanzen/kategorien': { area: 'finanzen', key: 'kategorien', title: 'Kategorien' },
 	'/(app)/finanzen/export': { area: 'finanzen', key: 'export', title: 'Export' },
 	'/(app)/finanzen/protokoll': { area: 'finanzen', key: 'protokoll', title: 'Protokoll' },

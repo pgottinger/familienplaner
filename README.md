@@ -101,8 +101,9 @@ Der bestehende Google-Familienkalender bleibt die gemeinsame Quelle – die App 
 
 - **Monatsplan statt Excel-Tabelle:** Konten als Spalten, Einnahmen, Ausgaben und Umbuchungen (auch auf mehrere Konten) als Posten, Beträge je Monat oder je Jahr (÷ 12), Buchungstag und Gültigkeit mit „Ende unsicher“.
 - **Kaskade** aus Sicht der Hauptkonten (auch mehrere, z. B. zwei Gehaltskonten: gemeinsam und je Konto): Einnahmen → nach laufenden Kosten → nach Sparen → frei verfügbar; dazu die Blöcke je Kategorie und die Zeile „Gesamt“ je Konto mit Hinweis, wenn ein Konto nicht aufgeht.
-- **Liquiditätsverlauf** vom Gehaltstag bis zum nächsten Gehalt mit tiefstem Stand und Puffer.
-- **Versionen** je Jahr als Kopie, alte Jahre schreibgeschützt, Vergleich mit dem Vorjahr; **Excel-Export** mit allen Versionen, **Protokoll** ohne Beträge.
+- **Liquiditätsverlauf** vom Gehaltstag bis zum nächsten Gehalt mit tiefstem Stand und Puffer; Startstand von Hand oder aus dem letzten Monatsstand.
+- **Sparkonten:** am Monatsende alle Kontostände auf einer Seite eintragen, mit Kommentar und „davon eingezahlt“; je Konto Verlauf mit Lücken statt Nullen und ein **Sparplan** (Abschnitte mit Rate, angenommener Rendite und Ziel) als Soll mit Abweichung in Euro und Prozent.
+- **Versionen** je Jahr als Kopie, alte Jahre schreibgeschützt, Vergleich mit dem Vorjahr; **Excel-Export** mit allen Versionen, Kontoständen und Sparplänen, **Protokoll** ohne Beträge.
 - Nur für Eltern, zusätzlich mit PIN freigegeben; Kinder und das Familiengerät sehen davon nichts.
 
 ### Für die ganze Familie
