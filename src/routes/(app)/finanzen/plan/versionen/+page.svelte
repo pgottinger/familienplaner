@@ -174,6 +174,24 @@
 							</td>
 						</tr>
 					{/each}
+					{#each c.perAccount as row (row.id)}
+						<tr>
+							<th scope="row" class="py-1.5 pl-3 text-left font-normal">
+								frei {row.name}
+							</th>
+							<td class="py-1.5 pl-3 text-right whitespace-nowrap">
+								{row.before === null ? '–' : formatEuro(row.before, { symbol: false })}
+							</td>
+							<td class="py-1.5 pl-3 text-right whitespace-nowrap">
+								{row.after === null ? '–' : formatEuro(row.after, { symbol: false })}
+							</td>
+							<td class="py-1.5 pl-3 text-right whitespace-nowrap">
+								{row.before === null || row.after === null || row.after === row.before
+									? ''
+									: formatEuro(row.after - row.before, { symbol: false, plus: true })}
+							</td>
+						</tr>
+					{/each}
 				</tbody>
 			</table>
 		</section>

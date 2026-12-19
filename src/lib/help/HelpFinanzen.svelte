@@ -56,10 +56,20 @@
 	</p>
 	<ul>
 		<li>
-			<strong>Kaskade:</strong> Aus Sicht des Hauptkontos der Version: Einnahmen, abzüglich der
+			<strong>Kaskade:</strong> Aus Sicht der Hauptkonten der Version: Einnahmen, abzüglich der
 			Kategorie „Laufende Kosten“ (Daueraufträge auf die Kostenkonten), abzüglich „Sparen“,
-			abzüglich aller übrigen Posten, die direkt vom Hauptkonto abgehen =
+			abzüglich aller übrigen Posten, die direkt von einem Hauptkonto abgehen =
 			<strong>frei verfügbar</strong>. Welche Stufe ein Posten hat, bestimmt seine Kategorie.
+		</li>
+		<li>
+			<strong>Mehrere Hauptkonten</strong> (z. B. zwei Gehaltskonten): Die Kaskade rechnet sie
+			<strong>gemeinsam</strong>; Umbuchungen zwischen ihnen heben sich dort auf. Darunter zeigt
+			<strong>Je Hauptkonto</strong> den Anteil jedes Kontos – so sieht man, ob jedes für sich
+			aufgeht. Dort zählt eine Umbuchung zwischen Hauptkonten beim einen als Abgang und beim anderen
+			als Eingang, beide in der Stufe ihrer Kategorie. Soll ein Haushaltsbeitrag beim Empfänger als
+			Einnahme erscheinen, die Umbuchung in eine Kategorie der Stufe „Einnahmen“ legen. In der
+			Tabelle steht die Summe der Hauptkonten in der Spalte <strong>Hauptkonten</strong>. Die Summe
+			eines Blocks lässt Umbuchungen zwischen Hauptkonten weg.
 		</li>
 		<li>
 			<strong>Tabelle</strong> (ab Tablet): wie die Excel-Tabelle, jedes Konto eine Spalte. Die
@@ -97,8 +107,8 @@
 		</li>
 		<li>
 			<strong>Für alle Versionen gelten:</strong> die Stufe einer Kategorie in der Kaskade sowie Gehaltstag,
-			Startstand und Puffer eines Kontos. Ändert man sie, rechnen auch alte Versionen neu. Das Hauptkonto
-			der Kaskade dagegen gehört zur Version.
+			Startstand und Puffer eines Kontos. Ändert man sie, rechnen auch alte Versionen neu. Welche Konten
+			Hauptkonten der Kaskade sind, gehört dagegen zur Version.
 		</li>
 	</ul>
 {:else if key === 'posten'}
@@ -148,13 +158,14 @@
 			umbenennen noch verschieben noch löschen.
 		</li>
 		<li>
-			Jede Version hat ihr eigenes <strong>Hauptkonto</strong> für die Kaskade. Wechselt ihr das Hauptkonto
-			(neue Bank), rechnen alle nicht gesperrten Versionen mit dem neuen; abgeschlossene Jahre behalten
-			das alte.
+			Jede Version hat ihre eigenen <strong>Hauptkonten</strong> für die Kaskade (beim Bearbeiten der
+			Version wählbar). Markiert ihr ein Konto als Hauptkonto oder wählt es ab (z. B. neue Bank), gilt
+			das für alle nicht gesperrten Versionen; abgeschlossene Jahre behalten ihre Hauptkonten. Eine neue
+			Version übernimmt die Hauptkonten der Vorlage, soweit sie nicht archiviert sind.
 		</li>
 		<li>
 			Der Vergleich zeigt neue, entfallene und geänderte Posten und die ganze Kaskade vorher und
-			nachher.
+			nachher, bei mehreren Hauptkonten auch „frei“ je Hauptkonto.
 		</li>
 	</ul>
 {:else if key === 'konten'}
@@ -164,15 +175,16 @@
 			zum Ändern am Griff ziehen.
 		</li>
 		<li>
-			Das <strong>Hauptkonto</strong> ist das Konto mit dem Gehaltseingang; neue Versionen rechnen ihre
-			Kaskade aus seiner Sicht. Für den Verlauf trägt man dort den Gehaltstag, den Startstand und einen
-			Puffer ein – sie gelten für alle Versionen.
+			<strong>Hauptkonten</strong> sind die Konten mit Gehaltseingang, es dürfen mehrere sein (zwei Gehaltskonten).
+			Die Kaskade fasst sie zusammen. Ein neues Hauptkonto zeigt zunächst den Liquiditätsverlauf; dafür
+			trägt man Gehaltstag, Startstand und Puffer ein – sie gelten für alle Versionen. Mindestens ein
+			Konto bleibt Hauptkonto.
 		</li>
 		<li>Keine IBAN, Kontonummern oder Zugangsdaten eintragen – Name und Bank genügen.</li>
 		<li>
 			Konten mit Buchungen lassen sich nur <strong>archivieren</strong>: Sie bleiben in alten
-			Versionen sichtbar, neue Posten buchen nicht mehr darauf. Das Hauptkonto lässt sich erst
-			archivieren, wenn ein anderes Konto Hauptkonto ist.
+			Versionen sichtbar, neue Posten buchen nicht mehr darauf. Ein Hauptkonto verliert dabei das
+			Kennzeichen; das letzte Hauptkonto lässt sich nicht archivieren.
 		</li>
 	</ul>
 {:else if key === 'kategorien'}

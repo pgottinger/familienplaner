@@ -168,6 +168,41 @@ export const FIXTURE_ITEMS_2027: FixtureItem[] = [
 	transfer('Altersvorsorgedepot Anna', 'saving', 15, 'main', [['etf', 15000]])
 ];
 
+/**
+ * Zweites Gehaltskonto (mehrere Hauptkonten, E-21): Ben bekommt sein Gehalt auf „Giro Ben“
+ * (Hauptkonto, Gehaltstag 15.) und überweist am 16. einen Haushaltsbeitrag von 1.500,00 aufs
+ * Hauptgiro – eine Umbuchung zwischen Hauptkonten in der Kategorie Einnahmen. Gemeinsam
+ * bleibt alles wie im Plan mit einem Hauptkonto (frei 975,00); je Konto: Hauptgiro 325,00,
+ * Giro Ben 650,00.
+ */
+export const FIXTURE_SECOND_MAIN: FixtureAccount = {
+	key: 'ben',
+	name: 'Giro Ben',
+	kind: 'giro',
+	bank: 'Direktbank',
+	owner: 'Ben',
+	isMain: true,
+	liquidity: true,
+	cycleStartDay: 15,
+	startBalanceCents: 30000,
+	bufferCents: 20000
+};
+
+/** Konten mit zweitem Gehaltskonto: „Giro Ben“ als zweite Spalte nach dem Hauptgiro. */
+export const FIXTURE_ACCOUNTS_TWO_MAIN: FixtureAccount[] = [
+	FIXTURE_ACCOUNTS[0],
+	FIXTURE_SECOND_MAIN,
+	...FIXTURE_ACCOUNTS.slice(1)
+];
+
+/** Posten einer Version auf zwei Gehaltskonten umstellen (siehe `FIXTURE_SECOND_MAIN`). */
+export function withSecondMain(items: FixtureItem[]): FixtureItem[] {
+	return [
+		...items.map((i) => (i.name === 'Gehalt Ben' ? { ...i, legs: [['ben', i.legs[0][1]]] } : i)),
+		transfer('Haushaltsbeitrag Ben', 'income', 16, 'ben', [['main', 150000]])
+	] as FixtureItem[];
+}
+
 /** Beispieldaten als reine Plan-Posten (IDs = Schlüssel bzw. Namen), für Tests. */
 export function planFixture(items: FixtureItem[] = FIXTURE_ITEMS_2026): {
 	items: PlanItem[];

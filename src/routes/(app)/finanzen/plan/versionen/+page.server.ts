@@ -49,7 +49,20 @@ export const load: PageServerLoad = (event) => {
 				key,
 				before: before.cascade ? before.cascade[key] : null,
 				after: after.cascade ? after.cascade[key] : null
-			}))
+			})),
+			// Bei mehreren Hauptkonten: frei verfügbar je Hauptkonto (E-21); null = in der
+			// Version kein Hauptkonto.
+			perAccount:
+				before.mains.length > 1 || after.mains.length > 1
+					? accounts
+							.filter((a) => before.mains.includes(a) || after.mains.includes(a))
+							.map((a) => ({
+								id: a.id,
+								name: a.name,
+								before: before.cascade?.accounts.get(a.id)?.free ?? null,
+								after: after.cascade?.accounts.get(a.id)?.free ?? null
+							}))
+					: []
 		};
 	}
 	return {

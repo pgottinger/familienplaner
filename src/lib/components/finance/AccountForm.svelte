@@ -23,6 +23,24 @@
 
 	let { values, errors = {}, persons, submitLabel }: Props = $props();
 	const err = (key: string) => (errors[key] ? `acc-${key}-error` : undefined);
+
+	// Markieren als Hauptkonto schaltet den Verlauf ein (E-21) – außer, man hat den Haken
+	// „Liquiditätsverlauf“ selbst gesetzt oder entfernt (dann gilt er, `liquidityChosen`).
+	let liquidityChosen = $state(false);
+	/** Stand von „Liquiditätsverlauf“ vor dem automatischen Setzen, sonst null. */
+	let liquidityBefore: boolean | null = null;
+	function onMainChange(e: Event & { currentTarget: HTMLInputElement }) {
+		const liquidity = e.currentTarget.form?.elements.namedItem('liquidity');
+		if (!(liquidity instanceof HTMLInputElement) || liquidityChosen) return;
+		if (e.currentTarget.checked) {
+			liquidityBefore = liquidity.checked;
+			liquidity.checked = true;
+		} else if (liquidityBefore !== null) {
+			// Gleich wieder abgehakt: automatisch gesetzten Haken zurücknehmen.
+			liquidity.checked = liquidityBefore;
+			liquidityBefore = null;
+		}
+	}
 </script>
 
 {#snippet fieldError(key: string)}
@@ -99,17 +117,30 @@
 
 	<div class="space-y-4 ui-card">
 		<label class="flex min-h-11 items-center gap-3">
-			<input type="checkbox" name="isMain" checked={values.isMain} class="ui-checkbox" />
+			<input
+				type="checkbox"
+				name="isMain"
+				checked={values.isMain}
+				class="ui-checkbox"
+				onchange={onMainChange}
+			/>
 			<span>
 				Hauptkonto <span class="block text-sm text-slate-600 dark:text-slate-400">
-					Gehaltseingang; aus seiner Sicht rechnet die Kaskade
+					Gehaltskonto; die Kaskade fasst alle Hauptkonten zusammen
 				</span>
 			</span>
 		</label>
 		<label class="flex min-h-11 items-center gap-3">
-			<input type="checkbox" name="liquidity" checked={values.liquidity} class="ui-checkbox" />
+			<input
+				type="checkbox"
+				name="liquidity"
+				checked={values.liquidity}
+				class="ui-checkbox"
+				onchange={() => (liquidityChosen = true)}
+			/>
 			Liquiditätsverlauf zeigen
 		</label>
+		<input type="hidden" name="liquidityChosen" value={liquidityChosen ? '1' : ''} />
 		<div class="grid grid-cols-3 gap-3">
 			<div>
 				<label for="acc-day" class="ui-label">Gehaltstag</label>

@@ -15,7 +15,7 @@
 		(form && 'values' in form ? form.values : null) ?? {
 			name: v.name,
 			validFrom: v.validFrom,
-			mainAccountId: v.mainAccountId
+			mainAccountIds: v.mainAccountIds
 		}
 	);
 	const errors = $derived<Record<string, string>>(
@@ -43,7 +43,7 @@
 			{v.superseded
 				? 'Eine neuere Version gilt schon, deshalb ist diese gesperrt.'
 				: 'Diese Version ist gesperrt.'}
-			Name, Beginn, Hauptkonto und Posten lassen sich erst nach dem Entsperren ändern.
+			Name, Beginn, Hauptkonten und Posten lassen sich erst nach dem Entsperren ändern.
 		</p>
 	{/if}
 
@@ -74,16 +74,27 @@
 				/>
 				{#if errors.validFrom}<p class="mt-1 ui-field-error">{errors.validFrom}</p>{/if}
 			</div>
-			<div>
-				<label for="v-main" class="ui-label">Hauptkonto der Kaskade</label>
-				<select id="v-main" name="mainAccountId" class="ui-input">
-					<option value="">keins</option>
+			<input type="hidden" name="loadedMainAccountIds" value={v.mainAccountIds.join(',')} />
+			<fieldset>
+				<legend class="ui-label">Hauptkonten der Kaskade</legend>
+				<div class="mt-1 space-y-1">
 					{#each data.accounts as a (a.id)}
-						<option value={a.id} selected={a.id === values.mainAccountId}>{a.name}</option>
+						<label class="flex min-h-11 items-center gap-3">
+							<input
+								type="checkbox"
+								name="mainAccountIds"
+								value={a.id}
+								checked={values.mainAccountIds.includes(a.id)}
+								class="ui-checkbox"
+							/>
+							{a.name}
+						</label>
 					{/each}
-				</select>
-				{#if errors.mainAccountId}<p class="mt-1 ui-field-error">{errors.mainAccountId}</p>{/if}
-			</div>
+				</div>
+				{#if errors.mainAccountIds}
+					<p class="mt-1 ui-field-error">{errors.mainAccountIds}</p>
+				{/if}
+			</fieldset>
 			{#if errors.form}<p role="alert" class="ui-alert-error">{errors.form}</p>{/if}
 			<button type="submit" class="ui-btn-primary w-full">Speichern</button>
 		</fieldset>

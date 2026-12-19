@@ -7,8 +7,10 @@
 import type { Db } from '../auth/db-type.ts';
 import {
 	FIXTURE_ACCOUNTS,
+	FIXTURE_ACCOUNTS_TWO_MAIN,
 	FIXTURE_ITEMS_2026,
 	FIXTURE_ITEMS_2027,
+	withSecondMain,
 	type FixtureItem
 } from '../../finance/fixture.ts';
 import { ALL_MONTHS } from '../../finance/months.ts';
@@ -57,14 +59,20 @@ const CATEGORY_KEYS: Record<string, string> = {
 	Streaming: 'streaming'
 };
 
-/** `persons`: Name → Person-ID für Inhaber (fehlende Namen = gemeinsam). */
+/**
+ * `persons`: Name → Person-ID für Inhaber (fehlende Namen = gemeinsam). `secondMain`: mit
+ * zweitem Gehaltskonto „Giro Ben“ als weiterem Hauptkonto (E-21).
+ */
 export function seedFinanceFixture(
 	db: Db,
 	actor: Actor,
 	persons: Map<string, string> = new Map(),
-	now = new Date('2026-12-18T10:00:00Z')
+	now = new Date('2026-12-18T10:00:00Z'),
+	options: { secondMain?: boolean } = {}
 ): SeededFinance {
-	for (const a of FIXTURE_ACCOUNTS) {
+	const fixtureAccounts = options.secondMain ? FIXTURE_ACCOUNTS_TWO_MAIN : FIXTURE_ACCOUNTS;
+	const variant = (items: FixtureItem[]) => (options.secondMain ? withSecondMain(items) : items);
+	for (const a of fixtureAccounts) {
 		createAccount(
 			db,
 			{
@@ -84,7 +92,7 @@ export function seedFinanceFixture(
 		);
 	}
 	const byName = new Map(listAccounts(db).map((a) => [a.name, a.id]));
-	const accounts = new Map(FIXTURE_ACCOUNTS.map((a) => [a.key, byName.get(a.name)!]));
+	const accounts = new Map(fixtureAccounts.map((a) => [a.key, byName.get(a.name)!]));
 	const categories = new Map(
 		listCategories(db).map((c) => [CATEGORY_KEYS[c.name] ?? c.name, c.id])
 	);
@@ -98,7 +106,7 @@ export function seedFinanceFixture(
 		}
 		return result.id;
 	};
-	const plan2026 = plan('2026', '2026-01', FIXTURE_ITEMS_2026);
-	const plan2027 = plan('2027', '2027-01', FIXTURE_ITEMS_2027);
+	const plan2026 = plan('2026', '2026-01', variant(FIXTURE_ITEMS_2026));
+	const plan2027 = plan('2027', '2027-01', variant(FIXTURE_ITEMS_2027));
 	return { accounts, categories, plan2026, plan2027 };
 }

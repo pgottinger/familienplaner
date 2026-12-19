@@ -32,7 +32,8 @@ export interface PlanView {
 	categories: Category[];
 	/** Spalten = Konten dieser Version (E-23). */
 	columns: Account[];
-	main: Account | null;
+	/** Hauptkonten der Version in Spaltenreihenfolge (E-21); leer = keine Kaskade. */
+	mains: Account[];
 	cascade: Cascade | null;
 	blocks: Block[];
 	totals: Map<string, AccountTotal>;
@@ -55,21 +56,31 @@ export function buildPlanView(
 		{ validFrom: version.validFrom, lockedSince: version.state.lockedSince },
 		items
 	);
-	// Hauptkonto der Version (nicht das heutige am Konto): alte Versionen bleiben stabil.
-	const main = accounts.find((a) => a.id === version.mainAccountId) ?? null;
-	if (main && !columns.includes(main)) {
-		columns.push(main);
-		columns.sort((a, b) => a.position - b.position);
-	}
+	// Hauptkonten der Version (nicht die heutigen am Konto): alte Versionen bleiben stabil.
+	const mains = accounts
+		.filter((a) => version.mainAccountIds.includes(a.id))
+		.sort((a, b) => a.position - b.position);
+	for (const main of mains) if (!columns.includes(main)) columns.push(main);
+	columns.sort((a, b) => a.position - b.position);
 	return {
 		version,
 		month,
 		items,
 		categories,
 		columns,
-		main,
-		cascade: cascade(items, categories, main?.id ?? null, month),
-		blocks: blocks(items, categories, month),
+		mains,
+		cascade: cascade(
+			items,
+			categories,
+			mains.map((a) => a.id),
+			month
+		),
+		blocks: blocks(
+			items,
+			categories,
+			month,
+			mains.map((a) => a.id)
+		),
 		totals: accountTotals(
 			items,
 			columns.map((a) => a.id),

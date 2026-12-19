@@ -351,6 +351,50 @@ describe('Export der Finanzen (US-8, T-196 bis T-199)', () => {
 			expect(performance.now() - start).toBeLessThan(500);
 		});
 	});
+
+	describe('mit zwei Gehaltskonten (E-21)', () => {
+		beforeEach(() => {
+			seedFinanceFixture(db, anna, new Map(), NOW, { secondMain: true });
+		});
+
+		it('Blatt „Plan 2026“: Spalte „Hauptkonten“, Zwischenstände je Hauptkonto, Spalten summieren sich', () => {
+			const sheets = exportSheets(loadExportData(db, new Map(), NOW));
+			const plan = sheets.find((s) => s.name === 'Plan 2026')!;
+			const label = (c: (typeof plan.rows)[number][number]) =>
+				typeof c === 'string' ? c : c && typeof c === 'object' && 'text' in c ? c.text : '';
+			expect(plan.rows[0].slice(0, 5).map(label)).toEqual([
+				'Posten',
+				'pro Jahr',
+				'Hauptkonten',
+				'Hauptgiro',
+				'Giro Ben'
+			]);
+			expect(plan.rows.every((r) => r.length <= plan.rows[0].length)).toBe(true);
+			expect(plan.widths).toHaveLength(plan.rows[0].length);
+			const find = (text: string) => plan.rows.find((r) => label(r[0]) === text)!;
+			const euros = (r: (typeof plan.rows)[number]) =>
+				r.slice(2, 5).map((c) => (c && typeof c === 'object' && 'euro' in c ? c.euro : null));
+			expect(label(plan.rows[1][0])).toContain('Hauptkonten: Hauptgiro + Giro Ben');
+			expect(euros(find('Einnahmen'))).toEqual([608800, 543800, 65000]);
+			expect(euros(find('Nach Sparen'))).toEqual([133300, 68300, 65000]);
+			expect(euros(find('Frei verfügbar'))).toEqual([97500, 32500, 65000]);
+			expect(euros(find('Gesamt'))).toEqual([97500, 32500, 65000]);
+			// Blocksumme ohne den internen Haushaltsbeitrag (E-21).
+			const sums = plan.rows[0].findIndex((c) => label(c) === 'Blocksumme');
+			expect(find('Summe Einnahmen')[sums]).toEqual({ euro: 608800, bold: true });
+			const overview = sheets.find((s) => s.name === 'Übersicht')!;
+			expect(overview.rows[0].slice(7).map(label)).toEqual([
+				'Frei verfügbar',
+				'Frei Hauptgiro',
+				'Frei Giro Ben'
+			]);
+			expect(overview.rows[2].slice(7)).toEqual([
+				{ euro: 97500 },
+				{ euro: 32500 },
+				{ euro: 65000 }
+			]);
+		});
+	});
 });
 
 describe('Export nur aus der App (S-K5)', () => {

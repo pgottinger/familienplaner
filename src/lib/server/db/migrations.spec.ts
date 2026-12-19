@@ -76,4 +76,41 @@ describe('Migrationen mit Datenübernahme', () => {
 			{ id: 'p27', main_account_id: 'g' }
 		]);
 	});
+
+	it('Mehrere Hauptkonten: jede Version behält ihr Hauptkonto, ohne bleibt ohne (#114, 0020)', () => {
+		const tag = journal.entries.find((e) => e.tag.endsWith('_finanzen_hauptkonten'))?.tag ?? '';
+		const { client, apply } = dbBefore(tag);
+		const account = client.prepare(
+			`INSERT INTO fin_account (id, name, position, is_main, created_at, updated_at)
+			 VALUES (?, ?, ?, ?, 0, 0)`
+		);
+		account.run('g', 'Hauptgiro', 1, 1);
+		account.run('alt', 'Alte Bank', 2, 0);
+		account.run('b', 'Giro Ben', 3, 0);
+		const plan = client.prepare(
+			`INSERT INTO fin_plan (id, name, valid_from, main_account_id, created_at)
+			 VALUES (?, ?, ?, ?, 0)`
+		);
+		plan.run('p25', '2025', '2025-01', 'alt');
+		plan.run('p26', '2026', '2026-01', 'g');
+		plan.run('p27', '2027', '2027-01', null);
+
+		apply();
+
+		const rows = client
+			.prepare('SELECT plan_id, account_id FROM fin_plan_main_account ORDER BY plan_id')
+			.all();
+		expect(rows).toEqual([
+			{ plan_id: 'p25', account_id: 'alt' },
+			{ plan_id: 'p26', account_id: 'g' }
+		]);
+		// Die veraltete Spalte bleibt für das Zurückrollen stehen.
+		expect(
+			client.prepare('SELECT main_account_id AS m FROM fin_plan WHERE id = ?').get('p25')
+		).toEqual({ m: 'alt' });
+		// Ein zweites Hauptkonto ist jetzt erlaubt (eindeutiger Index entfernt).
+		expect(() =>
+			client.prepare(`UPDATE fin_account SET is_main = 1 WHERE id = 'b'`).run()
+		).not.toThrow();
+	});
 });

@@ -1,6 +1,13 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { eq } from 'drizzle-orm';
-import { finAccount, finAudit, finPlanItem, finPlanLeg, person, session } from '../db/schema.ts';
+import {
+	finAudit,
+	finPlanMainAccount,
+	finPlanItem,
+	finPlanLeg,
+	person,
+	session
+} from '../db/schema.ts';
 import { createTestDb } from '../auth/test-db.ts';
 import { hashPin } from '../auth/pin.ts';
 import type { Db } from '../auth/db-type.ts';
@@ -26,6 +33,7 @@ import {
 } from './categories.ts';
 import { listAudit } from './audit.ts';
 import { seedFinanceFixture } from './fixture.ts';
+import { repairVersionMains } from './main-accounts.ts';
 import { reorderPositions } from './order.ts';
 import {
 	LIMITS,
@@ -93,26 +101,33 @@ beforeEach(() => {
 });
 
 describe('Konten (US-3)', () => {
-	it('das erste Konto wird Hauptkonto mit Verlauf, es gibt höchstens ein Hauptkonto (T-125)', () => {
+	it('das erste Konto wird Hauptkonto mit Verlauf; weitere Hauptkonten sind möglich, das letzte bleibt', () => {
 		const a = createAccount(db, accountFields('Hauptgiro'), anna, NOW);
 		const b = createAccount(db, accountFields('Zweitgiro', { isMain: true }), anna, NOW);
-		expect(a.ok && b.ok).toBe(true);
-		const list = listAccounts(db);
-		expect(list.map((x) => [x.name, x.isMain, x.position])).toEqual([
-			['Hauptgiro', false, 1],
-			['Zweitgiro', true, 2]
-		]);
-		expect(list[0].liquidity).toBe(true);
-		// Der Index verhindert ein zweites Hauptkonto auch ohne Fachfunktion.
-		expect(() =>
-			db.update(finAccount).set({ isMain: true }).where(eq(finAccount.name, 'Hauptgiro')).run()
-		).toThrow();
-		if (a.ok) updateAccount(db, a.id, accountFields('Hauptgiro', { isMain: true }), anna, NOW);
-		expect(
+		const c = createAccount(db, accountFields('Tagesgeld'), anna, NOW);
+		if (!a.ok || !b.ok || !c.ok) throw new Error();
+		const mains = () =>
 			listAccounts(db)
 				.filter((x) => x.isMain)
-				.map((x) => x.name)
-		).toEqual(['Hauptgiro']);
+				.map((x) => x.name);
+		expect(mains()).toEqual(['Hauptgiro', 'Zweitgiro']);
+		// Jedes neue Hauptkonto zeigt zunächst den Liquiditätsverlauf (E-21).
+		expect(listAccounts(db).map((x) => x.liquidity)).toEqual([true, true, false]);
+		// Abwählen geht, solange ein anderes Hauptkonto bleibt …
+		expect(updateAccount(db, a.id, accountFields('Hauptgiro'), anna, NOW).ok).toBe(true);
+		expect(mains()).toEqual(['Zweitgiro']);
+		// … das letzte nicht.
+		expect(updateAccount(db, b.id, accountFields('Zweitgiro'), anna, NOW)).toEqual({
+			ok: false,
+			error:
+				'Mindestens ein Konto muss Hauptkonto sein. Bitte erst ein anderes Konto als Hauptkonto markieren.'
+		});
+		expect(mains()).toEqual(['Zweitgiro']);
+		// Später als Hauptkonto markiert: Verlauf an; bleibt aus, wenn man ihn danach abschaltet.
+		updateAccount(db, c.id, accountFields('Tagesgeld', { isMain: true }), anna, NOW);
+		expect(getAccount(db, c.id)!.liquidity).toBe(true);
+		updateAccount(db, c.id, accountFields('Tagesgeld', { isMain: true }), anna, NOW);
+		expect(getAccount(db, c.id)!.liquidity).toBe(false);
 	});
 
 	it('ändern, umbenennen und sortieren schreiben je einen Protokolleintrag', () => {
@@ -120,7 +135,8 @@ describe('Konten (US-3)', () => {
 		const b = createAccount(db, accountFields('Tagesgeld'), anna, NOW);
 		if (!a.ok || !b.ok) throw new Error();
 		expect(
-			updateAccount(db, a.id, accountFields('Hauptgiro', { bank: 'Bank' }), anna, NOW).ok
+			updateAccount(db, a.id, accountFields('Hauptgiro', { bank: 'Bank', isMain: true }), anna, NOW)
+				.ok
 		).toBe(true);
 		expect(getAccount(db, a.id)!.bank).toBe('Bank');
 		expect(reorderAccount(db, b.id, a.id, null, anna, NOW)).toBe(true);
@@ -170,21 +186,15 @@ describe('Konten (US-3)', () => {
 		if (!bank.ok) throw new Error();
 		const error = { ok: false, error: 'Das Konto ist Hauptkonto und lässt sich nicht löschen.' };
 		expect(deleteAccount(db, bank.id, anna, NOW)).toEqual(error);
-		updateAccount(
-			db,
-			seeded.accounts.get('main')!,
-			accountFields('Hauptgiro', { isMain: true }),
-			anna,
-			NOW
-		);
-		// Die offenen Versionen folgen dem Hauptgiro zurück; nutzt aber eine Version das Konto
-		// noch als Hauptkonto, bleibt es gesperrt.
+		// Abgewählt verlässt „Bank“ die offenen Versionen und lässt sich löschen; nutzt aber eine
+		// Version ein Konto noch als Hauptkonto, bleibt es gesperrt.
+		expect(updateAccount(db, bank.id, accountFields('Bank'), anna, NOW).ok).toBe(true);
 		const other = createAccount(db, accountFields('Anderes'), anna, NOW);
 		if (!other.ok) throw new Error();
 		updateVersion(
 			db,
 			seeded.plan2027,
-			{ name: '2027', validFrom: '2027-01', mainAccountId: other.id },
+			{ name: '2027', validFrom: '2027-01', mainAccountIds: [other.id] },
 			anna,
 			NOW
 		);
@@ -349,17 +359,17 @@ describe('Versionen (US-7)', () => {
 			status: 'past',
 			locked: true
 		});
-		const edit = (validFrom: string, name = '2027 neu', mainAccountId: string | null = main) =>
-			updateVersion(db, seeded.plan2027, { name, validFrom, mainAccountId }, anna, NOW);
+		const edit = (validFrom: string, name = '2027 neu', mainAccountIds: string[] = [main]) =>
+			updateVersion(db, seeded.plan2027, { name, validFrom, mainAccountIds }, anna, NOW);
 		expect(edit('2026-01')).toMatchObject({ ok: false, field: 'validFrom' });
-		expect(edit('2027-02', '2027 neu', crypto.randomUUID())).toMatchObject({
+		expect(edit('2027-02', '2027 neu', [main, crypto.randomUUID()])).toMatchObject({
 			ok: false,
-			field: 'mainAccountId'
+			field: 'mainAccountIds'
 		});
 		expect(edit('2027-02').ok).toBe(true);
 		expect(listAudit(db)[0].label).toBe('Version „2027“ geändert (jetzt „2027 neu“)');
 		expect(
-			updateVersion(db, 'weg', { name: 'x', validFrom: '2027-02', mainAccountId: null }, anna, NOW)
+			updateVersion(db, 'weg', { name: 'x', validFrom: '2027-02', mainAccountIds: [] }, anna, NOW)
 				.ok
 		).toBe(false);
 		expect(deleteVersion(db, seeded.plan2027, anna, NOW).ok).toBe(true);
@@ -403,7 +413,7 @@ describe('Versionen (US-7)', () => {
 			updateVersion(
 				db,
 				seeded.plan2026,
-				{ name: '2026', validFrom: '2030-01', mainAccountId: main },
+				{ name: '2026', validFrom: '2030-01', mainAccountIds: [main] },
 				anna,
 				later
 			)
@@ -421,7 +431,7 @@ describe('Versionen (US-7)', () => {
 			updateVersion(
 				db,
 				seeded.plan2027,
-				{ name: '2027', validFrom: '2028-01', mainAccountId: main },
+				{ name: '2027', validFrom: '2028-01', mainAccountIds: [main] },
 				anna,
 				later
 			)
@@ -462,7 +472,7 @@ describe('Versionen (US-7)', () => {
 			updateVersion(
 				db,
 				seeded.plan2027,
-				{ name: '2027', validFrom: '2025-06', mainAccountId: main },
+				{ name: '2027', validFrom: '2025-06', mainAccountIds: [main] },
 				anna,
 				NOW
 			)
@@ -545,31 +555,40 @@ describe('Versionen (US-7)', () => {
 		).toEqual(['Version „2026“ gesperrt', 'Version „2026“ entsperrt']);
 	});
 
-	it('F-W2: Hauptkonto lässt sich erst archivieren, wenn ein anderes Hauptkonto ist', () => {
+	it('F-W2: das letzte Hauptkonto lässt sich nicht archivieren', () => {
 		const seeded = seedFinanceFixture(db, anna);
 		const main = seeded.accounts.get('main')!;
-		expect(getVersion(db, seeded.plan2026, NOW)!.mainAccountId).toBe(main);
+		expect(getVersion(db, seeded.plan2026, NOW)!.mainAccountIds).toEqual([main]);
 		expect(setAccountArchived(db, main, true, anna, NOW)).toEqual({
 			ok: false,
-			error: 'Das Hauptkonto lässt sich erst archivieren, wenn ein anderes Konto Hauptkonto ist.'
+			error:
+				'Das letzte Hauptkonto lässt sich nicht archivieren. Bitte erst ein anderes Konto als Hauptkonto markieren.'
 		});
+		expect(getAccount(db, main)!.archivedAt).toBeNull();
 	});
 
-	it('N-1 Bankwechsel: offene Versionen folgen dem neuen Hauptkonto, gesperrte behalten das alte', () => {
+	it('N-1 Bankwechsel: offene Versionen nehmen das neue Hauptkonto auf und geben das archivierte ab, gesperrte behalten das alte', () => {
 		const seeded = seedFinanceFixture(db, anna);
 		const later = new Date('2027-02-01T10:00:00Z'); // 2027 gilt, 2026 ist gesperrt
 		const old = seeded.accounts.get('main')!;
 		const bank = createAccount(db, accountFields('Neue Bank', { isMain: true }), anna, later);
 		if (!bank.ok) throw new Error(bank.error);
+		// Markieren nimmt das Konto in die offene Version auf, mit Protokolleintrag.
+		expect(getVersion(db, seeded.plan2027, later)!.mainAccountIds).toEqual([old, bank.id]);
+		expect(listAudit(db)[0].label).toBe(
+			'Version „2027“: Hauptkonten jetzt „Hauptgiro“, „Neue Bank“'
+		);
+		// Archivieren nimmt dem alten Konto das Kennzeichen und gibt es aus der offenen Version ab.
 		expect(setAccountArchived(db, old, true, anna, later).ok).toBe(true);
-		// Geltende Version rechnet mit dem neuen Konto, mit Protokolleintrag.
-		expect(getVersion(db, seeded.plan2027, later)!.mainAccountId).toBe(bank.id);
+		expect(getAccount(db, old)!.isMain).toBe(false);
+		expect(getVersion(db, seeded.plan2027, later)!.mainAccountIds).toEqual([bank.id]);
 		expect(listAudit(db).map((e) => e.label)).toContain(
-			'Version „2027“: Hauptkonto jetzt „Neue Bank“'
+			'Version „2027“: Hauptkonten jetzt „Neue Bank“'
 		);
 		// Gesperrte Version rechnet weiter mit dem alten Hauptgiro.
+		expect(getVersion(db, seeded.plan2026, later)!.mainAccountIds).toEqual([old]);
 		const locked = loadPlanView(db, seeded.plan2026, later).view!;
-		expect(locked.main!.id).toBe(old);
+		expect(locked.mains.map((a) => a.id)).toEqual([old]);
 		expect(locked.cascade!.free).toBe(97500);
 		// Eine Kopie der gesperrten Version nimmt nicht das archivierte, sondern das neue Konto.
 		const copy = createVersion(
@@ -578,13 +597,13 @@ describe('Versionen (US-7)', () => {
 			anna,
 			later
 		);
-		expect(copy.ok && getVersion(db, copy.id, later)!.mainAccountId).toBe(bank.id);
+		expect(copy.ok && getVersion(db, copy.id, later)!.mainAccountIds).toEqual([bank.id]);
 		// Umbenennen einer (entsperrten) Version mit archiviertem Hauptkonto geht …
 		expect(setVersionLock(db, seeded.plan2026, false, anna, later)).toBe(true);
 		const rename = updateVersion(
 			db,
 			seeded.plan2026,
-			{ name: '2026 alt', validFrom: '2026-01', mainAccountId: old },
+			{ name: '2026 alt', validFrom: '2026-01', mainAccountIds: [old] },
 			anna,
 			later
 		);
@@ -601,11 +620,11 @@ describe('Versionen (US-7)', () => {
 				updateVersion(
 					db,
 					other.id,
-					{ name: '2029', validFrom: '2029-01', mainAccountId: old },
+					{ name: '2029', validFrom: '2029-01', mainAccountIds: [bank.id, old] },
 					anna,
 					later
 				)
-		).toMatchObject({ ok: false, field: 'mainAccountId' });
+		).toMatchObject({ ok: false, field: 'mainAccountIds' });
 	});
 
 	it('ein bestehendes Hauptkonto erneut speichern ändert keine Version', () => {
@@ -625,11 +644,227 @@ describe('Versionen (US-7)', () => {
 			NOW
 		);
 		if (!v.ok || !old.ok) throw new Error();
-		expect(getVersion(db, v.id, NOW)!.mainAccountId).toBeNull();
+		expect(getVersion(db, v.id, NOW)!.mainAccountIds).toEqual([]);
 		const a = createAccount(db, accountFields('Giro'), anna, NOW);
 		if (!a.ok) throw new Error();
-		expect(getVersion(db, v.id, NOW)!.mainAccountId).toBe(a.id);
-		expect(getVersion(db, old.id, NOW)!.mainAccountId).toBeNull();
+		expect(getVersion(db, v.id, NOW)!.mainAccountIds).toEqual([a.id]);
+		expect(getVersion(db, old.id, NOW)!.mainAccountIds).toEqual([]);
+	});
+});
+
+describe('Mehrere Hauptkonten (E-21)', () => {
+	const later = new Date('2027-02-01T10:00:00Z'); // 2027 gilt, 2026 ist gesperrt
+
+	it('zwei Gehaltskonten: gemeinsame Kaskade wie mit einem, je Konto der eigene Rest', () => {
+		const seeded = seedFinanceFixture(db, anna, new Map(), NOW, { secondMain: true });
+		const view = loadPlanView(db, seeded.plan2026, NOW).view!;
+		const main = seeded.accounts.get('main')!;
+		const ben = seeded.accounts.get('ben')!;
+		expect(view.mains.map((a) => a.name)).toEqual(['Hauptgiro', 'Giro Ben']);
+		expect(view.columns.map((a) => a.name).slice(0, 2)).toEqual(['Hauptgiro', 'Giro Ben']);
+		const c = view.cascade!;
+		expect([c.income, c.afterRunning, c.afterSaving, c.free]).toEqual([
+			608800, 235800, 133300, 97500
+		]);
+		expect(c.accounts.get(main)!.free).toBe(32500);
+		expect(c.accounts.get(ben)!.free).toBe(65000);
+		// Rest je Konto = Netto des Kontos, Summe der Spalten = gemeinsam.
+		expect(c.accounts.get(main)!.free).toBe(view.totals.get(main)!.net);
+		expect(c.accounts.get(ben)!.free).toBe(view.totals.get(ben)!.net);
+		// Der Haushaltsbeitrag ist intern und fehlt in den Posten der gemeinsamen Kaskade.
+		expect(c.lines.income.map((l) => l.item.name)).toEqual([
+			'Gehalt Anna',
+			'Gehalt Ben',
+			'Kindergeld'
+		]);
+		// Verlauf je Hauptkonto mit eigenem Gehaltstag.
+		expect(view.liquidity.map((l) => [l.account.name, l.result.start])).toEqual([
+			['Hauptgiro', '2026-11-28'],
+			['Giro Ben', '2026-12-15']
+		]);
+	});
+
+	it('Markieren und Abwählen gilt für offene Versionen; gesperrte behalten ihre Hauptkonten (E-4)', () => {
+		const seeded = seedFinanceFixture(db, anna);
+		const main = seeded.accounts.get('main')!;
+		const ben = createAccount(db, accountFields('Giro Ben', { isMain: true }), anna, later);
+		if (!ben.ok) throw new Error();
+		expect(getVersion(db, seeded.plan2026, later)!.mainAccountIds).toEqual([main]);
+		expect(getVersion(db, seeded.plan2027, later)!.mainAccountIds).toEqual([main, ben.id]);
+		// Hauptgiro abwählen: die offene Version gibt es ab, die gesperrte behält es.
+		expect(updateAccount(db, main, accountFields('Hauptgiro'), anna, later).ok).toBe(true);
+		expect(getVersion(db, seeded.plan2027, later)!.mainAccountIds).toEqual([ben.id]);
+		expect(getVersion(db, seeded.plan2026, later)!.mainAccountIds).toEqual([main]);
+		expect(loadPlanView(db, seeded.plan2026, later).view!.cascade!.free).toBe(97500);
+		// Archivieren und Löschen ändern die gesperrte Version ebenfalls nicht.
+		expect(setAccountArchived(db, main, true, anna, later).ok).toBe(true);
+		expect(getVersion(db, seeded.plan2026, later)!.mainAccountIds).toEqual([main]);
+		expect(deleteAccount(db, main, anna, later).ok).toBe(false);
+		// Die Hauptkonten einer gesperrten Version lassen sich nicht direkt ändern.
+		expect(
+			updateVersion(
+				db,
+				seeded.plan2026,
+				{ name: '2026', validFrom: '2026-01', mainAccountIds: [ben.id] },
+				anna,
+				later
+			)
+		).toEqual({
+			ok: false,
+			error: 'Diese Version ist gesperrt. Zum Ändern bitte erst entsperren.'
+		});
+		expect(getVersion(db, seeded.plan2026, later)!.mainAccountIds).toEqual([main]);
+	});
+
+	it('bleibt einer offenen Version kein Hauptkonto, bekommt sie die aktuellen', () => {
+		const seeded = seedFinanceFixture(db, anna);
+		const main = seeded.accounts.get('main')!;
+		const ben = createAccount(db, accountFields('Giro Ben', { isMain: true }), anna, NOW);
+		if (!ben.ok) throw new Error();
+		// Version 2027 nur mit dem Hauptgiro, dann das Hauptgiro abwählen.
+		updateVersion(
+			db,
+			seeded.plan2027,
+			{ name: '2027', validFrom: '2027-01', mainAccountIds: [main] },
+			anna,
+			NOW
+		);
+		updateAccount(db, main, accountFields('Hauptgiro'), anna, NOW);
+		expect(getVersion(db, seeded.plan2027, NOW)!.mainAccountIds).toEqual([ben.id]);
+	});
+
+	it('neue Version übernimmt die aktiven Hauptkonten der Vorlage', () => {
+		const seeded = seedFinanceFixture(db, anna, new Map(), NOW, { secondMain: true });
+		const main = seeded.accounts.get('main')!;
+		const ben = seeded.accounts.get('ben')!;
+		const copy = createVersion(
+			db,
+			{ name: '2028', validFrom: '2028-01', copyFrom: seeded.plan2027 },
+			anna,
+			NOW
+		);
+		expect(copy.ok && getVersion(db, copy.id, NOW)!.mainAccountIds).toEqual([main, ben]);
+		// Version mit nur einem der beiden: die Kopie bleibt dabei, auch wenn beide Hauptkonten sind.
+		updateVersion(
+			db,
+			seeded.plan2026,
+			{ name: '2026', validFrom: '2026-01', mainAccountIds: [ben] },
+			anna,
+			NOW
+		);
+		const fromOne = createVersion(
+			db,
+			{ name: '2029', validFrom: '2029-01', copyFrom: seeded.plan2026 },
+			anna,
+			NOW
+		);
+		expect(fromOne.ok && getVersion(db, fromOne.id, NOW)!.mainAccountIds).toEqual([ben]);
+		// Ohne Vorlage: die aktuellen Hauptkonten.
+		const empty = createVersion(
+			db,
+			{ name: '2030', validFrom: '2030-01', copyFrom: null },
+			anna,
+			NOW
+		);
+		expect(empty.ok && getVersion(db, empty.id, NOW)!.mainAccountIds).toEqual([main, ben]);
+	});
+
+	it('Hauptkonten einer Version: Mehrfachauswahl, leer erlaubt, Protokoll ohne Beträge', () => {
+		const seeded = seedFinanceFixture(db, anna, new Map(), NOW, { secondMain: true });
+		const ben = seeded.accounts.get('ben')!;
+		const edit = (ids: string[]) =>
+			updateVersion(
+				db,
+				seeded.plan2027,
+				{ name: '2027', validFrom: '2027-01', mainAccountIds: ids },
+				anna,
+				NOW
+			);
+		expect(edit([ben, ben]).ok).toBe(true);
+		expect(getVersion(db, seeded.plan2027, NOW)!.mainAccountIds).toEqual([ben]);
+		expect(loadPlanView(db, seeded.plan2027, NOW).view!.cascade!.free).toBe(65000);
+		expect(edit([]).ok).toBe(true);
+		expect(loadPlanView(db, seeded.plan2027, NOW).view!.cascade).toBeNull();
+		expect(listAudit(db)[0].label).toBe('Version „2027“ geändert; Hauptkonten jetzt keine');
+		expect(edit([ben]).ok).toBe(true);
+		expect(listAudit(db)[0].label).toBe('Version „2027“ geändert; Hauptkonten jetzt „Giro Ben“');
+		expect(edit([ben]).ok).toBe(true);
+		expect(listAudit(db)[0].label).toBe('Version „2027“ geändert');
+	});
+
+	it('ein veraltetes Formular setzt die Hauptkonten nicht still zurück', () => {
+		const seeded = seedFinanceFixture(db, anna);
+		const main = seeded.accounts.get('main')!;
+		// Formular mit Stand [Hauptgiro] geladen, dann wird Giro Ben am Konto markiert.
+		const ben = createAccount(db, accountFields('Giro Ben', { isMain: true }), anna, NOW);
+		if (!ben.ok) throw new Error();
+		const save = (loaded: string[]) =>
+			updateVersion(
+				db,
+				seeded.plan2027,
+				{
+					name: '2027 neu',
+					validFrom: '2027-01',
+					mainAccountIds: [main],
+					loadedMainAccountIds: loaded
+				},
+				anna,
+				NOW
+			);
+		expect(save([main])).toEqual({
+			ok: false,
+			field: 'mainAccountIds',
+			error:
+				'Die Hauptkonten dieser Version wurden inzwischen geändert. Bitte die Seite neu laden und noch einmal versuchen.'
+		});
+		expect(getVersion(db, seeded.plan2027, NOW)).toMatchObject({
+			name: '2027',
+			mainAccountIds: [main, ben.id]
+		});
+		// Mit dem aktuellen Stand (Reihenfolge egal) geht es.
+		expect(save([ben.id, main]).ok).toBe(true);
+		expect(getVersion(db, seeded.plan2027, NOW)!.mainAccountIds).toEqual([main]);
+	});
+
+	it('der Haken „Liquiditätsverlauf“ gilt, wenn man ihn beim Markieren selbst entfernt hat', () => {
+		createAccount(db, accountFields('Hauptgiro'), anna, NOW);
+		const b = createAccount(db, accountFields('Giro Ben', { isMain: true }), anna, NOW, {
+			liquidityChosen: true
+		});
+		const c = createAccount(db, accountFields('Tagesgeld'), anna, NOW);
+		if (!b.ok || !c.ok) throw new Error();
+		expect(getAccount(db, b.id)!.liquidity).toBe(false);
+		updateAccount(db, c.id, accountFields('Tagesgeld', { isMain: true }), anna, NOW, {
+			liquidityChosen: true
+		});
+		expect(getAccount(db, c.id)!.liquidity).toBe(false);
+	});
+
+	it('Reparatur nach Zurückrollen: Versionen ohne Hauptkonten bekommen das aus main_account_id', () => {
+		const seeded = seedFinanceFixture(db, anna);
+		const main = seeded.accounts.get('main')!;
+		const empty = createVersion(
+			db,
+			{ name: '2028', validFrom: '2028-01', copyFrom: null },
+			anna,
+			NOW
+		);
+		if (!empty.ok) throw new Error();
+		updateVersion(
+			db,
+			empty.id,
+			{ name: '2028', validFrom: '2028-01', mainAccountIds: [] },
+			anna,
+			NOW
+		);
+		// Alter Code legt eine Version nur mit main_account_id an.
+		db.delete(finPlanMainAccount).where(eq(finPlanMainAccount.planId, seeded.plan2027)).run();
+		expect(getVersion(db, seeded.plan2027, NOW)!.mainAccountIds).toEqual([]);
+		expect(repairVersionMains(db)).toBe(1);
+		expect(getVersion(db, seeded.plan2027, NOW)!.mainAccountIds).toEqual([main]);
+		// Idempotent; bewusst leere Versionen bleiben leer.
+		expect(repairVersionMains(db)).toBe(0);
+		expect(getVersion(db, empty.id, NOW)!.mainAccountIds).toEqual([]);
 	});
 });
 
