@@ -3,6 +3,7 @@ import { db } from '#lib/server/db/index.ts';
 import {
 	deleteItem,
 	getItem,
+	listLoans,
 	loadPlanView,
 	restoreDeletedItem
 } from '#lib/server/finance/index.ts';
@@ -33,6 +34,12 @@ export const load: PageServerLoad = (event) => {
 	if (!view) return { versions: list, ansicht, plan: null };
 
 	const names = new Map(view.columns.map((a) => [a.id, a.name]));
+	const loanNames = new Map(listLoans(db).map((l) => [l.id, l.name]));
+	const itemLoans = new Map(view.items.map((i) => [i.id, i.loanId]));
+	const loanOf = (itemId: string) => {
+		const id = itemLoans.get(itemId);
+		return id ? { id, name: loanNames.get(id) ?? '' } : null;
+	};
 	const record = (map: Map<string, number>) => Object.fromEntries(map);
 	const c = view.cascade;
 	const previous = versions.find((v) => v.validFrom < view.version.validFrom);
@@ -103,7 +110,9 @@ export const load: PageServerLoad = (event) => {
 					bookingDay: r.item.bookingDay,
 					validFrom: r.item.validFrom,
 					validTo: r.item.validTo,
-					endUncertain: r.item.endUncertain
+					endUncertain: r.item.endUncertain,
+					// Verweis auf einen Kredit (E-20, ↗ in der Tabelle).
+					loan: loanOf(r.item.id)
 				}))
 			})),
 			totals: Object.fromEntries(view.totals),

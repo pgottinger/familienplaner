@@ -8,7 +8,7 @@ import { error, redirect } from '@sveltejs/kit';
 import { db } from '#lib/server/db/index.ts';
 import { listPersons, requireParent } from '#lib/server/auth/index.ts';
 import { publish } from '#lib/server/events.ts';
-import { listAccounts, listCategories, type Actor } from '#lib/server/finance/index.ts';
+import { listAccounts, listCategories, listLoans, type Actor } from '#lib/server/finance/index.ts';
 // Direkt aus unlock.ts, damit der Guard-Test die Freigabe gezielt ersetzen kann.
 import { checkFinanceUnlock } from '#lib/server/finance/unlock.ts';
 
@@ -53,15 +53,17 @@ export function formId(form: FormData, key: string): string | null {
 }
 
 /**
- * Auswahl für das Posten-Formular: Kategorien und Konten, auf die gebucht werden darf
- * (nicht archiviert, oder schon im Posten).
+ * Auswahl für das Posten-Formular: Kategorien, Konten, auf die gebucht werden darf
+ * (nicht archiviert, oder schon im Posten), und Kredite für den Verweis.
  */
 export function itemFormOptions(own: string[] = []) {
 	const categories = listCategories(db).map((c) => ({ id: c.id, name: c.name, stage: c.stage }));
 	const accounts = listAccounts(db)
 		.filter((a) => !a.archivedAt || own.includes(a.id))
 		.map((a) => ({ id: a.id, name: a.name }));
-	return { categories, accounts };
+	// Kredite für den Verweis (E-20).
+	const loans = listLoans(db).map((l) => ({ id: l.id, name: l.name }));
+	return { categories, accounts, loans };
 }
 
 /** Personen als mögliche Inhaber eines Kontos. */

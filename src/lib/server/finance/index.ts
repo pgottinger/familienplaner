@@ -4,6 +4,8 @@ export * from './audit.ts';
 export * from './balances.ts';
 export * from './categories.ts';
 export * from './export.ts';
+export * from './loan-view.ts';
+export * from './loans.ts';
 export * from './parse.ts';
 export * from './plans.ts';
 export * from './savings-plans.ts';

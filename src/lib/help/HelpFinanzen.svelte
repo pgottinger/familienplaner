@@ -6,7 +6,7 @@
 	<p>
 		Die Finanzen der Familie an einem Ort: der Monatsplan wie bisher in der Excel-Tabelle, mit
 		Kaskade, Konten als Spalten und Liquiditätsverlauf, dazu die Monatsstände der Konten mit
-		Sparplan. Kredite und Altersvorsorge folgen in den nächsten Ausbaustufen.
+		Sparplan und die Kredite mit Tilgungsplan. Die Altersvorsorge folgt in der nächsten Ausbaustufe.
 	</p>
 	<ul>
 		<li>
@@ -18,6 +18,10 @@
 			<strong>Konten:</strong> Das Vermögen ist die Summe der letzten Stände aller aktiven Konten. Fehlt
 			bei einem Konto, das schon Stände hat, der Stand des Vormonats, erinnert eine gelbe Zeile daran;
 			ebenso, wenn ein Konto unter seinem Soll liegt.
+		</li>
+		<li>
+			<strong>Kredite:</strong> Die Restschuld steht nach der letzten gezahlten Rate; ein Tipp öffnet
+			den Kredit mit Tilgungsplan. Kredite zählen nicht zum Vermögen.
 		</li>
 		<li>
 			<strong>Nur für Eltern:</strong> Kinder sehen weder den Menüpunkt noch die Seiten. Am Familiengerät
@@ -137,6 +141,10 @@
 		<li>
 			<strong>Gültig ab / bis</strong> begrenzt den Posten auf Monate.
 			<strong>Ende unsicher</strong> lässt ihn weiter zählen, aber die Übersicht erinnert daran.
+		</li>
+		<li>
+			<strong>Kredit</strong> (wenn es Kredite gibt): Rate oder Sondertilgung eines Kredits als Posten
+			verknüpfen. Die Kreditseite zeigt dann, ob Plan und Kredit zusammenpassen; im Plan steht ↗.
 		</li>
 		<li>
 			Art, Kategorie und Konto des zuletzt angelegten oder geänderten Postens sind vorbelegt.
@@ -282,6 +290,115 @@
 		</li>
 		<li>Löschen geht sofort; auf der Sparplan-Seite lässt es sich 8 Sekunden rückgängig machen.</li>
 	</ul>
+{:else if key === 'kredite'}
+	<ul>
+		<li>
+			Je Kredit steht die <strong>Restschuld</strong> nach der letzten gezahlten Rate und der Monat, in
+			dem er laut Plan abbezahlt ist („schuldenfrei“). Ein Tipp öffnet den Tilgungsplan.
+		</li>
+		<li>
+			Kredite sind keine Konten und keine Spalten im Plan. Rate und Sondertilgung bleiben Posten im
+			Plan (Ausgabe vom zahlenden Konto) und können auf den Kredit <strong>verweisen</strong> (Feld „Kredit“
+			im Posten). Weichen Plan und Kredit ab, steht das hier und auf der Kreditseite.
+		</li>
+	</ul>
+{:else if key === 'kreditform'}
+	<ul>
+		<li>Die Eckdaten stehen im Darlehensvertrag bzw. im Tilgungsplan der Bank.</li>
+		<li>
+			<strong>Monatliche Rate als:</strong> entweder die Rate in Euro oder die
+			<strong>anfängliche Tilgung</strong> in Prozent. Aus der Tilgung rechnet die App die Rate: (Sollzins
+			+ Tilgung) × Darlehensbetrag ÷ 12, auf den Cent gerundet. Gespeichert wird die Rate.
+		</li>
+		<li>
+			<strong>Sollzins</strong> mit bis zu drei Nachkommastellen (3,875).
+			<strong>Erste Rate</strong> ist der Monat der ersten Rate; das Auszahlungsdatum ist nur zur Information.
+		</li>
+		<li>
+			<strong>Zinsbindung bis</strong> ist der letzte Monat mit diesem Sollzins. Danach rechnet die App
+			mit demselben Satz weiter, bis ihr unter „Anschlussfinanzierung“ einen Abschnitt anlegt.
+		</li>
+		<li>
+			<strong>Sondertilgungsrecht</strong> ist der Anteil des Darlehensbetrags, den ihr je Kalenderjahr
+			zusätzlich tilgen dürft. Jahre darüber sind im Tilgungsplan markiert.
+		</li>
+		<li>
+			Löschen entfernt den Kredit mit Sondertilgungen, Bankständen und Abschnitten. Plan-Posten
+			bleiben und verlieren nur den Verweis.
+		</li>
+	</ul>
+{:else if key === 'kredit'}
+	<ul>
+		<li>
+			Oben stehen die Kennzahlen: <strong>Restschuld</strong> nach der letzten gezahlten Rate,
+			Restschuld am Ende der Zinsbindung, <strong>schuldenfrei</strong> (Monat der letzten Rate),
+			Zinsen gesamt und die
+			<strong>Zinsersparnis</strong> durch Sondertilgungen. Darunter jeweils der Wert ohne Sondertilgung.
+		</li>
+		<li>
+			Der <strong>Tilgungsplan</strong> steht je Jahr mit Summen in vollen Euro; ein Tipp auf ein
+			Jahr klappt die Monate (mit Cent) auf. Das laufende Jahr ist offen, markiert ist der Monat der
+			letzten gezahlten Rate. <strong>mit / ohne Sondertilgung</strong>
+			schaltet die ganze Tabelle um. „Bank ±0,00“ am Jahr vergleicht mit der eingetragenen Restschuld
+			laut Bank (nur mit Sondertilgung, denn so rechnet auch die Bank). „über Recht“: mehr Sondertilgung
+			als erlaubt.
+		</li>
+		<li>
+			<strong>Rechenregeln</strong> (wie bei den meisten Banken, 30/360): Die Rate wird am Monatsende
+			gezahlt. Zins des Monats = Restschuld × Sollzins ÷ 12, kaufmännisch auf den Cent gerundet; Tilgung
+			= Rate − Zins. Die letzte Rate ist Restschuld + Zins. Sondertilgungen kommen nach der Rate des Monats
+			und höchstens bis zur Restschuld. Beispiel: 320.000 € zu 3,800 % mit 1.546,67 € Rate – erste Rate
+			Zins 1.013,33 €, Tilgung 533,34 €, Rest 319.466,66 €.
+		</li>
+		<li>
+			Rechnet die Bank anders (z. B. tagesgenau), weicht der Plan um einige Cent ab; die Restschuld
+			laut Bank zeigt das. Deckt die Rate die Zinsen nicht oder läuft der Kredit länger als 50
+			Jahre, zeigt die Seite einen Fehler statt eines Plans.
+		</li>
+	</ul>
+{:else if key === 'sondertilgungen'}
+	<ul>
+		<li>
+			<strong>jeden Monat</strong> (wie der feste Posten im Plan) oder <strong>jährlich</strong> in
+			einem Monat, jeweils ab und optional bis; <strong>einmalig</strong> in genau einem Monat.
+		</li>
+		<li>
+			Eine Sondertilgung zählt nach der Rate des Monats. Ist sie größer als die Restschuld, wird sie
+			gekürzt und der Kredit ist danach abbezahlt.
+		</li>
+		<li>
+			<strong>Je Jahr</strong> steht der übliche Jahresbetrag in einer Zeile, unter „Abweichend“ nur Jahre,
+			die davon abweichen; über dem Sondertilgungsrecht ist das Kalenderjahr markiert. Eine einmalige
+			Sondertilgung muss zwischen erster und letzter Rate liegen. Verweist ein Plan-Posten als Sondertilgung
+			auf den Kredit, vergleicht die App ihn mit den regelmäßigen Sondertilgungen (jährliche zählen mit
+			einem Zwölftel).
+		</li>
+		<li>Löschen geht sofort; auf der Liste lässt es sich 8 Sekunden rückgängig machen.</li>
+	</ul>
+{:else if key === 'kreditbank'}
+	<ul>
+		<li>
+			Die <strong>Restschuld laut Bank</strong> vom Kontoauszug mit Tag eintragen. Daneben steht die berechnete
+			Restschuld am selben Tag und die Abweichung.
+		</li>
+		<li>
+			Die Rate eines Monats zählt erst am Monatsletzten: Ein Stand vom 31.12. enthält die
+			Dezember-Rate, ein Stand vom 15.12. nicht. Bucht eure Bank früher im Monat ab, weicht ein
+			Stand von einem Tag dazwischen um eine Monatstilgung ab – am besten den Stand zum Monatsende
+			eintragen.
+		</li>
+		<li>Löschen geht sofort; auf der Liste lässt es sich 8 Sekunden rückgängig machen.</li>
+	</ul>
+{:else if key === 'abschnitte'}
+	<ul>
+		<li>
+			Ändern sich Sollzins oder Rate (Anschlussfinanzierung nach der Zinsbindung), legt ihr ab dem
+			Monat einen <strong>Abschnitt</strong> an. Der Tilgungsplan rechnet ab dort mit dem neuen Satz und
+			der neuen Rate weiter, vorher bleibt alles gleich.
+		</li>
+		<li>Ein Abschnitt beginnt nach der ersten Rate; je Monat gibt es höchstens einen.</li>
+		<li>Löschen geht sofort; auf der Liste lässt es sich 8 Sekunden rückgängig machen.</li>
+	</ul>
 {:else if key === 'kategorien'}
 	<ul>
 		<li>
@@ -295,8 +412,9 @@
 	<ul>
 		<li>
 			<strong>Als Excel herunterladen</strong> erzeugt eine Datei mit allen Versionen im Aufbau der bisherigen
-			Tabelle, den Monatsständen mit Kommentaren, Soll und Abweichung sowie den Sparplänen, nur mit Werten
-			(keine Formeln). Sie wird nicht auf dem Server gespeichert.
+			Tabelle, den Monatsständen mit Kommentaren, Soll und Abweichung, den Sparplänen und je Kredit Eckdaten,
+			Sondertilgungen und Tilgungsplan, nur mit Werten (keine Formeln). Sie wird nicht auf dem Server
+			gespeichert.
 		</li>
 		<li>Die Datei landet im Download-Ordner des Geräts – dort gut aufbewahren oder löschen.</li>
 		<li>

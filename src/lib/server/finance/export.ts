@@ -1,8 +1,8 @@
 /**
  * Excel-Export der Finanzen (Issue #114, US-8, US-19; Stufe 1: Plan, Stufe 2: Stände und
- * Sparpläne). Die Datei entsteht
+ * Sparpläne, Stufe 3: Kredite). Die Datei entsteht
  * im Speicher beim Herunterladen und wird nicht gespeichert. Nur Werte (E-15): Summen
- * kommen aus derselben Rechnung wie die Seiten (`view.ts`, T-197).
+ * kommen aus derselben Rechnung wie die Seiten (`view.ts`, `loan-view.ts`, T-197).
  */
 import type { Db } from '../auth/db-type.ts';
 import { berlinDateTime as berlinWall } from '../calendar/time.ts';
@@ -24,6 +24,8 @@ import {
 	ALL_MONTHS
 } from '../../finance/months.ts';
 import { RHYTHM_LABELS, rhythmOf } from '../../finance/savings.ts';
+import { CONVENTION_LABELS, SPECIAL_KIND_LABELS } from '../../finance/loan.ts';
+import { loadLoanViews, type LoanView } from './loan-view.ts';
 import { listAccounts, type Account } from './accounts.ts';
 import { listAudit, writeAudit, type Actor } from './audit.ts';
 import { listCategories } from './categories.ts';
@@ -75,6 +77,8 @@ export interface ExportData {
 	persons: Map<string, string>;
 	/** Monatsstände und Sparpläne je Konto (Stufe 2), in Kontenreihenfolge. */
 	savings: AccountSavings[];
+	/** Kredite fertig gerechnet (Stufe 3). */
+	loans: LoanView[];
 }
 
 function accountsSheet(data: ExportData): Sheet {
@@ -520,7 +524,198 @@ function savingsPlansSheet(savings: AccountSavings[]): Sheet {
 	return { name: 'Sparpläne', rows, widths: [22, 12, 14, 14, 16, 12, 14, 12, 18, 18] };
 }
 
-/** Alle Blätter der Datei (Stufe 1 und 2). */
+const rate = (milli: number): Cell => ({ pct: milli / 100_000, precise: true });
+const euroOrNull = (cents: number | null | undefined): Cell =>
+	cents === null || cents === undefined ? null : { euro: cents };
+const monthCell = (month: string | null | undefined): Cell =>
+	month ? { date: `${month}-01` } : null;
+
+/** Je Kredit Eckdaten und Kennzahlen mit und ohne Sondertilgung (US-13, US-14, US-19). */
+function loansSheet(loans: LoanView[], names: Map<string, string>): Sheet {
+	const rows: Cell[][] = [
+		[
+			'Kredit',
+			'Bank',
+			'Rate von Konto',
+			'Darlehensbetrag',
+			'Auszahlung',
+			'Erste Rate',
+			'Sollzins',
+			'Rate',
+			'Zinsbindung bis',
+			'Sondertilgungsrecht p. a.',
+			'Zinsrechnung',
+			'Restschuld nach letzter Rate',
+			'Letzte gezahlte Rate',
+			'Restschuld Ende Zinsbindung',
+			'… ohne Sondertilgung',
+			'Schuldenfrei',
+			'… ohne Sondertilgung',
+			'Zinsen gesamt',
+			'… ohne Sondertilgung',
+			'Zinsersparnis',
+			'Hinweis',
+			'Beschreibung'
+		].map(head)
+	];
+	for (const v of loans) {
+		const l = v.loan;
+		const c = v.comparison;
+		rows.push([
+			l.name,
+			l.bank,
+			l.accountId ? (names.get(l.accountId) ?? '') : '',
+			{ euro: l.principalCents },
+			l.disbursedOn ? { date: l.disbursedOn } : null,
+			monthCell(l.firstPaymentMonth),
+			rate(l.rateMilliPct),
+			{ euro: l.paymentCents },
+			monthCell(l.fixedUntilMonth),
+			l.specialLimitBp === null ? null : { pct: l.specialLimitBp / 10_000 },
+			CONVENTION_LABELS[l.convention],
+			euroOrNull(c?.with.currentResidual),
+			monthCell(c?.with.paidThrough),
+			euroOrNull(c?.with.fixedEndResidual),
+			euroOrNull(c?.without?.fixedEndResidual),
+			monthCell(c?.with.debtFreeMonth),
+			monthCell(c?.without?.debtFreeMonth),
+			euroOrNull(c?.with.totalInterest),
+			euroOrNull(c?.without?.totalInterest),
+			euroOrNull(c?.interestSaved),
+			v.plan.ok ? '' : `${v.plan.error} (ab ${monthShort(v.plan.month)})`,
+			l.description
+		]);
+	}
+	return {
+		name: 'Kredite',
+		rows,
+		widths: [
+			22, 16, 16, 16, 12, 12, 10, 14, 14, 12, 30, 18, 12, 18, 18, 12, 12, 16, 16, 16, 30, 50
+		],
+		freezeCols: 1
+	};
+}
+
+/** Blatt „Kreditdetails“: Sondertilgungen, Abschnitte und Restschuld laut Bank aller Kredite (US-14, US-15). */
+function loanDetailsSheet(loans: LoanView[]): Sheet {
+	const rows: Cell[][] = [
+		[
+			'Kredit',
+			'Was',
+			'Ab / am',
+			'Bis',
+			'Im Monat',
+			'Betrag',
+			'Sollzins',
+			'Berechnet',
+			'Abweichung',
+			'Kommentar'
+		].map(head)
+	];
+	for (const v of loans) {
+		for (const s of v.specials) {
+			rows.push([
+				v.loan.name,
+				`Sondertilgung ${SPECIAL_KIND_LABELS[s.kind]}`,
+				monthCell(s.fromMonth),
+				monthCell(s.toMonth),
+				s.kind === 'yearly' && s.month ? MONTH_NAMES[s.month - 1] : null,
+				{ euro: s.amountCents },
+				null,
+				null,
+				null,
+				s.comment
+			]);
+		}
+		for (const p of v.periods) {
+			rows.push([
+				v.loan.name,
+				'Abschnitt (Anschlussfinanzierung)',
+				monthCell(p.fromMonth),
+				null,
+				null,
+				{ euro: p.paymentCents },
+				rate(p.rateMilliPct),
+				null,
+				null,
+				''
+			]);
+		}
+		for (const a of v.actuals) {
+			rows.push([
+				v.loan.name,
+				'Restschuld laut Bank',
+				{ date: a.date },
+				null,
+				null,
+				{ euro: a.residualCents },
+				null,
+				euroOrNull(a.planCents),
+				euroOrNull(a.deviation),
+				a.comment
+			]);
+		}
+	}
+	return { name: 'Kreditdetails', rows, widths: [22, 30, 12, 12, 12, 14, 10, 14, 14, 50] };
+}
+
+/**
+ * Tilgungsplan eines Kredits (US-13): je Monat mit Sondertilgung, dazu Restschuld ohne
+ * Sondertilgung; am Ende die Summen. Werte aus `loan-view.ts`, keine Formeln (T-197).
+ */
+function scheduleSheet(v: LoanView): Sheet {
+	const without = new Map(v.without.rows.map((r) => [r.month, r.residual]));
+	const rows: Cell[][] = [
+		[
+			'Monat',
+			'Sollzins',
+			'Rate',
+			'Zins',
+			'Tilgung',
+			'Sondertilgung',
+			'Restschuld',
+			'Restschuld ohne Sondertilgung',
+			'Jahr über Sondertilgungsrecht'
+		].map(head)
+	];
+	for (const y of v.years) {
+		for (const r of y.rows) {
+			rows.push([
+				monthCell(r.month),
+				rate(r.rateMilliPct),
+				{ euro: r.payment },
+				{ euro: r.interest },
+				{ euro: r.principal },
+				r.special ? { euro: r.special } : null,
+				{ euro: r.residual },
+				euroOrNull(without.get(r.month)),
+				y.specialOverLimit ? 'ja' : ''
+			]);
+		}
+	}
+	const sum = (key: 'payment' | 'interest' | 'principal' | 'special') =>
+		v.plan.rows.reduce((s, r) => s + r[key], 0);
+	rows.push(
+		[],
+		[
+			bold('Summe'),
+			null,
+			{ euro: sum('payment'), bold: true },
+			{ euro: sum('interest'), bold: true },
+			{ euro: sum('principal'), bold: true },
+			{ euro: sum('special'), bold: true }
+		]
+	);
+	if (!v.plan.ok) rows.push([`${v.plan.error} (ab ${monthShort(v.plan.month)})`]);
+	return {
+		name: `Tilgung ${v.loan.name}`,
+		rows,
+		widths: [12, 10, 14, 14, 14, 14, 16, 18, 14],
+		filter: false
+	};
+}
+
+/** Alle Blätter der Datei (Stufe 1 bis 3). */
 export function exportSheets(data: ExportData): Sheet[] {
 	const names = new Map(data.accounts.map((a) => [a.id, a.name]));
 	const views = [...data.views].sort((a, b) =>
@@ -594,6 +789,13 @@ export function exportSheets(data: ExportData): Sheet[] {
 		balanceMatrixSheet(data.savings),
 		balancesSheet(data.savings),
 		savingsPlansSheet(data.savings),
+		...(data.loans.length
+			? [
+					loansSheet(data.loans, names),
+					loanDetailsSheet(data.loans),
+					...data.loans.map(scheduleSheet)
+				]
+			: []),
 		audit
 	];
 }
@@ -612,7 +814,16 @@ export function loadExportData(db: Db, persons: Map<string, string>, now = new D
 		buildAccountSavings(a, balances.get(a.id) ?? [], sections.get(a.id) ?? [], now)
 	);
 	// Protokoll vollständig (SQLite: LIMIT -1 = ohne Grenze).
-	return { now, accounts, categories, views, audit: listAudit(db, -1), persons, savings };
+	return {
+		now,
+		accounts,
+		categories,
+		views,
+		audit: listAudit(db, -1),
+		persons,
+		savings,
+		loans: loadLoanViews(db, now)
+	};
 }
 
 /**

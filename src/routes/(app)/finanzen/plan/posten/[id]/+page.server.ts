@@ -41,7 +41,8 @@ export const actions: Actions = {
 		const { fields, errors } = parseItemForm(
 			values,
 			options.categories.map((c) => c.id),
-			options.accounts.map((a) => a.id)
+			options.accounts.map((a) => a.id),
+			options.loans.map((l) => l.id)
 		);
 		if (!fields) return fail(400, { values, errors });
 		const result = updateItem(db, item.id, fields, actor);

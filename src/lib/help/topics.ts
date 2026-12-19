@@ -134,6 +134,59 @@ export const HELP_TOPICS: Record<string, HelpTopic> = {
 		key: 'sparplan',
 		title: 'Abschnitt bearbeiten'
 	},
+	'/(app)/finanzen/kredite': { area: 'finanzen', key: 'kredite', title: 'Kredite' },
+	'/(app)/finanzen/kredite/neu': { area: 'finanzen', key: 'kreditform', title: 'Neuer Kredit' },
+	'/(app)/finanzen/kredite/[id]': { area: 'finanzen', key: 'kredit', title: 'Kredit' },
+	'/(app)/finanzen/kredite/[id]/bearbeiten': {
+		area: 'finanzen',
+		key: 'kreditform',
+		title: 'Kredit bearbeiten'
+	},
+	'/(app)/finanzen/kredite/[id]/sondertilgungen': {
+		area: 'finanzen',
+		key: 'sondertilgungen',
+		title: 'Sondertilgungen'
+	},
+	'/(app)/finanzen/kredite/[id]/sondertilgungen/neu': {
+		area: 'finanzen',
+		key: 'sondertilgungen',
+		title: 'Neue Sondertilgung'
+	},
+	'/(app)/finanzen/kredite/[id]/sondertilgungen/[sid]': {
+		area: 'finanzen',
+		key: 'sondertilgungen',
+		title: 'Sondertilgung'
+	},
+	'/(app)/finanzen/kredite/[id]/bank': {
+		area: 'finanzen',
+		key: 'kreditbank',
+		title: 'Restschuld laut Bank'
+	},
+	'/(app)/finanzen/kredite/[id]/bank/neu': {
+		area: 'finanzen',
+		key: 'kreditbank',
+		title: 'Restschuld eintragen'
+	},
+	'/(app)/finanzen/kredite/[id]/bank/[aid]': {
+		area: 'finanzen',
+		key: 'kreditbank',
+		title: 'Restschuld laut Bank'
+	},
+	'/(app)/finanzen/kredite/[id]/abschnitte': {
+		area: 'finanzen',
+		key: 'abschnitte',
+		title: 'Anschlussfinanzierung'
+	},
+	'/(app)/finanzen/kredite/[id]/abschnitte/neu': {
+		area: 'finanzen',
+		key: 'abschnitte',
+		title: 'Neuer Abschnitt'
+	},
+	'/(app)/finanzen/kredite/[id]/abschnitte/[pid]': {
+		area: 'finanzen',
+		key: 'abschnitte',
+		title: 'Abschnitt'
+	},
 	'/(app)/finanzen/kategorien': { area: 'finanzen', key: 'kategorien', title: 'Kategorien' },
 	'/(app)/finanzen/export': { area: 'finanzen', key: 'export', title: 'Export' },
 	'/(app)/finanzen/protokoll': { area: 'finanzen', key: 'protokoll', title: 'Protokoll' },

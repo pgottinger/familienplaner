@@ -63,7 +63,9 @@ export const load: PageServerLoad = (event) => {
 		validFrom: '',
 		validTo: '',
 		endUncertain: false,
-		description: ''
+		description: '',
+		loan: '',
+		loanPart: 'payment'
 	};
 	return {
 		version: { id: version.id, name: version.name, locked: version.state.locked },
@@ -86,7 +88,8 @@ async function create(event: RequestEvent, next: boolean) {
 	const { fields, errors } = parseItemForm(
 		values,
 		options.categories.map((c) => c.id),
-		options.accounts.map((a) => a.id)
+		options.accounts.map((a) => a.id),
+		options.loans.map((l) => l.id)
 	);
 	if (!fields) return fail(400, { values, errors });
 	const result = createItem(db, version.id, fields, actor);

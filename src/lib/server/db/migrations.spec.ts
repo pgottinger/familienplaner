@@ -139,4 +139,33 @@ describe('Migrationen mit Datenübernahme', () => {
 		expect(client.prepare('SELECT count(*) AS n FROM fin_balance').get()).toEqual({ n: 0 });
 		expect(client.prepare('SELECT count(*) AS n FROM fin_savings_plan').get()).toEqual({ n: 0 });
 	});
+	it('Kredite: bestehende Posten bleiben ohne Verweis, Kredit löschen leert den Verweis (#114, 0022, E-20)', () => {
+		const tag = journal.entries.find((e) => e.tag.endsWith('_finanzen_kredite'))?.tag ?? '';
+		const { client, apply } = dbBefore(tag);
+		client.pragma('foreign_keys = ON');
+		client.exec(
+			`INSERT INTO fin_account (id, name, position, is_main, created_at, updated_at) VALUES ('g', 'Hauptgiro', 1, 1, 0, 0);
+			 INSERT INTO fin_category (id, name, stage, position) VALUES ('c', 'Haus', 'running', 1);
+			 INSERT INTO fin_plan (id, name, valid_from, created_at) VALUES ('p', '2026', '2026-01', 0);
+			 INSERT INTO fin_plan_item (id, plan_id, kind, name, category_id, position, updated_at)
+			 VALUES ('i', 'p', 'expense', 'Kreditrate', 'c', 1, 0);`
+		);
+
+		apply();
+
+		expect(client.prepare('SELECT loan_id AS l, loan_part AS p FROM fin_plan_item').get()).toEqual({
+			l: null,
+			p: null
+		});
+		client.exec(
+			`INSERT INTO fin_loan (id, name, principal_cents, first_payment_month, rate_milli_pct, payment_cents, created_at, updated_at)
+			 VALUES ('k', 'Baudarlehen', 32000000, '2023-11', 3800, 154667, 0, 0);
+			 INSERT INTO fin_loan_special (id, loan_id, kind, from_month, amount_cents, updated_at)
+			 VALUES ('s', 'k', 'monthly', '2024-01', 20000, 0);
+			 UPDATE fin_plan_item SET loan_id = 'k', loan_part = 'payment';
+			 DELETE FROM fin_loan WHERE id = 'k';`
+		);
+		expect(client.prepare('SELECT loan_id AS l FROM fin_plan_item').get()).toEqual({ l: null });
+		expect(client.prepare('SELECT count(*) AS n FROM fin_loan_special').get()).toEqual({ n: 0 });
+	});
 });
