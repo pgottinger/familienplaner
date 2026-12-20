@@ -27,6 +27,8 @@
 		validTo: string;
 		endUncertain: boolean;
 		description: string;
+		loan: string;
+		loanPart: string;
 	}
 
 	interface Props {
@@ -34,6 +36,8 @@
 		errors?: Record<string, string>;
 		categories: { id: string; name: string; stage: Stage }[];
 		accounts: { id: string; name: string }[];
+		/** Kredite für den Verweis (E-20); ohne Kredite fehlt das Feld. */
+		loans?: { id: string; name: string }[];
 		disabled?: boolean;
 		submitLabel: string;
 		/** Action des Formulars (Standard: die Seite selbst). */
@@ -47,6 +51,7 @@
 		errors = {},
 		categories,
 		accounts,
+		loans = [],
 		disabled = false,
 		submitLabel,
 		action,
@@ -58,6 +63,15 @@
 	let amount = $state(values.amount);
 	// svelte-ignore state_referenced_locally
 	let basis = $state(values.basis);
+	// „als“ folgt dem Namen („…Sondertilgung…“ → Sondertilgung), bis man es selbst wählt; nur
+	// solange der Posten noch keinen Kredit hat.
+	// svelte-ignore state_referenced_locally
+	let loanPart = $state(values.loanPart);
+	// svelte-ignore state_referenced_locally
+	let loanPartTouched = $state(values.loan !== '');
+	function guessLoanPart(name: string) {
+		if (!loanPartTouched) loanPart = /sondertilgung/i.test(name) ? 'special' : 'payment';
+	}
 	// svelte-ignore state_referenced_locally
 	let targets = $state(
 		values.to.length
@@ -112,6 +126,7 @@
 				id="item-name"
 				name="name"
 				value={values.name}
+				oninput={(e) => guessLoanPart(e.currentTarget.value)}
 				maxlength="60"
 				required
 				class="ui-input"
@@ -329,6 +344,37 @@
 			/>
 			Ende unsicher
 		</label>
+
+		{#if loans.length}
+			<!-- Verweis auf einen Kredit (E-20): Die Kreditseite zeigt, wenn Plan und Kredit abweichen. -->
+			<div class="grid grid-cols-2 gap-3">
+				<div>
+					<label for="item-loan" class="ui-label">Kredit</label>
+					<select id="item-loan" name="loan" class="ui-input" aria-describedby={err('loan')}>
+						<option value="">keiner</option>
+						{#each loans as l (l.id)}
+							<option value={l.id} selected={values.loan === l.id}>{l.name}</option>
+						{/each}
+					</select>
+					{@render fieldError('loan')}
+				</div>
+				<div>
+					<label for="item-loan-part" class="ui-label">als</label>
+					<select
+						id="item-loan-part"
+						name="loanPart"
+						class="ui-input"
+						aria-describedby={err('loanPart')}
+						bind:value={loanPart}
+						onchange={() => (loanPartTouched = true)}
+					>
+						<option value="payment">Rate</option>
+						<option value="special">Sondertilgung</option>
+					</select>
+					{@render fieldError('loanPart')}
+				</div>
+			</div>
+		{/if}
 
 		<div>
 			<label for="item-description" class="ui-label">Beschreibung</label>

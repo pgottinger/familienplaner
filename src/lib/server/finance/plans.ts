@@ -4,7 +4,14 @@
  * Transaktion. Gesperrte Versionen (E-4) nehmen keine Änderungen an Posten an.
  */
 import { count, eq, inArray, max } from 'drizzle-orm';
-import { finAccount, finCategory, finPlan, finPlanItem, finPlanLeg } from '../db/schema.ts';
+import {
+	finAccount,
+	finCategory,
+	finLoan,
+	finPlan,
+	finPlanItem,
+	finPlanLeg
+} from '../db/schema.ts';
 import type { Db } from '../auth/db-type.ts';
 import { euroInput } from '../../finance/money.ts';
 import { addMonths, ALL_MONTHS, monthOfDate, monthsOfMask } from '../../finance/months.ts';
@@ -17,6 +24,7 @@ import {
 	type PlanVersion,
 	type VersionState
 } from '../../finance/plan.ts';
+import { LOAN_PARTS, type LoanPart } from '../../finance/loan.ts';
 import { writeAudit, type Actor } from './audit.ts';
 import { accountNames, currentMainIds, setVersionMains, versionMainIds } from './main-accounts.ts';
 import { LIMITS, parseItemForm, type ItemFields, type ItemValues } from './parse.ts';
@@ -40,6 +48,9 @@ export interface FinItem extends PlanItem {
 	description: string;
 	dueMonths: number;
 	updatedAt: Date;
+	/** Verweis auf einen Kredit (E-20). */
+	loanId: string | null;
+	loanPart: LoanPart | null;
 }
 
 function toVersion(row: typeof finPlan.$inferSelect, mains: Map<string, string[]>): Version {
@@ -444,6 +455,11 @@ function toItems(
 			description: r.description,
 			dueMonths: r.dueMonths,
 			updatedAt: r.updatedAt,
+			loanId: r.loanId,
+			loanPart:
+				r.loanId && (LOAN_PARTS as readonly string[]).includes(r.loanPart ?? '')
+					? (r.loanPart as LoanPart)
+					: null,
 			legs: (byItem.get(r.id) ?? [])
 				.sort(
 					(a, b) => Number(a.amountCents > 0) - Number(b.amountCents > 0) || a.position - b.position
@@ -502,7 +518,10 @@ export function itemValues(item: FinItem): ItemValues {
 		validFrom: item.validFrom ?? '',
 		validTo: item.validTo ?? '',
 		endUncertain: item.endUncertain,
-		description: item.description
+		description: item.description,
+		loan: item.loanId ?? '',
+		// Ohne Verweis: „als“ nach dem Namen vorwählen (Review F11).
+		loanPart: item.loanPart ?? (/sondertilgung/i.test(item.name) ? 'special' : 'payment')
 	};
 }
 
@@ -535,7 +554,9 @@ function itemRow(fields: ItemFields) {
 		validFrom: fields.validFrom,
 		validTo: fields.validTo,
 		endUncertain: fields.endUncertain,
-		description: fields.description
+		description: fields.description,
+		loanId: fields.loanId,
+		loanPart: fields.loanId ? fields.loanPart : null
 	};
 }
 
@@ -708,7 +729,16 @@ export function restoreDeletedItem(
 		.all()
 		.filter((a) => !a.archivedAt || own.has(a.id))
 		.map((a) => a.id);
-	const { fields } = parseItemForm(deleted.values, categoryIds, accountIds);
+	// Ist der Kredit inzwischen gelöscht, kommt der Posten ohne Verweis zurück.
+	const loanIds = db
+		.select({ id: finLoan.id })
+		.from(finLoan)
+		.all()
+		.map((l) => l.id);
+	const values = loanIds.includes(deleted.values.loan)
+		? deleted.values
+		: { ...deleted.values, loan: '' };
+	const { fields } = parseItemForm(values, categoryIds, accountIds, loanIds);
 	if (!fields) return { ok: false, error: 'Wiederherstellen nicht möglich.' };
 	const result = createItem(db, deleted.planId, fields, actor, now, {
 		position: deleted.position,

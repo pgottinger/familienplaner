@@ -135,9 +135,9 @@ describe('ZIP und XLSX (T-190 bis T-195)', () => {
 		expect(xml).toContain('<c r="B1" t="inlineStr"><is>');
 		const styles = text(data, 'xl/styles.xml');
 		const xfs = [...styles.split('<cellXfs')[1].matchAll(/<xf [^>]*>/g)].map((m) => m[0]);
-		expect(xfs).toHaveLength(10);
+		expect(xfs).toHaveLength(11);
 		for (const i of [0, 1, 6, 7]) expect(xfs[i]).toContain('quotePrefix="1"');
-		for (const i of [2, 3, 4, 5, 8, 9]) expect(xfs[i]).not.toContain('quotePrefix');
+		for (const i of [2, 3, 4, 5, 8, 9, 10]) expect(xfs[i]).not.toContain('quotePrefix');
 	});
 
 	it('S-K4: Blattnamen enthalten nach dem Kürzen keine halben Emoji', () => {

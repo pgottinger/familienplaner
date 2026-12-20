@@ -15,7 +15,8 @@ export type CellStyle =
 	| 'header'
 	| 'section'
 	| 'pct'
-	| 'dateTime';
+	| 'dateTime'
+	| 'pct3';
 
 export type Cell =
 	| null
@@ -26,8 +27,11 @@ export type Cell =
 	| { date: string }
 	/** Ortszeit `YYYY-MM-DD HH:MM` (Europe/Berlin), Format „TT.MM.JJJJ hh:mm“. */
 	| { dateTime: string }
-	/** Anteil als Dezimalzahl (−0,032 = −3,2 %), Format „0.00%“. */
-	| { pct: number };
+	/**
+	 * Anteil als Dezimalzahl (−0,032 = −3,2 %), Format „0.00%“; `precise` = „0.000%“ (Sollzins mit
+	 * drei Nachkommastellen, Stufe 3).
+	 */
+	| { pct: number; precise?: boolean };
 
 export interface Sheet {
 	name: string;
@@ -53,7 +57,8 @@ const STYLE_INDEX: Record<CellStyle, number> = {
 	header: 6,
 	section: 7,
 	pct: 8,
-	dateTime: 9
+	dateTime: 9,
+	pct3: 10
 };
 
 // Erlaubt sind Tab, LF, CR und alles ab U+0020 außer den Nicht-Zeichen U+FFFE/U+FFFF.
@@ -136,7 +141,9 @@ function cellXml(cell: Cell, ref: string): string {
 	if (typeof cell === 'number') return Number.isFinite(cell) ? number(String(cell), 'int') : '';
 	if ('text' in cell) return text(cell.text, cell.style ?? 'text');
 	if ('euro' in cell) return number(centsToDecimal(cell.euro), cell.bold ? 'euroBold' : 'euro');
-	if ('pct' in cell) return Number.isFinite(cell.pct) ? number(String(cell.pct), 'pct') : '';
+	if ('pct' in cell) {
+		return Number.isFinite(cell.pct) ? number(String(cell.pct), cell.precise ? 'pct3' : 'pct') : '';
+	}
 	if ('dateTime' in cell) {
 		const [date, time] = cell.dateTime.split(' ');
 		const [h, m] = (time ?? '00:00').split(':').map(Number);
@@ -197,7 +204,7 @@ function filterRef(sheet: Sheet, width: number): string {
 const STYLES =
 	'<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n' +
 	'<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">' +
-	'<numFmts count="3"><numFmt numFmtId="164" formatCode="#,##0.00\\ &quot;€&quot;;\\-#,##0.00\\ &quot;€&quot;"/><numFmt numFmtId="165" formatCode="DD.MM.YYYY"/><numFmt numFmtId="166" formatCode="DD.MM.YYYY\\ hh:mm"/></numFmts>' +
+	'<numFmts count="4"><numFmt numFmtId="164" formatCode="#,##0.00\\ &quot;€&quot;;\\-#,##0.00\\ &quot;€&quot;"/><numFmt numFmtId="165" formatCode="DD.MM.YYYY"/><numFmt numFmtId="166" formatCode="DD.MM.YYYY\\ hh:mm"/><numFmt numFmtId="167" formatCode="0.000%"/></numFmts>' +
 	'<fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font></fonts>' +
 	'<fills count="4"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill>' +
 	'<fill><patternFill patternType="solid"><fgColor rgb="FFE2E8F0"/><bgColor indexed="64"/></patternFill></fill>' +
@@ -206,7 +213,7 @@ const STYLES =
 	'<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>' +
 	// Alle Text-Stile (0, 1, 6, 7) mit quotePrefix: Texte wie „=1+1“ bleiben auch beim
 	// späteren Bearbeiten in Excel Text – auch Kopfzellen wie Kontonamen (Review K-c).
-	'<cellXfs count="10">' +
+	'<cellXfs count="11">' +
 	'<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0" quotePrefix="1"/>' +
 	'<xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1" quotePrefix="1"/>' +
 	'<xf numFmtId="164" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/>' +
@@ -217,6 +224,7 @@ const STYLES =
 	'<xf numFmtId="0" fontId="1" fillId="3" borderId="0" xfId="0" applyFont="1" applyFill="1" quotePrefix="1"/>' +
 	'<xf numFmtId="10" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/>' +
 	'<xf numFmtId="166" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/>' +
+	'<xf numFmtId="167" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/>' +
 	'</cellXfs>' +
 	'<cellStyles count="1"><cellStyle name="Standard" xfId="0" builtinId="0"/></cellStyles>' +
 	'</styleSheet>';

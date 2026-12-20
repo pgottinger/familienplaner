@@ -2,7 +2,7 @@
  * Protokoll des Finanzbereichs (Issue #114, US-20): wer wann was getan hat. Einträge
  * enthalten **nie Beträge** (E-16) – nur Person, Zeitpunkt, Aktion und Objekt.
  * Rollenwechsel (Stufe 0), Konten, Kategorien, Versionen, Posten, Export und Freigabe
- * (Stufe 1), Monatsstände und Sparpläne (Stufe 2).
+ * (Stufe 1), Monatsstände und Sparpläne (Stufe 2), Kredite (Stufe 3).
  */
 import { desc } from 'drizzle-orm';
 import { finAudit } from '../db/schema.ts';
@@ -36,6 +36,10 @@ export type AuditEntity =
 	| 'item'
 	| 'balance'
 	| 'savings_plan'
+	| 'loan'
+	| 'loan_period'
+	| 'loan_special'
+	| 'loan_actual'
 	| 'export'
 	| 'session';
 

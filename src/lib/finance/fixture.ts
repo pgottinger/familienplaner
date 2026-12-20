@@ -367,3 +367,26 @@ export const FIXTURE_SECTIONS: FixtureSection[] = [
 		returnMilliPct: 0
 	}
 ];
+
+/**
+ * Stufe 3: erfundenes Baudarlehen wie in den Mockups (Bilder 10 und 15, Kommentar 3):
+ * 320.000 € zu 3,800 %, Rate 1.546,67 € ab 11/2023, Zinsbindung bis 10/2038, 5 %
+ * Sondertilgungsrecht, 200 € Sondertilgung jeden Monat ab 01/2024 (AN-7). Die Plan-Posten
+ * „Kreditrate Baudarlehen“ und „Sondertilgung monatlich“ verweisen darauf (E-20). Die
+ * Restschuld laut Bank zum 31.12.2025 stimmt mit der Rechnung überein (300.591,27 €).
+ */
+export const FIXTURE_LOAN = {
+	name: 'Baudarlehen',
+	bank: 'Sparkasse',
+	account: 'joint',
+	principalCents: 32_000_000,
+	disbursedOn: '2023-10-01',
+	firstPaymentMonth: '2023-11',
+	rateMilliPct: 3800,
+	paymentCents: 154_667,
+	fixedUntilMonth: '2038-10',
+	specialLimitBp: 500,
+	special: { kind: 'monthly' as const, fromMonth: '2024-01', amountCents: 20_000 },
+	actual: { date: '2025-12-31', residualCents: 30_059_127, comment: 'Jahreskontoauszug' },
+	items: { payment: 'Kreditrate Baudarlehen', special: 'Sondertilgung monatlich' }
+};

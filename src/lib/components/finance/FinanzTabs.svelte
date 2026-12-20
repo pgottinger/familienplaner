@@ -1,10 +1,10 @@
-<!-- Unterbereiche der Finanzen (Issue #114, U-1): Übersicht · Plan · Konten. Kredite folgen
-     mit Stufe 3. Muster wie EssenTabs. -->
+<!-- Unterbereiche der Finanzen (Issue #114, U-1): Übersicht · Plan · Konten · Kredite. Muster
+     wie EssenTabs. -->
 <script lang="ts">
 	import { resolve } from '$app/paths';
 
 	interface Props {
-		active: 'uebersicht' | 'plan' | 'konten';
+		active: 'uebersicht' | 'plan' | 'konten' | 'kredite';
 	}
 
 	let { active }: Props = $props();
@@ -12,7 +12,8 @@
 	const tabs = [
 		{ key: 'uebersicht', label: 'Übersicht', href: resolve('/(app)/finanzen') },
 		{ key: 'plan', label: 'Plan', href: resolve('/(app)/finanzen/plan') },
-		{ key: 'konten', label: 'Konten', href: resolve('/(app)/finanzen/konten') }
+		{ key: 'konten', label: 'Konten', href: resolve('/(app)/finanzen/konten') },
+		{ key: 'kredite', label: 'Kredite', href: resolve('/(app)/finanzen/kredite') }
 	] as const;
 </script>
 

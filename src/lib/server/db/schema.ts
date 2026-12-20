@@ -5,7 +5,8 @@ import {
 	uniqueIndex,
 	index,
 	real,
-	primaryKey
+	primaryKey,
+	type AnySQLiteColumn
 } from 'drizzle-orm/sqlite-core';
 import { sql } from 'drizzle-orm';
 import { POINTS } from '../../score/points.ts';
@@ -811,10 +812,22 @@ export const finPlanItem = sqliteTable(
 		endUncertain: integer('end_uncertain', { mode: 'boolean' }).notNull().default(false),
 		description: text('description').notNull().default(''),
 		position: real('position').notNull(),
+		/**
+		 * Verweis auf einen Kredit (E-20, Stufe 3): Rate oder Sondertilgung. Die Kreditseite zeigt,
+		 * wenn Plan und Kredit voneinander abweichen. Ohne Kredit beide null.
+		 */
+		loanId: text('loan_id').references((): AnySQLiteColumn => finLoan.id, {
+			onDelete: 'set null'
+		}),
+		/** `payment` (Rate) oder `special` (Sondertilgung), nur mit `loan_id`. */
+		loanPart: text('loan_part'),
 		updatedBy: text('updated_by').references(() => person.id, { onDelete: 'set null' }),
 		updatedAt: integer('updated_at', { mode: 'timestamp_ms' }).notNull()
 	},
-	(t) => [index('fin_plan_item_plan_idx').on(t.planId)]
+	(t) => [
+		index('fin_plan_item_plan_idx').on(t.planId),
+		index('fin_plan_item_loan_idx').on(t.loanId)
+	]
 );
 
 /**
@@ -905,3 +918,110 @@ export const finSavingsPlan = sqliteTable(
 
 export type FinBalance = typeof finBalance.$inferSelect;
 export type FinSavingsPlan = typeof finSavingsPlan.$inferSelect;
+
+// ---------------------------------------------------------------------------
+// Familienfinanzen Stufe 3: Kredite (Issue #114, US-12 bis US-15). Kredite sind keine Konten
+// und keine Spalten des Plans (E-23c). Der Tilgungsplan wird berechnet
+// (src/lib/finance/loan.ts), nie gespeichert.
+
+/**
+ * Annuitätendarlehen (US-12). Gespeichert wird die Rate; die anfängliche Tilgung aus dem
+ * Formular rechnet der Parser um (T-139). `convention` legt die Zinsrechnung fest (E-12,
+ * vorerst nur `monthly_30_360`).
+ */
+export const finLoan = sqliteTable('fin_loan', {
+	id: text('id')
+		.primaryKey()
+		.$defaultFn(() => crypto.randomUUID()),
+	name: text('name').notNull(),
+	bank: text('bank').notNull().default(''),
+	/** Konto, von dem die Rate abgeht (nur Information). */
+	accountId: text('account_id').references(() => finAccount.id, { onDelete: 'set null' }),
+	principalCents: integer('principal_cents').notNull(),
+	/** Auszahlungsdatum `YYYY-MM-DD` (nur Information; gerechnet wird ab der ersten Rate). */
+	disbursedOn: text('disbursed_on'),
+	/** Monat der ersten Rate `YYYY-MM`. */
+	firstPaymentMonth: text('first_payment_month').notNull(),
+	/** Sollzins p. a. in Tausendstel Prozent (3,8 % = 3800). */
+	rateMilliPct: integer('rate_milli_pct').notNull(),
+	paymentCents: integer('payment_cents').notNull(),
+	/** Letzter Monat der Zinsbindung `YYYY-MM`. */
+	fixedUntilMonth: text('fixed_until_month'),
+	/** Sondertilgungsrecht p. a. in Hundertstel Prozent des Darlehens (5 % = 500). */
+	specialLimitBp: integer('special_limit_bp'),
+	convention: text('convention').notNull().default('monthly_30_360'),
+	description: text('description').notNull().default(''),
+	createdBy: text('created_by').references(() => person.id, { onDelete: 'set null' }),
+	createdAt: integer('created_at', { mode: 'timestamp_ms' }).notNull(),
+	updatedBy: text('updated_by').references(() => person.id, { onDelete: 'set null' }),
+	updatedAt: integer('updated_at', { mode: 'timestamp_ms' }).notNull()
+});
+
+/** Abschnitt ab Monat mit neuem Satz und neuer Rate (Anschlussfinanzierung, US-15). */
+export const finLoanPeriod = sqliteTable(
+	'fin_loan_period',
+	{
+		id: text('id')
+			.primaryKey()
+			.$defaultFn(() => crypto.randomUUID()),
+		loanId: text('loan_id')
+			.notNull()
+			.references(() => finLoan.id, { onDelete: 'cascade' }),
+		fromMonth: text('from_month').notNull(),
+		rateMilliPct: integer('rate_milli_pct').notNull(),
+		paymentCents: integer('payment_cents').notNull(),
+		updatedBy: text('updated_by').references(() => person.id, { onDelete: 'set null' }),
+		updatedAt: integer('updated_at', { mode: 'timestamp_ms' }).notNull()
+	},
+	(t) => [uniqueIndex('fin_loan_period_loan_month_idx').on(t.loanId, t.fromMonth)]
+);
+
+/**
+ * Sondertilgung (US-14, AN-7): `monthly` jeden Monat ab/bis, `yearly` im Monat `month`
+ * (1–12) ab/bis, `once` einmal im Monat `from_month`.
+ */
+export const finLoanSpecial = sqliteTable(
+	'fin_loan_special',
+	{
+		id: text('id')
+			.primaryKey()
+			.$defaultFn(() => crypto.randomUUID()),
+		loanId: text('loan_id')
+			.notNull()
+			.references(() => finLoan.id, { onDelete: 'cascade' }),
+		kind: text('kind').notNull(),
+		month: integer('month'),
+		fromMonth: text('from_month').notNull(),
+		toMonth: text('to_month'),
+		amountCents: integer('amount_cents').notNull(),
+		comment: text('comment').notNull().default(''),
+		updatedBy: text('updated_by').references(() => person.id, { onDelete: 'set null' }),
+		updatedAt: integer('updated_at', { mode: 'timestamp_ms' }).notNull()
+	},
+	(t) => [index('fin_loan_special_loan_idx').on(t.loanId)]
+);
+
+/** Restschuld laut Bank an einem Tag (US-15), z. B. vom Jahreskontoauszug. */
+export const finLoanActual = sqliteTable(
+	'fin_loan_actual',
+	{
+		id: text('id')
+			.primaryKey()
+			.$defaultFn(() => crypto.randomUUID()),
+		loanId: text('loan_id')
+			.notNull()
+			.references(() => finLoan.id, { onDelete: 'cascade' }),
+		/** Kalendertag `YYYY-MM-DD`. */
+		date: text('date').notNull(),
+		residualCents: integer('residual_cents').notNull(),
+		comment: text('comment').notNull().default(''),
+		updatedBy: text('updated_by').references(() => person.id, { onDelete: 'set null' }),
+		updatedAt: integer('updated_at', { mode: 'timestamp_ms' }).notNull()
+	},
+	(t) => [uniqueIndex('fin_loan_actual_loan_date_idx').on(t.loanId, t.date)]
+);
+
+export type FinLoan = typeof finLoan.$inferSelect;
+export type FinLoanPeriod = typeof finLoanPeriod.$inferSelect;
+export type FinLoanSpecial = typeof finLoanSpecial.$inferSelect;
+export type FinLoanActual = typeof finLoanActual.$inferSelect;

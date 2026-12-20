@@ -1,7 +1,9 @@
 import { db } from '#lib/server/db/index.ts';
 import {
 	listAudit,
+	loadLoanViews,
 	loadPlanView,
+	loansOverview,
 	loadSavings,
 	savingsOverview
 } from '#lib/server/finance/index.ts';
@@ -10,7 +12,7 @@ import type { PageServerLoad } from './$types';
 
 /**
  * Übersicht (Bild 1): Kaskade der geltenden Version, Hinweise, Vermögen aus den Monatsständen
- * (Stufe 2), Export und Protokoll.
+ * (Stufe 2), Restschuld der Kredite (Stufe 3), Export und Protokoll.
  */
 export const load: PageServerLoad = (event) => {
 	requireFinance(event);
@@ -53,6 +55,7 @@ export const load: PageServerLoad = (event) => {
 				}))
 		},
 		savings: savingsOverview(loadSavings(db), new Date()),
+		loans: loansOverview(loadLoanViews(db)),
 		lastExport: lastExport && { at: lastExport.at, by: lastExport.personName }
 	};
 };

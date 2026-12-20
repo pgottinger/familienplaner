@@ -17,6 +17,17 @@ import {
 	type Stage
 } from '../../finance/plan.ts';
 import { ACCOUNT_KINDS, type AccountKind } from '../../finance/accounts.ts';
+import {
+	LOAN_CONVENTIONS,
+	LOAN_PARTS,
+	NOT_COVERED,
+	SPECIAL_KINDS,
+	monthlyInterest,
+	paymentFromInitialRepayment,
+	type LoanConvention,
+	type LoanPart,
+	type SpecialKind
+} from '../../finance/loan.ts';
 
 export type FieldErrors = Record<string, string>;
 
@@ -34,6 +45,11 @@ export const LIMITS = {
 	description: 1000,
 	comment: 500,
 	savingsSections: 20,
+	loans: 20,
+	loanName: 40,
+	specialsPerLoan: 100,
+	periodsPerLoan: 20,
+	actualsPerLoan: 100,
 	/** Rendite p. a. höchstens ±20 % (in Tausendstel Prozent). */
 	returnMilliPct: 20_000
 } as const;
@@ -231,6 +247,10 @@ export interface ItemValues {
 	validTo: string;
 	endUncertain: boolean;
 	description: string;
+	/** Verweis auf einen Kredit (E-20), leer = keiner. */
+	loan: string;
+	/** `payment` oder `special`. */
+	loanPart: string;
 }
 
 export interface ItemFields {
@@ -245,6 +265,8 @@ export interface ItemFields {
 	validTo: string | null;
 	endUncertain: boolean;
 	description: string;
+	loanId: string | null;
+	loanPart: LoanPart | null;
 }
 
 export function readItemValues(form: FormData): ItemValues {
@@ -262,7 +284,9 @@ export function readItemValues(form: FormData): ItemValues {
 		validFrom: text(form, 'validFrom'),
 		validTo: text(form, 'validTo'),
 		endUncertain: form.get('endUncertain') === 'on',
-		description: text(form, 'description')
+		description: text(form, 'description'),
+		loan: text(form, 'loan'),
+		loanPart: text(form, 'loanPart') || 'payment'
 	};
 }
 
@@ -275,7 +299,8 @@ export function readItemValues(form: FormData): ItemValues {
 export function parseItemForm(
 	values: ItemValues,
 	categoryIds: string[],
-	accountIds: string[]
+	accountIds: string[],
+	loanIds: string[] = []
 ): { fields: ItemFields | null; errors: FieldErrors } {
 	const errors: FieldErrors = {};
 	if (!(ITEM_KINDS as readonly string[]).includes(values.kind))
@@ -342,6 +367,10 @@ export function parseItemForm(
 	}
 	if (values.endUncertain && !values.validTo)
 		errors.validTo = 'Für „Ende unsicher“ bitte ein Ende angeben.';
+	if (values.loan && !loanIds.includes(values.loan)) errors.loan = 'Bitte einen Kredit wählen.';
+	if (values.loan && !(LOAN_PARTS as readonly string[]).includes(values.loanPart)) {
+		errors.loanPart = 'Bitte Rate oder Sondertilgung wählen.';
+	}
 
 	if (Object.keys(errors).length > 0) return { fields: null, errors };
 	return {
@@ -357,7 +386,9 @@ export function parseItemForm(
 			validFrom: values.validFrom || null,
 			validTo: values.validTo || null,
 			endUncertain: values.endUncertain,
-			description: values.description
+			description: values.description,
+			loanId: values.loan || null,
+			loanPart: values.loan ? (values.loanPart as LoanPart) : null
 		}
 	};
 }
@@ -583,5 +614,373 @@ export function parseSectionForm(form: FormData): {
 			targetCents: target,
 			targetMonth: values.targetMonth || null
 		}
+	};
+}
+
+// ---------------------------------------------------------------------------
+// Kredite (Stufe 3, US-12 bis US-15)
+
+/**
+ * Prozentwert mit höchstens `decimals` Nachkommastellen in ganzen Einheiten der letzten Stelle
+ * („3,8“ mit 3 Stellen → 3800; „5“ mit 2 Stellen → 500). Nicht negativ, höchstens `maxPct`.
+ */
+export function parsePct(
+	input: string,
+	decimals: number,
+	maxPct: number
+): { ok: true; value: number } | { ok: false; error: string } {
+	const t = input.replace(/\s|%/g, '').replace('.', ',');
+	const m = new RegExp(`^(\\d{1,3})(?:,(\\d{1,${decimals}}))?$`).exec(t);
+	if (!m) {
+		return {
+			ok: false,
+			error:
+				decimals === 3 ? 'Bitte wie 3,8 oder 3,875 eingeben.' : 'Bitte wie 5 oder 2,5 eingeben.'
+		};
+	}
+	const value = Number(m[1]) * 10 ** decimals + Number((m[2] ?? '').padEnd(decimals, '0'));
+	if (value > maxPct * 10 ** decimals) return { ok: false, error: `Höchstens ${maxPct} %.` };
+	return { ok: true, value };
+}
+
+const DATE_RE = /^(\d{4})-(\d{2})-(\d{2})$/;
+
+/** Gültiger Kalendertag `YYYY-MM-DD` zwischen 1990 und 2100? */
+export function isDate(value: string): boolean {
+	const m = DATE_RE.exec(value);
+	if (!m || !isMonth(`${m[1]}-${m[2]}`)) return false;
+	const day = Number(m[3]);
+	const last = new Date(Date.UTC(Number(m[1]), Number(m[2]), 0)).getUTCDate();
+	return day >= 1 && day <= last;
+}
+
+function loaded(errors: FieldErrors, value: string): number | null {
+	if (!value) return null;
+	const n = Number(value);
+	if (!Number.isSafeInteger(n)) {
+		errors.form = 'Bitte die Seite neu laden.';
+		return null;
+	}
+	return n;
+}
+
+export interface LoanValues {
+	name: string;
+	bank: string;
+	accountId: string;
+	principal: string;
+	disbursedOn: string;
+	firstPaymentMonth: string;
+	ratePct: string;
+	/** `rate` = Rate eingegeben, `repayment` = anfängliche Tilgung in %. */
+	paymentMode: string;
+	payment: string;
+	repaymentPct: string;
+	fixedUntil: string;
+	specialLimitPct: string;
+	convention: string;
+	description: string;
+	loaded: string;
+}
+
+export interface LoanFields {
+	name: string;
+	bank: string;
+	accountId: string | null;
+	principalCents: number;
+	disbursedOn: string | null;
+	firstPaymentMonth: string;
+	rateMilliPct: number;
+	paymentCents: number;
+	fixedUntilMonth: string | null;
+	specialLimitBp: number | null;
+	convention: LoanConvention;
+	description: string;
+}
+
+/**
+ * Kredit-Formular (US-12): Rate **oder** anfängliche Tilgung in Prozent (dann rechnet der
+ * Parser die Rate aus, T-139). Sollzins mit bis zu drei Nachkommastellen (0–20 %),
+ * Sondertilgungsrecht in Prozent des Darlehens pro Jahr. Deckt die Rate den Zins des ersten
+ * Monats nicht, ist das ein Fehler am Feld (T-137).
+ */
+export function parseLoanForm(
+	form: FormData,
+	accountIds: string[]
+): { values: LoanValues; fields: LoanFields | null; loadedAt: number | null; errors: FieldErrors } {
+	const values: LoanValues = {
+		name: text(form, 'name'),
+		bank: text(form, 'bank'),
+		accountId: text(form, 'accountId'),
+		principal: text(form, 'principal'),
+		disbursedOn: text(form, 'disbursedOn'),
+		firstPaymentMonth: text(form, 'firstPaymentMonth'),
+		ratePct: text(form, 'ratePct'),
+		paymentMode: text(form, 'paymentMode') || 'rate',
+		payment: text(form, 'payment'),
+		repaymentPct: text(form, 'repaymentPct'),
+		fixedUntil: text(form, 'fixedUntil'),
+		specialLimitPct: text(form, 'specialLimitPct'),
+		convention: text(form, 'convention') || 'monthly_30_360',
+		description: text(form, 'description'),
+		loaded: text(form, 'loaded')
+	};
+	const errors: FieldErrors = {};
+	checkText(errors, 'name', values.name, LIMITS.loanName, true);
+	checkText(errors, 'bank', values.bank, LIMITS.bank);
+	checkText(errors, 'description', values.description, LIMITS.description);
+	if (values.accountId && !accountIds.includes(values.accountId)) {
+		errors.accountId = 'Bitte ein Konto wählen.';
+	}
+	let principal = 0;
+	const p = parseEuro(values.principal);
+	if (!values.principal) errors.principal = 'Bitte den Darlehensbetrag eingeben.';
+	else if (!p.ok) errors.principal = p.error;
+	else if (p.cents <= 0) errors.principal = 'Bitte einen Betrag über 0 eingeben.';
+	else principal = p.cents;
+	if (!isMonth(values.firstPaymentMonth)) errors.firstPaymentMonth = 'Bitte einen Monat wählen.';
+	if (values.disbursedOn && !isDate(values.disbursedOn)) {
+		errors.disbursedOn = 'Bitte ein Datum wählen.';
+	} else if (
+		values.disbursedOn &&
+		isMonth(values.firstPaymentMonth) &&
+		values.disbursedOn.slice(0, 7) > values.firstPaymentMonth
+	) {
+		errors.disbursedOn = 'Die Auszahlung liegt nach der ersten Rate.';
+	}
+	let rate = 0;
+	if (!values.ratePct) errors.ratePct = 'Bitte den Sollzins eingeben.';
+	else {
+		const r = parsePct(values.ratePct, 3, 20);
+		if (!r.ok) errors.ratePct = r.error;
+		else rate = r.value;
+	}
+	let payment = 0;
+	if (values.paymentMode === 'repayment') {
+		const t = values.repaymentPct ? parsePct(values.repaymentPct, 3, 20) : null;
+		if (!t) errors.repaymentPct = 'Bitte die anfängliche Tilgung eingeben.';
+		else if (!t.ok) errors.repaymentPct = t.error;
+		else if (t.value <= 0) errors.repaymentPct = 'Bitte eine Tilgung über 0 eingeben.';
+		else if (principal && !errors.ratePct) {
+			payment = paymentFromInitialRepayment(principal, rate, t.value);
+		}
+	} else if (values.paymentMode === 'rate') {
+		const r = parseEuro(values.payment);
+		if (!values.payment) errors.payment = 'Bitte die monatliche Rate eingeben.';
+		else if (!r.ok) errors.payment = r.error;
+		else if (r.cents <= 0) errors.payment = 'Bitte eine Rate über 0 eingeben.';
+		else payment = r.cents;
+	} else {
+		errors.paymentMode = 'Bitte Rate oder anfängliche Tilgung wählen.';
+	}
+	// Rate 0 (z. B. 0,001 % Tilgung bei 0 % Zins) ist nie gültig; die Prüfung hängt nicht davon
+	// ab, dass schon eine Rate da ist (Review S1).
+	const paymentField = values.paymentMode === 'repayment' ? 'repaymentPct' : 'payment';
+	if (principal && !errors.ratePct && !errors.paymentMode && !errors[paymentField]) {
+		if (payment <= 0) errors[paymentField] = 'Die Rate wäre 0 €. Bitte mehr Tilgung eingeben.';
+		else if (payment <= monthlyInterest(principal, rate)) errors[paymentField] = NOT_COVERED;
+	}
+	if (values.fixedUntil) {
+		if (!isMonth(values.fixedUntil)) errors.fixedUntil = 'Bitte einen Monat wählen.';
+		else if (isMonth(values.firstPaymentMonth) && values.fixedUntil < values.firstPaymentMonth) {
+			errors.fixedUntil = 'Die Zinsbindung endet vor der ersten Rate.';
+		}
+	}
+	let limit: number | null = null;
+	if (values.specialLimitPct) {
+		const l = parsePct(values.specialLimitPct, 2, 100);
+		if (!l.ok) errors.specialLimitPct = l.error;
+		else limit = l.value;
+	}
+	if (!(LOAN_CONVENTIONS as readonly string[]).includes(values.convention)) {
+		errors.convention = 'Bitte eine Rechenweise wählen.';
+	}
+	const loadedAt = loaded(errors, values.loaded);
+	if (Object.keys(errors).length) return { values, fields: null, loadedAt, errors };
+	return {
+		values,
+		loadedAt,
+		errors,
+		fields: {
+			name: values.name,
+			bank: values.bank,
+			accountId: values.accountId || null,
+			principalCents: principal,
+			disbursedOn: values.disbursedOn || null,
+			firstPaymentMonth: values.firstPaymentMonth,
+			rateMilliPct: rate,
+			paymentCents: payment,
+			fixedUntilMonth: values.fixedUntil || null,
+			specialLimitBp: limit,
+			convention: values.convention as LoanConvention,
+			description: values.description
+		}
+	};
+}
+
+export interface SpecialValues {
+	kind: string;
+	amount: string;
+	fromMonth: string;
+	toMonth: string;
+	/** Monat 1–12 der jährlichen Sondertilgung. */
+	month: string;
+	comment: string;
+	loaded: string;
+}
+
+export interface SpecialFields {
+	kind: SpecialKind;
+	amountCents: number;
+	fromMonth: string;
+	toMonth: string | null;
+	month: number | null;
+	comment: string;
+}
+
+/** Sondertilgung (US-14): monatlich oder jährlich ab/bis, einmalig im Monat. */
+export function parseSpecialForm(form: FormData): {
+	values: SpecialValues;
+	fields: SpecialFields | null;
+	loadedAt: number | null;
+	errors: FieldErrors;
+} {
+	const values: SpecialValues = {
+		kind: text(form, 'kind') || 'monthly',
+		amount: text(form, 'amount'),
+		fromMonth: text(form, 'fromMonth'),
+		toMonth: text(form, 'toMonth'),
+		month: text(form, 'month'),
+		comment: text(form, 'comment'),
+		loaded: text(form, 'loaded')
+	};
+	const errors: FieldErrors = {};
+	if (!(SPECIAL_KINDS as readonly string[]).includes(values.kind)) {
+		errors.kind = 'Bitte wählen, wie oft.';
+	}
+	const a = parseEuro(values.amount);
+	if (!values.amount) errors.amount = 'Bitte einen Betrag eingeben.';
+	else if (!a.ok) errors.amount = a.error;
+	else if (a.cents <= 0) errors.amount = 'Bitte einen Betrag über 0 eingeben.';
+	if (!isMonth(values.fromMonth)) errors.fromMonth = 'Bitte einen Monat wählen.';
+	const once = values.kind === 'once';
+	if (!once && values.toMonth) {
+		if (!isMonth(values.toMonth)) errors.toMonth = 'Bitte einen Monat wählen.';
+		else if (isMonth(values.fromMonth) && values.toMonth < values.fromMonth) {
+			errors.toMonth = 'Das Ende liegt vor dem Beginn.';
+		}
+	}
+	let month: number | null = null;
+	if (values.kind === 'yearly') {
+		month = Number(values.month || (isMonth(values.fromMonth) ? values.fromMonth.slice(5, 7) : ''));
+		if (!Number.isInteger(month) || month < 1 || month > 12) {
+			errors.month = 'Bitte einen Monat wählen.';
+		}
+	}
+	checkText(errors, 'comment', values.comment, LIMITS.comment);
+	const loadedAt = loaded(errors, values.loaded);
+	if (Object.keys(errors).length || !a.ok) return { values, fields: null, loadedAt, errors };
+	return {
+		values,
+		loadedAt,
+		errors,
+		fields: {
+			kind: values.kind as SpecialKind,
+			amountCents: a.cents,
+			fromMonth: values.fromMonth,
+			toMonth: once ? null : values.toMonth || null,
+			month,
+			comment: values.comment
+		}
+	};
+}
+
+export interface PeriodValues {
+	fromMonth: string;
+	ratePct: string;
+	payment: string;
+	loaded: string;
+}
+
+export interface PeriodFields {
+	fromMonth: string;
+	rateMilliPct: number;
+	paymentCents: number;
+}
+
+/** Abschnitt ab Monat (Anschlussfinanzierung, US-15): neuer Sollzins und neue Rate. */
+export function parsePeriodForm(form: FormData): {
+	values: PeriodValues;
+	fields: PeriodFields | null;
+	loadedAt: number | null;
+	errors: FieldErrors;
+} {
+	const values: PeriodValues = {
+		fromMonth: text(form, 'fromMonth'),
+		ratePct: text(form, 'ratePct'),
+		payment: text(form, 'payment'),
+		loaded: text(form, 'loaded')
+	};
+	const errors: FieldErrors = {};
+	if (!isMonth(values.fromMonth)) errors.fromMonth = 'Bitte einen Monat wählen.';
+	const r = values.ratePct ? parsePct(values.ratePct, 3, 20) : null;
+	if (!r) errors.ratePct = 'Bitte den Sollzins eingeben.';
+	else if (!r.ok) errors.ratePct = r.error;
+	const p = parseEuro(values.payment);
+	if (!values.payment) errors.payment = 'Bitte die monatliche Rate eingeben.';
+	else if (!p.ok) errors.payment = p.error;
+	else if (p.cents <= 0) errors.payment = 'Bitte eine Rate über 0 eingeben.';
+	const loadedAt = loaded(errors, values.loaded);
+	if (Object.keys(errors).length || !r?.ok || !p.ok) {
+		return { values, fields: null, loadedAt, errors };
+	}
+	return {
+		values,
+		loadedAt,
+		errors,
+		fields: { fromMonth: values.fromMonth, rateMilliPct: r.value, paymentCents: p.cents }
+	};
+}
+
+export interface ActualValues {
+	date: string;
+	residual: string;
+	comment: string;
+	loaded: string;
+}
+
+export interface ActualFields {
+	date: string;
+	residualCents: number;
+	comment: string;
+}
+
+/** Restschuld laut Bank an einem Tag (US-15). */
+export function parseActualForm(form: FormData): {
+	values: ActualValues;
+	fields: ActualFields | null;
+	loadedAt: number | null;
+	errors: FieldErrors;
+} {
+	const values: ActualValues = {
+		date: text(form, 'date'),
+		residual: text(form, 'residual'),
+		comment: text(form, 'comment'),
+		loaded: text(form, 'loaded')
+	};
+	const errors: FieldErrors = {};
+	if (!isDate(values.date)) errors.date = 'Bitte ein Datum wählen.';
+	const r = parseEuro(values.residual);
+	if (!values.residual) errors.residual = 'Bitte die Restschuld eingeben.';
+	else if (!r.ok) errors.residual = r.error;
+	else if (r.cents < 0) errors.residual = 'Die Restschuld kann nicht negativ sein.';
+	checkText(errors, 'comment', values.comment, LIMITS.comment);
+	const loadedAt = loaded(errors, values.loaded);
+	if (Object.keys(errors).length || !r.ok) return { values, fields: null, loadedAt, errors };
+	return {
+		values,
+		loadedAt,
+		errors,
+		fields: { date: values.date, residualCents: r.cents, comment: values.comment }
 	};
 }

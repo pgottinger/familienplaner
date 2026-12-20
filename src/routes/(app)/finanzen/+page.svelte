@@ -6,7 +6,7 @@
 	import FinanzTabs from '#lib/components/finance/FinanzTabs.svelte';
 	import { live } from '#lib/live.svelte.ts';
 	import { formatEuro } from '#lib/finance/money.ts';
-	import { dayLabel, monthLabel } from '#lib/finance/months.ts';
+	import { dayLabel, monthLabel, monthShort } from '#lib/finance/months.ts';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
@@ -205,6 +205,55 @@
 			>
 				Stände eintragen <Icon name="chevronRight" class="size-4" />
 			</a>
+		</section>
+	{/if}
+
+	{#if data.loans.length}
+		<section class="space-y-3 ui-card">
+			<h2 class="text-lg font-semibold">Kredite</h2>
+			<ul class="space-y-1">
+				{#each data.loans as l (l.id)}
+					<li>
+						<a
+							href={resolve('/(app)/finanzen/kredite/[id]', { id: l.id })}
+							class="-mx-2 flex min-h-12 items-center gap-3 rounded-lg px-2 hover:bg-slate-50 dark:hover:bg-slate-800/50"
+						>
+							<span class="min-w-0 flex-1">
+								<span class="block font-medium">{l.name}</span>
+								<span class="block text-sm text-slate-600 dark:text-slate-400">
+									{#if !l.ok}
+										Tilgungsplan fehlerhaft
+									{:else if l.paidThrough}
+										Restschuld nach Rate {monthShort(l.paidThrough)}
+									{:else}
+										vor der ersten Rate
+									{/if}
+								</span>
+							</span>
+							{#if l.residual !== null}
+								<span class="text-right tabular-nums">
+									<span class="block font-semibold">{whole(l.residual)}</span>
+									{#if l.debtFree && l.residual > 0}
+										<span class="block text-sm text-slate-600 dark:text-slate-400">
+											schuldenfrei {monthShort(l.debtFree)}
+										</span>
+									{/if}
+								</span>
+							{/if}
+							<Icon name="chevronRight" class="size-4 text-slate-400" />
+						</a>
+					</li>
+				{/each}
+			</ul>
+			{#if data.loans.some((l) => l.planDiffers)}
+				<a
+					href={resolve('/(app)/finanzen/kredite')}
+					class="flex items-center gap-2 ui-alert-warning"
+				>
+					<span class="flex-1">Plan und Kredit weichen ab</span>
+					<Icon name="chevronRight" class="size-4" />
+				</a>
+			{/if}
 		</section>
 	{/if}
 

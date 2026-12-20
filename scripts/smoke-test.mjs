@@ -562,6 +562,9 @@ try {
 		['POST', '/finanzen/konten/neu?/save'],
 		['POST', '/finanzen/konten/staende'],
 		['GET', '/finanzen/konten/staende/__data.json'],
+		['GET', '/finanzen/kredite'],
+		['GET', '/finanzen/kredite/__data.json'],
+		['POST', '/finanzen/kredite/neu?/save'],
 		['POST', '/api/finanzen/aktiv']
 	]) {
 		await check('Finanzen', `Kind: ${method} ${path} → 403`, async () => {
@@ -728,6 +731,114 @@ try {
 			expect(edit.status === 200, `Abschnitt: Status ${edit.status}`);
 			const future = await request(`/finanzen/konten/${accountId}/stand/2099-12`);
 			expect(future.status === 404, `künftiger Monat: Status ${future.status}`);
+		}
+	);
+	await check(
+		'Finanzen',
+		'Kredit mit Sondertilgung, Bankstand und Abschnitt; Tilgungsplan und Verweis im Plan (Stufe 3)',
+		async () => {
+			const created = await request('/finanzen/kredite/neu?/save', {
+				form: {
+					name: 'Smoke-Darlehen',
+					principal: '320.000',
+					firstPaymentMonth: '2023-11',
+					ratePct: '3,8',
+					paymentMode: 'repayment',
+					repaymentPct: '2',
+					fixedUntil: '2038-10',
+					specialLimitPct: '5',
+					convention: 'monthly_30_360'
+				}
+			});
+			const location = created.headers.get('location') ?? '';
+			expect(created.status === 303, `Kredit: Status ${created.status}`);
+			const loanId = /\/finanzen\/kredite\/([0-9a-f-]{36})$/.exec(location)?.[1];
+			expect(loanId, `keine Kredit-ID in ${location}`);
+			const base = `/finanzen/kredite/${loanId}`;
+			const special = await request(`${base}/sondertilgungen/neu?/save`, {
+				form: { kind: 'monthly', amount: '200', fromMonth: '2024-01' }
+			});
+			expect(special.status === 303, `Sondertilgung: Status ${special.status}`);
+			const actual = await request(`${base}/bank/neu?/save`, {
+				form: { date: '2025-12-31', residual: '300.591,27', comment: 'Smoke' }
+			});
+			expect(actual.status === 303, `Restschuld: Status ${actual.status}`);
+			const period = await request(`${base}/abschnitte/neu?/save`, {
+				form: { fromMonth: '2038-11', ratePct: '4,5', payment: '1.200' }
+			});
+			expect(period.status === 303, `Abschnitt: Status ${period.status}`);
+			const detail = await (await request(base)).text();
+			// Erste Rate (T-130) und Bankabgleich ±0,00 (Rechnung wie die Bank im Beispiel).
+			expect(detail.includes('319.466,66'), 'erste Zeile des Tilgungsplans fehlt');
+			expect(detail.includes('1.546,67'), 'Rate aus anfänglicher Tilgung fehlt');
+			expect(detail.includes('stimmt genau'), 'Bankabgleich fehlt');
+			const without = await (await request(`${base}?ohne`)).text();
+			expect(/aria-current="page"[^>]*>\s*ohne\s*</.test(without), 'Umschalter „ohne“ nicht aktiv');
+			const specials = await (await request(`${base}/sondertilgungen`)).text();
+			const specialId = firstId(specials, `${base}/sondertilgungen/`);
+			const actuals = await (await request(`${base}/bank`)).text();
+			const actualId = firstId(actuals, `${base}/bank/`);
+			const periods = await (await request(`${base}/abschnitte`)).text();
+			const periodId = firstId(periods, `${base}/abschnitte/`);
+			for (const path of [
+				'/finanzen/kredite',
+				'/finanzen',
+				`${base}/bearbeiten`,
+				`${base}/sondertilgungen/${specialId}`,
+				`${base}/bank/${actualId}`,
+				`${base}/abschnitte/${periodId}`
+			]) {
+				const res = await request(path);
+				expect(res.status === 200, `${path}: Status ${res.status}`);
+				expect(
+					(res.headers.get('cache-control') ?? '').includes('no-store'),
+					`${path}: ohne no-store`
+				);
+			}
+			// Kind (eigene Sitzung): Unterroute mit ID → 403 ohne Beträge (Review S4).
+			const childData = await request(`${base}/bank/__data.json`, {
+				auth: false,
+				headers: { cookie: `session=${childSession}` }
+			});
+			const childBody = await childData.text();
+			expect(childData.status === 403, `Kind auf …/bank/__data.json: Status ${childData.status}`);
+			expect(!/300\.591|30059127/.test(childBody), 'Kind sieht Beträge');
+			// Bearbeiten mit Konfliktprüfung (Review S3): aktueller Stand → 303, veralteter → 409.
+			const editPath = `${base}/sondertilgungen/${specialId}`;
+			const loadedOf = (html) => /name="loaded" value="(\d+)"/.exec(html)?.[1] ?? '';
+			const loaded = loadedOf(await (await request(editPath)).text());
+			expect(loaded, 'kein loaded im Formular');
+			const specialForm = { kind: 'monthly', amount: '250', fromMonth: '2024-01' };
+			const saved = await request(`${editPath}?/save`, { form: { ...specialForm, loaded } });
+			expect(saved.status === 303, `Sondertilgung speichern: Status ${saved.status}`);
+			const stale = await request(`${editPath}?/save`, { form: { ...specialForm, loaded } });
+			expect(stale.status === 409, `veraltetes Formular: Status ${stale.status}`);
+			const staleDelete = await request(`${editPath}?/delete`, { form: { loaded } });
+			expect(staleDelete.status === 409, `veraltet löschen: Status ${staleDelete.status}`);
+			// Löschen leitet zur Liste mit Rückgängig (US-21, Review F5), Rückgängig über HTTP.
+			const fresh = loadedOf(await (await request(editPath)).text());
+			const del = await request(`${editPath}?/delete`, { form: { loaded: fresh } });
+			const delTo = del.headers.get('location') ?? '';
+			const token = /[?&]geloescht=([0-9a-f-]{36})/.exec(delTo)?.[1];
+			expect(del.status === 303 && token, `Sondertilgung löschen: ${del.status} → ${delTo}`);
+			const missing = await request(editPath);
+			expect(missing.status === 404, `gelöschte Sondertilgung: Status ${missing.status}`);
+			const list = await (await request(delTo)).text();
+			expect(
+				list.includes('Sondertilgung gelöscht') && list.includes('Rückgängig'),
+				'Liste ohne „gelöscht – Rückgängig“'
+			);
+			const undo = await request(`${base}/sondertilgungen?/restore`, { form: { token } });
+			expect(undo.status === 200, `Rückgängig: Status ${undo.status}`);
+			const back = await request(editPath);
+			expect(back.status === 200, `wiederhergestellte Sondertilgung: Status ${back.status}`);
+			const again = await request(`${base}/sondertilgungen?/restore`, { form: { token } });
+			expect(again.status === 409, `Rückgängig zweimal: Status ${again.status}`);
+			const unknown = await request('/finanzen/kredite/00000000-0000-4000-8000-000000000000');
+			expect(unknown.status === 404, `unbekannter Kredit: Status ${unknown.status}`);
+			// Posten-Formular bietet den Kredit an (E-20).
+			const item = await (await request('/finanzen/plan/posten/neu')).text();
+			expect(item.includes('Smoke-Darlehen'), 'Kredit fehlt im Posten-Formular');
 		}
 	);
 	await check('Finanzen', 'Export als Eltern: xlsx, attachment, no-store (T-204)', async () => {

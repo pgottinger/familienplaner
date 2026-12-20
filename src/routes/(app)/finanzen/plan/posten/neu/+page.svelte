@@ -54,6 +54,7 @@
 			errors={form?.errors}
 			categories={data.categories}
 			accounts={data.accounts}
+			loans={data.loans}
 			disabled={data.version.locked}
 			submitLabel="Anlegen"
 		/>

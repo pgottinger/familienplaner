@@ -1,6 +1,7 @@
 /**
  * Legt die erfundenen Beispieldaten (`src/lib/finance/fixture.ts`) über die Fachfunktionen
- * in einer Datenbank an: Konten, Version 2026 und Version 2027 als geänderte Kopie.
+ * in einer Datenbank an: Konten, Version 2026 und Version 2027 als geänderte Kopie, Stände
+ * und Sparpläne (Stufe 2) und das Baudarlehen (Stufe 3).
  * Für Modultests und `scripts/finance-fixture.mjs` (Test-DB der Oberflächenprüfung).
  * **Nie gegen die echte Datenbank ausführen.**
  */
@@ -12,6 +13,7 @@ import {
 	FIXTURE_ACCOUNTS_TWO_MAIN,
 	FIXTURE_ITEMS_2026,
 	FIXTURE_ITEMS_2027,
+	FIXTURE_LOAN,
 	withSecondMain,
 	type FixtureItem
 } from '../../finance/fixture.ts';
@@ -20,9 +22,10 @@ import type { Actor } from './audit.ts';
 import { createAccount, getAccount, listAccounts, updateAccount } from './accounts.ts';
 import { saveBalances } from './balances.ts';
 import { createSection } from './savings-plans.ts';
+import { createActual, createLoan, createSpecial } from './loans.ts';
 import { listCategories } from './categories.ts';
-import { createItem, createVersion } from './plans.ts';
-import type { ItemFields } from './parse.ts';
+import { createItem, createVersion, getItem, itemValues, listItems, updateItem } from './plans.ts';
+import { parseItemForm, type ItemFields } from './parse.ts';
 
 export interface SeededFinance {
 	accounts: Map<string, string>;
@@ -47,7 +50,9 @@ function itemFields(
 		validFrom: i.validFrom ?? null,
 		validTo: i.validTo ?? null,
 		endUncertain: i.endUncertain ?? false,
-		description: i.description ?? ''
+		description: i.description ?? '',
+		loanId: null,
+		loanPart: null
 	};
 }
 
@@ -172,4 +177,68 @@ export function seedSavingsFixture(
 		bufferCents: main.bufferCents
 	};
 	updateAccount(db, main.id, fields, actor, now, { liquidityChosen: true });
+}
+
+/**
+ * Stufe 3: das Baudarlehen (`FIXTURE_LOAN`) mit monatlicher Sondertilgung, Restschuld laut
+ * Bank und den Verweisen der Plan-Posten (Rate, Sondertilgung) in allen Versionen.
+ */
+export function seedLoanFixture(
+	db: Db,
+	actor: Actor,
+	seeded: SeededFinance,
+	now = new Date('2026-12-18T10:00:00Z')
+): string {
+	const l = FIXTURE_LOAN;
+	const loan = createLoan(
+		db,
+		{
+			name: l.name,
+			bank: l.bank,
+			accountId: seeded.accounts.get(l.account) ?? null,
+			principalCents: l.principalCents,
+			disbursedOn: l.disbursedOn,
+			firstPaymentMonth: l.firstPaymentMonth,
+			rateMilliPct: l.rateMilliPct,
+			paymentCents: l.paymentCents,
+			fixedUntilMonth: l.fixedUntilMonth,
+			specialLimitBp: l.specialLimitBp,
+			convention: 'monthly_30_360',
+			description: ''
+		},
+		actor,
+		now
+	);
+	if (!loan.ok) throw new Error(loan.error);
+	const special = createSpecial(
+		db,
+		loan.id,
+		{ ...l.special, toMonth: null, month: null, comment: 'wie im Plan' },
+		actor,
+		now
+	);
+	if (!special.ok) throw new Error(special.error);
+	const actual = createActual(db, loan.id, l.actual, actor, now);
+	if (!actual.ok) throw new Error(actual.error);
+	const parts = new Map<string, 'payment' | 'special'>([
+		[l.items.payment, 'payment'],
+		[l.items.special, 'special']
+	]);
+	for (const planId of [seeded.plan2026, seeded.plan2027]) {
+		for (const item of listItems(db, planId)) {
+			const part = parts.get(item.name);
+			if (!part) continue;
+			const own = getItem(db, item.id)!;
+			const { fields } = parseItemForm(
+				{ ...itemValues(own), loan: loan.id, loanPart: part },
+				[own.categoryId],
+				own.legs.map((g) => g.accountId),
+				[loan.id]
+			);
+			if (!fields) throw new Error('Posten mit Kredit ungültig');
+			const r = updateItem(db, item.id, fields, actor, now);
+			if (!r.ok) throw new Error(r.error);
+		}
+	}
+	return loan.id;
 }

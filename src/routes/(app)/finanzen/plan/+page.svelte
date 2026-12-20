@@ -455,6 +455,7 @@
 														{r.bookingDay ? ` · am ${r.bookingDay}.` : ''}
 														{!r.active ? ' · nicht gültig' : ''}
 														{r.endUncertain ? ' · Ende unsicher' : ''}
+														{r.loan ? ` · Kredit ${r.loan.name}` : ''}
 													</span>
 												</span>
 											</a>
@@ -682,6 +683,14 @@
 										class="sticky left-0 bg-white px-3 py-1.5 text-left font-normal dark:bg-slate-900"
 									>
 										<a href={itemHref(r.id)} class="hover:underline">{r.name}</a>
+										{#if r.loan}<a
+												href={resolve('/(app)/finanzen/kredite/[id]', { id: r.loan.id })}
+												class="ml-1 ui-link"
+												aria-label="Kredit {r.loan.name}"
+												title="Kredit {r.loan.name}"
+											>
+												↗
+											</a>{/if}
 										{#if r.endUncertain}<span
 												class="ml-1 rounded bg-amber-100 px-1 text-xs text-amber-800 dark:bg-amber-950 dark:text-amber-300"
 											>
