@@ -248,6 +248,7 @@ export const HELP_TOPICS: Record<string, HelpTopic> = {
 		key: 'kalender',
 		title: 'Google Kalender'
 	},
+	'/(app)/einstellungen/status': { area: 'einstellungen', key: 'status', title: 'Status' },
 
 	'/(app)/konto': { area: 'einstellungen', key: 'konto', title: 'Mein Konto' }
 };

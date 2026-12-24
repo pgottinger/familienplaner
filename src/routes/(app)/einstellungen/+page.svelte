@@ -36,6 +36,18 @@
 					? 'Eingerichtet – letzter Abgleich fehlgeschlagen'
 					: 'Eingerichtet',
 			warn: data.calendar.configured && data.calendar.failing
+		},
+		{
+			href: resolve('/(app)/einstellungen/status'),
+			icon: 'activity',
+			title: 'Status',
+			detail:
+				data.statusWarnings === 0
+					? 'Alles in Ordnung'
+					: data.statusWarnings === 1
+						? '1 Punkt braucht Aufmerksamkeit'
+						: `${data.statusWarnings} Punkte brauchen Aufmerksamkeit`,
+			warn: data.statusWarnings > 0
 		}
 	]);
 </script>

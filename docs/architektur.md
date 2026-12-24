@@ -156,6 +156,7 @@ Abhängigkeiten zeigen nur nach unten: Routen kennen Fachmodule, Fachmodule kenn
 | `chores` | Wochenaufgaben, berechnete Zuständigkeit, Übernehmen und Abhaken | `index.ts`, `stats.ts` |
 | `score` | Protokoll erledigter Dinge, Punkte, Wochenwertung | `log.ts`, `index.ts` |
 | `stats` | gemeinsame Hilfen für Statistik-Zeiträume | `common.ts` |
+| `status` | Statusseite (Issue #125): Prüfungen wie `scripts/status.sh` im Container, Stand vom Pi aus `host-status.json` | `index.ts` |
 | `events.ts` | prozessweiter Ereignis-Bus für den Live-Abgleich | – |
 | `db` | Verbindung, Pragmas, Migrationen beim Start, Schema | `index.ts`, `schema.ts` |
 
@@ -481,7 +482,7 @@ sequenceDiagram
 - **PIN:** 4–8 Ziffern, gespeichert als `scrypt$N$r$p$salt$hash` (N = 2^14).
 - **Sitzung:** 30 Tage, wird verlängert, wenn weniger als 15 Tage übrig sind. Gespeichert ist nur der SHA-256 des Tokens.
 - **Persönliche Anmeldung am Familiengerät (#94):** Schickt der Browser beim Login ein gültiges Geräte-Cookie mit, wird die Sitzung an das Gerät gebunden (`session.device_id`): 15 Minuten ohne Aktivität, höchstens 1 Stunde (`max_expires_at`, auch Ablauf des Cookies), keine Verlängerung darüber hinaus. Eine normale Sitzung (z. B. von vor dem Update), die zusammen mit einem gültigen Geräte-Cookie kommt, wird dabei ebenso gebunden. Eine gebundene Sitzung gilt nur mit dem Cookie genau dieses Geräts, sonst wird sie beendet. Der Hook prüft deshalb das Geräte-Cookie vor der Sitzung. Als Aktivität zählen nur Änderungen (Nicht-GET), echte Seitenaufrufe unter `(app)` und der „Touch“ `POST /api/sitzung` (`isSessionActivity` in `session.ts`); Datenabrufe (`__data.json`, auch nach Live-Ereignissen) und andere GET-Anfragen wie `/api/events` oder `/healthz` verlängern nicht. Entfernt ein Admin das Gerät, enden diese Sitzungen mit. Danach greift wieder das Geräte-Cookie (Kioskmodus). Im Browser zeigt `DeviceSessionNotice.svelte` den Hinweis unter der Kopfzeile, schickt bei Bedienung (Tippen, Tasten) höchstens einmal pro Minute den Touch und meldet selbst ab, bevor der Server die Sitzung beendet (15 Minuten ab dem letzten Touch, mit einer Minute Puffer für das Schreiben auf dem Server); Konstanten in `src/lib/device-session.ts`. `/logout` entfernt das Gerät nur mit `scope=device` (Gerätemenü), damit ein „Abmelden“ nach abgelaufener Sitzung das Gerät nicht abmeldet.
-- **Ersteinrichtung:** `/einrichtung` legt die erste Person als Admin mit Rolle Eltern an, solange es keine gibt. Alles unter `/einstellungen` (Personen, Geräte, Google Kalender) ist nur für Admins (`einstellungen/+layout.server.ts`, dazu `requireAdmin()` aus `admin.ts` in jedem `load` und jeder Action); Darstellung und PIN ändert jede Person unter `/konto`.
+- **Ersteinrichtung:** `/einrichtung` legt die erste Person als Admin mit Rolle Eltern an, solange es keine gibt. Alles unter `/einstellungen` (Personen, Geräte, Google Kalender, Status) ist nur für Admins (`einstellungen/+layout.server.ts`, dazu `requireAdmin()` aus `admin.ts` in jedem `load` und jeder Action); Darstellung und PIN ändert jede Person unter `/konto`.
 
 ### Rollen Eltern/Kind (Issue #114)
 
@@ -551,7 +552,7 @@ flowchart TB
 - **Image** (`Dockerfile`): mehrstufig auf `node:24-slim` (glibc, damit die vorgebauten `better-sqlite3`-Binaries passen). `npm ci --ignore-scripts`, Build, nur Produktions-Abhängigkeiten im Laufzeit-Image. Migrationen liegen in `/app/drizzle`.
 - **Konfiguration** über `.env`: `ORIGIN` (öffentliche Adresse, wichtig für die CSRF-Prüfung), optional `APP_PORT`, `COMPOSE_PROFILES=lan` und `LAN_IP`; `DATABASE_URL` setzt das Dockerfile. Der Google Kalender wird in der App eingerichtet (`app_setting`), nicht in `.env`.
 - **Healthcheck:** `/healthz` führt `select 1` aus; Docker prüft alle 30 s.
-- **Updates:** `scripts/update.sh` (Sicherung, Build mit aktuellem Basis-Image, Healthcheck, automatisches Zurückrollen); Migrationen laufen beim Start. Status: `scripts/status.sh`. Logs sind auf 3 × 10 MB begrenzt (SD-Karte). Betrieb im Alltag: [Betriebskonzept](betrieb.md).
+- **Updates:** `scripts/update.sh` (Sicherung, Build mit aktuellem Basis-Image, Healthcheck, automatisches Zurückrollen); Migrationen laufen beim Start. Status: `scripts/status.sh`; dasselbe für Admins in der App unter Einstellungen → Status (`src/lib/server/status/`), die Punkte vom Pi liest sie aus `data/host-status.json`, das `status.sh` bei jedem Lauf schreibt. Logs sind auf 3 × 10 MB begrenzt (SD-Karte). Betrieb im Alltag: [Betriebskonzept](betrieb.md).
 - **Backup:** konsistente Kopie per `sqlite3 .backup`, dann restic auf das NAS – Details in [setup.md](setup.md#7-backups-und-sd-karten-schutz).
 
 ## 13. Build, Tests und CI

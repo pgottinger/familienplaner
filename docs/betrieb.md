@@ -51,6 +51,7 @@ Auf demselben Pi laufen weitere Dienste (Pi-hole, Home Assistant, evcc, Portaine
 | Pfad | Inhalt | Im Backup |
 | --- | --- | --- |
 | `data/` | SQLite-Datenbank (`familienplaner.db`, dazu `-wal`/`-shm`), enthält auch Kalender-ID und Schlüssel des Google-Dienstkontos | ja (konsistente Kopie) |
+| `data/host-status.json` | letztes Ergebnis von `scripts/status.sh` für die Statusseite der App (Issue #125) | nein (entsteht beim nächsten Lauf neu) |
 | `.env` | Konfiguration | ja |
 | `backups/` | Sicherungen vor Updates (die letzten 10); `backups/restic/` kurz während des Backups | nein (lokal, für schnelles Zurückrollen) |
 | `logs/` | Logs von Backup, Status und Zertifikat (`backup.log`, `status.log`, `lan-cert.log`) | nein |
@@ -156,6 +157,10 @@ scripts/status.sh
 ```
 
 prüft: App antwortet (`/healthz`), Container läuft und ist gesund, Neustarts, Code- und Image-Stand (neue Commits auf `main`, Image älter als 35 Tage), Größe der Datenbank, Kalender-Abgleich (Fehler, älter als 30 Minuten), letztes Backup (älter als 26 Stunden oder Fehler im Log), Speicherplatz (ab 85 %), Ablauf des Heimnetz-Zertifikats (unter 14 Tagen). Warnungen erscheinen mit ⚠️ und einem Hinweis, was zu tun ist; das Skript endet dann mit 1.
+
+### Statusseite in der App
+
+Dieselben Punkte zeigt die App Admins unter **Einstellungen → Status** (Issue #125), auch vom Handy aus. Was der Container selbst sieht, prüft die Seite bei jedem Öffnen: App (Laufzeit, Arbeitsspeicher), Größe der Datenbank, Kalender-Abgleich, Speicherplatz im Datenordner. Was nur auf dem Pi sichtbar ist (Container und Neustarts, Version und Updates, Alter des Images, Backup, Heimnetz-Zertifikat), schreibt `status.sh` bei **jedem** Lauf nach `data/host-status.json`; die Seite zeigt diesen Stand mit Zeitpunkt. Der Container bekommt dafür keine zusätzlichen Rechte (kein Docker-Socket, kein Zugriff auf Repo oder Logs). Ist der Stand älter als 26 Stunden, warnt die Seite – dann läuft der Status-Cron nicht. Kann `status.sh` die Datei nicht schreiben, warnt es selbst („Statusseite“). Die Übersicht der Einstellungen zeigt die Zahl der Warnungen.
 
 ### Täglich automatisch
 

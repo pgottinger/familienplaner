@@ -110,6 +110,27 @@
 			bleibt alles erhalten.
 		</li>
 	</ul>
+{:else if key === 'status'}
+	<p>
+		Zeigt, ob die App rund läuft – dieselben Punkte wie <code>scripts/status.sh</code> auf dem Pi. Ein
+		Häkchen heißt in Ordnung, ein Warndreieck braucht Aufmerksamkeit; daneben steht, was zu tun ist.
+	</p>
+	<ul>
+		<li>
+			<strong>App</strong> prüft die App bei jedem Öffnen selbst: seit wann sie läuft, Größe der Datenbank,
+			Abgleich mit Google Kalender und freier Speicherplatz.
+		</li>
+		<li>
+			<strong>Pi</strong> sieht die App nicht selbst (Container, Updates, Alter des Images, Backup,
+			Zertifikat fürs Heimnetz). Diese Punkte schreibt <code>scripts/status.sh</code> bei jedem Lauf mit
+			– täglich um 7 Uhr per Cron oder wenn du es auf dem Pi startest. Darüber steht, von wann der Stand
+			ist.
+		</li>
+		<li>
+			<strong>Neu prüfen</strong> aktualisiert die Punkte der App; den Stand vom Pi aktualisiert nur
+			ein neuer Lauf von <code>status.sh</code>.
+		</li>
+	</ul>
 {:else if key === 'konto'}
 	<p>Deine persönlichen Einstellungen.</p>
 	<ul>
@@ -129,6 +150,9 @@
 		<li><strong>Familiengeräte</strong> – ein Tablet als gemeinsamen Bildschirm einrichten.</li>
 		<li>
 			<strong>Google Kalender</strong> – Kalender-ID und Schlüssel des Dienstkontos für den Familienkalender.
+		</li>
+		<li>
+			<strong>Status</strong> – läuft alles rund? App, Datenbank, Kalender, Backup und Updates.
 		</li>
 	</ul>
 	<p>

@@ -334,6 +334,22 @@ try {
 		});
 	}
 
+	// --- Statusseite (Issue #125): liest den Stand vom Pi neben der Datenbank ---
+	await check('Ablauf', 'Statusseite zeigt den Stand von scripts/status.sh', async () => {
+		writeFileSync(
+			join(tmp, 'host-status.json'),
+			JSON.stringify({
+				checkedAt: Math.floor(Date.now() / 1000),
+				items: [{ level: 'warn', label: 'Backup', text: 'Smoke <b>kein</b> Lauf' }]
+			})
+		);
+		const res = await request('/einstellungen/status');
+		expect(res.status === 200, `Status ${res.status}`);
+		const html = await res.text();
+		expect(html.includes('Smoke &lt;b>kein&lt;/b> Lauf'), 'Punkt vom Pi fehlt oder nicht maskiert');
+		expect(html.includes('Datenbank'), 'Punkt der App fehlt');
+	});
+
 	// --- Änderung und Live-Abgleich ---
 	await check(
 		'Ablauf',
@@ -439,7 +455,8 @@ try {
 		['POST', '/einstellungen/geraete?/setup'],
 		['GET', '/einstellungen/kalender'],
 		['POST', '/einstellungen/kalender?/save'],
-		['POST', '/einstellungen/kalender?/remove']
+		['POST', '/einstellungen/kalender?/remove'],
+		['GET', '/einstellungen/status']
 	]) {
 		await check('Sicherheit', `Ohne Admin-Rechte: ${method} ${path} → 403`, async () => {
 			expect(childId, 'keine Person ohne Admin-Rechte');
@@ -452,6 +469,13 @@ try {
 			expect(res.status === 403, `Status ${res.status}`);
 		});
 	}
+
+	await check('Sicherheit', 'Ohne Admin-Rechte: Statusdaten bleiben verborgen', async () => {
+		expect(childId, 'keine Person ohne Admin-Rechte');
+		const body = await (await request('/einstellungen/status/__data.json')).text();
+		expect(!body.includes('Datenbank') && !body.includes('Smoke'), 'Statusdaten im Abruf');
+		expect(body.includes('nur für Admins'), 'keine Abweisung');
+	});
 
 	// --- Familiengerät: persönliche Anmeldung läuft kurz ab (Issue #94) ---
 	/** Restlaufzeit des Sitzungs-Cookies aus einer Antwort (ms). */
