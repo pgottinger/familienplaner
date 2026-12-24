@@ -7,6 +7,7 @@
 	import HelpEssen from './HelpEssen.svelte';
 	import HelpFinanzen from './HelpFinanzen.svelte';
 	import HelpKalender from './HelpKalender.svelte';
+	import HelpSchule from './HelpSchule.svelte';
 	import HelpStart from './HelpStart.svelte';
 	import HelpStatistik from './HelpStatistik.svelte';
 	import HelpTodos from './HelpTodos.svelte';
@@ -27,6 +28,7 @@
 		essen: HelpEssen,
 		aufgaben: HelpAufgaben,
 		statistik: HelpStatistik,
+		schule: HelpSchule,
 		finanzen: HelpFinanzen,
 		einstellungen: HelpEinstellungen
 	};

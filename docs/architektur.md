@@ -355,7 +355,7 @@ sequenceDiagram
 - **Server:** `publish()` aus `src/lib/server/events.ts` nach jeder erfolgreichen Änderung. Der Bus ist ein `EventEmitter` im Prozess – das genügt, weil die App als einzelner Prozess läuft.
 - **Endpunkt** `src/routes/api/events/+server.ts`: Filter nach `topic`, `retry: 3000`, Kommentarzeile alle 25 s gegen Proxy-Timeouts, `x-accel-buffering: no`. Caddy reicht mit `flush_interval -1` sofort durch.
 - **Client:** `live('<topic>')` aus `src/lib/live.svelte.ts` im Komponenten-Skript; im `load` `depends('live:<topic>')`. Mehrere Ereignisse in 150 ms ergeben ein Neuladen. Beim Zurückkehren in die App (`visibilitychange`) wird ohnehin neu geladen, weil Ereignisse verpasst sein können.
-- **Topics** (`src/lib/live-topics.ts`): `todos`, `shopping`, `calendar`, `meals`, `chores`, `finance`. `finance` steht zusätzlich in `PARENT_ONLY_TOPICS`: `/api/events` liefert es nur an Eltern (nie an Kinder oder Familiengeräte), das Ereignis enthält nur das Topic.
+- **Topics** (`src/lib/live-topics.ts`): `todos`, `shopping`, `calendar`, `meals`, `chores`, `finance`, `school`. `finance` steht zusätzlich in `PARENT_ONLY_TOPICS`: `/api/events` liefert es nur an Eltern (nie an Kinder oder Familiengeräte), das Ereignis enthält nur das Topic.
 
 ## 7. Google-Kalender
 
@@ -490,6 +490,8 @@ Listen sind sortierbar; Einträge innerhalb einer Liste sind nach Fälligkeit so
 - **Heute oder morgen:** bis 15:00 Uhr Berliner Zeit heute, danach der nächste Werktag (`focus.ts`). `overview` liefert je Kind die nächsten Werktage samt Datum; der Browser wählt den Tag, damit die Anzeige nach 15 Uhr und offline aus dem Seiten-Cache stimmt.
 - **Noten** sind eine einfache Liste je Kind. Das Fach ist eine Kopie des Namens; Vorschläge kommen aus den Fächern der Pläne und schon benutzten Fächern.
 - **Rechte:** Stundenpläne und Noten gibt es nur für Personen mit Rolle Kind; bearbeiten dürfen alle Angemeldeten. Löschen von Änderungen und Noten mit Rückgängig (die Werte kommen vom Browser zurück und werden erneut geprüft).
+- **Seiten** unter `src/routes/(app)/schule/` (Menüpunkt „Schule“, Symbol Buch): `/schule` zeigt den Tag (`?tag=`) oder die Woche (`?ansicht=woche`) eines Kindes (`?kind=`, zuletzt gewähltes Kind im Cookie `fp_schule_kind`), Chips nur für Kinder mit Plan. Bearbeiten unter `/schule/plaene` (alle Kinder mit Plänen), `/schule/neu`, `/schule/plan/[planId]` (gilt ab, Wochenraster je Wochentag `?tag=1…5`) mit `zeitraster`, `faecher[/subjectId]` und `betreuung[/blockId]`; Noten unter `/schule/noten[/id]`. Gemeinsames in `schule/shared.server.ts` (`requireEditor`, `chooseChild`, `notify` mit Topic `school`).
+- **Familiengerät:** Stundenplan nur ansehen. Pläne und Noten sind gesperrt (`isSchoolDeviceBlocked` in `src/lib/server/school/access.ts`): Der Hook weist Änderungen mit 403 ab, `requireEditor` sperrt die Seiten.
 
 ### Wertung und Statistik
 
@@ -542,7 +544,7 @@ Ein Tablet in der Küche ist **ohne Person** angemeldet, über das Cookie `devic
 - Seitenaufrufe sehen eine Platzhalter-Person (nichts ist „meins“); die Startseite zeigt die Kiosk-Ansicht (`KioskHome`, `KioskShell`).
 - Bei Änderungen, bei denen die Person zählt (Liste `ACTOR_ACTIONS` in `src/lib/kiosk.ts`: Todo abhaken, Aufgabe erledigt/übernehmen, Einkauf abschließen, Bewerten), fragt die Oberfläche „Wer bist du?“ und setzt das kurzlebige Cookie `fp_actor` (15 s). Der Hook übernimmt diese Person **nur für genau diese schreibende Anfrage** und löscht das Cookie sofort. Alle anderen Änderungen laufen ohne Nachfrage und speichern über `actingPersonId(locals)` keine Person (Issue #65).
 - Die gewählte Person hat am Gerät nie Admin- oder Elternrechte (`actorPerson` setzt `isAdmin: false`, `role: 'child'`; TM-04/#96). Finanzen sind am Gerät immer gesperrt (403, auch mit Auswahl).
-- Schreiben ohne Auswahl ⇒ **409** nur bei den Actions aus `ACTOR_ACTIONS`; der Rest und der Offline-Einkaufsabgleich speichern ohne Person – außer „Einkauf abschließen“, das die gewählte Person in der Operation mitbringt (Abschnitt 8). Einstellungen und `/konto` sind am Gerät gesperrt (**403**). Ein vorhandenes `session`-Cookie hat Vorrang vor `device`.
+- Schreiben ohne Auswahl ⇒ **409** nur bei den Actions aus `ACTOR_ACTIONS`; der Rest und der Offline-Einkaufsabgleich speichern ohne Person – außer „Einkauf abschließen“, das die gewählte Person in der Operation mitbringt (Abschnitt 8). Einstellungen, `/konto` sowie Stundenpläne bearbeiten und Noten (Issue #66) sind am Gerät gesperrt (**403**). Ein vorhandenes `session`-Cookie hat Vorrang vor `device`.
 
 ### Sicherheitsmaßnahmen im Überblick
 

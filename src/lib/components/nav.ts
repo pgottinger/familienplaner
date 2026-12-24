@@ -12,6 +12,7 @@ export interface NavItem {
 		| '/(app)/essen'
 		| '/(app)/aufgaben'
 		| '/(app)/statistik'
+		| '/(app)/schule'
 		| '/(app)/finanzen'
 		| '/(app)/einstellungen';
 	/** Kurzer Name für Tab-Leiste und Seitenleiste. */
@@ -100,6 +101,16 @@ export const navItems: NavItem[] = [
 		title: 'Statistik',
 		icon: 'chart',
 		description: 'Familienwertung und Statistiken',
+		phase: null,
+		offline: false
+	},
+	{
+		href: '/schule',
+		route: '/(app)/schule',
+		label: 'Schule',
+		title: 'Schule',
+		icon: 'book',
+		description: 'Stundenpläne und Noten der Kinder',
 		phase: null,
 		offline: false
 	},

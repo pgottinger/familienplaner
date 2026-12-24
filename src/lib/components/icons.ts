@@ -165,7 +165,9 @@ export const icons = {
 	paperclip: [
 		'm20 11.5-7.8 7.8a5 5 0 0 1-7.1-7.1l8.5-8.5a3.3 3.3 0 0 1 4.7 4.7l-8.5 8.5a1.7 1.7 0 0 1-2.4-2.4l7.8-7.8'
 	],
-	pin: ['M9 4h6l-1 6 3 3H7l3-3-1-6z', 'M12 13v7']
+	pin: ['M9 4h6l-1 6 3 3H7l3-3-1-6z', 'M12 13v7'],
+	// Aufgeschlagenes Buch: Bereich Schule (Issue #66, U-6).
+	book: ['M2 4h6a4 4 0 0 1 4 4v13a3 3 0 0 0-3-3H2z', 'M22 4h-6a4 4 0 0 0-4 4v13a3 3 0 0 1 3-3h7z']
 } satisfies Record<string, string[]>;
 
 export type IconName = keyof typeof icons;

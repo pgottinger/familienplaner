@@ -29,6 +29,7 @@ export * from './parse.ts';
 export * from './plans.ts';
 export * from './changes.ts';
 export * from './grades.ts';
+export * from './access.ts';
 
 export interface SchoolChild {
 	id: string;
@@ -45,6 +46,18 @@ export function listChildren(db: Db): SchoolChild[] {
 		.where(eq(person.role, 'child'))
 		.orderBy(asc(person.createdAt), asc(person.name))
 		.all();
+}
+
+/** Kinder, für die es mindestens einen Plan gibt (Chips auf /schule, U-3). */
+export function childrenWithPlans(db: Db): SchoolChild[] {
+	const ids = new Set(
+		db
+			.selectDistinct({ id: schoolPlan.personId })
+			.from(schoolPlan)
+			.all()
+			.map((r) => r.id)
+	);
+	return listChildren(db).filter((c) => ids.has(c.id));
 }
 
 /** Alle Pläne der Personen mit Zeitraster, Fächern, Stunden und Betreuung (fünf Abfragen). */

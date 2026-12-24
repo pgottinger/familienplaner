@@ -11,6 +11,7 @@ import { createTestDb } from '../auth/test-db.ts';
 import type { Db } from '../auth/db-type.ts';
 import {
 	changesBetween,
+	childrenWithPlans,
 	createPlan,
 	daysFor,
 	deleteBlock,
@@ -70,6 +71,16 @@ describe('Schule – Stundenpläne', () => {
 
 	const newPlan = (personId = tom, validFrom = '2026-09-14', copyFromId = '') =>
 		ok(createPlan(db, { personId, validFrom, copyFromId }, anna));
+
+	describe('Kinder mit Plan (U-3)', () => {
+		it('nennt nur Kinder, für die es einen Plan gibt, in der Reihenfolge der Personen', () => {
+			expect(childrenWithPlans(db)).toEqual([]);
+			newPlan(mia);
+			newPlan(tom);
+			newPlan(tom, '2027-02-01');
+			expect(childrenWithPlans(db).map((c) => c.name)).toEqual(['Tom', 'Mia']);
+		});
+	});
 
 	describe('Plan anlegen', () => {
 		it('ein neuer Plan bekommt das Zeitraster der Vorlage', () => {

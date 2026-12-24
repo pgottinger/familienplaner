@@ -28,6 +28,7 @@ Wo diese Maßnahmen im aktuellen Stand Lücken haben, steht im [Bedrohungsmodell
 | Personen | Namen, Kürzel, Google-Adressen, Kinder | **hoch** | mittel | niedrig |
 | Familienfinanzen (Issue #114, ab Stufe 1) | Einkommen, Kontostände, Kredite, Altersvorsorge; Protokoll `fin_audit` ohne Beträge | **sehr hoch**, auch gegenüber den Kindern | **hoch** | niedrig (Export als Rückfallebene) |
 | Anhänge (Issue #67) | Fotos von Elternbriefen, Einladungen, Schreiben an Todos und Terminen | **hoch** (Namen, Adressen, Gesundheit, Schule) | mittel | niedrig (Backup; die meisten werden nach 30 Tagen ohnehin gelöscht) |
+| Schule (Issue #66) | Stundenpläne der Kinder mit Betreuung, Noten | **hoch** (der Plan verrät, wann ein minderjähriges Kind wo und allein unterwegs ist; Noten sind persönlich) | mittel (ein falsches „aus um“ heißt: ein Kind wartet) | niedrig |
 | Listen, Essensplan, Aufgaben, Statistik | Einkäufe, Ausgaben, wer was erledigt | mittel | mittel | mittel (Einkauf: hoch, offline abgesichert) |
 | Zugangsdaten | PIN-Hashes, Sitzungs- und Geräte-Tokens | **hoch** | **hoch** | – |
 | Schlüssel | Google-Dienstkonto (darf Termine schreiben), künftig Claude-API-Schlüssel, restic-Passwort | **sehr hoch** | **sehr hoch** | – |
@@ -69,7 +70,7 @@ Daraus folgt: Die App darf **nie öffentlich** erreichbar sein, Schlüssel und T
 ### Familiengerät
 
 - Ein Admin richtet das Gerät ein; es bekommt ein eigenes Token (Cookie `device`, 400 Tage, nur Hash gespeichert). Admins können Geräte jederzeit entfernen.
-- Am Gerät ist **niemand angemeldet**. Änderungen, bei denen die Person zählt (Todo abhaken, Aufgabe erledigt oder übernommen, Einkauf abschließen, Gericht bewerten – Liste in `src/lib/kiosk.ts`), brauchen die Auswahl „Wer bist du?“; sie gilt nur für genau diese Anfrage und wird sofort vergessen. Ohne Auswahl antwortet der Server dort mit 409. Alle anderen Änderungen speichert das Gerät ohne Person (Issue #65). Einstellungen sind gesperrt (403).
+- Am Gerät ist **niemand angemeldet**. Änderungen, bei denen die Person zählt (Todo abhaken, Aufgabe erledigt oder übernommen, Einkauf abschließen, Gericht bewerten – Liste in `src/lib/kiosk.ts`), brauchen die Auswahl „Wer bist du?“; sie gilt nur für genau diese Anfrage und wird sofort vergessen. Ohne Auswahl antwortet der Server dort mit 409. Alle anderen Änderungen speichert das Gerät ohne Person (Issue #65). Einstellungen sind gesperrt (403), ebenso Stundenpläne bearbeiten und die Noten der Kinder (Issue #66): Der Hook weist Änderungen über die Route-ID ab (`isSchoolDeviceBlocked`), die Seiten zeigen die Fehlerseite.
 - Die Auswahl „Wer bist du?“ bringt **nie** Admin- oder Elternrechte mit: `actorPerson` liefert immer `isAdmin: false` und die Rolle Kind (gewählt ist nicht angemeldet, TM-04/#96). Der Finanzbereich ist am Gerät immer gesperrt (403), auch nach der Auswahl eines Elternteils.
 - Bewusste Entscheidung: Wer vor dem Gerät steht, kann für jede Person abhaken. Das Gerät gehört an einen Ort, an dem nur die Familie ist.
 
@@ -83,7 +84,7 @@ Jede Person hat eine **Rolle** – **Eltern** oder **Kind** (Issue #114, `person
 | Kind | alle gemeinsamen Bereiche lesen und ändern, eigene Darstellung und PIN |
 | Eltern | zusätzlich die **Finanzen** (`/finanzen`) |
 | Admin (immer Eltern) | zusätzlich Personen anlegen, ändern (auch Rolle und Admin-Recht), löschen, PINs zurücksetzen, Familiengeräte und Google Kalender verwalten, Betriebsstatus sehen |
-| Familiengerät | wie Kind; wo die Person zählt, nur mit Auswahl je Änderung; keine Einstellungen, keine Finanzen – auch nicht nach „Wer bist du?“ |
+| Familiengerät | wie Kind; wo die Person zählt, nur mit Auswahl je Änderung; keine Einstellungen, keine Finanzen – auch nicht nach „Wer bist du?“; Stundenpläne nur ansehen, keine Noten (Issue #66) |
 | persönlich am Familiengerät angemeldet (#94) | Rechte der Person (Eltern, Admin) für höchstens 1 Stunde, aber **keine Finanzen** (403, kein Menüpunkt) |
 
 Die zentrale Prüfung steht in `src/hooks.server.ts` (Anmeldung für alles unter `(app)` und `/api`); Admin-Rechte prüft `requireAdmin()` in jedem `load` und jeder Action unter `einstellungen/`. Der letzte Admin und die letzte Person mit Rolle Eltern können weder gelöscht noch herabgestuft werden. Die eigene Rolle und das eigene Admin-Recht kann nur ein anderer Admin ändern. Ein Rollenwechsel wirkt sofort, auch für laufende Sitzungen (der Hook liest die Person bei jeder Anfrage). Wechsel von Rolle und Admin-Recht sowie das Löschen eines Elternteils werden in `fin_audit` protokolliert (ohne Beträge); Eltern sehen das Protokoll unter Finanzen → Übersicht → Protokoll.

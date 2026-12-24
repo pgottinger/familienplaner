@@ -22,8 +22,9 @@ describe('Hauptmenü', () => {
 		// Persönlich am Familiengerät angemeldet (#94): keine Finanzen, Einstellungen bleiben.
 		expect(labels(visibleNavItems(admin, true))).not.toContain('Finanzen');
 		expect(labels(visibleNavItems(admin, true))).toContain('Einstellungen');
-		expect(labels(visibleNavItems(admin)).slice(-3)).toEqual([
+		expect(labels(visibleNavItems(admin)).slice(-4)).toEqual([
 			'Statistik',
+			'Schule',
 			'Finanzen',
 			'Einstellungen'
 		]);
@@ -40,13 +41,22 @@ describe('Hauptmenü', () => {
 			'Essen',
 			'Aufgaben'
 		]);
-		expect(labels(family.more)).toEqual(['Statistik']);
+		expect(labels(family.more)).toEqual(['Statistik', 'Schule']);
 
-		expect(labels(splitTabs(visibleNavItems(parent)).more)).toEqual(['Statistik', 'Finanzen']);
+		expect(labels(splitTabs(visibleNavItems(parent)).more)).toEqual([
+			'Statistik',
+			'Schule',
+			'Finanzen'
+		]);
 
 		const adminTabs = splitTabs(visibleNavItems(admin));
 		expect(adminTabs.tabs).toHaveLength(6);
-		expect(labels(adminTabs.more)).toEqual(['Statistik', 'Finanzen', 'Einstellungen']);
+		expect(labels(adminTabs.more)).toEqual(['Statistik', 'Schule', 'Finanzen', 'Einstellungen']);
+	});
+
+	it('zeigt „Schule“ allen, auch am Familiengerät (#66)', () => {
+		expect(labels(visibleNavItems(child))).toContain('Schule');
+		expect(labels(visibleNavItems(null))).toContain('Schule');
 	});
 
 	it('braucht bei höchstens sechs Punkten kein „Mehr“', () => {
@@ -61,6 +71,7 @@ describe('Seitentitel', () => {
 		expect(titleFor('/einstellungen/kalender')).toBe('Einstellungen');
 		expect(titleFor('/finanzen')).toBe('Finanzen');
 		expect(titleFor('/konto')).toBe('Mein Konto');
+		expect(titleFor('/schule/noten')).toBe('Schule');
 		expect(titleFor('/kontoauszug')).toBe('Familienplaner');
 		expect(titleFor('/')).toBe('Familienplaner');
 	});

@@ -10,23 +10,26 @@ import { KUERZEL_MAX } from '../../school/subjects.ts';
 import { isDate, normalizeTime, toMinutes } from '../../school/time.ts';
 import { BLOCK_KINDS, CHANGE_KINDS, type BlockKind, type ChangeKind } from '../../school/day.ts';
 
-export const SUBJECT_NAME_MAX = 40;
-export { KUERZEL_MAX };
-export const BRING_MAX = 80;
-export const BLOCK_TITLE_MAX = 40;
-export const REASON_MAX = 60;
-export const NOTE_MAX = 200;
-export const GRADE_SUBJECT_MAX = 40;
+import {
+	BLOCK_TITLE_MAX,
+	BRING_MAX,
+	GRADE_SUBJECT_MAX,
+	LIMITS,
+	NOTE_MAX,
+	REASON_MAX,
+	SUBJECT_NAME_MAX
+} from '../../school/limits.ts';
 
-/** Obergrenzen (Sicherheitsregel „Mengen begrenzen“). */
-export const LIMITS = {
-	periods: 12,
-	subjects: 30,
-	blocks: 20,
-	plansPerPerson: 10,
-	changesPerPerson: 400,
-	gradesPerPerson: 1000
-} as const;
+export {
+	BLOCK_TITLE_MAX,
+	BRING_MAX,
+	GRADE_SUBJECT_MAX,
+	KUERZEL_MAX,
+	LIMITS,
+	NOTE_MAX,
+	REASON_MAX,
+	SUBJECT_NAME_MAX
+};
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
