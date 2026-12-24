@@ -38,6 +38,12 @@
 			warn: data.calendar.configured && data.calendar.failing
 		},
 		{
+			href: resolve('/(app)/einstellungen/anhaenge'),
+			icon: 'paperclip',
+			title: 'Anhänge',
+			detail: `${data.attachments.count === 1 ? '1 Foto' : `${data.attachments.count} Fotos`} · löschen nach ${data.attachments.retentionDays} Tagen`
+		},
+		{
 			href: resolve('/(app)/einstellungen/status'),
 			icon: 'activity',
 			title: 'Status',

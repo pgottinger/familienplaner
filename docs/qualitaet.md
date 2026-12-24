@@ -118,6 +118,7 @@ Der CI-Job „Docker-Image“ baut das Image für `linux/arm64` und `linux/amd64
 | Anmeldung, PIN, Sperre, Sitzungen, Geräte | PIN-Format | `auth/*.spec.ts` | Einrichtung, Login, Logout, Cookies | Familiengerät |
 | Zugriffsregeln (`hooks.server.ts`) | – | – | 401, 403, Umleitung | Kiosk: „Wer bist du?“ |
 | Todos | Fälligkeiten | `todos.spec.ts` | Liste anlegen + Live | – |
+| Anhänge (Issue #67) | Löschfristen (Schaltjahr, Jahreswechsel, Berliner Tag), Dateityp | `attachments.spec.ts` (Upload-Prüfung, Grenzen, Rückgängig, Todo löschen und zurückholen, Aufräumjob mit verwaisten Dateien, fehlenden und verschobenen Terminen) | Upload und Auslieferung mit Headern, untergeschobene Datei, über 5 MB, 401/404, Admin-Seite 403, Familiengerät | Verkleinern, Fortschritt, Vollbild, Wischen |
 | Einkauf, Stammartikel, Kaufhistorie | Mengen-Parser | `shopping.spec.ts`, `stats.spec.ts`, `spending.spec.ts` | Seiten | Ziehen, Toasts |
 | Offline-Abgleich | `ops.spec.ts` | `sync.spec.ts` (Idempotenz, Konflikte) | Endpunkt-Schutz | Offline/Online-Wechsel |
 | Kalender | Raster, Monatsansicht, Feiertage, Schulferien, Zeitzonen | Abgleich, Zuordnung, Schreiben, Formular | Seite ohne Google | Ansichten, Querformat |

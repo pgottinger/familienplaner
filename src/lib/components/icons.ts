@@ -150,7 +150,16 @@ export const icons = {
 	tag: [
 		'M12.6 2.6A2 2 0 0 0 11.2 2H4a2 2 0 0 0-2 2v7.2a2 2 0 0 0 .6 1.4l8.7 8.7a2.4 2.4 0 0 0 3.4 0l6.6-6.6a2.4 2.4 0 0 0 0-3.4z',
 		'M7.5 7.5h.01'
-	]
+	],
+	/** Anhänge (Issue #67): Kamera, Büroklammer, Pin für „Behalten“. */
+	camera: [
+		'M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z',
+		'M12 17a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7z'
+	],
+	paperclip: [
+		'm20 11.5-7.8 7.8a5 5 0 0 1-7.1-7.1l8.5-8.5a3.3 3.3 0 0 1 4.7 4.7l-8.5 8.5a1.7 1.7 0 0 1-2.4-2.4l7.8-7.8'
+	],
+	pin: ['M9 4h6l-1 6 3 3H7l3-3-1-6z', 'M12 13v7']
 } satisfies Record<string, string[]>;
 
 export type IconName = keyof typeof icons;

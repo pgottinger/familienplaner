@@ -124,11 +124,11 @@ Abhängigkeiten zeigen nur nach unten: Routen kennen Fachmodule, Fachmodule kenn
 
 | Pfad | Inhalt |
 | --- | --- |
-| `src/hooks.server.ts` | Start des Kalender-Abgleichs (`init`), Sitzung und Familiengerät prüfen, zentrale Zugriffsregeln, Darstellung ins HTML, `cache-control` |
+| `src/hooks.server.ts` | Start des Kalender-Abgleichs und des Aufräumens der Anhänge (`init`), Sitzung und Familiengerät prüfen, zentrale Zugriffsregeln, Darstellung ins HTML, `cache-control` |
 | `src/env.ts` | Umgebungsvariablen (`DATABASE_URL`, `MIGRATIONS_DIR`); Einstellungen wie der Google Kalender stehen in der Datenbank (`app_setting`) |
 | `src/app.d.ts` | `App.Locals` (`person`, `sessionId`, `device`, `actor`) und `CurrentPerson` |
 | `src/routes/(app)/` | alle geschützten Seiten; das Layout leitet ohne Anmeldung auf `/login` um |
-| `src/routes/api/` | `events` (Server-Sent Events), `einkauf/sync` (Offline-Abgleich), `sitzung` (Touch der Sitzung am Familiengerät, #94), `finanzen/export` (Excel-Export, nur Eltern) |
+| `src/routes/api/` | `events` (Server-Sent Events), `einkauf/sync` (Offline-Abgleich), `sitzung` (Touch der Sitzung am Familiengerät, #94), `finanzen/export` (Excel-Export, nur Eltern), `anhaenge/[id]` (Foto eines Anhangs, Issue #67) |
 | `src/routes/login`, `logout`, `einrichtung`, `geraet`, `healthz` | Anmeldung, Ersteinrichtung, Einstellungen des Familiengeräts, Healthcheck |
 | `src/lib/server/` | Fachlogik und Datenbank, nur auf dem Server |
 | `src/lib/components/` | gemeinsame Svelte-Komponenten (Listenzeilen, Formulare, Kalenderansichten, Kiosk) |
@@ -151,6 +151,7 @@ Abhängigkeiten zeigen nur nach unten: Routen kennen Fachmodule, Fachmodule kenn
 | `finance` | Familienfinanzen (Issue #114): Konten, Kategorien, Versionen und Posten des Plans, Freigabe mit PIN, Protokoll, Excel-Export (eigener XLSX-Schreiber) | `accounts.ts`, `main-accounts.ts`, `categories.ts`, `plans.ts`, `parse.ts`, `view.ts`, `unlock.ts`, `audit.ts`, `export.ts`, `xlsx/` |
 | `todos` | Todo-Listen, Einträge, Zuständige, Fälligkeiten | `lists.ts`, `items.ts`, `dates.ts`, `stats.ts` |
 | `shopping` | Einkaufslisten, Artikelkatalog, Stammartikel, Kaufhistorie, Offline-Abgleich, Ausgaben | `lists.ts`, `items.ts`, `articles.ts`, `sync.ts`, `spending.ts`, `stats.ts`, `text.ts` |
+| `attachments` | Fotos an Todos und Terminen (Issue #67): Dateityp an den ersten Bytes, Grenzen, Ablage unter `/data/anhaenge`, Löschfristen (berechnet), Löschen mit Rückgängig, täglicher Aufräumjob; `service.ts` liest den Ordner aus `DATABASE_URL` und startet den Job | `attachments.ts`, `files.ts`, `retention.ts`, `cleanup.ts`, `settings.ts`, `service.ts` |
 | `calendar` | Zugangsdaten (Einstellungen), Google-Client, Abgleich in den Cache, Personenzuordnung, Termine schreiben | `settings.ts`, `google.ts`, `sync.ts`, `store.ts`, `assign.ts`, `write.ts`, `edit.ts`, `index.ts` |
 | `meals` | Rezepte, Tags, Bewertungen, Essensplan, Zutaten auf die Einkaufsliste | `recipes.ts`, `plan.ts`, `shopping.ts`, `stats.ts` |
 | `chores` | Wochenaufgaben, berechnete Zuständigkeit, Übernehmen und Abhaken | `index.ts`, `stats.ts` |
@@ -231,6 +232,8 @@ erDiagram
     person ||--o{ device : "legt an"
     todo_list ||--o{ todo_item : "enthält"
     todo_item ||--o{ todo_item_assignee : ""
+    todo_item ||--o{ attachment : "Fotos"
+    person |o--o{ attachment : "lädt hoch"
     person ||--o{ todo_item_assignee : "zuständig"
     shopping_list ||--o{ shopping_item : "enthält"
     article ||--o{ shopping_item : "Katalog"
@@ -279,8 +282,9 @@ Ohne Beziehungen im Bild: `calendar_event` und `calendar_sync_state` (Cache des 
 | `person` | Familienmitglied, Login, Farbe, Kürzel, Darstellung, Rolle | `pin_hash` (scrypt), Fehlversuche und Sperre, optional `google_email`; `role` Eltern/Kind, `is_admin` (setzt Eltern voraus) |
 | `session` | Sitzung einer Person | `id` = SHA-256 des Tokens, 30 Tage gleitend; am Familiengerät mit `device_id` (cascade) und `max_expires_at`: 15 min gleitend, höchstens 1 h (#94) |
 | `device` | Familiengerät (Kioskmodus) | `token_hash`, eigene Darstellung |
-| `app_setting` | Einstellungen der App (Schlüssel → Wert) | heute nur Google Kalender: `google.calendarId`, `google.serviceAccountKey` (Geheimnis, verlässt den Server nie) |
+| `app_setting` | Einstellungen der App (Schlüssel → Wert) | Google Kalender: `google.calendarId`, `google.serviceAccountKey` (Geheimnis, verlässt den Server nie); Anhänge: `attachments.retentionDays` (Löschfrist, Standard 30) |
 | `todo_list`, `todo_item`, `todo_item_assignee` | Todos | Fälligkeit als Tag, `done_at`/`done_by` |
+| `attachment` | Foto an einem Todo **oder** Termin (Issue #67) | `todo_item_id` (`cascade`) oder `event_id` (Google-ID ohne Fremdschlüssel, weil ein Voll-Abgleich den Cache neu schreibt); `mime` (aus den Bytes), `size`, `keep` („Behalten“), `event_end_date` (letzter bekannter Tag des Termins), `missing_since` (Termin fehlt im Cache), `deleted_at` (gelöscht, wartet auf Rückgängig). Datei `/data/anhaenge/<id>.<jpg\|png\|webp>`; das Löschdatum wird berechnet |
 | `shopping_list`, `shopping_item` | Einkaufslisten | `source`: manuell, stammartikel, essensplan; `checked_at`/`checked_by` |
 | `article` | Artikelkatalog und Stammartikel | `recurring`, `interval_days`, `last_bought_at`, `list_id` = Geschäft |
 | `purchase` | Kaufhistorie | eine Zeile je gekauftem Eintrag, sobald ein abgehakter Eintrag die Liste verlässt (Einkauf abschließen, Eintrag oder Liste löschen) |
@@ -429,6 +433,16 @@ Die Startseite lässt beim Öffnen alle Einkaufslisten vorab speichern. `connect
 ### Todos
 
 Listen sind sortierbar; Einträge innerhalb einer Liste sind nach Fälligkeit sortiert. Zuständige über `todo_item_assignee`. „Meine Todos“ und die Startseite filtern über alle Listen. Abhaken schreibt einen `activity`-Eintrag (für Wertung und Statistik), Zurücknehmen löscht ihn.
+
+### Anhänge (Fotos an Todos und Terminen, Issue #67)
+
+- **Ablage:** Dateien unter `/data/anhaenge/<id>.<jpg|png|webp>` (Ordner neben der Datenbank, `attachmentsDirFor(DATABASE_URL)`; lokal `anhaenge/` im Projekt, nicht eingecheckt), Zeilen in `attachment`. Nicht in Google Drive: kein zusätzliches Recht für das Dienstkonto, private Schreiben bleiben im eigenen Backup.
+- **Hochladen** (Form Action `attachUpload` auf der Todo-Seite bzw. dem Kalender, gemeinsam in `src/routes/(app)/attachment-actions.server.ts`): Mit JavaScript verkleinert der Browser das Foto per Canvas auf 2000 px lange Kante, JPEG 0,8 (`src/lib/attachments/shrink.ts`; entfernt EXIF samt GPS) und lädt es per XHR mit Fortschritt hoch; ohne JavaScript geht die Originaldatei als `multipart/form-data`. Der Server erkennt den Typ an den ersten Bytes (nur JPEG, PNG, WebP), höchstens 5 MB je Datei, 10 je Ziel und 2 GB insgesamt (`BODY_SIZE_LIMIT=6M` im Dockerfile). Er schreibt erst eine temporäre Datei, benennt sie um und legt dann – nach erneuter Prüfung der Grenzen in einer Transaktion – die Zeile an.
+- **Ausliefern:** `GET /api/anhaenge/<id>` nur angemeldet (zentrale Prüfung für `/api`), mit gespeichertem Typ, `nosniff`, eigener CSP (`default-src 'none'; sandbox`) und `cache-control: private, no-store` wie alle persönlichen Daten.
+- **Anzeige:** `Attachments.svelte` – Karte „Anhänge“ auf der Todo-Seite, Zeile mit Büroklammer im Termin-Fenster. Vollbild über `?anhang=<id>` (ohne JavaScript) bzw. shallow routing (`page.state.attachment`).
+- **Löschen** markiert nur (`deleted_at`) und zeigt „Rückgängig“. Wird ein Todo gelöscht, löst die Liste vorher seine Fotos (`detachTodoAttachments`); „Rückgängig“ hängt sie an das neu angelegte Todo (`reattachTodoAttachments`). „Erledigte löschen“ und das Löschen einer Liste nehmen die Zeilen per `cascade` mit.
+- **Löschfristen** (`retention.ts`, berechnet): Todo erledigt + Frist, Termin-Ende + Frist (Standard 30 Tage, `app_setting`), Termin fehlt im Cache + 7 Tage, „Behalten“ nie. Der **Aufräumjob** (`cleanup.ts`, über `init`, mit Sperre, 5 Minuten nach dem Start und dann täglich) merkt sich das Ende verschobener Termine, markiert fehlende (nur bei frischem Abgleich und nur im Zeitfenster des Abgleichs), entfernt Abgelaufenes, Gelöschtes nach einer Stunde, verwaiste Dateien und Zeilen ohne Datei. Live gemeldet wird unter `todos` bzw. `calendar`.
+- **Rechte:** Jede angemeldete Person darf hochladen, löschen und „Behalten“ umschalten; am Familiengerät ohne „Wer bist du?“ (Issue #65, gespeichert ohne Person).
 
 ### Einkauf
 

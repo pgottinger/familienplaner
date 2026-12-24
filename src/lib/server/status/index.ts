@@ -1,13 +1,14 @@
 import { readFileSync, statSync, statfsSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { formatTimestamp } from '../../calendar/format.ts';
+import { MAX_TOTAL_BYTES, attachmentUsage } from '../attachments/attachments.ts';
 import type { Db } from '../auth/db-type.ts';
 import { getCalendarStatus, type CalendarStatus } from '../calendar/index.ts';
 
 /**
  * Statusseite der App (Issue #125): dieselben Punkte wie `scripts/status.sh`.
  *
- * Was der Container selbst sieht (App, Datenbank, Kalender, Speicherplatz), prüft die App
+ * Was der Container selbst sieht (App, Datenbank, Kalender, Anhänge, Speicherplatz), prüft die App
  * bei jedem Aufruf. Was nur auf dem Pi sichtbar ist (Container, Updates, Image, Backup,
  * Zertifikat), schreibt `scripts/status.sh` bei jedem Lauf nach `data/host-status.json`;
  * die Seite zeigt diesen Stand mit Zeitpunkt.
@@ -44,7 +45,9 @@ export const DISK_WARN_PERCENT = 85;
 /** Der Status-Cron läuft täglich; älter als das heißt: Cron läuft nicht. */
 export const HOST_MAX_HOURS = 26;
 /** Punkte, die die App selbst (und aktueller) prüft – aus der Datei vom Pi ausgeblendet. */
-const LIVE_LABELS = new Set(['App', 'Datenbank', 'Kalender', 'Speicher']);
+const LIVE_LABELS = new Set(['App', 'Datenbank', 'Kalender', 'Anhänge', 'Speicher']);
+/** Wie `ATTACHMENTS_WARN_MB` in `scripts/status.sh`: Warnung ab 1 GB (Höchstgrenze 2 GB). */
+export const ATTACHMENTS_WARN_BYTES = 1024 * 1024 * 1024;
 /** Obergrenzen beim Lesen der Datei vom Pi (sie liegt außerhalb der App). */
 const MAX_ITEMS = 30;
 const MAX_LABEL = 40;
@@ -94,6 +97,21 @@ export function calendarItem(status: CalendarStatus, now: number): StatusItem {
 		return { label, level: 'warn', text: `letzter Abgleich vor ${minutes} Minuten (${at} Uhr)` };
 	}
 	return { label, level: 'ok', text: `abgeglichen ${at} Uhr` };
+}
+
+/** Fotos an Todos und Terminen (Issue #67): Anzahl und Platz laut Datenbank. */
+export function attachmentsItem(usage: { count: number; bytes: number }): StatusItem {
+	const label = 'Anhänge';
+	if (usage.count === 0) return { label, level: 'info', text: 'noch keine' };
+	const text = `${usage.count === 1 ? '1 Foto' : `${usage.count} Fotos`}, ${formatBytes(usage.bytes)} von ${formatBytes(MAX_TOTAL_BYTES)}`;
+	if (usage.bytes >= ATTACHMENTS_WARN_BYTES) {
+		return {
+			label,
+			level: 'warn',
+			text: `${text} – Frist unter Einstellungen → Anhänge verkürzen?`
+		};
+	}
+	return { label, level: 'ok', text };
 }
 
 export interface DiskStats {
@@ -241,6 +259,7 @@ export function collectStatus(sources: StatusSources): AppStatus {
 		),
 		databaseItem(dbSize === null ? null : dbSize + (fileSize(`${sources.databasePath}-wal`) ?? 0)),
 		calendarItem(getCalendarStatus(sources.db), now),
+		attachmentsItem(attachmentUsage(sources.db)),
 		diskItem(diskStats(dir))
 	];
 	const host = parseHostStatus(readText(join(dir, HOST_STATUS_FILE)), now);

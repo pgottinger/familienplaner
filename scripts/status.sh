@@ -15,7 +15,8 @@
 # das nicht, entfallen die Container-Prüfungen (die App selbst prüft /healthz trotzdem).
 #
 # Umgebungsvariablen: APP_PORT (sonst aus .env bzw. 3000), BACKUP_LOG (Log des täglichen
-# Backups, Standard logs/backup.log im Repo), BACKUP_MAX_HOURS (26), IMAGE_MAX_DAYS (35).
+# Backups, Standard logs/backup.log im Repo), BACKUP_MAX_HOURS (26), IMAGE_MAX_DAYS (35),
+# ATTACHMENTS_WARN_MB (Platz der Anhänge, ab dem gewarnt wird; 1024).
 set -uo pipefail
 cd "$(dirname "$0")/.."
 
@@ -27,6 +28,8 @@ DB=data/familienplaner.db
 BACKUP_LOG=${BACKUP_LOG:-logs/backup.log}
 BACKUP_MAX_HOURS=${BACKUP_MAX_HOURS:-26}
 IMAGE_MAX_DAYS=${IMAGE_MAX_DAYS:-35}
+ATTACHMENTS=data/anhaenge
+ATTACHMENTS_WARN_MB=${ATTACHMENTS_WARN_MB:-1024}
 if [ -z "${APP_PORT:-}" ]; then
 	APP_PORT=$(grep -E '^APP_PORT=' .env 2>/dev/null | cut -d= -f2- || true)
 	APP_PORT=${APP_PORT:-3000}
@@ -139,6 +142,21 @@ if [ -r "$DB" ]; then
 	fi
 else
 	warn "Datenbank" "$DB nicht lesbar"
+fi
+
+# Fotos an Todos und Terminen (Issue #67): Anzahl laut Datenbank, Platz laut Dateisystem.
+if [ -d "$ATTACHMENTS" ]; then
+	count=$(sqlite3 "file:$DB?mode=ro" "select count(*) from attachment where deleted_at is null" 2>/dev/null || echo "?")
+	mb=$(du -sm "$ATTACHMENTS" 2>/dev/null | cut -f1)
+	if [ -z "$mb" ]; then
+		warn "Anhänge" "$ATTACHMENTS nicht lesbar"
+	elif [ "$mb" -ge "$ATTACHMENTS_WARN_MB" ]; then
+		warn "Anhänge" "$count Fotos, $mb MB – Frist unter Einstellungen → Anhänge verkürzen?"
+	else
+		ok "Anhänge" "$count Fotos, $mb MB"
+	fi
+else
+	info "Anhänge" "noch keine"
 fi
 
 if [ -f "$BACKUP_LOG" ]; then

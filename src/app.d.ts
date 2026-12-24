@@ -22,7 +22,10 @@ declare global {
 			actor: boolean;
 		}
 		// interface PageData {}
-		// interface PageState {}
+		interface PageState {
+			/** Geöffnetes Foto in der Vollbildansicht (Anhänge, Issue #67; shallow routing). */
+			attachment?: string;
+		}
 		// interface Platform {}
 	}
 

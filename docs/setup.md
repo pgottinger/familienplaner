@@ -197,7 +197,9 @@ sudo docker compose up -d --build
 sudo docker compose logs -f      # mit Strg+C beenden
 ```
 
-Ohne vorher angelegtes `data` erzeugt Docker den Ordner mit Besitzer root, und die App kann die Datenbank nicht anlegen. Die Datenbank liegt danach in `~/apps/familienplaner/data/familienplaner.db`; Migrationen werden beim Start automatisch angewendet.
+Ohne vorher angelegtes `data` erzeugt Docker den Ordner mit Besitzer root, und die App kann die Datenbank nicht anlegen. Die Datenbank liegt danach in `~/apps/familienplaner/data/familienplaner.db`; Migrationen werden beim Start automatisch angewendet. Fotos an Todos und Terminen (Issue #67) legt die App in `data/anhaenge/` ab (Besitzer UID 1000, nur für ihn lesbar).
+
+Die Größe von Uploads begrenzt `BODY_SIZE_LIMIT=6M` im `Dockerfile` (Fotos bis 5 MB); auch das gehört nicht in `.env`.
 
 Einträge in `.env`:
 
@@ -433,7 +435,9 @@ scripts/backup.sh
 scripts/backup.sh restic snapshots
 ```
 
-`scripts/backup.sh` erstellt eine konsistente Kopie der laufenden Datenbank (`sqlite3 .backup`, mit `integrity_check`), sichert sie zusammen mit `.env` und `backup.env` und räumt alte Stände auf (14 tägliche, 8 wöchentliche, 12 monatliche). Mit `scripts/backup.sh restic <befehl>` läuft jeder restic-Befehl mit dieser Konfiguration.
+`scripts/backup.sh` erstellt eine konsistente Kopie der laufenden Datenbank (`sqlite3 .backup`, mit `integrity_check`), sichert sie zusammen mit `.env`, `backup.env` und den Fotos in `data/anhaenge/` und räumt alte Stände auf (14 tägliche, 8 wöchentliche, 12 monatliche). Mit `scripts/backup.sh restic <befehl>` läuft jeder restic-Befehl mit dieser Konfiguration.
+
+Die Fotos gehören dem Nutzer mit UID 1000 und sind nur für ihn lesbar. Das Backup muss deshalb als dieser Nutzer laufen, auf dem Pi ist das der erste angelegte Nutzer (`id -u` zeigt `1000`).
 
 Täglich per Cron (`crontab -e`, als eigener Nutzer, ohne `sudo`):
 

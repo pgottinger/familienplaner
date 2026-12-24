@@ -7,6 +7,7 @@ import type { Db } from '../auth/db-type.ts';
 import { calendarSyncState } from '../db/schema.ts';
 import {
 	appItem,
+	attachmentsItem,
 	calendarItem,
 	collectStatus,
 	databaseItem,
@@ -84,6 +85,25 @@ describe('Einzelne Punkte der Statusseite', () => {
 		);
 	});
 
+	it('zeigt Anzahl und Platz der Anhänge und warnt ab 1 GB', () => {
+		expect(attachmentsItem({ count: 0, bytes: 0 })).toEqual({
+			label: 'Anhänge',
+			level: 'info',
+			text: 'noch keine'
+		});
+		expect(attachmentsItem({ count: 1, bytes: 400 * 1024 })).toEqual({
+			label: 'Anhänge',
+			level: 'ok',
+			text: '1 Foto, 400 KB von 2 GB'
+		});
+		expect(attachmentsItem({ count: 2000, bytes: 1024 * MB - 1 }).level).toBe('ok');
+		const full = attachmentsItem({ count: 2500, bytes: 1024 * MB });
+		expect(full.level).toBe('warn');
+		expect(full.text).toBe(
+			'2500 Fotos, 1 GB von 2 GB – Frist unter Einstellungen → Anhänge verkürzen?'
+		);
+	});
+
 	it('rechnet den Speicherplatz wie df (aufgerundet) und warnt ab 85 Prozent', () => {
 		const disk = (usedBlocks: number): DiskStats => ({
 			blocks: 1000,
@@ -127,7 +147,8 @@ describe('Stand vom Pi (Datei von scripts/status.sh)', () => {
 			{ level: 'warn', label: 'Backup', text: 'seit über 26 Stunden kein Lauf' },
 			{ level: 'ok', label: 'Datenbank', text: '2,0M' },
 			{ level: 'ok', label: 'Kalender', text: 'abgeglichen' },
-			{ level: 'ok', label: 'Speicher', text: '40 % belegt' }
+			{ level: 'ok', label: 'Speicher', text: '40 % belegt' },
+			{ level: 'ok', label: 'Anhänge', text: '3 Fotos, 1 MB' }
 		]);
 		const host = parseHostStatus(raw, NOW);
 		expect(host.checkedAt).toBe(Math.floor(minutesAgo(180) / 1000) * 1000);
@@ -220,6 +241,7 @@ describe('Statusseite gesamt', () => {
 			'App',
 			'Datenbank',
 			'Kalender',
+			'Anhänge',
 			'Speicher'
 		]);
 		expect(status.items[1].text).toBe('4 MB');
@@ -264,7 +286,7 @@ describe('Statusseite gesamt', () => {
 			);
 			const status = collectStatus({ db, databasePath: join(dir, 'familienplaner.db'), now: NOW });
 			expect(status.items[1]).toEqual({ label: 'Datenbank', level: 'ok', text: '2 KB' });
-			expect(status.items[3].text).toMatch(/^\d+ % belegt, .+ frei/);
+			expect(status.items[4].text).toMatch(/^\d+ % belegt, .+ frei/);
 			expect(status.host.items).toEqual([
 				{ level: 'ok', label: 'Image', text: 'vor 3 Tagen gebaut' }
 			]);
@@ -285,7 +307,7 @@ describe('Statusseite gesamt', () => {
 		});
 		expect(status.items[0].label).toBe('App');
 		expect(status.items[1].level).toBe('warn');
-		expect(status.items[3].level).toBe('warn');
+		expect(status.items[4].level).toBe('warn');
 		expect(status.host.notice?.level).toBe('info');
 	});
 });

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Tägliches Backup des Familienplaners mit restic (docs/betrieb.md, Abschnitt 6).
 #
-#   scripts/backup.sh                 Datenbank und .env sichern, alte Stände aufräumen
+#   scripts/backup.sh                 Datenbank, Anhänge und .env sichern, alte Stände aufräumen
 #   scripts/backup.sh restic <args>   beliebiger restic-Befehl mit dieser Konfiguration,
 #                                     z. B. `scripts/backup.sh restic snapshots`
 #
@@ -57,7 +57,16 @@ rm -f "$STAGE/familienplaner.db-wal" "$STAGE/familienplaner.db-shm"
 cp .env "$STAGE/"
 [ -f backup.env ] && cp backup.env "$STAGE/"
 
-restic backup "$ROOT/$STAGE" --tag familienplaner
+# Fotos an Todos und Terminen (Issue #67) direkt aus dem Volume: Die Dateien werden nur
+# einmal geschrieben (temporär, dann umbenannt) und nie geändert. Eine Datei ohne Zeile
+# oder eine Zeile ohne Datei im Backup räumt die App nach dem Zurückspielen selbst auf.
+ATTACHMENTS=data/anhaenge
+if [ -d "$ATTACHMENTS" ]; then
+	[ -r "$ATTACHMENTS" ] && [ -x "$ATTACHMENTS" ] || fail "$ATTACHMENTS nicht lesbar (gehört dem Nutzer mit UID 1000?)"
+	restic backup "$ROOT/$STAGE" "$ROOT/$ATTACHMENTS" --tag familienplaner
+else
+	restic backup "$ROOT/$STAGE" --tag familienplaner
+fi
 restic forget --tag familienplaner --group-by host,tags \
 	--keep-daily 14 --keep-weekly 8 --keep-monthly 12 --prune
 rm -rf "$STAGE"

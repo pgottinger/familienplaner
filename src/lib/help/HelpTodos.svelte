@@ -39,9 +39,34 @@
 		</li>
 		<li>Über <strong>Liste</strong> verschiebst du das Todo in eine andere Liste.</li>
 		<li>
-			<strong>Todo löschen</strong> entfernt es sofort; in der Liste erscheint kurz
-			<strong>Rückgängig</strong>.
+			<strong>Todo löschen</strong> entfernt es sofort samt Fotos; in der Liste erscheint kurz
+			<strong>Rückgängig</strong> und holt beides zurück.
 		</li>
+	</ul>
+	<h3>Fotos</h3>
+	<ul>
+		<li>
+			<strong>Foto</strong>
+			<Icon name="camera" class="inline size-4" /> öffnet Kamera oder Fotoauswahl. Die App verkleinert
+			das Bild vor dem Hochladen; höchstens 10 Fotos je Todo.
+		</li>
+		<li>
+			Ein Vorschaubild antippen zeigt das Foto groß. Wischen blättert, der Pfeil oben rechts öffnet
+			das Original (zum Vergrößern).
+		</li>
+		<li>
+			Fotos werden standardmäßig 30 Tage nach dem Erledigen automatisch gelöscht (ändern kann das
+			ein Admin unter Einstellungen → Anhänge). Wann genau, steht unter dem großen Foto.
+		</li>
+		<li>
+			<strong>Behalten</strong>
+			<Icon name="pin" class="inline size-4" /> verhindert das automatische Löschen; das Pin-Symbol zeigt
+			es am Vorschaubild.
+		</li>
+		<li>
+			<strong>Löschen</strong> entfernt das Foto sofort; kurz erscheint <strong>Rückgängig</strong>.
+		</li>
+		<li>Fotos liegen nur in der App, nicht in Google Kalender.</li>
 	</ul>
 {:else}
 	<p>Todos sind Dinge, die irgendwann erledigt werden müssen – geordnet in Listen.</p>

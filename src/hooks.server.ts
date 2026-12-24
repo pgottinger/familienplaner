@@ -3,6 +3,7 @@ import type { Handle, ServerInit } from '@sveltejs/kit/hooks';
 import { building, dev } from '$app/env';
 import { db } from '#lib/server/db/index.ts';
 import { startCalendarScheduler } from '#lib/server/calendar/index.ts';
+import { startAttachmentCleanup } from '#lib/server/attachments/service.ts';
 import {
 	ACTOR_COOKIE,
 	DEVICE_COOKIE,
@@ -77,7 +78,10 @@ function financeDenied(event: RequestEvent, status: 401 | 403): Response {
 // Läuft einmal beim Start des Servers (auch im Dev-Server), nicht in Tests.
 export const init: ServerInit = () => {
 	// Beim Build/Prerender keine Timer und keine Anfragen an Google.
-	if (!building) startCalendarScheduler();
+	if (!building) {
+		startCalendarScheduler();
+		startAttachmentCleanup();
+	}
 };
 
 export const handle: Handle = async ({ event, resolve }) => {

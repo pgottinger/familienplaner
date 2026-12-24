@@ -63,6 +63,7 @@ Auf demselben Pi laufen weitere Dienste (Pi-hole, Home Assistant, evcc, Portaine
 | Wann | Was | Wie | Automatisch |
 | --- | --- | --- | --- |
 | alle 5 Minuten | Kalender abgleichen | App | ✅ |
+| täglich (5 Minuten nach dem Start, dann alle 24 Stunden) | Anhänge aufräumen: abgelaufene Fotos, gelöschte nach der Zeit für „Rückgängig“, verwaiste Dateien, Zeilen ohne Datei (Issue #67) | App (`attachments/cleanup.ts`), Log `[anhaenge]` | ✅ |
 | täglich 03:30 | Backup auf das NAS | Cron, [setup.md 7.2](setup.md#72-tägliches-backup-mit-restic) | ✅ |
 | täglich | Betriebsstatus prüfen, bei Warnung melden | Cron mit `scripts/status.sh --quiet` ([Abschnitt 5](#5-überwachung)) | ✅ (nach Einrichtung) |
 | täglich | Sicherheitsupdates des Betriebssystems | unattended-upgrades ([setup.md, Schritt 1](setup.md#1-pi-prüfen-und-vorbereiten)) | ✅ |
@@ -156,11 +157,11 @@ Danach den Fehler als Issue erfassen und über einen normalen PR beheben; das n�
 scripts/status.sh
 ```
 
-prüft: App antwortet (`/healthz`), Container läuft und ist gesund, Neustarts, Code- und Image-Stand (neue Commits auf `main`, Image älter als 35 Tage), Größe der Datenbank, Kalender-Abgleich (Fehler, älter als 30 Minuten), letztes Backup (älter als 26 Stunden oder Fehler im Log), Speicherplatz (ab 85 %), Ablauf des Heimnetz-Zertifikats (unter 14 Tagen). Warnungen erscheinen mit ⚠️ und einem Hinweis, was zu tun ist; das Skript endet dann mit 1.
+prüft: App antwortet (`/healthz`), Container läuft und ist gesund, Neustarts, Code- und Image-Stand (neue Commits auf `main`, Image älter als 35 Tage), Größe der Datenbank, Anhänge (Anzahl und Platz, Warnung ab 1 GB, `ATTACHMENTS_WARN_MB`), Kalender-Abgleich (Fehler, älter als 30 Minuten), letztes Backup (älter als 26 Stunden oder Fehler im Log), Speicherplatz (ab 85 %), Ablauf des Heimnetz-Zertifikats (unter 14 Tagen). Warnungen erscheinen mit ⚠️ und einem Hinweis, was zu tun ist; das Skript endet dann mit 1.
 
 ### Statusseite in der App
 
-Dieselben Punkte zeigt die App Admins unter **Einstellungen → Status** (Issue #125), auch vom Handy aus. Was der Container selbst sieht, prüft die Seite bei jedem Öffnen: App (Laufzeit, Arbeitsspeicher), Größe der Datenbank, Kalender-Abgleich, Speicherplatz im Datenordner. Was nur auf dem Pi sichtbar ist (Container und Neustarts, Version und Updates, Alter des Images, Backup, Heimnetz-Zertifikat), schreibt `status.sh` bei **jedem** Lauf nach `data/host-status.json`; die Seite zeigt diesen Stand mit Zeitpunkt. Der Container bekommt dafür keine zusätzlichen Rechte (kein Docker-Socket, kein Zugriff auf Repo oder Logs). Ist der Stand älter als 26 Stunden, warnt die Seite – dann läuft der Status-Cron nicht. Kann `status.sh` die Datei nicht schreiben, warnt es selbst („Statusseite“). Die Übersicht der Einstellungen zeigt die Zahl der Warnungen.
+Dieselben Punkte zeigt die App Admins unter **Einstellungen → Status** (Issue #125), auch vom Handy aus. Was der Container selbst sieht, prüft die Seite bei jedem Öffnen: App (Laufzeit, Arbeitsspeicher), Größe der Datenbank, Kalender-Abgleich, Anhänge (Anzahl und Platz, Warnung ab 1 GB), Speicherplatz im Datenordner. Was nur auf dem Pi sichtbar ist (Container und Neustarts, Version und Updates, Alter des Images, Backup, Heimnetz-Zertifikat), schreibt `status.sh` bei **jedem** Lauf nach `data/host-status.json`; die Seite zeigt diesen Stand mit Zeitpunkt. Der Container bekommt dafür keine zusätzlichen Rechte (kein Docker-Socket, kein Zugriff auf Repo oder Logs). Ist der Stand älter als 26 Stunden, warnt die Seite – dann läuft der Status-Cron nicht. Kann `status.sh` die Datei nicht schreiben, warnt es selbst („Statusseite“). Die Übersicht der Einstellungen zeigt die Zahl der Warnungen.
 
 ### Täglich automatisch
 
@@ -186,11 +187,13 @@ Für eine Benachrichtigung aufs Handy statt ins Log lässt sich hinter `||` ein 
 
 | Sicherung | Inhalt | Wann | Aufbewahrung | Wo |
 | --- | --- | --- | --- | --- |
-| restic (verschlüsselt, `scripts/backup.sh`) | konsistente Kopie der Datenbank, `.env`, `backup.env` | täglich 03:30 | 14 täglich, 8 wöchentlich, 12 monatlich | NAS |
-| Vor dem Update | Kopie der Datenbank | bei jedem `scripts/update.sh` | die letzten 10 | `backups/` auf dem Pi |
+| restic (verschlüsselt, `scripts/backup.sh`) | konsistente Kopie der Datenbank, `.env`, `backup.env`, Fotos aus `data/anhaenge/` (Issue #67) | täglich 03:30 | 14 täglich, 8 wöchentlich, 12 monatlich | NAS |
+| Vor dem Update | Kopie der Datenbank (ohne Anhänge: das Zurückrollen fasst die Fotos nicht an, neue Dateien ohne Zeile räumt die App auf) | bei jedem `scripts/update.sh` | die letzten 10 | `backups/` auf dem Pi |
 | Passwort-Manager | restic-Passwort, Google-Schlüssel (JSON), PIN des ersten Admins | bei Änderung | – | außerhalb des Pi |
 
 Ohne das restic-Passwort ist das Backup wertlos – es gehört zusätzlich offline aufbewahrt.
+
+**Anhänge (Issue #67):** Die Fotos liegen als Dateien in `data/anhaenge/` (im Container `/data/anhaenge`, Nutzer `node` mit UID 1000, Rechte `600`). `scripts/backup.sh` sichert den Ordner direkt; der Nutzer, der das Backup startet, muss deshalb die UID 1000 haben (auf dem Pi der erste Nutzer). Dateien werden nur einmal geschrieben (temporär, dann umbenannt) und nie geändert, daher ist keine Kopie nötig. Passen Datenbank und Ordner nach dem Zurückspielen nicht genau zusammen, räumt die App beim nächsten Aufräumen auf (Datei ohne Zeile, Zeile ohne Datei).
 
 **Finanzdaten (Issue #114):** Seit Stufe 1 enthält die Datenbank die Familienfinanzen, seit Stufe 2 auch die Kontostände, seit Stufe 3 die Kredite, seit Stufe 4 die Altersvorsorge mit Geburtsdaten. Jede Kopie (`backups/`, `data/`, DB-Kopien für Tests) ist deshalb vertraulich. Browser-Tests von Finanzseiten laufen nur mit der Test-Datenbank aus `scripts/finance-fixture.mjs` (erfundene Daten), nie mit einer Kopie der echten Datenbank. Der Excel-Export (Finanzen → Export) ist eine zusätzliche, von App und Pi unabhängig lesbare Sicherung – sinnvoll einmal im Jahr offline aufbewahren, aber kein Ersatz für das Backup. Er entsteht beim Herunterladen im Speicher; bei der größten erlaubten Datenmenge (30 Versionen à 300 Posten, 50 Konten) blockiert er die App auf dem Pi etwa 1–2 Sekunden. Bei üblichen Mengen sind es wenige hundert Millisekunden.
 
@@ -208,6 +211,8 @@ sudo docker compose stop familienplaner
 mv data/familienplaner.db data/familienplaner.db.defekt-$(date +%Y%m%d)   # zur Analyse behalten
 rm -f data/familienplaner.db-wal data/familienplaner.db-shm
 cp "$DB_NEU" data/familienplaner.db && sudo chown 1000:1000 data/familienplaner.db
+# Fotos (Issue #67), falls auch sie verloren sind: fehlende Dateien aus dem Backup ergänzen
+ANH=$(find backups/restore -type d -name anhaenge) && [ -n "$ANH" ] && cp -an "$ANH"/. data/anhaenge/ && sudo chown -R 1000:1000 data/anhaenge
 sudo docker compose up -d && scripts/status.sh
 rm -rf backups/restore
 ```
@@ -234,6 +239,7 @@ DB=$(find backups/restore-test -name familienplaner.db)
 sqlite3 "$DB" 'pragma integrity_check'                                            # ok
 sqlite3 "$DB" 'select count(*) from person; select max(bought_at) from purchase'  # plausibel?
 sqlite3 "$DB" 'select count(*) from fin_account; select count(*) from fin_plan_item'  # Finanzen da?
+sqlite3 "$DB" 'select count(*) from attachment'; ls "$(find backups/restore-test -type d -name anhaenge)" | wc -l  # Fotos da?
 rm -rf backups/restore-test
 ```
 
@@ -254,7 +260,10 @@ Für Probleme bei der Einrichtung (DNS, Zertifikate, Tailscale) siehe [Fehlersuc
 | Kalender zeigt Fehler | Kalenderseite, `scripts/status.sh` | Fehlertext beachten: Freigabe des Kalenders, Schlüssel gültig?, Google erreichbar? |
 | Handy zeigt nach einem Update Fehler oder alte Seiten | – | App einmal schließen und neu öffnen bzw. Seite neu laden (Service Worker holt die neue Version) |
 | Offline-Änderungen kommen nicht an | Einkaufsliste zeigt wartende Änderungen | App mit Verbindung öffnen; abgemeldet? Neu anmelden (die Warteschlange bleibt erhalten) |
-| Backup schlägt fehl | `logs/backup.log`, `scripts/backup.sh restic snapshots` | NAS erreichbar? `backup.env` und `.restic-password` vorhanden? |
+| Backup schlägt fehl | `logs/backup.log`, `scripts/backup.sh restic snapshots` | NAS erreichbar? `backup.env` und `.restic-password` vorhanden? Meldung „data/anhaenge nicht lesbar“: Backup als Nutzer mit UID 1000 starten |
+| Foto-Upload meldet „Die Datei ist zu groß“ oder bricht ab | `BODY_SIZE_LIMIT` im Container (`sudo docker compose exec familienplaner env`) | steht im `Dockerfile` (6M); nach einem eigenen Build fehlt er evtl. – Image neu bauen |
+| Vorschaubilder fehlen, Logs zeigen `[anhaenge]`-Fehler | `ls -l data/anhaenge`, Rechte (UID 1000) | Rechte korrigieren (`sudo chown -R 1000:1000 data/anhaenge`); Zeilen ohne Datei entfernt das tägliche Aufräumen |
+| `scripts/status.sh` warnt bei Anhängen (über 1 GB) | Einstellungen → Anhänge | Frist verkürzen; „Behalten“-Fotos prüfen. Hart begrenzt sind Anhänge auf 2 GB |
 
 Nach jeder größeren Störung: kurz als Issue festhalten (Ursache, Behebung) und, wenn sinnvoll, dieses Dokument oder `status.sh` ergänzen.
 
@@ -269,6 +278,7 @@ Nach jeder größeren Störung: kurz als Issue festhalten (Ursache, Behebung) un
 | Offline-Abgleich (`shopping_sync_op`) | konstant | Aufräumen nach 60 Tagen |
 | Kaufhistorie, Aktivitäten, Essensplan | einige tausend Zeilen pro Jahr | – (bleibt im Megabyte-Bereich; für Statistiken gewollt) |
 | Finanzen: Posten, Buchungen, Protokoll (`fin_*`) | ~50 Posten und ~100 Buchungen je Version und Jahr; Protokoll vor allem durch die Freigaben (jede PIN-Freigabe und jeder Fehlversuch ein Eintrag): bei zwei Eltern und täglicher Nutzung etwa 1.000–2.000 Zeilen im Jahr | Obergrenzen im Fachmodul (30 Versionen, 300 Posten je Version); auch nach Jahren nur wenige hundert KB, kein Aufräumen nötig |
+| Anhänge (Fotos, Issue #67) | je Foto 300–600 KB (im Browser verkleinert), ohne JavaScript bis 5 MB. Bei etwa fünf Fotos pro Woche bleiben durch die Frist einige 10 MB stehen; was „Behalten“ ist, wächst um etwa 100–150 MB im Jahr | Frist nach Erledigen bzw. Terminende (Standard 30 Tage, Einstellungen → Anhänge), höchstens 10 je Todo bzw. Termin, insgesamt höchstens 2 GB; „Behalten“-Fotos wachsen ohne Grenze bis dahin |
 | Docker-Logs | konstant | 3 × 10 MB je Container |
 | Sicherungen vor Updates | konstant | die letzten 10 |
 

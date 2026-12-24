@@ -110,6 +110,26 @@
 			bleibt alles erhalten.
 		</li>
 	</ul>
+{:else if key === 'anhaenge'}
+	<p>Fotos an Todos und Terminen, z. B. Elternbriefe oder Einladungen.</p>
+	<ul>
+		<li>
+			<strong>Löschen nach (Tage)</strong> – so lange bleiben Fotos nach dem Erledigen des Todos
+			bzw. nach dem Ende des Termins. Danach löscht die App sie von selbst (einmal am Tag), außer
+			sie sind mit <strong>Behalten</strong> markiert.
+		</li>
+		<li>
+			Warum überhaupt löschen? Die meisten Zettel braucht man nach dem Termin nicht mehr. Fotos von
+			Schreiben sind oft persönlich, und Platz auf dem Raspberry Pi und im Backup ist begrenzt.
+		</li>
+		<li>
+			Wird ein Termin in Google Kalender gelöscht oder abgesagt, bleiben seine Fotos noch 7 Tage.
+		</li>
+		<li>
+			Die Fotos liegen nur in der App und in ihrem Backup, nicht in Google. Insgesamt ist Platz für
+			etwa 2 GB.
+		</li>
+	</ul>
 {:else if key === 'status'}
 	<p>
 		Zeigt, ob die App rund läuft – dieselben Punkte wie <code>scripts/status.sh</code> auf dem Pi. Ein
@@ -118,7 +138,7 @@
 	<ul>
 		<li>
 			<strong>App</strong> prüft die App bei jedem Öffnen selbst: seit wann sie läuft, Größe der Datenbank,
-			Abgleich mit Google Kalender und freier Speicherplatz.
+			Abgleich mit Google Kalender, Platz der Anhänge und freier Speicherplatz.
 		</li>
 		<li>
 			<strong>Pi</strong> sieht die App nicht selbst (Container, Updates, Alter des Images, Backup,

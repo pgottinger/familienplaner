@@ -75,7 +75,7 @@ Erledigte Einträge stehen **unter** den offenen in einem aufklappbaren Abschnit
 
 | Was | Wie |
 | --- | --- |
-| Einzelner Eintrag, leicht wiederherstellbar (Einkaufsartikel, Todo, Gericht im Essensplan) | **sofort**, Hinweisleiste mit **„Rückgängig“** (8 s) |
+| Einzelner Eintrag, leicht wiederherstellbar (Einkaufsartikel, Todo, Gericht im Essensplan, Foto) | **sofort**, Hinweisleiste mit **„Rückgängig“** (8 s) |
 | Etwas mit Inhalt oder Verlauf (Liste, Rezept, Aufgabe, Person, Gerät, Katalogartikel) | Bestätigung mit Name und Folgen („… mit allen Einträgen“) |
 | Termine | eigene Bestätigungsseite (Serie: dieser / alle) |
 
@@ -114,6 +114,14 @@ Erledigte Einträge stehen **unter** den offenen in einem aufklappbaren Abschnit
 - **Kredite** (Stufe 3): Lange Tabellen (Tilgungsplan bis 50 Jahre) je Jahr als aufklappbare Zeile mit Jahressummen; das laufende Jahr ist offen, hervorgehoben ist der Monat der letzten gezahlten Rate (`aria-current`, passend zu „Restschuld nach Rate …“). Jahreszeilen zeigen volle Euro und brauchen auf dem Handy zwei Zeilen (Jahr und Restschuld, darunter die Summen); die Monatstabelle passt ohne Querscrollen (Monat ohne Jahr, Rate erst ab `sm`). Löschen auf einer Bearbeiten-Seite leitet auf die Liste um, dort steht „… gelöscht – Rückgängig“ (kurzer Text, passt auf 375 px); Neuladen sendet nichts erneut. Umschalter „mit/ohne Sondertilgung“ als Link (`?ohne`), damit er ohne JavaScript geht. Abweichungen (Bank, Plan) immer als Text („stimmt genau“, „12,34 € mehr als berechnet“), Farbe nur zusätzlich.
 - **Altersvorsorge** (Stufe 4): Rechnungen zeigen ihre Bestandteile Zeile für Zeile (Stufen der Grundzulage, Kinderzulage je Kind, Einmalbonus), damit jede Zahl nachvollziehbar ist; Hinweise (Mindesteigenbeitrag verfehlt, „mit … mehr wäre die volle Zulage möglich“) stehen als Text in einer gelben Zeile, nicht nur als Farbe. Woher ein Wert kommt, steht dabei („Plan: 150 €/Monat“, „von Hand“). Das laufende Jahr steht offen, die übrigen als aufklappbare Zeilen. Listen mit variabler Länge im Formular (Stufen, Kinder) haben ohne JavaScript immer eine leere Zeile zum Ergänzen; „＋ Stufe“ / „＋ Kind“ fügt mit JavaScript weitere hinzu.
 - **Monatsstände** (Stufe 2): Ein fehlender Monat ist eine **Lücke**, nie 0 – in der Monatsliste als eigene Zeile „kein Stand“, im Diagramm als Unterbrechung der Linie. Auf „Stände eintragen“ steht der Vormonat nur als Platzhalter; leere Felder speichern nichts, ein geleertes Feld verweist auf die Seite des Monats. Getipptes ersetzt keine Live-Meldung; die Zeile sagt stattdessen „Inzwischen von … geändert“. Die Zeile „geändert von …“ hat immer ihren Platz, damit nach dem Speichern nichts springt. Abweichungen vom Soll immer als Text („738,65 € unter Soll (−3,2 %)“), Farbe nur zusätzlich.
+
+## Anhänge (Fotos, Issue #67)
+
+- Fotos an einem Todo oder Termin stehen als **Vorschaubilder im festen Format 3:4** (`Attachments.svelte`): auf der Todo-Seite als eigene Karte „Anhänge (n)“ zwischen Status und Formular (der Upload ist eine eigene Form Action), im Termin-Fenster als Zeile mit Büroklammer wie Uhrzeit, Ort und Personen.
+- Die letzte Kachel **„Foto“** (Kamera-Symbol, gestrichelt) öffnet die Auswahl des Betriebssystems: Kamera oder vorhandenes Foto. Bewusst ohne `capture`, damit auch ein schon gemachtes Foto geht. Ab 10 Fotos fehlt die Kachel.
+- **Upload läuft:** Die Kachel zeigt sofort das verkleinerte Bild mit Fortschrittsbalken und behält ihre Größe, nichts springt. Fehler als `ui-alert-error` unter den Bildern, mit Dateinamen („Das Foto „IMG_2041“ konnte nicht hochgeladen werden: …“).
+- **Vollbild** beim Antippen (dunkel, über allem): oben Schließen, „1 / 2“ und Original öffnen; Wischen oder Pfeile blättern; unten wer wann hochgeladen hat und das Löschdatum (Status, deshalb auf der Seite erlaubt), dazu **Behalten** (Umschalter, Pin-Symbol, das auch am Vorschaubild erscheint) und **Löschen**. Escape und Zurück schließen nur das Foto, nicht das Termin-Fenster darunter.
+- Löschen wie ein Eintrag: sofort, Leiste „Foto gelöscht.“ mit **Rückgängig**.
 
 ## Hilfe
 

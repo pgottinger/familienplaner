@@ -27,6 +27,7 @@ Wo diese Maßnahmen im aktuellen Stand Lücken haben, steht im [Bedrohungsmodell
 | Termine der Familie | Arzttermine, Schule, Urlaub, Orte | **hoch** (verrät, wann wer wo ist und wann das Haus leer ist) | mittel | mittel |
 | Personen | Namen, Kürzel, Google-Adressen, Kinder | **hoch** | mittel | niedrig |
 | Familienfinanzen (Issue #114, ab Stufe 1) | Einkommen, Kontostände, Kredite, Altersvorsorge; Protokoll `fin_audit` ohne Beträge | **sehr hoch**, auch gegenüber den Kindern | **hoch** | niedrig (Export als Rückfallebene) |
+| Anhänge (Issue #67) | Fotos von Elternbriefen, Einladungen, Schreiben an Todos und Terminen | **hoch** (Namen, Adressen, Gesundheit, Schule) | mittel | niedrig (Backup; die meisten werden nach 30 Tagen ohnehin gelöscht) |
 | Listen, Essensplan, Aufgaben, Statistik | Einkäufe, Ausgaben, wer was erledigt | mittel | mittel | mittel (Einkauf: hoch, offline abgesichert) |
 | Zugangsdaten | PIN-Hashes, Sitzungs- und Geräte-Tokens | **hoch** | **hoch** | – |
 | Schlüssel | Google-Dienstkonto (darf Termine schreiben), künftig Claude-API-Schlüssel, restic-Passwort | **sehr hoch** | **sehr hoch** | – |
@@ -124,7 +125,8 @@ Innerhalb der Familie gibt es bewusst **keine privaten Daten**: Alle sehen alle 
 - Alle Eingaben werden im Fachmodul geprüft (Typ, Länge, Format; IDs als UUID). Datenbankzugriffe laufen über Drizzle mit Parametern; Roh-SQL nur mit dem `sql`-Template (parametrisiert).
 - Svelte maskiert alle Ausgaben. **`{@html}` ist verboten.**
 - Links aus Daten (Rezept-Quelle, Google-Termin) nur mit `http:`/`https:` und mit `rel="noopener noreferrer"`.
-- Größe von Anfragen: Der Node-Adapter begrenzt Bodies auf 512 KB; der Offline-Abgleich nimmt höchstens 500 Operationen.
+- Größe von Anfragen: Der Node-Adapter begrenzt Bodies auf 6 MB (`BODY_SIZE_LIMIT` im Dockerfile, für Fotos; Standard wären 512 KB); der Offline-Abgleich nimmt höchstens 500 Operationen.
+- **Uploads (Anhänge, Issue #67):** Neue Angriffsfläche sind Speicher-Erschöpfung und untergeschobene Dateitypen. Dagegen: nur angemeldet; Dateityp an den ersten Bytes (nur JPEG, PNG, WebP – kein SVG, kein HTML), nie am Namen oder am Typ aus dem Browser; höchstens 5 MB je Datei, 10 je Todo bzw. Termin und 2 GB insgesamt, nach dem Schreiben in einer Transaktion erneut geprüft; Dateiname ist die UUID aus der Datenbank (kein Pfad aus der Anfrage). Ausgeliefert wird nur über `GET /api/anhaenge/<uuid>` mit dem gespeicherten Typ, `nosniff`, eigener CSP `default-src 'none'; sandbox` und `private, no-store`. Fotos landen nicht bei Google; der Browser entfernt beim Verkleinern EXIF und GPS (ohne JavaScript bleibt die Originaldatei samt EXIF erhalten).
 - Fehlerseiten zeigen in Produktion keine Stacktraces.
 
 ### HTTP-Header
@@ -135,10 +137,10 @@ Innerhalb der Familie gibt es bewusst **keine privaten Daten**: Alle sehen alle 
 | `X-Content-Type-Options` | `nosniff` | keine MIME-Rätselei |
 | `X-Frame-Options` | `DENY` | Clickjacking (ältere Browser) |
 | `Referrer-Policy` | `same-origin` | keine internen URLs an fremde Seiten |
-| `Permissions-Policy` | Kamera, Mikrofon, Standort, Zahlung, USB aus | Browser-Funktionen nur bei Bedarf |
+| `Permissions-Policy` | Kamera, Mikrofon, Standort, Zahlung, USB aus | Browser-Funktionen nur bei Bedarf. Fotos für Anhänge kommen über `<input type="file">`: Das Betriebssystem öffnet Kamera oder Fotoauswahl, die Seite selbst greift nie auf die Kamera zu – `camera=()` bleibt deshalb aus |
 | `Cross-Origin-Opener-Policy` | `same-origin` | Fensterzugriff fremder Seiten |
 | `Strict-Transport-Security` | ein Jahr | nur HTTPS |
-| `Cache-Control` | `private, no-store` für Seiten mit persönlichen Daten | nichts im HTTP-Cache |
+| `Cache-Control` | `private, no-store` für Seiten mit persönlichen Daten und für Fotos der Anhänge | nichts im HTTP-Cache |
 
 Die CSP steht in `vite.config.ts` (`csp`), die übrigen Header in `src/hooks.server.ts`. Der Smoke-Test prüft sie.
 
