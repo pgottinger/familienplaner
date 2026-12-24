@@ -17,6 +17,7 @@
 	import { dayMonth, WEEKDAYS_SHORT } from '#lib/calendar/format.ts';
 	import { isoWeek, weekdayMon } from '#lib/calendar/month-view.ts';
 	import { live } from '#lib/live.svelte.ts';
+	import { fillConfirmText } from '#lib/meals/random.ts';
 	import { DRAGGING_CLASS, Sortable } from '#lib/sortable.svelte.ts';
 	import type { PageProps } from './$types';
 
@@ -169,7 +170,12 @@
 			method="POST"
 			action="?/fill"
 			class="space-y-2 ui-card p-3"
-			use:enhance={() => {
+			use:enhance={({ action, cancel }) => {
+				// Nur „Freie Tage füllen“ fragt nach, die Würfel an den Tagen nicht.
+				if (action.search === '?/fill' && !confirm(fillConfirmText(freeCount, chosenTags))) {
+					cancel();
+					return;
+				}
 				filling = true;
 				return async ({ update }) => {
 					await update({ reset: false });

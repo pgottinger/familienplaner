@@ -7,7 +7,7 @@ Entstanden aus Issue #22; der Bestand wurde im Dezember 2026 an diese Regeln ang
 ## Grundsätze
 
 1. **Mobile first, Daumen zuerst.** Tippflächen mindestens 44 × 44 px, Hauptaktionen unten erreichbar.
-2. **Die häufigste Aktion ist ein Tipp.** Abhaken, Hinzufügen, Übernehmen brauchen keinen Seitenwechsel und keine Bestätigung.
+2. **Die häufigste Aktion ist ein Tipp.** Abhaken, Hinzufügen, Übernehmen brauchen keinen Seitenwechsel und keine Bestätigung. Ausnahme: Ein Knopf, der viele Einträge auf einmal ändert (Essensplan: „Freie Tage zufällig füllen“), fragt vorher kurz nach (`confirm()` mit Anzahl, Issue #113).
 3. **Gleiches sieht gleich aus und verhält sich gleich** – über alle Bereiche (Einkauf, Todos, Aufgaben, Essen, Kalender).
 4. **Ohne JavaScript bedienbar, mit JavaScript bequem.** Jede Funktion hat einen Formular-Weg; Ziehen, Inline-Bearbeiten und Rückgängig sind Komfort darüber.
 

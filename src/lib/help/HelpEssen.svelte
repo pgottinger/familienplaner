@@ -123,7 +123,8 @@
 			etwas ohne Rezept ein („Reste“).
 		</li>
 		<li>
-			<strong>Freie Tage zufällig füllen</strong> verteilt Rezepte auf alle leeren Tage. Der Würfel
+			<strong>Freie Tage zufällig füllen</strong> verteilt Rezepte auf alle leeren Tage – nach einer
+			kurzen Rückfrage, damit es nicht aus Versehen passiert. Der Würfel
 			<Icon name="dice" class="inline size-4" /> an einem Tag wählt nur für diesen Tag.
 		</li>
 		<li>
