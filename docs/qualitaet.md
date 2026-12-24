@@ -70,7 +70,7 @@ Die Masse der Tests liegt auf den Ebenen 2 und 3: Sie sind schnell (alle zusamme
 
 ### Ebene 2 – Unit-Tests reiner Funktionen
 
-- Funktionen ohne Datenbank und ohne Netz: `src/lib/calendar`, `src/lib/chores/periods.ts`, `src/lib/meals/ingredients.ts`, `src/lib/shopping/ops.ts`, Parser und Formatierer in `src/lib/server/*/`.
+- Funktionen ohne Datenbank und ohne Netz: `src/lib/calendar`, `src/lib/chores/periods.ts`, `src/lib/meals/ingredients.ts`, `src/lib/school`, `src/lib/shopping/ops.ts`, Parser und Formatierer in `src/lib/server/*/`.
 - Viele Fälle pro Funktion, gern tabellarisch mit `it.each`.
 - Hier gehören alle Randfälle von Datum und Zeit hin (siehe [Abschnitt 5](#5-regeln-für-tests)).
 
@@ -124,6 +124,7 @@ Der CI-Job „Docker-Image“ baut das Image für `linux/arm64` und `linux/amd64
 | Kalender | Raster, Monatsansicht, Feiertage, Schulferien, Zeitzonen | Abgleich, Zuordnung, Schreiben, Formular | Seite ohne Google | Ansichten, Querformat |
 | Essensplan, Rezepte | Zutaten-Parser | `meals.spec.ts` | Seiten | Ziehen im Plan |
 | Wochenaufgaben | Zeiträume, Rotation | `chores.spec.ts` | Seiten | – |
+| Schule (Issue #66) | Schultag mit Ferien, Feiertagen, Änderungen und Mitnehmen, Umschaltung 15 Uhr (Sommer-/Winterzeit, Mitternacht), Uhrzeiten, Noten, Kürzel, Kontrast der Fachfarben (`src/lib/school/*.spec.ts`) | Pläne, Kopie, Zeitraster, Fächer, Bezüge zwischen Plänen, Grenzen, Änderungen und Noten mit Rückgängig, Übersicht (`server/school/*.spec.ts`) | – | – |
 | Wertung, Statistik | Punkte | `score.spec.ts`, `stats.spec.ts` | Seiten | Diagramme |
 | Hilfe | – | `help.spec.ts` (jede Seite hat ein Thema) | – | Popover |
 | Finanzen (Issue #114) | Geld, Monate, Kaskade, Liquidität, Soll-Kurve, Tilgungsplan, Zulagen (`src/lib/finance/*.spec.ts`, Referenzwerte der Mockups bzw. einer Python-Nachrechnung, T-130 bis T-142, T-150 bis T-160) | Konten, Versionen, Posten, Stände, Sparpläne, Kredite, Fördermodelle und Verträge (T-185), Freigabe, Protokoll, Export (`server/finance/*.spec.ts`), Zugriff (`finance-guard.spec.ts`), Logs (`finance-logs.spec.ts`) | Kind/Gerät 403, Freigabe, Live-Filter, Export, Kredit anlegen bis Tilgungsplan, Vorlage bis Beitragsjahr mit Rückgängig | Test-DB aus `finance-fixture.mjs` |
@@ -174,7 +175,7 @@ Diese Regeln gelten für jeden neuen und geänderten Test.
 | Bereich | Zeilen | Zweige | Funktionen |
 | --- | ---: | ---: | ---: |
 | Fachlogik `src/lib/server/**` | 85 % | 75 % | 80 % |
-| Reine Logik `src/lib/{calendar,chores,meals,score}/**` | 90 % | 80 % | – |
+| Reine Logik `src/lib/{calendar,chores,meals,score,school}/**` | 90 % | 80 % | – |
 | Geldrechnung `src/lib/finance/**` (Issue #114) | 95 % | 90 % | – |
 
 Routen, Hooks und Browser-Code (`src/routes`, `src/lib/shopping/offline*.ts`, Service Worker) haben keinen Mindestwert; sie prüfen Smoke-Test und Oberflächenprüfung.

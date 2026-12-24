@@ -1201,3 +1201,181 @@ export type FinSubsidyRule = typeof finSubsidyRule.$inferSelect;
 export type FinPension = typeof finPension.$inferSelect;
 export type FinPensionChild = typeof finPensionChild.$inferSelect;
 export type FinPensionYear = typeof finPensionYear.$inferSelect;
+
+// ---------------------------------------------------------------------------
+// Issue #66: Schule (Stundenplan und Noten)
+// ---------------------------------------------------------------------------
+
+/**
+ * Stundenplan eines Kindes (Rolle „Kind“, E-7). Gilt ab `valid_from` bis zum Vortag des
+ * nächsten Plans derselben Person (kein `valid_to`, so gibt es weder Lücken noch
+ * Überschneidungen). Zum Halbjahr entsteht ein neuer Plan als Kopie (US-9).
+ * Was davon abhängt (Ferien, „aus um“, Mitnehmen), wird berechnet: `src/lib/school/day.ts`.
+ */
+export const schoolPlan = sqliteTable(
+	'school_plan',
+	{
+		id: text('id')
+			.primaryKey()
+			.$defaultFn(() => crypto.randomUUID()),
+		personId: text('person_id')
+			.notNull()
+			.references(() => person.id, { onDelete: 'cascade' }),
+		/** Erster Tag, an dem der Plan gilt ("YYYY-MM-DD"). */
+		validFrom: text('valid_from').notNull(),
+		createdBy: text('created_by').references(() => person.id, { onDelete: 'set null' }),
+		createdAt: integer('created_at', { mode: 'timestamp_ms' })
+			.notNull()
+			.$defaultFn(() => new Date())
+	},
+	(t) => [uniqueIndex('school_plan_person_valid_from_idx').on(t.personId, t.validFrom)]
+);
+
+/** Zeitraster eines Plans: Stunde `number` von `start` bis `end` ("HH:MM", Wandzeit Berlin). */
+export const schoolPeriod = sqliteTable(
+	'school_period',
+	{
+		id: text('id')
+			.primaryKey()
+			.$defaultFn(() => crypto.randomUUID()),
+		planId: text('plan_id')
+			.notNull()
+			.references(() => schoolPlan.id, { onDelete: 'cascade' }),
+		number: integer('number').notNull(),
+		start: text('start').notNull(),
+		end: text('end').notNull()
+	},
+	(t) => [uniqueIndex('school_period_plan_number_idx').on(t.planId, t.number)]
+);
+
+/**
+ * Fach eines Plans (je Plan, damit die Kopie zum Halbjahr unabhängig ist). `farbe` ist ein
+ * Schlüssel aus der festen Palette (`src/lib/school/colors.ts`), nie freier CSS-Text.
+ * `bring` = was an Tagen mit diesem Fach mit muss, mehrere Dinge durch Komma getrennt.
+ */
+export const schoolSubject = sqliteTable(
+	'school_subject',
+	{
+		id: text('id')
+			.primaryKey()
+			.$defaultFn(() => crypto.randomUUID()),
+		planId: text('plan_id')
+			.notNull()
+			.references(() => schoolPlan.id, { onDelete: 'cascade' }),
+		name: text('name').notNull(),
+		kuerzel: text('kuerzel').notNull(),
+		farbe: text('farbe').notNull(),
+		bring: text('bring')
+	},
+	(t) => [uniqueIndex('school_subject_plan_name_idx').on(t.planId, sql`lower(${t.name})`)]
+);
+
+/** Eintrag im Wochenraster: am `weekday` (1 = Montag … 5 = Freitag) in Stunde `period` das Fach. */
+export const schoolLesson = sqliteTable(
+	'school_lesson',
+	{
+		id: text('id')
+			.primaryKey()
+			.$defaultFn(() => crypto.randomUUID()),
+		planId: text('plan_id')
+			.notNull()
+			.references(() => schoolPlan.id, { onDelete: 'cascade' }),
+		weekday: integer('weekday').notNull(),
+		period: integer('period').notNull(),
+		subjectId: text('subject_id')
+			.notNull()
+			.references(() => schoolSubject.id, { onDelete: 'cascade' })
+	},
+	(t) => [
+		uniqueIndex('school_lesson_plan_slot_idx').on(t.planId, t.weekday, t.period),
+		index('school_lesson_subject_idx').on(t.subjectId)
+	]
+);
+
+/**
+ * Betreuung oder AG mit eigener Uhrzeit statt Stundennummer (US-8), z. B. Kernzeit bis 14:00.
+ * `kind`: "care" (Betreuung) oder "club" (AG). Zählt für „aus um“.
+ */
+export const schoolBlock = sqliteTable(
+	'school_block',
+	{
+		id: text('id')
+			.primaryKey()
+			.$defaultFn(() => crypto.randomUUID()),
+		planId: text('plan_id')
+			.notNull()
+			.references(() => schoolPlan.id, { onDelete: 'cascade' }),
+		weekday: integer('weekday').notNull(),
+		start: text('start').notNull(),
+		end: text('end').notNull(),
+		title: text('title').notNull(),
+		kind: text('kind').notNull()
+	},
+	(t) => [index('school_block_plan_idx').on(t.planId)]
+);
+
+/**
+ * Änderung für einen Tag und ein Kind (US-7). Hängt an der Person, nicht am Plan, damit sie
+ * einen Planwechsel übersteht; höchstens eine je Person und Tag.
+ * `kind`: "cancel" (Stunden in `periods` fallen aus, z. B. "5,6"), "end_early" (Schluss um
+ * `end_time`), "off" (schulfrei, Grund in `reason`) oder "info" (nur Hinweis bzw. Mitnehmen).
+ * `bring` = zusätzlich mitnehmen, `note` = Notiz.
+ */
+export const schoolDayChange = sqliteTable(
+	'school_day_change',
+	{
+		id: text('id')
+			.primaryKey()
+			.$defaultFn(() => crypto.randomUUID()),
+		personId: text('person_id')
+			.notNull()
+			.references(() => person.id, { onDelete: 'cascade' }),
+		date: text('date').notNull(),
+		kind: text('kind').notNull(),
+		periods: text('periods'),
+		endTime: text('end_time'),
+		reason: text('reason'),
+		bring: text('bring'),
+		note: text('note'),
+		createdBy: text('created_by').references(() => person.id, { onDelete: 'set null' }),
+		createdAt: integer('created_at', { mode: 'timestamp_ms' })
+			.notNull()
+			.$defaultFn(() => new Date())
+	},
+	(t) => [uniqueIndex('school_day_change_person_date_idx').on(t.personId, t.date)]
+);
+
+/**
+ * Note eines Kindes (Issue #66, Nachtrag): einfache Liste mit Datum, Fach, Note und Notiz,
+ * ohne Gewichtung und Schnitt. Das Fach ist ein **Name als Kopie**, kein Fremdschlüssel,
+ * damit Noten einen neuen Plan zum Halbjahr und das Löschen eines Plans überstehen.
+ * `grade` ist normiert (`src/lib/school/grades.ts`), z. B. "2-" oder "2,5".
+ */
+export const schoolGrade = sqliteTable(
+	'school_grade',
+	{
+		id: text('id')
+			.primaryKey()
+			.$defaultFn(() => crypto.randomUUID()),
+		personId: text('person_id')
+			.notNull()
+			.references(() => person.id, { onDelete: 'cascade' }),
+		date: text('date').notNull(),
+		subject: text('subject').notNull(),
+		grade: text('grade').notNull(),
+		note: text('note'),
+		createdBy: text('created_by').references(() => person.id, { onDelete: 'set null' }),
+		createdAt: integer('created_at', { mode: 'timestamp_ms' })
+			.notNull()
+			.$defaultFn(() => new Date())
+	},
+	(t) => [index('school_grade_person_date_idx').on(t.personId, t.date)]
+);
+
+export type SchoolPlan = typeof schoolPlan.$inferSelect;
+export type SchoolPeriod = typeof schoolPeriod.$inferSelect;
+export type SchoolSubject = typeof schoolSubject.$inferSelect;
+export type SchoolLesson = typeof schoolLesson.$inferSelect;
+export type SchoolBlock = typeof schoolBlock.$inferSelect;
+export type SchoolDayChange = typeof schoolDayChange.$inferSelect;
+export type SchoolGrade = typeof schoolGrade.$inferSelect;
