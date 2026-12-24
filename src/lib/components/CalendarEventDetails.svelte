@@ -4,6 +4,7 @@
 	Schließen ist ein normaler Link zurück auf die Seite ohne `termin`.
 -->
 <script lang="ts">
+	import type { Snippet } from 'svelte';
 	import { goto } from '$app/navigation';
 	import Avatar from '#lib/components/Avatar.svelte';
 	import Icon from '#lib/components/Icon.svelte';
@@ -18,9 +19,11 @@
 		/** Links zum Bearbeiten (ganze Serie mit `series`) und Löschen; ohne = keine Knöpfe. */
 		editHref?: (id: string, series: boolean) => string;
 		deleteHref?: (id: string) => string;
+		/** Zeile „Anhänge“ (Fotos, Issue #67); ohne = keine Zeile. */
+		attachments?: Snippet;
 	}
 
-	let { event, persons, closeHref, editHref, deleteHref }: Props = $props();
+	let { event, persons, closeHref, editHref, deleteHref, attachments }: Props = $props();
 	const isSeries = $derived(event.recurringEventId !== null);
 
 	const assigned = $derived(persons.filter((p) => event.personIds.includes(p.id)));
@@ -102,6 +105,12 @@
 						{/each}
 					</dd>
 				</div>
+				{#if attachments}
+					<div class="flex gap-3">
+						<dt><Icon name="paperclip" class="size-5 text-slate-500" label="Anhänge" /></dt>
+						<dd class="min-w-0 flex-1">{@render attachments()}</dd>
+					</div>
+				{/if}
 			</dl>
 
 			{#if event.description}

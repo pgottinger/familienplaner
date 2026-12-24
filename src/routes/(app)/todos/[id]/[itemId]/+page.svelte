@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
 	import { resolve } from '$app/paths';
+	import Attachments from '#lib/components/Attachments.svelte';
 	import BackLink from '#lib/components/BackLink.svelte';
 	import Icon from '#lib/components/Icon.svelte';
 	import TodoCheck from '#lib/components/TodoCheck.svelte';
@@ -20,6 +21,11 @@
 		}
 	);
 	const errors = $derived(form?.update?.errors ?? {});
+
+	const itemHref = $derived(
+		resolve('/(app)/todos/[id]/[itemId]', { id: data.list.id, itemId: item.id })
+	);
+	const viewerHref = (id: string | null) => (id ? `${itemHref}?anhang=${id}` : itemHref);
 </script>
 
 <svelte:head>
@@ -49,6 +55,24 @@
 			</span>
 		</button>
 	</form>
+
+	<!-- Fotos (Issue #67): eigene Karte, weil der Upload eine eigene Form Action ist. -->
+	<section class="ui-card" aria-labelledby="anhaenge-titel">
+		<h3 id="anhaenge-titel" class="mb-2.5 ui-label">
+			Anhänge
+			{#if data.attachments.length > 0}
+				<span class="font-normal text-slate-500 dark:text-slate-400">
+					({data.attachments.length})
+				</span>
+			{/if}
+		</h3>
+		<Attachments
+			attachments={data.attachments}
+			{viewerHref}
+			max={data.maxAttachments}
+			pendingDeletion={`Wird ${data.retentionDays} Tage nach dem Erledigen gelöscht`}
+		/>
+	</section>
 
 	<form method="POST" action="?/update" class="space-y-4 ui-card" use:enhance>
 		<div>

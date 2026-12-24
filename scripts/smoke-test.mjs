@@ -56,11 +56,20 @@ function storeCookies(res) {
 const cookieHeader = () => [...jar].map(([k, v]) => `${k}=${v}`).join('; ');
 
 /** HTTP-Anfrage ohne automatische Weiterleitung; mit `auth` werden Cookies gesendet. */
-async function request(path, { method = 'GET', form, auth = true, origin = BASE, headers } = {}) {
+async function request(
+	path,
+	{ method = 'GET', form, multipart, auth = true, origin = BASE, headers } = {}
+) {
 	const h = new Headers(headers);
 	if (auth && jar.size) h.set('cookie', cookieHeader());
 	let body;
-	if (form) {
+	if (multipart) {
+		// Datei-Upload wie ein Browser-Formular (Content-Type mit Boundary setzt fetch).
+		method = 'POST';
+		body = multipart;
+		h.set('origin', origin);
+		if (!h.has('accept')) h.set('accept', 'text/html');
+	} else if (form) {
 		method = 'POST';
 		body = new URLSearchParams(form);
 		h.set('content-type', 'application/x-www-form-urlencoded');
@@ -112,6 +121,8 @@ const server = spawn(process.execPath, ['build'], {
 		HOST: '127.0.0.1',
 		ORIGIN: BASE,
 		DATABASE_URL: join(tmp, 'smoke.db'),
+		// Wie im Dockerfile: Platz für Foto-Uploads (Issue #67).
+		BODY_SIZE_LIMIT: '6M',
 		// Kalender bleibt aus (leere DB, keine Zugangsdaten): kein Zugriff auf Google im Test.
 		MIGRATIONS_DIR: join(ROOT, 'drizzle')
 	},
@@ -260,6 +271,12 @@ try {
 			expect(xlsx.status === 401, `Export: Status ${xlsx.status}`);
 		}
 	);
+	await check('Zugriff', 'Anhang ohne Anmeldung: 401', async () => {
+		const res = await request('/api/anhaenge/00000000-0000-4000-8000-000000000000', {
+			auth: false
+		});
+		expect(res.status === 401, `Status ${res.status}`);
+	});
 	await check('Zugriff', 'Form Action ohne Anmeldung: 401', async () => {
 		const res = await request('/todos?/createList', { auth: false, form: { name: 'x' } });
 		expect(res.status === 401, `Status ${res.status}`);
@@ -356,6 +373,71 @@ try {
 		}
 	);
 
+	// --- Anhänge (Issue #67) ---
+	const JPEG = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0, 16, 74, 70, 73, 70, 0]);
+	const upload = (path, bytes, name = 'foto.jpg') => {
+		const fd = new FormData();
+		fd.append('file', new Blob([bytes]), name);
+		return request(path, { multipart: fd });
+	};
+	let todoPath = '';
+	let attachmentId = '';
+	await check('Anhänge', 'Foto an ein Todo hängen und ausliefern', async () => {
+		const lists = await (await request('/todos')).text();
+		const listId = firstId(lists, 'todos/');
+		expect(listId, 'keine Todo-Liste');
+		const add = await request(`/todos/${listId}?/add`, { form: { title: 'Elternbrief' } });
+		expect(add.status === 200, `Todo anlegen: Status ${add.status}`);
+		const itemId = firstId(await (await request(`/todos/${listId}`)).text(), `${listId}/`);
+		expect(itemId, 'Todo fehlt in der Liste');
+		todoPath = `/todos/${listId}/${itemId}`;
+		const res = await upload(`${todoPath}?/attachUpload`, JPEG);
+		expect(res.status === 200, `Upload: Status ${res.status}`);
+		attachmentId = firstId(await (await request(todoPath)).text(), '/api/anhaenge/') ?? '';
+		expect(attachmentId, 'Vorschaubild fehlt auf der Seite');
+		const img = await request(`/api/anhaenge/${attachmentId}`);
+		expect(img.status === 200, `Bild: Status ${img.status}`);
+		const headers = {
+			'content-type': 'image/jpeg',
+			'x-content-type-options': 'nosniff',
+			'cache-control': 'private, no-store'
+		};
+		for (const [name, value] of Object.entries(headers)) {
+			expect(img.headers.get(name) === value, `${name}: ${img.headers.get(name)}`);
+		}
+		const csp = img.headers.get('content-security-policy') ?? '';
+		expect(csp.includes('sandbox'), `CSP: ${csp}`);
+		const bytes = new Uint8Array(await img.arrayBuffer());
+		expect(bytes.length === JPEG.length && bytes[0] === 0xff, 'Bild verändert');
+	});
+	await check('Anhänge', 'Untergeschobene Datei (HTML als .jpg) wird abgelehnt', async () => {
+		const html = new TextEncoder().encode('<html><script>alert(1)</script></html>');
+		const res = await upload(`${todoPath}?/attachUpload`, html, 'harmlos.jpg');
+		expect(res.status === 400, `Status ${res.status}`);
+		expect((await res.text()).includes('Nur Fotos'), 'Fehlermeldung fehlt');
+	});
+	await check('Anhänge', 'Datei über 5 MB: Meldung statt Abbruch (BODY_SIZE_LIMIT)', async () => {
+		const big = new Uint8Array(5 * 1024 * 1024 + 10);
+		big.set(JPEG);
+		const res = await upload(`${todoPath}?/attachUpload`, big, 'IMG_2041.jpg');
+		expect(res.status === 400, `Status ${res.status}`);
+		expect((await res.text()).includes('größer als 5 MB'), 'Fehlermeldung fehlt');
+	});
+	await check('Anhänge', 'Unbekannte oder ungültige ID: 404', async () => {
+		for (const id of ['00000000-0000-4000-8000-000000000000', 'abc', '..%2F..%2Fetc%2Fpasswd']) {
+			const res = await request(`/api/anhaenge/${id}`);
+			expect(res.status === 404, `${id}: Status ${res.status}`);
+		}
+	});
+	await check('Anhänge', 'Löschen blendet aus, „Rückgängig“ holt zurück', async () => {
+		const del = await request(`${todoPath}?/attachDelete`, { form: { attachmentId } });
+		expect(del.status === 200, `Löschen: Status ${del.status}`);
+		expect((await request(`/api/anhaenge/${attachmentId}`)).status === 404, 'noch auslieferbar');
+		const undo = await request(`${todoPath}?/attachRestore`, { form: { attachmentId } });
+		expect(undo.status === 200, `Rückgängig: Status ${undo.status}`);
+		expect((await request(`/api/anhaenge/${attachmentId}`)).status === 200, 'nicht zurück');
+	});
+
 	// --- Sicherheit ---
 	await check('Sicherheit', 'Form Action von fremder Herkunft: 403 (CSRF)', async () => {
 		const res = await request('/todos?/createList', {
@@ -439,7 +521,9 @@ try {
 		['POST', '/einstellungen/geraete?/setup'],
 		['GET', '/einstellungen/kalender'],
 		['POST', '/einstellungen/kalender?/save'],
-		['POST', '/einstellungen/kalender?/remove']
+		['POST', '/einstellungen/kalender?/remove'],
+		['GET', '/einstellungen/anhaenge'],
+		['POST', '/einstellungen/anhaenge?/save']
 	]) {
 		await check('Sicherheit', `Ohne Admin-Rechte: ${method} ${path} → 403`, async () => {
 			expect(childId, 'keine Person ohne Admin-Rechte');
@@ -511,6 +595,17 @@ try {
 			expect(menuLinks(html, 'einstellungen'), 'Menüpunkt Einstellungen fehlt');
 		}
 	);
+	await check('Familiengerät', 'Anhänge: ansehen und hochladen ohne „Wer bist du?“', async () => {
+		await request('/logout', { form: {} });
+		expect(jar.has('device') && !jar.has('session'), 'nicht im Kioskmodus');
+		const img = await request(`/api/anhaenge/${attachmentId}`);
+		expect(img.status === 200, `Bild: Status ${img.status}`);
+		const res = await upload(`${todoPath}?/attachUpload`, JPEG);
+		expect(res.status === 200, `Upload: Status ${res.status}`);
+		// Zurück zur persönlichen Anmeldung am Gerät für die folgenden Prüfungen.
+		const login = await request('/login', { form: { personId, pin: '1234' } });
+		expect(login.status === 303 && jar.has('session'), `Login: Status ${login.status}`);
+	});
 	await check('Familiengerät', 'Abmelden führt zurück in den Kioskmodus', async () => {
 		const res = await request('/logout', { form: {} });
 		expect(res.headers.get('location') === '/', `Weiterleitung auf ${res.headers.get('location')}`);

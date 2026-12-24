@@ -33,11 +33,13 @@ WORKDIR /app
 # Stand des Codes im Image (setzt scripts/update.sh), für scripts/status.sh.
 ARG APP_REVISION=unbekannt
 LABEL org.opencontainers.image.revision=$APP_REVISION
+# BODY_SIZE_LIMIT: Fotos an Todos und Terminen bis 5 MB (Issue #67); Standard wären 512 KB.
 ENV NODE_ENV=production \
 	PORT=3000 \
 	HOST=0.0.0.0 \
 	DATABASE_URL=/data/familienplaner.db \
-	MIGRATIONS_DIR=/app/drizzle
+	MIGRATIONS_DIR=/app/drizzle \
+	BODY_SIZE_LIMIT=6M
 
 COPY --from=prod-deps --chown=root:root /app/node_modules ./node_modules
 COPY --from=build --chown=root:root /app/build ./build

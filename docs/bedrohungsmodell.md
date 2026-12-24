@@ -194,6 +194,9 @@ Neuer Akteur für diese Grenze: ein neugieriges Kind **mit eigener Anmeldung** (
 | I | Google-Schlüssel aus dem Container | ✅ nur lesend gemountet, nicht im Image (`.dockerignore`); lesbar für den App-Prozess (nötig) |
 | I | PINs aus einer Kopie der Datenbank | ⚠️ **TM-08** |
 | T | Fehlerhafte Migration | ✅ Backup vor Update, automatisches Zurückrollen (`update.sh`) |
+| D | Speicher voll durch Foto-Uploads (Anhänge, Issue #67) | ✅ nur angemeldet; 5 MB je Datei (`BODY_SIZE_LIMIT` 6 MB), 10 je Ziel, 2 GB insgesamt; Löschfristen und täglicher Aufräumjob; `status.sh` warnt ab 1 GB |
+| T/E | Untergeschobene Datei (HTML, SVG mit Skript) als „Foto“; Pfad aus der Anfrage | ✅ Typ an den ersten Bytes, nur JPEG/PNG/WebP; Auslieferung mit gespeichertem Typ, `nosniff` und CSP `sandbox`; Dateiname nur aus der UUID der Datenbank |
+| I | Fotos von Schreiben in Backups und im Browser-Cache | ✅ restic verschlüsselt; `private, no-store`; ohne JavaScript bleiben EXIF-Daten (z. B. GPS) in der Datei – akzeptiert (Familie) |
 
 ### TB5 App ↔ Google
 
@@ -432,6 +435,7 @@ Diese Punkte sind bekannt und bewusst so entschieden (oder schon als Issue erfas
 | Portainer und Home Assistant auf demselben Pi (Portainer = Vollzugriff auf Docker) | nur für Eltern per Zugriffsregeln, eigene starke Passwörter | setup.md 2.4, sicherheit.md, Abschnitt 4 |
 | Tailscale ist der Vertrauensanker des Netzzugangs | 2FA aller Konten; Device Approval/Tailnet Lock, falls verfügbar | setup.md 2.3–2.5 |
 | Smoke-Test prüft das Familiengerät noch nicht | geplant | Issue #69 |
+| Jede angemeldete Person (auch am Familiengerät ohne Auswahl) darf jedes Foto löschen | Entscheidung #67; Löschen mit „Rückgängig“, gelöschte Fotos bleiben bis zum Aufräumen noch eine Stunde | sicherheit.md, Abschnitt 3 |
 
 ## 10. Das Modell aktuell halten
 
