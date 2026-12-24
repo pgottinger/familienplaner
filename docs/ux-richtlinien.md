@@ -89,6 +89,7 @@ Erledigte Einträge stehen **unter** den offenen in einem aufklappbaren Abschnit
 - **Unterseite:** `BackLink` mit dem **Namen der Zielseite** (gleiches Ziel = gleicher Text), darunter `h2`.
 - Abschnittsüberschriften in Listen: klein, Großbuchstaben, grau – Klasse `ui-section-title`.
 - **Hauptmenü** (Issue #57, Entscheidung 17.12.2026): Die Tab-Leiste am Handy zeigt höchstens **6 Punkte**, alle weiteren stehen unter **„Mehr“** (drei Punkte übereinander) – für alle, nicht nur für Admins. Seitenleiste und Kiosk-Leiste zeigen alle Punkte. Neue Bereiche kommen ans Ende von `navItems`, die ersten sechs bleiben die alltäglichen.
+- **Schule** (Issue #66) ist ein Menüpunkt für alle, auch am Familiengerät (Symbol Buch, U-6), zwischen Statistik und Finanzen, am Handy unter „Mehr“.
 - **Finanzen** (Issue #114) sind ein Menüpunkt nur für die Rolle **Eltern** (Symbol Geldbörse, zwischen Statistik und Einstellungen, am Handy unter „Mehr“), nie am Familiengerät. Kinder und das Gerät sehen unter `/finanzen` nur die schlichte Fehlerseite „Nur für Eltern“.
 - **Finanzen – Bereich mit Freigabe:** Beim Öffnen fragt `/finanzen/freigabe` die eigene PIN (E-3); die Freigabe gilt 30 Minuten ohne Nutzung. „Finanzen sperren“ steht unten auf der Übersicht.
 - **Einstellungen** sind ein Menüpunkt nur für Admins (Personen, Familiengeräte, Google Kalender, Status). Statuspunkte: Häkchen (teal) = in Ordnung, Warndreieck (amber) mit Text, was zu tun ist; reine Hinweise ohne Symbol. Persönliches (Darstellung, PIN) liegt unter **„Mein Konto“** im Benutzermenü oben rechts.
@@ -124,6 +125,17 @@ Erledigte Einträge stehen **unter** den offenen in einem aufklappbaren Abschnit
 - **Vollbild** beim Antippen (dunkel, über allem): oben Schließen, „1 / 2“ und Original öffnen; Wischen oder Pfeile blättern; unten wer wann hochgeladen hat und das Löschdatum (Status, deshalb auf der Seite erlaubt), dazu **Behalten** (Umschalter, Pin-Symbol, das auch am Vorschaubild erscheint) und **Löschen**. Escape und Zurück schließen nur das Foto, nicht das Termin-Fenster darunter.
 - Löschen wie ein Eintrag: sofort, Leiste „Foto gelöscht.“ mit **Rückgängig**.
 
+## Schule (Stundenplan und Noten, Issue #66)
+
+- **Bereichsseite** `/schule` mit Tabs **Stundenplan | Noten** (wie Essen); am Familiengerät ohne Tabs, nur der Stundenplan. Oben Chips je Kind (mit Avatar) und daneben **Bearbeiten** als Link zu den Plänen aller Kinder. In den Chips stehen nur Kinder mit Plan (U-3); den ersten Plan legt man unter **Bearbeiten** an.
+- **Tag oder Woche** als Umschalter; der gemeinte Tag wechselt um 15 Uhr auf den nächsten Schultag (E-4). Blättern mit Pfeilen von Schultag zu Schultag bzw. von Woche zu Woche, „Zum aktuellen Tag“ führt zurück.
+- **Tag:** Karte mit **Aus um** (groß) und **Mitnehmen** als Etiketten mit Herkunft in Klammern; Mitnehmen ist **nicht abhakbar** (U-1), es ist ein Hinweis. Darunter die Stunden, **jede einzeln** (U-5, keine Zusammenfassung von Doppelstunden), danach Betreuung und AGs schraffiert. Ausgefallene Stunden bleiben an ihrem Platz, durchgestrichen und mit „fällt aus“. Ferien, Feiertage und „schulfrei“ als gelber Hinweis, bei Ferien mit dem nächsten Schultag.
+- **Woche:** Tabelle Mo–Fr mit Zeilen- und Spaltenköpfen; Kürzel in der Fachfarbe, ab Desktop-Breite mit Namen und Uhrzeiten. Heute ist umrandet, eine Pause ab 30 Minuten erscheint als Abstand.
+- **Fachfarben** nur aus der festen Palette (12 Töne, hell und dunkel mit Kontrast ≥ 4,5:1), nie freie Farbwerte; die Bedeutung steht immer auch im Text (Kürzel bzw. Name).
+- **Raster tageweise bearbeiten:** Auf der Plan-Seite bearbeitet man **einen Wochentag auf einmal** (Chips Mo–Fr), weil ein 5×8-Raster mit Auswahlfeldern am Handy zu eng ist. Ein Tipp auf eine Stunde klappt die Fächer als Chips auf, ein Tipp auf ein Fach speichert sofort; **frei** leert die Stunde. Ohne JavaScript ist jede Stunde ein Auswahlfeld mit „Speichern“.
+- Pläne sind „etwas mit Inhalt“: Löschen mit Rückfrage. Fächer mit Stunden ebenso. Einträge für Betreuung/AGs und Noten werden sofort gelöscht, mit **Rückgängig** auf der Liste.
+- **Noten:** Formular über der Liste (Fach mit Vorschlägen, Note, Datum, Notiz), Liste nach Datum, die neueste oben; keine Gewichtung, kein Schnitt.
+
 ## Hilfe
 
 Bedienhinweise stehen **nicht auf den Seiten**, sondern in der Hilfe: Das Fragezeichen neben dem Benutzersymbol (am Familiengerät in der Leiste unten) öffnet ein Fenster mit der Anleitung zur aktuellen Seite (Issue #18).
@@ -143,3 +155,4 @@ Bedienhinweise stehen **nicht auf den Seiten**, sondern in der Hilfe: Das Fragez
 - „Wer bist du?“ kommt **nur, wo die Person zählt**: Todo abhaken, Aufgabe erledigt oder übernehmen, Einkauf abschließen, Gericht bewerten (Punkte, Wertung, Zuständigkeit, Bewertung je Person). Alles andere – Eintragen, Ändern, Sortieren, Löschen, auch Artikel abhaken im Einkauf – geht ohne Nachfrage und speichert keine Person (Issue #65, Entscheidung 17.12.2026).
 - Neue Actions: Zählt die Person, kommen sie in `ACTOR_ACTIONS` in `src/lib/kiosk.ts`; sonst nicht. Im Zweifel nicht fragen.
 - Am Gerät ist nichts „meins“. Wo etwas je Person gilt (Bewertung eines Gerichts), zeigt die Seite **alle Personen** mit Avatar und Wert; Knöpfe zeigen keine eigene Auswahl. Wer tippt, wählt sich bei „Wer bist du?“ aus und ändert nur den eigenen Wert – dieselbe Stufe noch einmal nimmt ihn zurück (Issue #68).
+- Schule: Das Gerät zeigt den Stundenplan nur an (ohne **Bearbeiten**, ohne Noten). Pläne bearbeiten und Noten gibt es am Gerät nicht (403, E-5).

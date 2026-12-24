@@ -98,6 +98,14 @@ Der bestehende Google-Familienkalender bleibt die gemeinsame Quelle – die App 
 - **Übernehmen und tauschen**: jedes einzelne Mal kann jemand anderes übernehmen, ohne die Reihenfolge durcheinanderzubringen.
 - Auf der Startseite stehen die eigenen offenen Aufgaben zum Abhaken, dazu ein Hinweis auf Aufgaben, die noch niemand übernommen hat.
 
+### Schule
+
+- **Stundenplan je Kind** mit Zeitraster, Fächern in zwölf gut lesbaren Farben, Betreuung und AGs. Bis 15 Uhr zeigt die App den heutigen Tag, danach schon den nächsten Schultag: wann das Kind aus ist und was es mitnehmen muss (aus den Fächern des Tages, ohne Dopplungen).
+- **Ferien und Feiertage** in Baden-Württemberg sind eingerechnet: An solchen Tagen steht der Hinweis statt Unterricht, ohne dass jemand etwas pflegen muss.
+- **Woche** als Tabelle Montag bis Freitag; eingetragen wird am Handy ein Wochentag auf einmal, ein Tipp auf ein Fach genügt.
+- **Halbjahr:** neuen Plan als Kopie anlegen, der alte gilt automatisch bis zum Vortag.
+- **Noten** als einfache Liste je Kind mit Datum, Fach, Note (auch „2-“ oder „2,5“) und Notiz – ohne Schnitt, sichtbar für die Familie, nicht am Familiengerät.
+
 ### Familienfinanzen (nur für Eltern)
 
 - **Monatsplan statt Excel-Tabelle:** Konten als Spalten, Einnahmen, Ausgaben und Umbuchungen (auch auf mehrere Konten) als Posten, Beträge je Monat oder je Jahr (÷ 12), Buchungstag und Gültigkeit mit „Ende unsicher“.

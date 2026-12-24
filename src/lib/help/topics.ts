@@ -13,6 +13,7 @@ export type HelpArea =
 	| 'essen'
 	| 'aufgaben'
 	| 'statistik'
+	| 'schule'
 	| 'finanzen'
 	| 'einstellungen';
 
@@ -84,6 +85,34 @@ export const HELP_TOPICS: Record<string, HelpTopic> = {
 		title: 'Statistik: Aufgaben'
 	},
 	'/(app)/statistik/essen': { area: 'statistik', key: 'essen', title: 'Statistik: Essen' },
+
+	'/(app)/schule': { area: 'schule', key: 'stundenplan', title: 'Stundenplan' },
+	'/(app)/schule/plaene': { area: 'schule', key: 'plaene', title: 'Stundenpläne' },
+	'/(app)/schule/neu': { area: 'schule', key: 'neu', title: 'Neuer Plan' },
+	'/(app)/schule/plan/[planId]': { area: 'schule', key: 'plan', title: 'Plan bearbeiten' },
+	'/(app)/schule/plan/[planId]/zeitraster': {
+		area: 'schule',
+		key: 'zeitraster',
+		title: 'Zeitraster'
+	},
+	'/(app)/schule/plan/[planId]/faecher': { area: 'schule', key: 'faecher', title: 'Fächer' },
+	'/(app)/schule/plan/[planId]/faecher/[subjectId]': {
+		area: 'schule',
+		key: 'fach',
+		title: 'Fach bearbeiten'
+	},
+	'/(app)/schule/plan/[planId]/betreuung': {
+		area: 'schule',
+		key: 'betreuung',
+		title: 'Betreuung und AGs'
+	},
+	'/(app)/schule/plan/[planId]/betreuung/[blockId]': {
+		area: 'schule',
+		key: 'betreuung',
+		title: 'Betreuung oder AG bearbeiten'
+	},
+	'/(app)/schule/noten': { area: 'schule', key: 'noten', title: 'Noten' },
+	'/(app)/schule/noten/[id]': { area: 'schule', key: 'note', title: 'Note bearbeiten' },
 
 	'/(app)/finanzen': { area: 'finanzen', key: 'uebersicht', title: 'Finanzen' },
 	'/(app)/finanzen/freigabe': { area: 'finanzen', key: 'freigabe', title: 'Finanzen entsperren' },

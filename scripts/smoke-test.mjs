@@ -277,6 +277,13 @@ try {
 		});
 		expect(res.status === 401, `Status ${res.status}`);
 	});
+	await check('Zugriff', 'Schule ohne Anmeldung: Umleitung auf /login, Schreiben 401', async () => {
+		const res = await request('/schule', { auth: false });
+		const location = res.headers.get('location') ?? '';
+		expect(res.status === 303 && location.startsWith('/login'), `${res.status} → ${location}`);
+		const post = await request('/schule/neu', { auth: false, form: { person: 'x' } });
+		expect(post.status === 401, `POST: Status ${post.status}`);
+	});
 	await check('Zugriff', 'Form Action ohne Anmeldung: 401', async () => {
 		const res = await request('/todos?/createList', { auth: false, form: { name: 'x' } });
 		expect(res.status === 401, `Status ${res.status}`);
@@ -1103,6 +1110,51 @@ try {
 		const log = await (await request('/finanzen/protokoll')).text();
 		expect(log.includes('Finanzen als Excel exportiert'), 'Export fehlt im Protokoll');
 	});
+	// --- Schule (Issue #66): Plan, Fach, Stunde und Note als Elternteil ---
+	let schoolPlanPath = '';
+	await check('Schule', 'Plan für das Kind anlegen meldet „school“ live', async () => {
+		await waitForEvent(
+			'/api/events?topic=school',
+			(e) => e.topic === 'school',
+			async () => {
+				const res = await request('/schule/neu', {
+					form: { person: childId, validFrom: '2026-09-14', copyFrom: '' }
+				});
+				schoolPlanPath = res.headers.get('location') ?? '';
+				expect(
+					res.status === 303 && /^\/schule\/plan\/[0-9a-f-]{36}$/.test(schoolPlanPath),
+					`${res.status} → ${schoolPlanPath}`
+				);
+			}
+		);
+		const html = await (await request(`/schule?kind=${childId}&ansicht=woche`)).text();
+		expect(html.includes('Kind') && html.includes('KW'), 'Wochenansicht des Kindes fehlt');
+	});
+	await check('Schule', 'Fach anlegen und in die 1. Stunde am Montag setzen', async () => {
+		const add = await request(`${schoolPlanPath}/faecher?/add`, { form: { name: 'Mathe' } });
+		expect(add.status === 200, `Fach: Status ${add.status}`);
+		const list = await (await request(`${schoolPlanPath}/faecher`)).text();
+		const subjectId = firstId(list, 'faecher/');
+		expect(subjectId, 'Fach fehlt in der Liste');
+		const lesson = await request(`${schoolPlanPath}?/lesson`, {
+			form: { weekday: '1', period: '1', subject: subjectId }
+		});
+		expect(lesson.status === 200, `Stunde: Status ${lesson.status}`);
+		const plan = await (await request(`${schoolPlanPath}?tag=1`)).text();
+		expect(new RegExp(`value="${subjectId}"[^>]*selected`).test(plan), 'Stunde nicht gespeichert');
+		const foreign = await request(`${schoolPlanPath}?/lesson`, {
+			form: { weekday: '1', period: '1', subject: '00000000-0000-4000-8000-000000000000' }
+		});
+		expect(foreign.status === 400, `fremdes Fach: Status ${foreign.status}`);
+	});
+	await check('Schule', 'Note eintragen erscheint in der Liste', async () => {
+		const res = await request(`/schule/noten?/add&kind=${childId}`, {
+			form: { person: childId, date: '2026-12-17', subject: 'mathe', grade: '2 -', note: '' }
+		});
+		expect(res.status === 200, `Status ${res.status}`);
+		const html = await (await request(`/schule/noten?kind=${childId}`)).text();
+		expect(html.includes('Mathe') && html.includes('2-'), 'Note fehlt oder nicht angeglichen');
+	});
 	await check(
 		'Finanzen',
 		'Admin macht das Kind zu Eltern → /finanzen in dessen laufender Sitzung 200',
@@ -1136,6 +1188,35 @@ try {
 		const xlsx = await request('/api/finanzen/export');
 		expect(xlsx.status === 403, `Export: Status ${xlsx.status}`);
 	});
+	await check('Schule', 'Familiengerät: Stundenplan ansehen, ohne „Bearbeiten“', async () => {
+		expect(jar.has('device') && !jar.has('session'), 'nicht im Kioskmodus');
+		const res = await request('/schule');
+		expect(res.status === 200, `Status ${res.status}`);
+		const html = await res.text();
+		expect(
+			!html.includes('schule/plaene') && !html.includes('schule/noten'),
+			'Bearbeiten sichtbar'
+		);
+	});
+	for (const [method, path] of [
+		['GET', '/schule/plaene'],
+		['GET', '/schule/noten'],
+		['GET', '/schule/neu'],
+		['POST', '/schule/neu'],
+		['POST', '/schule/noten?/add'],
+		['POST', '/schule/plan/[planId]?/lesson'],
+		['POST', '/schule/plan/[planId]?/delete']
+	]) {
+		await check('Schule', `Familiengerät: ${method} ${path} → 403 (E-5)`, async () => {
+			const target = path.replace('/schule/plan/[planId]', schoolPlanPath);
+			expect(schoolPlanPath, 'kein Plan angelegt');
+			const res =
+				method === 'POST'
+					? await request(target, { form: { person: childId, weekday: '1', period: '1' } })
+					: await request(target);
+			expect(res.status === 403, `Status ${res.status}`);
+		});
+	}
 	await check(
 		'Finanzen',
 		'Familiengerät mit „Wer bist du?“ = Elternteil: POST → 403 (nicht 409)',
