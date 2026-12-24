@@ -257,6 +257,45 @@
 		</section>
 	{/if}
 
+	{#if data.pensions.length}
+		<section class="space-y-3 ui-card">
+			<h2 class="text-lg font-semibold">Altersvorsorge</h2>
+			<ul class="space-y-1">
+				{#each data.pensions as p (p.id)}
+					<li>
+						<a
+							href={resolve('/(app)/finanzen/konten/[id]/vorsorge', { id: p.id })}
+							class="-mx-2 flex min-h-12 items-center gap-3 rounded-lg px-2 hover:bg-slate-50 dark:hover:bg-slate-800/50"
+						>
+							<span class="min-w-0 flex-1">
+								<span class="block font-medium">{p.name}</span>
+								<span class="block text-sm text-slate-600 dark:text-slate-400">
+									{p.model ?? 'ohne Fördermodell'} · {p.state ? 'erwartet' : 'Zulage'}
+									{p.year}
+								</span>
+							</span>
+							{#if p.expectedCents !== null}
+								<span class="font-semibold tabular-nums">{whole(p.expectedCents)}</span>
+							{/if}
+							<Icon name="chevronRight" class="size-4 text-slate-400" />
+						</a>
+						{#if p.open.length}
+							<a
+								href={resolve('/(app)/finanzen/konten/[id]/vorsorge', { id: p.id })}
+								class="mt-1 flex items-center gap-2 ui-alert-warning"
+							>
+								<span class="flex-1">
+									Erhaltene Zulage {p.open.join(', ')} noch nicht eingetragen
+								</span>
+								<Icon name="chevronRight" class="size-4" />
+							</a>
+						{/if}
+					</li>
+				{/each}
+			</ul>
+		</section>
+	{/if}
+
 	<ul class="ui-list">
 		<li>
 			<a

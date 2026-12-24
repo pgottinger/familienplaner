@@ -39,6 +39,7 @@ Empfohlene Reihenfolge: TM-01 sofort (kleine Änderung in `checkPersonPin`, dazu
 - **Nachtrag 17.12.2026 (Issue #57):** Mit dem Einstellungsmenü liegen Kalender-ID und Schlüssel des Google-Dienstkontos nicht mehr in `.env`/`secrets/`, sondern in der Datenbank (`app_setting`); Admins laden die JSON-Datei in der App hoch. Diagramm, TB4–TB6 und TM-08 sind darauf angepasst; die übrigen Befunde ändern sich dadurch nicht.
 - **Issues:** Alle Befunde sind als #93–#103 angelegt (Label `security`), siehe Befundliste.
 - **Nachtrag 18.12.2026 (Issue #93):** TM-01 behoben; der Nachweis ist jetzt als Regressionstest eingecheckt (`src/lib/server/auth/login.spec.ts`, „bei gleichzeitigen Anfragen“).
+- **Nachtrag 24.12.2026 (Issue #114, Stufe 4):** Der Finanzbereich umfasst jetzt auch Fördermodelle und Vorsorgeverträge (`finanzen/foerdermodelle`, `finanzen/konten/[id]/vorsorge`). Gleiche Schutzschichten wie der übrige Finanzbereich (Hook, Layout, `requireFinance` je Route, Guard-Test, Smoke-Test); neu sind Geburtsdaten und Parameter als JSON, siehe TB1a. Keine neuen Befunde.
 - **Nicht geprüft:** Tailscale-Admin-Konsole und tatsächliche Zugriffsregeln, Zustand des Pi (Dateirechte, Crontabs, sudoers), Google-Cloud-Projekt, NAS. Diese Punkte stehen als „zu prüfen“ bei den Befunden.
 - **Methode:** STRIDE (Spoofing, Tampering, Repudiation, Information Disclosure, Denial of Service, Elevation of Privilege) je Vertrauensgrenze. Befunde nur mit Beleg im Code und nachvollziehbarem Szenario. Schweregrad = Eintrittswahrscheinlichkeit × Auswirkung, jeweils niedrig/mittel/hoch, im Familienkontext bewertet.
 - **Nachweis:** TM-01 wurde mit einem kurzen Vitest-Test gegen `createTestDb()` nachgestellt (damals nicht eingecheckt; seit #93 als Regressionstest in `src/lib/server/auth/login.spec.ts` eingecheckt). TM-05 wurde am Quelltext von SvelteKit 3.5 nachvollzogen (`node_modules/@sveltejs/kit/src/runtime/server/respond.js`, Zeilen 304–306), nicht gegen den laufenden Server.
@@ -159,7 +160,9 @@ Neuer Akteur für diese Grenze: ein neugieriges Kind **mit eigener Anmeldung** (
 | I | Live-Ereignisse | ✅ `finance` nur an Eltern (`PARENT_ONLY_TOPICS`), Ereignis ohne Daten |
 | I | Browser-Cache, Service Worker, Logs | ✅ `no-store`, Finanzseiten nie im Cache (Test), keine Werte in Logs (Test) |
 | I | Datenbank-Kopien und lokale Sicherungen | ⚠️ **TM-08** (#100) – jetzt mit Finanzdaten, Priorität höher |
-| D | Viele Posten oder Versionen | ✅ Obergrenzen im Fachmodul |
+| D | Viele Posten oder Versionen | ✅ Obergrenzen im Fachmodul (auch Kredite, Fördermodelle, Fassungen, Kinder je Vertrag) |
+| T | Manipulierte Parameter eines Fördermodells (JSON) | ✅ strenge Prüfung beim Speichern und Lesen (`parseSubsidyParams`); ungültige Werte rechnen nicht |
+| I | Geburtsdaten (Altersvorsorge, Stufe 4) | ✅ nur am Vertrag im Finanzbereich, nicht an `person`; nicht im Protokoll, nicht in Logs |
 | E | „Wer bist du?“ mit Elternteil am Gerät | ✅ Gerät immer gesperrt (TM-04, #96), auch bei persönlicher Anmeldung dort |
 
 ### TB2 Familiengerät ↔ App
