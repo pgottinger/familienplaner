@@ -25,6 +25,8 @@ declare global {
 		interface PageState {
 			/** Geöffnetes Foto in der Vollbildansicht (Anhänge, Issue #67; shallow routing). */
 			attachment?: string;
+			/** Fehler beim Hochladen der Fotos direkt nach dem Anlegen eines Termins. */
+			attachmentErrors?: string[];
 		}
 		// interface Platform {}
 	}

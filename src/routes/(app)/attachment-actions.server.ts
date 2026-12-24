@@ -18,7 +18,8 @@ import {
 	isAttachmentId,
 	restoreAttachment,
 	setKeep,
-	type AttachmentTarget
+	type AttachmentTarget,
+	type UploadResult
 } from '#lib/server/attachments/index.ts';
 import { attachmentsDir } from '#lib/server/attachments/service.ts';
 
@@ -47,26 +48,34 @@ async function attachmentId(request: Request): Promise<{ form: FormData; id: str
 	return { form, id };
 }
 
+/**
+ * Speichert die Dateifelder `file` eines Formulars am Ziel. Auch beim Anlegen eines Todos
+ * oder Termins ohne JavaScript (mit JavaScript lädt der Browser danach einzeln hoch).
+ * Meldet nicht live – das übernimmt der Aufrufer.
+ */
+export async function attachFormFiles(
+	locals: App.Locals,
+	form: FormData,
+	target: AttachmentTarget
+): Promise<UploadResult> {
+	const files = form
+		.getAll('file')
+		.filter((f): f is File => f instanceof File && f.size > 0)
+		.slice(0, MAX_PER_TARGET + 1);
+	if (files.length === 0) return { added: [], errors: [] };
+	const uploads = await Promise.all(
+		files.map(async (f) => ({ name: f.name, bytes: new Uint8Array(await f.arrayBuffer()) }))
+	);
+	return addAttachments(db, attachmentsDir(), target, uploads, actingPersonId(locals));
+}
+
 export function attachmentActions(resolveTarget: ResolveTarget) {
 	return {
 		attachUpload: async (event: RequestEvent) => {
 			const me = requirePerson(event.locals);
 			const form = await event.request.formData();
 			const target = resolveTarget(event, form);
-			const files = form
-				.getAll('file')
-				.filter((f): f is File => f instanceof File)
-				.slice(0, MAX_PER_TARGET + 1);
-			const uploads = await Promise.all(
-				files.map(async (f) => ({ name: f.name, bytes: new Uint8Array(await f.arrayBuffer()) }))
-			);
-			const result = await addAttachments(
-				db,
-				attachmentsDir(),
-				target,
-				uploads,
-				actingPersonId(event.locals)
-			);
+			const result = await attachFormFiles(event.locals, form, target);
 			if (result.added.length > 0) publishChange(target, me.id);
 			if (result.errors.length > 0) {
 				return fail(400, { attachments: { errors: result.errors, added: result.added } });

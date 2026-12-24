@@ -426,6 +426,21 @@ try {
 		const bytes = new Uint8Array(await img.arrayBuffer());
 		expect(bytes.length === JPEG.length && bytes[0] === 0xff, 'Bild verändert');
 	});
+	await check('Anhänge', 'Todo gleich mit Foto anlegen (Formular ohne JavaScript)', async () => {
+		const listId = todoPath.split('/')[2];
+		const fd = new FormData();
+		fd.append('title', 'Rezept vom Arzt');
+		fd.append('file', new Blob([JPEG]), 'rezept.jpg');
+		const res = await request(`/todos/${listId}?/add`, {
+			multipart: fd,
+			headers: { accept: 'application/json', 'x-sveltekit-action': 'true' }
+		});
+		expect(res.status === 200, `Anlegen: Status ${res.status}`);
+		const itemId = firstId(await res.text(), '"');
+		expect(itemId, 'ID des neuen Todos fehlt in der Antwort');
+		const page = await (await request(`/todos/${listId}/${itemId}`)).text();
+		expect(firstId(page, '/api/anhaenge/'), 'Foto hängt nicht am neuen Todo');
+	});
 	await check('Anhänge', 'Untergeschobene Datei (HTML als .jpg) wird abgelehnt', async () => {
 		const html = new TextEncoder().encode('<html><script>alert(1)</script></html>');
 		const res = await upload(`${todoPath}?/attachUpload`, html, 'harmlos.jpg');

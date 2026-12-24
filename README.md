@@ -67,7 +67,7 @@ Der bestehende Google-Familienkalender bleibt die gemeinsame Quelle – die App 
 - Zuständige Personen, Fälligkeitsdatum und Notiz pro Todo; „heute“ und „überfällig“ sind auf einen Blick erkennbar.
 - **Meine Todos** sammelt alles, wofür man selbst zuständig ist – über alle Listen hinweg.
 - Abhaken mit einem Tipp, Live-Abgleich zwischen allen Handys.
-- **Fotos anhängen** – Elternbrief, Einladung oder Rechnung direkt mit der Handykamera an ein Todo oder einen Termin hängen. Die App verkleinert das Foto vor dem Hochladen und löscht es 30 Tage nach dem Erledigen bzw. nach dem Termin von selbst, außer es ist mit „Behalten“ markiert. Die Fotos bleiben auf dem eigenen Pi und gehen nicht an Google.
+- **Fotos anhängen** – Elternbrief, Einladung oder Rechnung direkt mit der Handykamera aufnehmen oder hochladen und an ein Todo oder einen Termin hängen – auch gleich beim Anlegen. Die App verkleinert das Foto vor dem Hochladen und löscht es 30 Tage nach dem Erledigen bzw. nach dem Termin von selbst, außer es ist mit „Behalten“ markiert. Die Fotos bleiben auf dem eigenen Pi und gehen nicht an Google.
 
 ### Einkauf
 

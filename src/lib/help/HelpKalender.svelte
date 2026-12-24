@@ -58,7 +58,8 @@
 	<ul>
 		<li>
 			<strong>Anlegen:</strong> im Plan die Zelle eines Tages (bei der passenden Person) antippen,
-			in der Monatsansicht den Tag, in der Liste <strong>Neuer Termin</strong>.
+			in der Monatsansicht den Tag, in der Liste <strong>Neuer Termin</strong>. Fotos kannst du
+			gleich beim Anlegen mitgeben; bei einer Serie hängen sie am ersten Termin.
 		</li>
 		<li>
 			<strong>Ändern oder löschen:</strong> Termin antippen – es öffnen sich die Details mit
@@ -71,9 +72,11 @@
 	<h3>Fotos</h3>
 	<ul>
 		<li>
-			<strong>Foto</strong>
-			<Icon name="camera" class="inline size-4" /> öffnet Kamera oder Fotoauswahl. Die App verkleinert
-			das Bild vor dem Hochladen; höchstens 10 Fotos je Termin.
+			<strong>Kamera</strong>
+			<Icon name="camera" class="inline size-4" /> nimmt direkt ein Foto mit dem Handy oder Tablet auf
+			(nur dort zu sehen), <strong>Hochladen</strong>
+			<Icon name="image" class="inline size-4" /> wählt vorhandene Fotos aus. Die App verkleinert das
+			Bild vor dem Hochladen; höchstens 10 Fotos je Termin.
 		</li>
 		<li>
 			Ein Vorschaubild antippen zeigt das Foto groß. Wischen blättert, der Pfeil oben rechts öffnet

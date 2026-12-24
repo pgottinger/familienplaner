@@ -7,7 +7,7 @@
 <script lang="ts">
 	import type { Snippet } from 'svelte';
 	import { onMount, untrack } from 'svelte';
-	import { enhance } from '$app/forms';
+	import { enhance, type ActionResult } from '$app/forms';
 	import TodoPersonPicker from '#lib/components/TodoPersonPicker.svelte';
 	import {
 		shiftEndDate,
@@ -31,6 +31,13 @@
 		recurrenceNote?: string;
 		/** Hinweis unter den Knöpfen. */
 		hint?: Snippet;
+		/** Zusätzliche Felder vor dem Knopf (Fotos beim Anlegen). */
+		extra?: Snippet;
+		/**
+		 * Nach dem Speichern, vor der Weiterleitung (mit JavaScript). Gibt `true` zurück,
+		 * wenn die Seite selbst weiterleitet.
+		 */
+		onsaved?: (result: ActionResult) => Promise<boolean>;
 	}
 
 	let {
@@ -42,7 +49,9 @@
 		savingLabel,
 		showRecurrence = true,
 		recurrenceNote,
-		hint
+		hint,
+		extra,
+		onsaved
 	}: Props = $props();
 
 	// Nur einmal gelesen – mit JavaScript bleiben die Eingaben nach einem Fehler ohnehin stehen.
@@ -99,11 +108,12 @@
 <form
 	method="POST"
 	{action}
+	enctype="multipart/form-data"
 	class="space-y-5 ui-card"
 	use:enhance={() => {
 		saving = true;
-		return async ({ update }) => {
-			await update({ reset: false });
+		return async ({ result, update }) => {
+			if (!(onsaved && (await onsaved(result)))) await update({ reset: false });
 			saving = false;
 		};
 	}}
@@ -320,6 +330,8 @@
 		>
 		{#if errors.description}<p class="mt-1 ui-field-error">{errors.description}</p>{/if}
 	</div>
+
+	{@render extra?.()}
 
 	<!-- Kein „Abbrechen“: der Zurück-Link oben führt zurück (docs/ux-richtlinien.md). -->
 	<button type="submit" class="ui-btn-primary w-full" disabled={saving}>

@@ -12,7 +12,12 @@ import {
 	restoreItem,
 	todayInBerlin
 } from '#lib/server/todos/index.ts';
-import { detachTodoAttachments, reattachTodoAttachments } from '#lib/server/attachments/index.ts';
+import {
+	MAX_PER_TARGET,
+	detachTodoAttachments,
+	reattachTodoAttachments
+} from '#lib/server/attachments/index.ts';
+import { attachFormFiles } from '../../attachment-actions.server.ts';
 import { findItem, findList, requirePerson, toggleAction } from '../shared.server.ts';
 import type { Actions, PageServerLoad } from './$types';
 
@@ -23,7 +28,8 @@ export const load: PageServerLoad = ({ params, depends, locals }) => {
 	return {
 		list: { id: list.id, name: list.name },
 		...listItems(db, list.id, todayInBerlin()),
-		persons: listPersonRefs(db)
+		persons: listPersonRefs(db),
+		maxAttachments: MAX_PER_TARGET
 	};
 };
 
@@ -31,11 +37,15 @@ export const actions: Actions = {
 	add: async ({ request, params, locals }) => {
 		const me = requirePerson(locals);
 		const list = findList(params.id);
-		const { values, errors } = parseItemFields(db, await request.formData());
+		const form = await request.formData();
+		const { values, errors } = parseItemFields(db, form);
 		if (Object.keys(errors).length > 0) return fail(400, { add: { values, errors } });
-		addItem(db, list.id, values, actingPersonId(locals));
+		const id = addItem(db, list.id, values, actingPersonId(locals));
+		// Fotos gleich beim Anlegen: ohne JavaScript im selben Formular, mit JavaScript lädt
+		// der Browser sie danach einzeln an das neue Todo hoch (`id`).
+		const photos = await attachFormFiles(locals, form, { kind: 'todo', id });
 		publish({ topic: 'todos', listId: list.id, personId: me.id });
-		return { added: true };
+		return { added: true, id, photoErrors: photos.errors };
 	},
 
 	toggle: toggleAction,

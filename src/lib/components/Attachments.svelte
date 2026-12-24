@@ -1,8 +1,9 @@
 <!--
-	Anhänge eines Todos oder Termins (Issue #67): Vorschaubilder im Format 3:4, Kachel „Foto“
-	zum Hochladen und Vollbildansicht mit „Behalten“ und „Löschen“.
+	Anhänge eines Todos oder Termins (Issue #67): Vorschaubilder im Format 3:4, Kacheln
+	„Kamera“ und „Hochladen“ (PhotoAddButtons) und Vollbildansicht mit „Behalten“ und „Löschen“.
 
-	Ohne JavaScript: Die Kachel öffnet die Dateiauswahl, „Hochladen“ schickt das Formular;
+	Ohne JavaScript: Die Kacheln öffnen Kamera bzw. Dateiauswahl, „Fotos speichern“ schickt
+	das Formular;
 	die Vollbildansicht steht in der URL (`?anhang=<id>`), Löschen zeigt die Leiste
 	„Rückgängig“ aus dem Ergebnis der Action. Mit JavaScript werden Fotos vorher verkleinert
 	(`shrink.ts`) und einzeln mit Fortschrittsbalken hochgeladen; das Vollbild öffnet sich
@@ -10,12 +11,13 @@
 -->
 <script lang="ts">
 	import { onMount } from 'svelte';
-	import { deserialize, enhance, type SubmitFunction } from '$app/forms';
+	import { enhance, type SubmitFunction } from '$app/forms';
 	import { goto, invalidateAll } from '$app/navigation';
 	import { page } from '$app/state';
 	import Icon from '#lib/components/Icon.svelte';
 	import Toast from '#lib/components/Toast.svelte';
-	import { shrinkImage } from '#lib/attachments/shrink.ts';
+	import PhotoAddButtons from '#lib/components/PhotoAddButtons.svelte';
+	import { preparePhoto, sendPhoto } from '#lib/attachments/upload.ts';
 
 	export interface AttachmentItem {
 		id: string;
@@ -72,51 +74,18 @@
 	const formErrors = $derived(
 		(page.form as { attachments?: { errors?: string[] } } | null)?.attachments?.errors ?? []
 	);
-	const errors = $derived(uploadErrors.length > 0 ? uploadErrors : formErrors);
+	// Fehler beim Hochladen gleich nach dem Anlegen (PhotoPicker) kommen per Navigation mit.
+	const errors = $derived(
+		uploadErrors.length > 0
+			? uploadErrors
+			: formErrors.length > 0
+				? formErrors
+				: (page.state.attachmentErrors ?? [])
+	);
 	const canAdd = $derived(attachments.length + pending.length < max);
 
-	function failure(name: string, reason?: string): string {
-		const base = name.replace(/\.[^.]*$/, '') || 'Foto';
-		return `Das Foto „${base}“ konnte nicht hochgeladen werden${reason ? `: ${reason}` : '.'}`;
-	}
-
-	/** Schickt ein Foto an die Action (XHR wegen des Fortschritts); gibt Fehler zurück. */
-	function send(blob: Blob, name: string, item: Pending): Promise<string[]> {
-		return new Promise((done) => {
-			const body = new FormData();
-			for (const [k, v] of Object.entries(fields)) body.append(k, v);
-			body.append('file', blob, name);
-			const xhr = new XMLHttpRequest();
-			xhr.open('POST', uploadForm!.action);
-			xhr.setRequestHeader('accept', 'application/json');
-			xhr.setRequestHeader('x-sveltekit-action', 'true');
-			xhr.upload.onprogress = (e) => {
-				if (e.lengthComputable) item.progress = e.loaded / e.total;
-			};
-			xhr.onload = () => {
-				if (xhr.status === 413) return done([failure(name, 'Die Datei ist zu groß.')]);
-				try {
-					const result = deserialize(xhr.responseText);
-					if (result.type === 'success') return done([]);
-					if (result.type === 'failure') {
-						const data = result.data as { attachments?: { errors?: string[] } } | undefined;
-						return done(data?.attachments?.errors ?? [failure(name)]);
-					}
-					done([failure(name)]);
-				} catch {
-					done([failure(name, xhr.responseText.slice(0, 200) || undefined)]);
-				}
-			};
-			xhr.onerror = () => done([failure(name, 'Keine Verbindung zum Server.')]);
-			xhr.send(body);
-		});
-	}
-
-	async function onPick(e: Event & { currentTarget: HTMLInputElement }) {
-		if (!mounted) return; // ohne JavaScript schickt „Hochladen“ das Formular
-		const input = e.currentTarget;
-		const files = [...(input.files ?? [])].slice(0, max - attachments.length - pending.length);
-		input.value = '';
+	async function onPick(picked: File[]) {
+		const files = picked.slice(0, max - attachments.length - pending.length);
 		if (files.length === 0) return;
 		uploadErrors = [];
 		const items = files.map(() => {
@@ -126,10 +95,11 @@
 		});
 		const errs: string[] = [];
 		for (const [i, file] of files.entries()) {
-			const blob = await shrinkImage(file);
-			const name = blob === file ? file.name : file.name.replace(/\.[^.]*$/, '') + '.jpg';
+			const { blob, name } = await preparePhoto(file);
 			items[i].url = URL.createObjectURL(blob);
-			errs.push(...(await send(blob, name, items[i])));
+			errs.push(
+				...(await sendPhoto(uploadForm!.action, fields, blob, name, (p) => (items[i].progress = p)))
+			);
 		}
 		// Erst neu laden, dann die Platzhalter entfernen – so springt nichts.
 		await invalidateAll();
@@ -314,26 +284,14 @@
 				{#each Object.entries(fields) as [name, value] (name)}
 					<input type="hidden" {name} {value} />
 				{/each}
-				<label
-					class={[
-						'flex aspect-[3/4] cursor-pointer flex-col items-center justify-center gap-1 rounded-xl border-[1.5px] border-dashed border-slate-400 bg-white font-semibold text-teal-700 focus-within:ring-2 focus-within:ring-teal-600 hover:bg-slate-50 dark:border-slate-600 dark:bg-slate-900 dark:text-teal-300 dark:hover:bg-slate-800',
-						strip ? 'w-16 shrink-0 text-xs' : 'text-sm',
-						pending.length > 0 && 'pointer-events-none opacity-50'
-					]}
-				>
-					<Icon name="camera" class={strip ? 'size-5' : 'size-7'} />
-					Foto
-					<input
-						type="file"
-						name="file"
-						accept="image/jpeg,image/png,image/webp"
-						multiple
-						class="sr-only"
-						onchange={onPick}
-					/>
-				</label>
+				<PhotoAddButtons
+					name={mounted ? undefined : 'file'}
+					{strip}
+					disabled={pending.length > 0}
+					onpick={onPick}
+				/>
 				{#if !mounted}
-					<button type="submit" class="col-span-full ui-btn-secondary">Hochladen</button>
+					<button type="submit" class="col-span-full ui-btn-secondary">Fotos speichern</button>
 				{/if}
 			</form>
 		{/if}

@@ -29,7 +29,7 @@ import {
 	type CalendarConfig,
 	type ServiceAccountKey
 } from './settings.ts';
-import { loadPersonRefs, queryEvents, queryEventsForPerson } from './store.ts';
+import { findCachedEventId, loadPersonRefs, queryEvents, queryEventsForPerson } from './store.ts';
 import { getSyncState, syncCalendar } from './sync.ts';
 import { buildInsertBody } from './write.ts';
 
@@ -201,9 +201,13 @@ export function startCalendarScheduler(): void {
  * Legt einen Termin im Google-Familienkalender an (Personen als Titel-Präfix, siehe
  * write.ts), gleicht danach ab und meldet `calendar` live. Wirft nie.
  */
+/**
+ * Legt einen Termin an und gleicht danach ab. `cachedId` ist die ID im Cache (bei Serien
+ * die erste Instanz), an die Fotos gehängt werden können; null, wenn der Abgleich fehlte.
+ */
 export async function createEvent(
 	input: NewCalendarEvent
-): Promise<{ ok: true; id: string } | { ok: false; error: string }> {
+): Promise<{ ok: true; id: string; cachedId: string | null } | { ok: false; error: string }> {
 	try {
 		const client = await writeClient();
 		if (!client) return NOT_CONFIGURED;
@@ -212,7 +216,7 @@ export async function createEvent(
 		if (!body) return { ok: false, error: PERSONS_UNENCODABLE };
 		const created = await client.insertEvent(body);
 		await afterWrite();
-		return { ok: true, id: created.id };
+		return { ok: true, id: created.id, cachedId: findCachedEventId(db, created.id) };
 	} catch (err) {
 		return failure(err, 'Termin anlegen');
 	}
