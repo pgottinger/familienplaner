@@ -104,7 +104,7 @@ flowchart TB
         dbmod["db/index.ts + schema.ts<br/>Drizzle, Migrationen"]
     end
 
-    shared["Gemeinsame reine Logik (Client + Server)<br/>src/lib/calendar, chores, meals, score, shopping/ops.ts, theme.ts"]
+    shared["Gemeinsame reine Logik (Client + Server)<br/>src/lib/calendar, chores, meals, school, score, shopping/ops.ts, theme.ts"]
 
     pages --> clientlib
     pages -- "HTTP: Seiten, __data.json, Form Actions" --> hooks
@@ -134,6 +134,7 @@ Abhängigkeiten zeigen nur nach unten: Routen kennen Fachmodule, Fachmodule kenn
 | `src/lib/components/` | gemeinsame Svelte-Komponenten (Listenzeilen, Formulare, Kalenderansichten, Kiosk) |
 | `src/lib/help/` | Hilfethemen je Seite (`topics.ts`, `Help<Bereich>.svelte`) |
 | `src/lib/calendar`, `chores`, `meals`, `score` | reine Funktionen für Client und Server (Raster, Zeiträume, Zutaten-Parser, Punkte) |
+| `src/lib/school` | reine Funktionen der Schule (Issue #66): Schultag aus Plan, Ferien, Feiertagen und Änderung (`day.ts`), Umschaltung heute/morgen um 15 Uhr (`focus.ts`), Uhrzeiten (`time.ts`), Fachfarben (`colors.ts`), Kürzel (`subjects.ts`), Noten (`grades.ts`) |
 | `src/lib/finance` | reine, deterministische Geldrechnung der Finanzen: Cent-Beträge und Rundung (`money.ts`), Monate (`months.ts`), Kaskade, Blöcke, Konten-Netto, Flüsse, Versionen (`plan.ts`), Liquiditätsverlauf (`liquidity.ts`), erfundene Beispieldaten (`fixture.ts`) |
 | `src/lib/shopping/` | Offline-Einkauf im Browser und Service Worker: Operationen, IndexedDB, Outbox |
 | `src/service-worker/` | Caching und Background Sync |
@@ -155,6 +156,7 @@ Abhängigkeiten zeigen nur nach unten: Routen kennen Fachmodule, Fachmodule kenn
 | `calendar` | Zugangsdaten (Einstellungen), Google-Client, Abgleich in den Cache, Personenzuordnung, Termine schreiben | `settings.ts`, `google.ts`, `sync.ts`, `store.ts`, `assign.ts`, `write.ts`, `edit.ts`, `index.ts` |
 | `meals` | Rezepte, Tags, Bewertungen, Essensplan, Zutaten auf die Einkaufsliste | `recipes.ts`, `plan.ts`, `shopping.ts`, `stats.ts` |
 | `chores` | Wochenaufgaben, berechnete Zuständigkeit, Übernehmen und Abhaken | `index.ts`, `stats.ts` |
+| `school` | Schule (Issue #66): Stundenpläne der Kinder mit Zeitraster, Fächern, Wochenraster und Betreuung, Kopie zum Halbjahr, Änderungen für einen Tag mit Rückgängig, Noten; Übersicht für Startseite und Familiengerät; Formular-Parser mit Grenzen | `index.ts`, `plans.ts`, `changes.ts`, `grades.ts`, `parse.ts` |
 | `score` | Protokoll erledigter Dinge, Punkte, Wochenwertung | `log.ts`, `index.ts` |
 | `stats` | gemeinsame Hilfen für Statistik-Zeiträume | `common.ts` |
 | `status` | Statusseite (Issue #125): Prüfungen wie `scripts/status.sh` im Container, Stand vom Pi aus `host-status.json` | `index.ts` |
@@ -273,6 +275,14 @@ erDiagram
     fin_pension ||--o{ fin_pension_child : "Kinder"
     person |o--o{ fin_pension_child : "Kind"
     fin_pension ||--o{ fin_pension_year : "Beitragsjahre"
+    person ||--o{ school_plan : "Stundenplan"
+    school_plan ||--o{ school_period : "Zeitraster"
+    school_plan ||--o{ school_subject : "Fächer"
+    school_plan ||--o{ school_lesson : "Wochenraster"
+    school_subject ||--o{ school_lesson : ""
+    school_plan ||--o{ school_block : "Betreuung/AG"
+    person ||--o{ school_day_change : "Änderung je Tag"
+    person ||--o{ school_grade : "Noten"
 ```
 
 Ohne Beziehungen im Bild: `calendar_event` und `calendar_sync_state` (Cache des Google-Kalenders), `shopping_sync_op` (Protokoll verarbeiteter Offline-Operationen).
@@ -310,6 +320,13 @@ Ohne Beziehungen im Bild: `calendar_event` und `calendar_sync_state` (Cache des 
 | `fin_pension` | Vorsorgevertrag eines Kontos der Art Altersvorsorge (US-17, US-18) | Schlüssel = Konto (`cascade`), Fördermodell (`restrict`), zulageberechtigte Person (`set null`) mit Geburtsdatum `YYYY-MM-DD` (nur hier, nicht an `person`), erstes Beitragsjahr |
 | `fin_pension_child` | Kind mit Kinderzulage | Person (`set null`, Name als Kopie), Geburtsjahr, optional letztes Jahr; höchstens 10; `cascade` |
 | `fin_pension_year` | Angaben je Beitragsjahr (US-17, E-13, E-14) | Schlüssel Konto + Jahr; Eigenbeitrag von Hand (leer = aus dem Plan), Mindesteigenbeitrag laut Anbieter, erhaltene Zulage mit Datum, Steuervorteil laut Bescheid (nur Dokumentation), Kommentar. Erwartete Zulage wird berechnet, nie gespeichert. Konto mit Beitragsjahren lässt sich nur archivieren |
+| `school_plan` | Stundenplan eines Kindes (Issue #66) | gilt ab `valid_from` (eindeutig je Person) bis zum Vortag des nächsten Plans derselben Person, kein `valid_to`; nur für Personen mit Rolle Kind; höchstens 10 je Kind; `cascade` mit der Person |
+| `school_period` | Zeitraster: Stunde `number` mit `start`/`end` (`HH:MM`, Wandzeit Berlin) | eindeutig je Plan und Nummer, fortlaufend ab 1; höchstens 12 |
+| `school_subject` | Fach eines Plans | Name (eindeutig je Plan, ohne Groß-/Kleinschreibung), Kürzel, `farbe` = Schlüssel der festen Palette (nie CSS-Text), `bring` (Mitnehmen, durch Komma getrennt); je Plan, damit die Kopie unabhängig ist; höchstens 30 |
+| `school_lesson` | Eintrag im Wochenraster | `weekday` 1–5, `period`, Fach (`cascade`); eindeutig je Plan, Tag und Stunde. Das Fach muss zum selben Plan gehören |
+| `school_block` | Betreuung (`care`) oder AG (`club`) mit eigener Uhrzeit | zählt für „aus um“; höchstens 20 je Plan |
+| `school_day_change` | Änderung für einen Tag (US-7) | an der **Person**, nicht am Plan (übersteht Planwechsel); eindeutig je Person und Tag; `kind` `cancel` (Stunden in `periods`), `end_early` (`end_time`), `off` (`reason`), `info`; dazu `bring`, `note`, `created_by` (am Familiengerät null) |
+| `school_grade` | Note eines Kindes (einfache Liste) | Datum, Fach als **Name (Kopie)**, Note normiert (`1`–`6`, Tendenz `+`/`-` oder `2,5`), Notiz; ohne Gewichtung und Schnitt; höchstens 1000 je Kind |
 | `activity` | Protokoll erledigter Dinge | Grundlage für Wertung und Statistik, Punkte werden berechnet; nur bei Aufgaben steht deren Punktwert beim Abhaken in `points` |
 
 Die Felder sind in `src/lib/server/db/schema.ts` ausführlich kommentiert; das Schema ist die maßgebliche Quelle.
@@ -464,6 +481,14 @@ Listen sind sortierbar; Einträge innerhalb einer Liste sind nach Fälligkeit so
 - **Zuständigkeit wird aus dem Datum berechnet** (offen, fest oder reihum mit Anker und Wechselintervall) – kein Job, keine vorab erzeugten Zeilen.
 - `chore_occurrence` entsteht erst, wenn jemand ein einzelnes Mal übernimmt oder abhakt; das übersteuert die berechnete Zuständigkeit nur für dieses Mal.
 - Auf der Startseite (auch am Familiengerät) stehen die Aufgaben nach Wiederholung sortiert (`sortByFrequency`: täglich, wöchentlich, alle 2 Wochen, monatlich); innerhalb gleicher Wiederholung gilt die eigene Reihenfolge (`chore.position`).
+
+### Schule (Issue #66)
+
+- **Stundenplan je Kind** mit Zeitraster, Fächern, Wochenraster Mo–Fr und Betreuung/AGs. Zum Halbjahr legt man den Plan als **Kopie** an (eine Transaktion, neue IDs); der alte gilt dann bis zum Vortag. Es gibt keine A/B-Wochen.
+- **Abgeleitetes wird berechnet** (`src/lib/school/day.ts`), nichts je Tag gespeichert: Reihenfolge der Prüfungen Wochenende → kein Plan → schulfrei laut Änderung → gesetzlicher Feiertag (`holidays.ts`) → Schulferien BW (`school-holidays.ts`) → Unterricht. Ausgefallene Stunden bleiben in der Liste und sind markiert. „aus um“ ist das spätere Ende von Unterricht und Betreuung; **Mitnehmen** fasst die Angaben der stattfindenden Fächer und den Zusatz der Änderung ohne Dopplungen zusammen.
+- **Heute oder morgen:** bis 15:00 Uhr Berliner Zeit heute, danach der nächste Werktag (`focus.ts`). `overview` liefert je Kind die nächsten Werktage samt Datum; der Browser wählt den Tag, damit die Anzeige nach 15 Uhr und offline aus dem Seiten-Cache stimmt.
+- **Noten** sind eine einfache Liste je Kind. Das Fach ist eine Kopie des Namens; Vorschläge kommen aus den Fächern der Pläne und schon benutzten Fächern.
+- **Rechte:** Stundenpläne und Noten gibt es nur für Personen mit Rolle Kind; bearbeiten dürfen alle Angemeldeten. Löschen von Änderungen und Noten mit Rückgängig (die Werte kommen vom Browser zurück und werden erneut geprüft).
 
 ### Wertung und Statistik
 

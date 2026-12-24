@@ -176,6 +176,13 @@
       "when": 1798104671352,
       "tag": "0024_anhaenge",
       "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "6",
+      "when": 1798109217241,
+      "tag": "0025_schule",
+      "breakpoints": true
     }
   ]
 }
