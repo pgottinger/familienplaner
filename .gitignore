@@ -43,3 +43,6 @@ vite.config.ts.timestamp-*
 # Testergebnisse und Abdeckung
 /coverage
 /test-results
+
+# Anhänge der lokalen Entwicklung (neben local.db; im Container /data/anhaenge)
+/anhaenge/

@@ -373,6 +373,53 @@ export const calendarSyncState = sqliteTable('calendar_sync_state', {
 });
 
 // ---------------------------------------------------------------------------
+// Anhänge: Fotos an Todos und Terminen (Issue #67)
+// ---------------------------------------------------------------------------
+
+/**
+ * Foto an einem Todo **oder** einem Termin (genau eins von `todo_item_id`, `event_id`).
+ * Die Datei liegt unter `/data/anhaenge/<id>.<jpg|png|webp>`, nicht in der Datenbank.
+ *
+ * Termine nur über die Google-ID, ohne Fremdschlüssel: `calendar_event` ist ein Cache, den
+ * ein Voll-Abgleich komplett neu schreibt. Todos mit `cascade`; die Datei entfernt dann
+ * der tägliche Aufräumjob (verwaiste Dateien). Das Löschdatum wird berechnet
+ * (`attachments/retention.ts`), nicht gespeichert.
+ */
+export const attachment = sqliteTable(
+	'attachment',
+	{
+		id: text('id')
+			.primaryKey()
+			.$defaultFn(() => crypto.randomUUID()),
+		todoItemId: text('todo_item_id').references(() => todoItem.id, { onDelete: 'cascade' }),
+		/** Google-Event-ID (bei Serien die Instanz). */
+		eventId: text('event_id'),
+		/** Erkannter Dateityp: image/jpeg, image/png oder image/webp. */
+		mime: text('mime').notNull(),
+		/** Größe in Byte. */
+		size: integer('size').notNull(),
+		/** „Behalten“: wird nie automatisch gelöscht. */
+		keep: integer('keep', { mode: 'boolean' }).notNull().default(false),
+		/** Letzter bekannter letzter Tag des Termins ("YYYY-MM-DD", Europe/Berlin). */
+		eventEndDate: text('event_end_date'),
+		/** Seit wann der Termin im Cache fehlt (gelöscht oder abgesagt); null = vorhanden. */
+		missingSince: integer('missing_since', { mode: 'timestamp_ms' }),
+		/** Gelöscht (wartet auf „Rückgängig“); Zeile und Datei entfernt der Aufräumjob. */
+		deletedAt: integer('deleted_at', { mode: 'timestamp_ms' }),
+		createdBy: text('created_by').references(() => person.id, { onDelete: 'set null' }),
+		createdAt: integer('created_at', { mode: 'timestamp_ms' })
+			.notNull()
+			.$defaultFn(() => new Date())
+	},
+	(t) => [
+		index('attachment_todo_item_idx').on(t.todoItemId),
+		index('attachment_event_idx').on(t.eventId)
+	]
+);
+
+export type Attachment = typeof attachment.$inferSelect;
+
+// ---------------------------------------------------------------------------
 // Phase 3: Rezepte und Essensplan
 // ---------------------------------------------------------------------------
 

@@ -9,6 +9,7 @@
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 	import { live } from '#lib/live.svelte.ts';
+	import Attachments from '#lib/components/Attachments.svelte';
 	import CalendarEventDetails from '#lib/components/CalendarEventDetails.svelte';
 	import CalendarGrid from '#lib/components/CalendarGrid.svelte';
 	import CalendarList from '#lib/components/CalendarList.svelte';
@@ -33,7 +34,7 @@
 		)
 	);
 
-	type Query = { monat?: string; ansicht?: string; termin?: string };
+	type Query = { monat?: string; ansicht?: string; termin?: string; anhang?: string };
 	function href(q: Query, hash = ''): string {
 		const params: string[] = [];
 		const monat = q.monat ?? data.month;
@@ -41,6 +42,7 @@
 		const ansicht = q.ansicht ?? data.view;
 		if (ansicht !== 'raster') params.push(`ansicht=${ansicht}`);
 		if (q.termin) params.push(`termin=${encodeURIComponent(q.termin)}`);
+		if (q.anhang) params.push(`anhang=${encodeURIComponent(q.anhang)}`);
 		const query = params.join('&');
 		return resolve('/(app)/kalender') + (query ? `?${query}` : '') + hash;
 	}
@@ -96,6 +98,13 @@
 	const selected = $derived(
 		selectedId ? (data.events.find((e) => e.id === selectedId) ?? null) : null
 	);
+
+	// Fotos des geöffneten Termins (Issue #67): Actions und Vollbild behalten Monat, Ansicht
+	// und Termin in der URL (auch ohne JavaScript).
+	const attachmentQuery = (termin: string) =>
+		href({ termin }).slice(resolve('/(app)/kalender').length).replace(/^\?/, '&');
+	const attachmentViewer = (termin: string) => (anhang: string | null) =>
+		href({ termin, anhang: anhang ?? undefined });
 
 	// Bedienelemente auf dem Monatsbild: halbtransparent, damit das Bild durchscheint.
 	const onImage =
@@ -294,7 +303,21 @@
 			closeHref={href({ termin: undefined })}
 			editHref={editLink}
 			{deleteHref}
-		/>
+		>
+			{#snippet attachments()}
+				{#if data.attachments?.eventId === selected.id}
+					<Attachments
+						variant="strip"
+						attachments={data.attachments.items}
+						fields={{ eventId: selected.id }}
+						actionQuery={attachmentQuery(selected.id)}
+						viewerHref={attachmentViewer(selected.id)}
+						max={data.attachments.max}
+						pendingDeletion=""
+					/>
+				{/if}
+			{/snippet}
+		</CalendarEventDetails>
 	{/if}
 {/if}
 <!-- eslint-enable svelte/no-navigation-without-resolve -->

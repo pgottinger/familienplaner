@@ -1,6 +1,7 @@
 import { db } from '#lib/server/db/index.ts';
 import { listDevices, listPersons } from '#lib/server/auth/index.ts';
 import { getCalendarStatus } from '#lib/server/calendar/index.ts';
+import { attachmentUsage, getRetentionDays } from '#lib/server/attachments/index.ts';
 import { requireAdmin } from './admin.ts';
 import type { PageServerLoad } from './$types';
 
@@ -11,6 +12,7 @@ export const load: PageServerLoad = ({ locals }) => {
 	return {
 		personCount: listPersons(db).length,
 		deviceCount: listDevices(db).length,
-		calendar: { configured: calendar.configured, failing: calendar.lastError !== null }
+		calendar: { configured: calendar.configured, failing: calendar.lastError !== null },
+		attachments: { count: attachmentUsage(db).count, retentionDays: getRetentionDays(db) }
 	};
 };

@@ -169,6 +169,13 @@
       "when": 1798102235314,
       "tag": "0023_finanzen_altersvorsorge",
       "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "6",
+      "when": 1798104671352,
+      "tag": "0024_anhaenge",
+      "breakpoints": true
     }
   ]
 }

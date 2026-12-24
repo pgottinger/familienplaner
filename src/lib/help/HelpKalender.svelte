@@ -62,9 +62,41 @@
 		</li>
 		<li>
 			<strong>Ändern oder löschen:</strong> Termin antippen – es öffnen sich die Details mit
-			<strong>Bearbeiten</strong> und <strong>Löschen</strong>.
+			<strong>Bearbeiten</strong> und <strong>Löschen</strong>. Dort hängst du unter der Büroklammer <Icon
+				name="paperclip"
+				class="inline size-4"
+			/> auch Fotos an, z. B. eine Einladung.
 		</li>
 	</ul>
+	<h3>Fotos</h3>
+	<ul>
+		<li>
+			<strong>Foto</strong>
+			<Icon name="camera" class="inline size-4" /> öffnet Kamera oder Fotoauswahl. Die App verkleinert
+			das Bild vor dem Hochladen; höchstens 10 Fotos je Termin.
+		</li>
+		<li>
+			Ein Vorschaubild antippen zeigt das Foto groß. Wischen blättert, der Pfeil oben rechts öffnet
+			das Original (zum Vergrößern).
+		</li>
+		<li>
+			Fotos werden standardmäßig 30 Tage nach dem Ende des Termins automatisch gelöscht (ändern kann
+			das ein Admin unter Einstellungen → Anhänge). Wann genau, steht unter dem großen Foto.
+		</li>
+		<li>
+			<strong>Behalten</strong>
+			<Icon name="pin" class="inline size-4" /> verhindert das automatische Löschen; das Pin-Symbol zeigt
+			es am Vorschaubild.
+		</li>
+		<li>
+			<strong>Löschen</strong> entfernt das Foto sofort; kurz erscheint <strong>Rückgängig</strong>.
+		</li>
+		<li>Fotos liegen nur in der App, nicht in Google Kalender.</li>
+	</ul>
+	<p>
+		Fotos hängen am einzelnen Termin, bei Serien also nur an diesem einen Tag. Wird der Termin in
+		Google Kalender gelöscht oder abgesagt, bleiben seine Fotos noch 7 Tage.
+	</p>
 	<h3>Termine in Google Kalender</h3>
 	<p>Wer direkt in Google Kalender einträgt, ordnet Termine so Personen zu:</p>
 	<ul>

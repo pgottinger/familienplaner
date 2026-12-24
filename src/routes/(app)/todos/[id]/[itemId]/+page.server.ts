@@ -11,6 +11,12 @@ import {
 	todayInBerlin,
 	updateItem
 } from '#lib/server/todos/index.ts';
+import {
+	MAX_PER_TARGET,
+	getRetentionDays,
+	listAttachments
+} from '#lib/server/attachments/index.ts';
+import { attachmentActions } from '../../../attachment-actions.server.ts';
 import { findItem, findList, requirePerson, toggleAction } from '../../shared.server.ts';
 import type { Actions, PageServerLoad } from './$types';
 
@@ -23,7 +29,10 @@ export const load: PageServerLoad = ({ params, depends, locals }) => {
 		list: { id: list.id, name: list.name },
 		item: getItem(db, row.id, todayInBerlin())!,
 		lists: listLists(db).map(({ id, name }) => ({ id, name })),
-		persons: listPersonRefs(db)
+		persons: listPersonRefs(db),
+		attachments: listAttachments(db, { kind: 'todo', id: row.id }, getRetentionDays(db)),
+		retentionDays: getRetentionDays(db),
+		maxAttachments: MAX_PER_TARGET
 	};
 };
 
@@ -47,5 +56,11 @@ export const actions: Actions = {
 		redirect(303, `/todos/${target!.id}`);
 	},
 
-	toggle: toggleAction
+	toggle: toggleAction,
+
+	// Fotos (Issue #67): das Todo kommt aus der URL.
+	...attachmentActions(({ params }) => {
+		const list = findList(params.id!);
+		return { kind: 'todo', id: findItem(params.itemId!, list.id).id };
+	})
 };

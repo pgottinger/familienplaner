@@ -166,7 +166,8 @@
 			dueDate: deleted?.dueDate,
 			assignee: deleted?.assigneeIds ?? [],
 			position: deleted?.position,
-			done: deleted?.done ? '1' : '0'
+			done: deleted?.done ? '1' : '0',
+			attachmentId: deleted?.attachmentIds ?? []
 		}
 	}}
 />

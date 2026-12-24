@@ -12,6 +12,7 @@ import {
 	restoreItem,
 	todayInBerlin
 } from '#lib/server/todos/index.ts';
+import { detachTodoAttachments, reattachTodoAttachments } from '#lib/server/attachments/index.ts';
 import { findItem, findList, requirePerson, toggleAction } from '../shared.server.ts';
 import type { Actions, PageServerLoad } from './$types';
 
@@ -45,7 +46,12 @@ export const actions: Actions = {
 		const list = findList(params.id);
 		const id = (await request.formData()).get('id');
 		const item = findItem(typeof id === 'string' ? id : '', list.id);
-		const deleted = deleteItemWithUndo(db, item.id);
+		// Fotos (Issue #67) erst lösen, damit „Rückgängig“ sie zurückholen kann.
+		const deleted = db.transaction((tx) => {
+			const attachmentIds = detachTodoAttachments(tx, item.id);
+			const row = deleteItemWithUndo(tx, item.id);
+			return row ? { ...row, attachmentIds } : undefined;
+		});
 		publish({ topic: 'todos', listId: list.id, personId: me.id });
 		return { deleted };
 	},
@@ -58,13 +64,17 @@ export const actions: Actions = {
 		const { values, errors } = parseItemFields(db, form);
 		if (Object.keys(errors).length > 0) return fail(400, { restoreError: true });
 		const position = Number(form.get('position'));
-		restoreItem(
-			db,
-			list.id,
-			values,
-			{ position: Number.isFinite(position) ? position : null, done: form.get('done') === '1' },
-			actingPersonId(locals)
-		);
+		db.transaction((tx) => {
+			const id = restoreItem(
+				tx,
+				list.id,
+				values,
+				{ position: Number.isFinite(position) ? position : null, done: form.get('done') === '1' },
+				actingPersonId(locals)
+			);
+			const attachmentIds = form.getAll('attachmentId').filter((v) => typeof v === 'string');
+			reattachTodoAttachments(tx, id, attachmentIds);
+		});
 		publish({ topic: 'todos', listId: list.id, personId: me.id });
 		return { restored: true };
 	},
