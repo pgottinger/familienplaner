@@ -6,7 +6,14 @@
 import { and, asc, count, eq, isNull, max, ne } from 'drizzle-orm';
 import { monthOfDate } from '../../finance/months.ts';
 import { toLockMode, versionState } from '../../finance/plan.ts';
-import { finAccount, finBalance, finPlan, finPlanLeg } from '../db/schema.ts';
+import {
+	finAccount,
+	finBalance,
+	finPension,
+	finPensionYear,
+	finPlan,
+	finPlanLeg
+} from '../db/schema.ts';
 import type { Db } from '../auth/db-type.ts';
 import { toAccountKind, type AccountKind } from '../../finance/accounts.ts';
 import { writeAudit, type Actor } from './audit.ts';
@@ -200,6 +207,21 @@ export function updateAccount(
 		if (!fields.isMain && old.isMain && !otherMainExists(tx, id)) {
 			return { ok: false, error: LAST_MAIN };
 		}
+		// Ein Vorsorgevertrag gehört zu einem Konto der Art Altersvorsorge (Stufe 4).
+		if (
+			old.kind === 'pension' &&
+			fields.kind !== 'pension' &&
+			tx
+				.select({ id: finPension.accountId })
+				.from(finPension)
+				.where(eq(finPension.accountId, id))
+				.get()
+		) {
+			return {
+				ok: false,
+				error: 'Das Konto hat einen Vorsorgevertrag. Bitte zuerst den Vertrag entfernen.'
+			};
+		}
 		const becomesMain = fields.isMain && !old.isMain;
 		tx.update(finAccount)
 			.set({
@@ -296,6 +318,19 @@ export function deleteAccount(db: Db, id: string, actor: Actor, now = new Date()
 			tx.select({ m: finBalance.month }).from(finBalance).where(eq(finBalance.accountId, id)).get()
 		) {
 			return { ok: false, error: 'Das Konto hat Monatsstände. Bitte archivieren.' };
+		}
+		// Beitragsjahre der Altersvorsorge (erhaltene Zulagen) sind ebenso Geschichte (Stufe 4).
+		if (
+			tx
+				.select({ y: finPensionYear.year })
+				.from(finPensionYear)
+				.where(eq(finPensionYear.accountId, id))
+				.get()
+		) {
+			return {
+				ok: false,
+				error: 'Das Konto hat Beitragsjahre der Altersvorsorge. Bitte archivieren.'
+			};
 		}
 		// Hauptkonto einer Version oder ein aktuelles Hauptkonto: nicht löschen (Review K-a).
 		if (old.isMain || isMainOfAnyVersion(tx, id)) {

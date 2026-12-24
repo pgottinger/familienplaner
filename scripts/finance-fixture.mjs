@@ -6,10 +6,12 @@
  * (Kind, PIN 5678), sieben Konten, Plan 2026 und Plan 2027 wie in den Mockups, dazu
  * Monatsstände und Sparpläne (Stufe 2: ETF-Depot mit Lücke, Tagesgeld, Hauptgiro) und das
  * Baudarlehen (Stufe 3: 320.000 €, 3,800 %, 200 € Sondertilgung jeden Monat, Plan-Posten mit
- * Verweis, Restschuld laut Bank zum 31.12.2025).
+ * Verweis, Restschuld laut Bank zum 31.12.2025) und die Altersvorsorge (Stufe 4: Vorlagen
+ * Altersvorsorgedepot und Frühstart-Rente, „Altersvorsorgedepot Anna“ ab 2027 mit Tom und Mia,
+ * 150 € im Monat in der Version 2027, „Frühstart Mia“).
  *
  * Aufruf:  node scripts/finance-fixture.mjs <neue-datei.db> [--zwei-gehaltskonten] [--ohne-staende]
- *          [--ohne-kredit]
+ *          [--ohne-kredit] [--ohne-vorsorge]
  * Mit `--zwei-gehaltskonten` kommt „Giro Ben“ als zweites Hauptkonto dazu (Gehalt Ben dort,
  * Haushaltsbeitrag aufs Hauptgiro; mehrere Hauptkonten, E-21).
  * Die Datei darf noch nicht existieren (nie gegen die echte Datenbank). Sie wird nicht
@@ -27,6 +29,7 @@ const args = process.argv.slice(2);
 const secondMain = args.includes('--zwei-gehaltskonten');
 const noSavings = args.includes('--ohne-staende');
 const noLoan = args.includes('--ohne-kredit');
+const noPension = args.includes('--ohne-vorsorge');
 const file = args.find((a) => !a.startsWith('--'));
 if (!file) {
 	console.error('Aufruf: node scripts/finance-fixture.mjs <neue-datei.db>');
@@ -49,9 +52,8 @@ const vite = await createServer({
 try {
 	const schema = await vite.ssrLoadModule('/src/lib/server/db/schema.ts');
 	const { hashPin } = await vite.ssrLoadModule('/src/lib/server/auth/pin.ts');
-	const { seedFinanceFixture, seedSavingsFixture, seedLoanFixture } = await vite.ssrLoadModule(
-		'/src/lib/server/finance/fixture.ts'
-	);
+	const { seedFinanceFixture, seedSavingsFixture, seedLoanFixture, seedPensionFixture } =
+		await vite.ssrLoadModule('/src/lib/server/finance/fixture.ts');
 
 	const client = new Database(target);
 	client.pragma('journal_mode = WAL');
@@ -78,6 +80,7 @@ try {
 	const seeded = seedFinanceFixture(db, anna, persons, undefined, { secondMain });
 	if (!noSavings) seedSavingsFixture(db, anna, seeded);
 	if (!noLoan) seedLoanFixture(db, anna, seeded);
+	if (!noPension) seedPensionFixture(db, anna, seeded, persons);
 	client.close();
 	console.log(`Test-Datenbank angelegt: ${target}`);
 	console.log(`Plan 2026: ${seeded.plan2026}, Plan 2027: ${seeded.plan2027}`);

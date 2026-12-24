@@ -1,6 +1,6 @@
 /**
  * Excel-Export der Finanzen (Issue #114, US-8, US-19; Stufe 1: Plan, Stufe 2: Stände und
- * Sparpläne, Stufe 3: Kredite). Die Datei entsteht
+ * Sparpläne, Stufe 3: Kredite, Stufe 4: Fördermodelle und Altersvorsorge). Die Datei entsteht
  * im Speicher beim Herunterladen und wird nicht gespeichert. Nur Werte (E-15): Summen
  * kommen aus derselben Rechnung wie die Seiten (`view.ts`, `loan-view.ts`, T-197).
  */
@@ -25,6 +25,9 @@ import {
 } from '../../finance/months.ts';
 import { RHYTHM_LABELS, rhythmOf } from '../../finance/savings.ts';
 import { CONVENTION_LABELS, SPECIAL_KIND_LABELS } from '../../finance/loan.ts';
+import { describeParams } from '../../finance/subsidy.ts';
+import { listSubsidyModels, type SubsidyModel } from './pension.ts';
+import { loadPensionViews, type PensionView } from './pension-view.ts';
 import { loadLoanViews, type LoanView } from './loan-view.ts';
 import { listAccounts, type Account } from './accounts.ts';
 import { listAudit, writeAudit, type Actor } from './audit.ts';
@@ -79,6 +82,9 @@ export interface ExportData {
 	savings: AccountSavings[];
 	/** Kredite fertig gerechnet (Stufe 3). */
 	loans: LoanView[];
+	/** Fördermodelle mit Fassungen und Verträge fertig gerechnet (Stufe 4). */
+	models: SubsidyModel[];
+	pensions: PensionView[];
 }
 
 function accountsSheet(data: ExportData): Sheet {
@@ -715,7 +721,131 @@ function scheduleSheet(v: LoanView): Sheet {
 	};
 }
 
-/** Alle Blätter der Datei (Stufe 1 bis 3). */
+/**
+ * Blatt „Fördermodelle“ (US-16, US-19): je Fassung eine Zeile je Parameter, dazu Quelle,
+ * Prüfdatum und Notiz. Die Parameter stehen als lesbarer Text (wie auf der Seite).
+ */
+function modelsSheet(models: SubsidyModel[]): Sheet {
+	const rows: Cell[][] = [
+		['Fördermodell', 'Fassung ab', 'Bereich', 'Regel', 'Wert', 'Quelle', 'Geprüft am', 'Notiz'].map(
+			head
+		)
+	];
+	for (const m of models) {
+		for (const r of m.rules) {
+			const meta: Cell[] = [r.source, r.checkedOn ? { date: r.checkedOn } : null, r.note];
+			const lines = r.params ? describeParams(r.params) : [];
+			if (!lines.length) {
+				rows.push([
+					m.name,
+					r.fromYear,
+					'',
+					r.paramsError ? `ungültig: ${r.paramsError}` : 'keine Regeln',
+					'',
+					...meta
+				]);
+			}
+			for (const l of lines) rows.push([m.name, r.fromYear, l.group, l.label, l.value, ...meta]);
+		}
+		if (!m.rules.length) rows.push([m.name, null, '', 'noch keine Fassung']);
+	}
+	return { name: 'Fördermodelle', rows, widths: [24, 10, 20, 34, 30, 50, 12, 60] };
+}
+
+/** Blatt „Vorsorgeverträge“ (US-17, US-18): Konto, Modell, Person, Kinder. */
+function pensionsSheet(views: PensionView[], persons: Map<string, string>): Sheet {
+	const rows: Cell[][] = [
+		[
+			'Konto',
+			'Fördermodell',
+			'Zulageberechtigt',
+			'Geburtsdatum',
+			'Erstes Beitragsjahr',
+			'Kinder mit Kinderzulage',
+			'Staatliche Einzahlung von',
+			'bis'
+		].map(head)
+	];
+	for (const v of views) {
+		const p = v.pension;
+		rows.push([
+			v.account.name,
+			v.model?.name ?? '',
+			p.beneficiaryPersonId ? (persons.get(p.beneficiaryPersonId) ?? '') : '',
+			p.birthDate ? { date: p.birthDate } : null,
+			p.fromYear,
+			p.children
+				.map((c) => `${c.name} (${c.birthYear}${c.untilYear ? ` bis ${c.untilYear}` : ''})`)
+				.join(', '),
+			monthCell(v.stateWindow?.from),
+			monthCell(v.stateWindow?.to)
+		]);
+	}
+	return { name: 'Vorsorgeverträge', rows, widths: [24, 24, 18, 12, 12, 40, 14, 12] };
+}
+
+/**
+ * Blatt „Zulagen“ (US-17, US-19): je Vertrag und Beitragsjahr Eigenbeitrag, erwartete Zulage
+ * aufgeschlüsselt, staatliche Einzahlung, erhalten, Differenz, Hinweise. Werte aus
+ * `pension-view.ts` (dieselbe Rechnung wie die Seite, T-197).
+ */
+function subsidiesSheet(views: PensionView[]): Sheet {
+	const rows: Cell[][] = [
+		[
+			'Konto',
+			'Beitragsjahr',
+			'Fassung ab',
+			'Eigenbeitrag',
+			'Herkunft',
+			'Grundzulage',
+			'Kinderzulage',
+			'Einmalbonus',
+			'Staatliche Einzahlung',
+			'Erwartet',
+			'Mindesteigenbeitrag',
+			'erreicht',
+			'Erhalten',
+			'Erhalten am',
+			'Differenz',
+			'Steuervorteil laut Bescheid',
+			'Hinweise',
+			'Kommentar'
+		].map(head)
+	];
+	for (const v of views) {
+		for (const y of v.years) {
+			const s = y.subsidy;
+			rows.push([
+				v.account.name,
+				y.year,
+				y.rule?.fromYear ?? null,
+				{ euro: y.ownCents },
+				y.ownSource === 'manual' ? 'von Hand' : 'Plan',
+				s ? { euro: s.baseCents } : null,
+				s ? { euro: s.childCents } : null,
+				s?.starterCents ? { euro: s.starterCents } : null,
+				euroOrNull(y.stateCents),
+				euroOrNull(y.expectedCents),
+				euroOrNull(s?.minOwnCents),
+				s?.minOwnReached === null || !s ? '' : s.minOwnReached ? 'ja' : 'nein',
+				euroOrNull(y.entry?.receivedCents),
+				y.entry?.receivedOn ? { date: y.entry.receivedOn } : null,
+				euroOrNull(y.differenceCents),
+				euroOrNull(y.entry?.taxBenefitCents),
+				[...(s?.hints ?? []), ...(y.rule ? [] : ['keine Fassung für dieses Jahr'])].join(' '),
+				y.entry?.comment ?? ''
+			]);
+		}
+	}
+	return {
+		name: 'Zulagen',
+		rows,
+		widths: [24, 10, 10, 14, 10, 14, 14, 12, 14, 14, 14, 10, 14, 12, 14, 16, 50, 50],
+		freezeCols: 2
+	};
+}
+
+/** Alle Blätter der Datei (Stufe 1 bis 4). */
 export function exportSheets(data: ExportData): Sheet[] {
 	const names = new Map(data.accounts.map((a) => [a.id, a.name]));
 	const views = [...data.views].sort((a, b) =>
@@ -796,6 +926,10 @@ export function exportSheets(data: ExportData): Sheet[] {
 					...data.loans.map(scheduleSheet)
 				]
 			: []),
+		...(data.models.length ? [modelsSheet(data.models)] : []),
+		...(data.pensions.length
+			? [pensionsSheet(data.pensions, data.persons), subsidiesSheet(data.pensions)]
+			: []),
 		audit
 	];
 }
@@ -822,7 +956,12 @@ export function loadExportData(db: Db, persons: Map<string, string>, now = new D
 		audit: listAudit(db, -1),
 		persons,
 		savings,
-		loans: loadLoanViews(db, now)
+		loans: loadLoanViews(db, now),
+		models: listSubsidyModels(db),
+		pensions: loadPensionViews(db, now, {
+			versions: views.map((v) => v.version),
+			items: byPlan
+		})
 	};
 }
 

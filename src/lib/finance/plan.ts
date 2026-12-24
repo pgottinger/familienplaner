@@ -657,3 +657,32 @@ export function compare(
 	}));
 	return { added, removed, changed };
 }
+
+// ---------------------------------------------------------------------------
+// Eingänge eines Kontos laut Plan (Stufe 4: Eigenbeitrag zur Altersvorsorge, US-17)
+
+/**
+ * Summe der geplanten Eingänge (Monatsanteile) auf ein Konto über die Monate, jeweils nach der
+ * Version, die im Monat gilt, und nur mit Posten, die im Monat gültig sind. Abgänge zählen
+ * nicht. Gibt auch die Monatsbeträge zurück (für „Plan: 150 €/Monat“).
+ */
+export function plannedInflow<V extends Pick<PlanVersion, 'validFrom'> & { id: string }>(
+	versions: V[],
+	itemsByVersion: Map<string, PlanItem[]>,
+	accountId: string,
+	months: string[]
+): { totalCents: number; perMonth: number[] } {
+	const perMonth = months.map((month) => {
+		const version = planFor(versions, month);
+		if (!version) return 0;
+		let sum = 0;
+		for (const item of itemsByVersion.get(version.id) ?? []) {
+			if (!isActive(item, month)) continue;
+			for (const leg of monthlyLegs(item)) {
+				if (leg.accountId === accountId && leg.amountCents > 0) sum += leg.amountCents;
+			}
+		}
+		return sum;
+	});
+	return { totalCents: perMonth.reduce((s, c) => s + c, 0), perMonth };
+}

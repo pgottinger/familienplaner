@@ -565,6 +565,9 @@ try {
 		['GET', '/finanzen/kredite'],
 		['GET', '/finanzen/kredite/__data.json'],
 		['POST', '/finanzen/kredite/neu?/save'],
+		['GET', '/finanzen/foerdermodelle'],
+		['GET', '/finanzen/foerdermodelle/__data.json'],
+		['POST', '/finanzen/foerdermodelle?/template'],
 		['POST', '/api/finanzen/aktiv']
 	]) {
 		await check('Finanzen', `Kind: ${method} ${path} → 403`, async () => {
@@ -839,6 +842,102 @@ try {
 			// Posten-Formular bietet den Kredit an (E-20).
 			const item = await (await request('/finanzen/plan/posten/neu')).text();
 			expect(item.includes('Smoke-Darlehen'), 'Kredit fehlt im Posten-Formular');
+		}
+	);
+	await check(
+		'Finanzen',
+		'Altersvorsorge: Vorlage übernehmen, Vertrag mit Kind, Beitragsjahr mit Rückgängig (Stufe 4)',
+		async () => {
+			const template = await request('/finanzen/foerdermodelle?/template', {
+				form: { key: 'avd' }
+			});
+			const modelPath = template.headers.get('location') ?? '';
+			const modelId = /\/finanzen\/foerdermodelle\/([0-9a-f-]{36})$/.exec(modelPath)?.[1];
+			expect(template.status === 303 && modelId, `Vorlage: ${template.status} → ${modelPath}`);
+			// Zweites Übernehmen legt nichts doppelt an (T-185).
+			const again = await request('/finanzen/foerdermodelle?/template', { form: { key: 'avd' } });
+			expect(again.headers.get('location') === modelPath, 'Vorlage doppelt angelegt');
+			const model = await (await request(modelPath)).text();
+			expect(model.includes('Fassung ab 2027') || model.includes('ab 2027'), 'Fassung fehlt');
+			expect(model.includes('360,00'), 'Stufe der Grundzulage fehlt');
+			const ruleId = firstId(model, `${modelPath}/fassung/`);
+			for (const path of [
+				'/finanzen/foerdermodelle',
+				`${modelPath}/fassung/neu`,
+				`${modelPath}/fassung/${ruleId}`
+			]) {
+				const res = await request(path);
+				expect(res.status === 200, `${path}: Status ${res.status}`);
+			}
+			const created = await request('/finanzen/konten/neu?/save', {
+				form: { name: 'Smoke-Vorsorge', kind: 'pension' }
+			});
+			expect(created.status === 303, `Konto: Status ${created.status}`);
+			const accounts = await (await request('/finanzen/konten')).text();
+			// Zeile der sortierbaren Liste: data-sort-item trägt die Konto-ID.
+			const accountId =
+				/data-sort-item="([0-9a-f-]{36})"(?:(?!data-sort-item)[\s\S])*?Smoke-Vorsorge/.exec(
+					accounts
+				)?.[1];
+			expect(accountId, 'Konto Smoke-Vorsorge fehlt in der Liste');
+			const accountPath = `/finanzen/konten/${accountId}`;
+			const base = `${accountPath}/vorsorge`;
+			// Ohne Vertrag leitet die Seite zum Einrichten.
+			const empty = await request(base);
+			expect(
+				empty.status === 303 && (empty.headers.get('location') ?? '').endsWith('/vorsorge/vertrag'),
+				`ohne Vertrag: Status ${empty.status}`
+			);
+			const contract = await request(`${base}/vertrag?/save`, {
+				form: {
+					modelId,
+					beneficiaryPersonId: personId,
+					birthDate: '1988-04-12',
+					fromYear: '2027',
+					childPerson: childId,
+					childBirthYear: '2014',
+					childUntil: ''
+				}
+			});
+			expect(contract.status === 303, `Vertrag: Status ${contract.status}`);
+			const year = await request(`${base}/2027?/save`, {
+				form: { own: '1.800', received: '840', receivedOn: '2028-04-15' }
+			});
+			expect(year.status === 303, `Beitragsjahr: Status ${year.status}`);
+			const view = await (await request(base)).text();
+			// 540 € Grundzulage + 300 € Kinderzulage = 840 €, erhalten 840 €.
+			expect(view.includes('Beitragsjahr 2027'), 'Beitragsjahr fehlt');
+			expect(view.includes('840,00'), 'erwartete Zulage fehlt');
+			expect(view.includes('Kinderzulage'), 'Kinderzulage fehlt');
+			for (const path of [base, `${base}/vertrag`, `${base}/2027`, accountPath, '/finanzen']) {
+				const res = await request(path);
+				expect(res.status === 200, `${path}: Status ${res.status}`);
+				expect(
+					(res.headers.get('cache-control') ?? '').includes('no-store'),
+					`${path}: ohne no-store`
+				);
+			}
+			const outside = await request(`${base}/1999`);
+			expect(outside.status === 404, `Jahr vor Vertragsbeginn: Status ${outside.status}`);
+			const del = await request(`${base}?/deleteYear`, { form: { year: '2027' } });
+			const delBody = await del.text();
+			const token = /name="token" value="([0-9a-f-]{36})"/.exec(delBody)?.[1];
+			expect(del.status === 200 && token, `Jahr löschen: Status ${del.status}`);
+			expect(delBody.includes('Angaben 2027 gelöscht'), 'Hinweis „gelöscht“ fehlt');
+			const undo = await request(`${base}?/restoreYear`, { form: { token } });
+			expect(undo.status === 200, `Rückgängig: Status ${undo.status}`);
+			expect((await (await request(base)).text()).includes('840,00'), 'Jahr nicht zurück');
+			// Kind (eigene Sitzung): Vorsorge → 403 ohne Beträge.
+			const childData = await request(`${base}/__data.json`, {
+				auth: false,
+				headers: { cookie: `session=${childSession}` }
+			});
+			const childBody = await childData.text();
+			expect(childData.status === 403, `Kind auf Vorsorge: Status ${childData.status}`);
+			expect(!/840|84000/.test(childBody), 'Kind sieht Beträge');
+			// Fördermodell mit Vertrag lässt sich nicht löschen.
+			const delModel = await request(`${modelPath}?/delete`, { form: {} });
+			expect(delModel.status === 409, `Modell mit Vertrag löschen: Status ${delModel.status}`);
 		}
 	);
 	await check('Finanzen', 'Export als Eltern: xlsx, attachment, no-store (T-204)', async () => {

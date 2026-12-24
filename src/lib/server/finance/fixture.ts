@@ -1,7 +1,7 @@
 /**
  * Legt die erfundenen Beispieldaten (`src/lib/finance/fixture.ts`) über die Fachfunktionen
  * in einer Datenbank an: Konten, Version 2026 und Version 2027 als geänderte Kopie, Stände
- * und Sparpläne (Stufe 2) und das Baudarlehen (Stufe 3).
+ * und Sparpläne (Stufe 2), das Baudarlehen (Stufe 3) und die Altersvorsorge (Stufe 4).
  * Für Modultests und `scripts/finance-fixture.mjs` (Test-DB der Oberflächenprüfung).
  * **Nie gegen die echte Datenbank ausführen.**
  */
@@ -26,6 +26,7 @@ import { createActual, createLoan, createSpecial } from './loans.ts';
 import { listCategories } from './categories.ts';
 import { createItem, createVersion, getItem, itemValues, listItems, updateItem } from './plans.ts';
 import { parseItemForm, type ItemFields } from './parse.ts';
+import { applyTemplate, listSubsidyModels, savePension, savePensionYear } from './pension.ts';
 
 export interface SeededFinance {
 	accounts: Map<string, string>;
@@ -241,4 +242,127 @@ export function seedLoanFixture(
 		}
 	}
 	return loan.id;
+}
+
+/**
+ * Stufe 4 (Bild 8): Vorlagen „Altersvorsorgedepot“ und „Frühstart-Rente“ übernommen,
+ * „Altersvorsorgedepot Anna“ ab 2027 mit Kinderzulage für Tom (2014) und Mia (2020) und einem
+ * Dauerauftrag von 150 € im Monat in der Version 2027, dazu „Frühstart Mia“ (geboren 05/2020)
+ * mit eigener Zuzahlung von Hand. Personen ohne Eintrag in `persons` fehlen als Kind.
+ */
+export function seedPensionFixture(
+	db: Db,
+	actor: Actor,
+	seeded: SeededFinance,
+	persons: Map<string, string> = new Map(),
+	now = new Date('2026-12-18T10:00:00Z')
+): { avd: string; fruehstart: string } {
+	for (const key of ['avd', 'fruehstart']) {
+		const r = applyTemplate(db, key, actor, now);
+		if (!r.ok) throw new Error(r.error);
+	}
+	const models = new Map(listSubsidyModels(db).map((m) => [m.key, m.id]));
+	const account = (name: string, owner: string, bank: string) => {
+		const r = createAccount(
+			db,
+			{
+				name,
+				kind: 'pension',
+				bank,
+				ownerPersonId: persons.get(owner) ?? null,
+				description: '',
+				isMain: false,
+				liquidity: false,
+				cycleStartDay: 1,
+				startBalanceCents: 0,
+				startFromBalance: false,
+				bufferCents: 0
+			},
+			actor,
+			now
+		);
+		if (!r.ok) throw new Error(r.error);
+		return r.id;
+	};
+	const kid = (name: string, birthYear: number) => {
+		const id = persons.get(name);
+		return id ? [{ personId: id, name, birthYear, untilYear: null }] : [];
+	};
+	const avd = account('Altersvorsorgedepot Anna', 'Anna', 'Fondsbank');
+	const categories = seeded.categories;
+	const item = createItem(
+		db,
+		seeded.plan2027,
+		{
+			kind: 'transfer',
+			name: 'Altersvorsorgedepot Anna',
+			categoryId: categories.get('saving')!,
+			basis: 'month',
+			legs: [
+				{ accountId: seeded.accounts.get('main')!, amountCents: -15_000 },
+				{ accountId: avd, amountCents: 15_000 }
+			],
+			bookingDay: 1,
+			dueMonths: ALL_MONTHS,
+			validFrom: null,
+			validTo: null,
+			endUncertain: false,
+			description: '',
+			loanId: null,
+			loanPart: null
+		},
+		actor,
+		now
+	);
+	if (!item.ok) throw new Error(item.error);
+	const contract = savePension(
+		db,
+		avd,
+		{
+			modelId: models.get('avd')!,
+			beneficiaryPersonId: persons.get('Anna') ?? null,
+			birthDate: '1988-04-12',
+			fromYear: 2027,
+			children: [...kid('Tom', 2014), ...kid('Mia', 2020)]
+		},
+		null,
+		actor,
+		now
+	);
+	if (!contract.ok) throw new Error(contract.error);
+
+	const fruehstart = account('Frühstart Mia', 'Mia', 'Depotbank');
+	const child = savePension(
+		db,
+		fruehstart,
+		{
+			modelId: models.get('fruehstart')!,
+			beneficiaryPersonId: persons.get('Mia') ?? null,
+			birthDate: '2020-05-20',
+			fromYear: 2026,
+			children: []
+		},
+		null,
+		actor,
+		now
+	);
+	if (!child.ok) throw new Error(child.error);
+	const year = savePensionYear(
+		db,
+		fruehstart,
+		2026,
+		{
+			ownContributionCents: 30_000,
+			minContributionCents: null,
+			receivedCents: 8_000,
+			receivedOn: '2026-12-01',
+			taxBenefitCents: null,
+			comment: 'Zuzahlung von Oma'
+		},
+		null,
+		actor,
+		now
+	);
+	if (!year.ok) throw new Error(year.error);
+	return { avd, fruehstart };
 }

@@ -5,6 +5,7 @@ import {
 	deleteBalance,
 	getAccount,
 	lastClosedMonth,
+	loadPensionView,
 	listBalances,
 	listSections,
 	restoreBalance
@@ -33,6 +34,9 @@ export const load: PageServerLoad = (event) => {
 		? (ownerOptions().find((p) => p.id === a.ownerPersonId)?.name ?? '')
 		: 'gemeinsam';
 	const latestMonth = s.history.at(-1)?.month ?? null;
+	// Altersvorsorge (Stufe 4): Vertrag und erwartete Zulage des laufenden Beitragsjahres.
+	const pension = a.kind === 'pension' ? loadPensionView(db, a.id, now) : null;
+	const pensionYear = pension?.years.find((y) => y.year === pension.currentYear) ?? null;
 	const current = latestMonth ? sectionAt(s.sections, latestMonth) : null;
 	return {
 		account: {
@@ -40,7 +44,14 @@ export const load: PageServerLoad = (event) => {
 			name: a.name,
 			subtitle: [ACCOUNT_KIND_LABELS[a.kind], a.bank, owner].filter(Boolean).join(' · '),
 			description: a.description,
-			archived: !!a.archivedAt
+			archived: !!a.archivedAt,
+			pension: a.kind === 'pension'
+		},
+		pension: pension && {
+			model: pension.model?.name ?? null,
+			year: pension.currentYear,
+			expectedCents: pensionYear?.expectedCents ?? null,
+			state: pensionYear?.stateCents !== null && pensionYear?.stateCents !== undefined
 		},
 		latest: s.latest && {
 			month: s.latest.month,

@@ -149,6 +149,29 @@
 		<Icon name="chevronRight" class="size-5 text-slate-400" />
 	</a>
 
+	{#if data.account.pension}
+		<a
+			href={resolve('/(app)/finanzen/konten/[id]/vorsorge', { id: data.account.id })}
+			class="flex min-h-14 items-center gap-3 ui-card"
+		>
+			<span class="min-w-0 flex-1">
+				<span class="block font-medium">Altersvorsorge</span>
+				<span class="block text-sm text-slate-600 dark:text-slate-400">
+					{#if !data.pension}
+						Noch kein Vertrag – Fördermodell und Kinder festlegen
+					{:else if data.pension.expectedCents !== null}
+						{data.pension.model} · {data.pension.year}
+						{data.pension.state ? 'erwartet' : 'Zulage erwartet'}
+						{formatEuro(data.pension.expectedCents)}
+					{:else}
+						{data.pension.model ?? 'ohne Fördermodell'} · keine Fassung für {data.pension.year}
+					{/if}
+				</span>
+			</span>
+			<Icon name="chevronRight" class="size-5 text-slate-400" />
+		</a>
+	{/if}
+
 	<section class="space-y-2">
 		<div class="flex items-center justify-between gap-2">
 			<h3 class="ui-section-title">Monate</h3>

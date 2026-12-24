@@ -104,7 +104,8 @@ Der bestehende Google-Familienkalender bleibt die gemeinsame Quelle – die App 
 - **Liquiditätsverlauf** vom Gehaltstag bis zum nächsten Gehalt mit tiefstem Stand und Puffer; Startstand von Hand oder aus dem letzten Monatsstand.
 - **Sparkonten:** am Monatsende alle Kontostände auf einer Seite eintragen, mit Kommentar und „davon eingezahlt“; je Konto Verlauf mit Lücken statt Nullen und ein **Sparplan** (Abschnitte mit Rate, angenommener Rendite und Ziel) als Soll mit Abweichung in Euro und Prozent.
 - **Kredite:** Tilgungsplan je Jahr (aufklappbar je Monat) mit und ohne Sondertilgungen, Restschuld, Ende der Zinsbindung, schuldenfrei, Zinsersparnis; Sondertilgungen gegen das Sondertilgungsrecht, Restschuld laut Bank mit Abweichung, Anschlussfinanzierung; Plan-Posten verweisen auf den Kredit und zeigen Abweichungen.
-- **Versionen** je Jahr als Kopie, alte Jahre schreibgeschützt, Vergleich mit dem Vorjahr; **Excel-Export** mit allen Versionen, Kontoständen, Sparplänen und Tilgungsplänen, **Protokoll** ohne Beträge.
+- **Altersvorsorge:** Fördermodelle mit Fassungen je Jahr (Vorlagen für Altersvorsorgedepot ab 2027, Riester alt und Frühstart-Rente, jeweils mit Quelle); je Vertrag die erwartete Zulage je Beitragsjahr, aufgeschlüsselt nach Grund-, Kinderzulage und Einmalbonus, Eigenbeitrag aus dem Plan oder von Hand, erhaltene Zulage mit Differenz und Hinweisen, wenn der Mindesteigenbeitrag nicht erreicht ist. Keine Steuerberatung.
+- **Versionen** je Jahr als Kopie, alte Jahre schreibgeschützt, Vergleich mit dem Vorjahr; **Excel-Export** mit allen Versionen, Kontoständen, Sparplänen, Tilgungsplänen, Fördermodellen und Zulagen, **Protokoll** ohne Beträge.
 - Nur für Eltern, zusätzlich mit PIN freigegeben; Kinder und das Familiengerät sehen davon nichts.
 
 ### Für die ganze Familie

@@ -6,7 +6,7 @@
 	<p>
 		Die Finanzen der Familie an einem Ort: der Monatsplan wie bisher in der Excel-Tabelle, mit
 		Kaskade, Konten als Spalten und Liquiditätsverlauf, dazu die Monatsstände der Konten mit
-		Sparplan und die Kredite mit Tilgungsplan. Die Altersvorsorge folgt in der nächsten Ausbaustufe.
+		Sparplan, die Kredite mit Tilgungsplan und die geförderte Altersvorsorge mit erwarteten Zulagen.
 	</p>
 	<ul>
 		<li>
@@ -22,6 +22,11 @@
 		<li>
 			<strong>Kredite:</strong> Die Restschuld steht nach der letzten gezahlten Rate; ein Tipp öffnet
 			den Kredit mit Tilgungsplan. Kredite zählen nicht zum Vermögen.
+		</li>
+		<li>
+			<strong>Altersvorsorge:</strong> je Vertrag die erwartete Zulage (bzw. bei der Frühstart-Rente die
+			staatliche Einzahlung) im laufenden Beitragsjahr. Eine gelbe Zeile erinnert, wenn für ein vergangenes
+			Jahr die erhaltene Zulage noch fehlt.
 		</li>
 		<li>
 			<strong>Nur für Eltern:</strong> Kinder sehen weder den Menüpunkt noch die Seiten. Am Familiengerät
@@ -236,6 +241,10 @@
 		<li>
 			Unter <strong>Bearbeiten</strong> stehen Name, Beschreibung, Hauptkonto und Liquiditätsverlauf.
 		</li>
+		<li>
+			Konten der Art <strong>Altersvorsorge</strong> haben zusätzlich die Zeile „Altersvorsorge“ mit Vertrag,
+			Fördermodell und Zulagen je Beitragsjahr.
+		</li>
 	</ul>
 {:else if key === 'staende'}
 	<ul>
@@ -289,6 +298,146 @@
 			01/2028“).
 		</li>
 		<li>Löschen geht sofort; auf der Sparplan-Seite lässt es sich 8 Sekunden rückgängig machen.</li>
+	</ul>
+{:else if key === 'vorsorge'}
+	<ul>
+		<li>
+			Je <strong>Beitragsjahr</strong>: Eigenbeitrag, die <strong>erwartete Zulage</strong>
+			aufgeschlüsselt nach den Regeln des Fördermodells, die <strong>erhaltene Zulage</strong> und die
+			Differenz. Oben steht das laufende Jahr, darunter die übrigen zum Aufklappen.
+		</li>
+		<li>
+			Der Eigenbeitrag kommt aus dem <strong>Plan</strong>: alle Eingänge auf dieses Konto in den
+			zwölf Monaten des Jahres, nach der Version, die im Monat gilt. Weicht er ab (Sonderzahlung,
+			Pause), tragt ihn im Jahr von Hand ein.
+		</li>
+		<li>
+			Die Zulage wird meist im Folgejahr gutgeschrieben („Zulage erwartet 2028“). Dann den Betrag
+			laut Kontoauszug oder Anbieter als „erhalten“ eintragen.
+		</li>
+		<li>
+			Gelbe Hinweise: Mindesteigenbeitrag nicht erreicht, Eigenbeitrag über dem förderfähigen Betrag
+			oder „mit … mehr wäre die volle Zulage möglich“.
+		</li>
+		<li>
+			Bei der <strong>Frühstart-Rente</strong> steht statt der Zulage die staatliche Einzahlung je Jahr
+			(aus dem Geburtsdatum des Kindes). Stände und Sparplan des Depots pflegt ihr wie bei jedem Konto.
+		</li>
+		<li>
+			<strong>Rechenregeln:</strong> Jede Stufe und jede Kinderzulage wird kaufmännisch auf den Cent gerundet.
+			Die Kinderzulage bekommt jedes Kind für sich (beim Altersvorsorgedepot 100 % des Eigenbeitrags,
+			höchstens 300 €), der Eigenbeitrag wird nicht aufgeteilt. Der Einmalbonus gilt nur im ersten Beitragsjahr
+			des Vertrags, wenn die Person zu Beginn des Jahres jünger als 25 ist.
+		</li>
+		<li>
+			Die Beträge sind <strong>Schätzungen</strong> nach den eingetragenen Regeln, keine Steuer- oder
+			Finanzberatung. Maßgeblich sind Anbieter, Zulagenstelle (ZfA) und Finanzamt. Steuervorteile rechnet
+			die App nicht.
+		</li>
+	</ul>
+{:else if key === 'vertrag'}
+	<ul>
+		<li>
+			Das <strong>Fördermodell</strong> legt die Regeln fest (z. B. Altersvorsorgedepot ab 2027, Riester
+			alt, Frühstart-Rente). Die Regeln selbst stehen unter Konten → Fördermodelle.
+		</li>
+		<li>
+			<strong>Geburtsdatum</strong> der berechtigten Person: nur für den Einmalbonus unter 25 und für
+			die Frühstart-Rente nötig (dort das Kind). Es steht nur hier im geschützten Bereich, nicht bei der
+			Person.
+		</li>
+		<li>
+			<strong>Kinder mit Kinderzulage:</strong> Person und Geburtsjahr, dazu optional das letzte Jahr
+			mit Kindergeld. Ab 2028 gehört die Kinderzulage dem Elternteil, der das Kindergeld bekommt – ein
+			Kind also nur bei einem Vertrag eintragen.
+		</li>
+		<li>
+			<strong>Vertrag entfernen</strong> löscht Vertrag und Beitragsjahre mit Rückfrage; Konto, Stände
+			und Sparplan bleiben.
+		</li>
+	</ul>
+{:else if key === 'beitragsjahr'}
+	<ul>
+		<li>
+			<strong>Eigenbeitrag</strong> leer lassen, dann gilt der Plan. Von Hand eintragen, wenn tatsächlich
+			mehr oder weniger eingezahlt wurde.
+		</li>
+		<li>
+			<strong>Mindesteigenbeitrag laut Anbieter</strong> (nur bei Riester alt): Er hängt vom Einkommen
+			des Vorjahres ab; die App rechnet kein Einkommen. Den Wert aus der Bescheinigung des Anbieters eintragen,
+			sonst rechnet die App ohne Kürzung.
+		</li>
+		<li>
+			<strong>Erhaltene Zulage</strong> mit Datum nach der Gutschrift; daneben steht dann die
+			Differenz zur erwarteten. <strong>Steuervorteil laut Bescheid</strong> ist nur zur Dokumentation.
+		</li>
+		<li>
+			Alle Felder leer speichern löscht die Angaben des Jahres. Löschen unten geht sofort und lässt
+			sich 8 Sekunden rückgängig machen.
+		</li>
+	</ul>
+{:else if key === 'foerdermodelle'}
+	<ul>
+		<li>
+			Ein Fördermodell beschreibt die Regeln einer Förderung in <strong>
+				Fassungen ab Beitragsjahr
+			</strong>. Ändert sich das Gesetz, legt ihr eine neue Fassung an; vergangene Jahre rechnen mit
+			der alten weiter.
+		</li>
+		<li>
+			<strong>Vorlagen</strong> bringen die Werte aus den Quellen mit (Stand der Recherche im Dezember
+			2026). Bitte nach dem Übernehmen prüfen. Ein zweites Übernehmen ändert nichts an vorhandenen Werten.
+		</li>
+		<li>
+			Die App rechnet nur mit den eingetragenen Werten. Sie ist <strong>
+				keine Steuer-, Anlage- oder Finanzberatung
+			</strong>.
+		</li>
+		<li>Zum Jahreswechsel lohnt ein Blick, ob sich Zulagen geändert haben.</li>
+	</ul>
+{:else if key === 'foerdermodell'}
+	<ul>
+		<li>
+			Die Chips oben sind die <strong>Fassungen</strong>; eine Fassung gilt ab ihrem Jahr bis zum
+			Vorjahr der nächsten. „Fassung ab …“ legt eine neue als Kopie der neuesten an.
+		</li>
+		<li>
+			Jede Fassung hat eine <strong>Quelle</strong> und ein Prüfdatum, damit jede Zahl nachvollziehbar
+			bleibt.
+		</li>
+		<li>Ein Fördermodell lässt sich nur löschen, wenn kein Vertrag es nutzt.</li>
+	</ul>
+{:else if key === 'fassung'}
+	<ul>
+		<li>
+			<strong>Grundzulage:</strong> Stufen „Anteil bis Eigenbeitrag“ gelten nacheinander – 50 % bis 360
+			€ und 25 % bis 1.800 € heißt 25 % für den Teil von 360,01 € bis 1.800 €. Dazu oder statt dessen
+			ein fester Betrag, und optional ein Höchstbetrag.
+		</li>
+		<li>
+			<strong>Kinderzulage je Kind:</strong> Anteil am Eigenbeitrag oder fester Betrag (optional anders
+			für Kinder, die vor einem Jahr geboren sind), höchstens je Kind.
+		</li>
+		<li>
+			<strong>Mindesteigenbeitrag:</strong> fest oder ein Anteil am Vorjahreseinkommen abzüglich der Zulagen
+			(mit Höchstbetrag und Sockel). Wird er nicht erreicht, gibt es keine Zulage oder – wenn angekreuzt
+			– eine im Verhältnis gekürzte.
+		</li>
+		<li>
+			<strong>Einmalbonus</strong> im ersten Beitragsjahr unter einem Alter,
+			<strong>förderfähig höchstens</strong>: Eigenbeitrag darüber zählt nicht.
+		</li>
+		<li>
+			<strong>Staatliche Einzahlung je Monat</strong> (Frühstart-Rente): Betrag, Altersfenster ab dem
+			Monat des einen bis vor den Monat des anderen Geburtstags, ab welchem Jahrgang.
+		</li>
+		<li>
+			Leere Felder heißen: diese Regel gibt es in der Fassung nicht. Prozent mit bis zu zwei
+			Nachkommastellen.
+		</li>
+		<li>
+			Löschen geht sofort; auf der Seite des Modells lässt es sich 8 Sekunden rückgängig machen.
+		</li>
 	</ul>
 {:else if key === 'kredite'}
 	<ul>
@@ -413,8 +562,8 @@
 		<li>
 			<strong>Als Excel herunterladen</strong> erzeugt eine Datei mit allen Versionen im Aufbau der bisherigen
 			Tabelle, den Monatsständen mit Kommentaren, Soll und Abweichung, den Sparplänen und je Kredit Eckdaten,
-			Sondertilgungen und Tilgungsplan, nur mit Werten (keine Formeln). Sie wird nicht auf dem Server
-			gespeichert.
+			Sondertilgungen und Tilgungsplan sowie den Fördermodellen und Zulagen je Beitragsjahr der Altersvorsorge,
+			nur mit Werten (keine Formeln). Sie wird nicht auf dem Server gespeichert.
 		</li>
 		<li>Die Datei landet im Download-Ordner des Geräts – dort gut aufbewahren oder löschen.</li>
 		<li>

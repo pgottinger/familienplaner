@@ -97,4 +97,17 @@
 			</ul>
 		</details>
 	{/if}
+
+	<a
+		href={resolve('/(app)/finanzen/foerdermodelle')}
+		class="flex min-h-14 items-center gap-3 ui-card"
+	>
+		<span class="min-w-0 flex-1">
+			<span class="block font-medium">Fördermodelle</span>
+			<span class="block text-sm text-slate-600 dark:text-slate-400">
+				Zulagen für die Altersvorsorge, Frühstart-Rente
+			</span>
+		</span>
+		<Icon name="chevronRight" class="size-5 text-slate-400" />
+	</a>
 </div>

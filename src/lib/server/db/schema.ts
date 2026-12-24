@@ -1025,3 +1025,132 @@ export type FinLoan = typeof finLoan.$inferSelect;
 export type FinLoanPeriod = typeof finLoanPeriod.$inferSelect;
 export type FinLoanSpecial = typeof finLoanSpecial.$inferSelect;
 export type FinLoanActual = typeof finLoanActual.$inferSelect;
+
+// ---------------------------------------------------------------------------
+// Familienfinanzen Stufe 4: Geförderte Altersvorsorge (Issue #114, US-16 bis US-18). Die
+// Förderregeln stehen als Fassungen „ab Beitragsjahr“ in der Datenbank, **nicht im Code**:
+// Der Code kennt nur die Rechenbausteine (src/lib/finance/subsidy.ts). Erwartete Zulagen und
+// staatliche Einzahlungen werden berechnet, nie gespeichert.
+
+/**
+ * Fördermodell (US-16), z. B. „Altersvorsorgedepot“ oder „Frühstart-Rente“. `key` merkt sich,
+ * aus welcher Vorlage es stammt (`avd`, `riester_old`, `fruehstart`) oder `custom`.
+ */
+export const finSubsidyModel = sqliteTable('fin_subsidy_model', {
+	id: text('id')
+		.primaryKey()
+		.$defaultFn(() => crypto.randomUUID()),
+	name: text('name').notNull(),
+	key: text('key').notNull().default('custom'),
+	description: text('description').notNull().default(''),
+	createdBy: text('created_by').references(() => person.id, { onDelete: 'set null' }),
+	createdAt: integer('created_at', { mode: 'timestamp_ms' }).notNull(),
+	updatedBy: text('updated_by').references(() => person.id, { onDelete: 'set null' }),
+	updatedAt: integer('updated_at', { mode: 'timestamp_ms' }).notNull()
+});
+
+/**
+ * Fassung eines Fördermodells ab einem Beitragsjahr (US-16): gilt bis zum Vorjahr der nächsten
+ * Fassung. `params` ist JSON (Typ `SubsidyParams`, geprüft durch `parseSubsidyParams`).
+ * Quelle ist Pflicht, damit jede Zahl nachvollziehbar bleibt.
+ */
+export const finSubsidyRule = sqliteTable(
+	'fin_subsidy_rule',
+	{
+		id: text('id')
+			.primaryKey()
+			.$defaultFn(() => crypto.randomUUID()),
+		modelId: text('model_id')
+			.notNull()
+			.references(() => finSubsidyModel.id, { onDelete: 'cascade' }),
+		fromYear: integer('from_year').notNull(),
+		params: text('params').notNull(),
+		source: text('source').notNull(),
+		/** Tag der letzten Prüfung `YYYY-MM-DD`. */
+		checkedOn: text('checked_on'),
+		note: text('note').notNull().default(''),
+		updatedBy: text('updated_by').references(() => person.id, { onDelete: 'set null' }),
+		updatedAt: integer('updated_at', { mode: 'timestamp_ms' }).notNull()
+	},
+	(t) => [uniqueIndex('fin_subsidy_rule_model_year_idx').on(t.modelId, t.fromYear)]
+);
+
+/**
+ * Vertrag mit Förderung (US-17, US-18) an einem Konto der Art Altersvorsorge. Das
+ * Geburtsdatum der berechtigten Person steht hier und nicht an `person` (T-5): Es wird nur
+ * für den Berufseinsteigerbonus und die Frühstart-Rente gebraucht und bleibt so im
+ * geschützten Bereich.
+ */
+export const finPension = sqliteTable('fin_pension', {
+	accountId: text('account_id')
+		.primaryKey()
+		.references(() => finAccount.id, { onDelete: 'cascade' }),
+	modelId: text('model_id')
+		.notNull()
+		.references(() => finSubsidyModel.id, { onDelete: 'restrict' }),
+	/** Zulageberechtigte Person (bei der Frühstart-Rente das Kind). */
+	beneficiaryPersonId: text('beneficiary_person_id').references(() => person.id, {
+		onDelete: 'set null'
+	}),
+	/** Geburtsdatum `YYYY-MM-DD`, optional. */
+	birthDate: text('birth_date'),
+	/** Erstes Beitragsjahr des Vertrags. */
+	fromYear: integer('from_year').notNull(),
+	updatedBy: text('updated_by').references(() => person.id, { onDelete: 'set null' }),
+	updatedAt: integer('updated_at', { mode: 'timestamp_ms' }).notNull()
+});
+
+/**
+ * Kind mit Kinderzulage (US-17). Der Name wird kopiert und bleibt lesbar, wenn die Person
+ * gelöscht wird. Gezählt wird ab dem Geburtsjahr bis `until_year` (letztes Jahr mit
+ * Kindergeld, leer = offen).
+ */
+export const finPensionChild = sqliteTable(
+	'fin_pension_child',
+	{
+		id: text('id')
+			.primaryKey()
+			.$defaultFn(() => crypto.randomUUID()),
+		accountId: text('account_id')
+			.notNull()
+			.references(() => finPension.accountId, { onDelete: 'cascade' }),
+		personId: text('person_id').references(() => person.id, { onDelete: 'set null' }),
+		name: text('name').notNull(),
+		birthYear: integer('birth_year').notNull(),
+		untilYear: integer('until_year'),
+		position: integer('position').notNull().default(0)
+	},
+	(t) => [index('fin_pension_child_account_idx').on(t.accountId)]
+);
+
+/**
+ * Beitragsjahr eines Vertrags (US-17): was von Hand eingetragen wird. Ohne
+ * `own_contribution_cents` gilt der Eigenbeitrag aus dem Plan. `min_contribution_cents` ist der
+ * Mindesteigenbeitrag laut Anbieter (Riester alt, E-13), `tax_benefit_cents` nur Dokumentation
+ * (E-14). Die erwartete Zulage wird berechnet.
+ */
+export const finPensionYear = sqliteTable(
+	'fin_pension_year',
+	{
+		accountId: text('account_id')
+			.notNull()
+			.references(() => finPension.accountId, { onDelete: 'cascade' }),
+		year: integer('year').notNull(),
+		ownContributionCents: integer('own_contribution_cents'),
+		minContributionCents: integer('min_contribution_cents'),
+		receivedCents: integer('received_cents'),
+		/** Tag der Gutschrift `YYYY-MM-DD`. */
+		receivedOn: text('received_on'),
+		taxBenefitCents: integer('tax_benefit_cents'),
+		comment: text('comment').notNull().default(''),
+		updatedBy: text('updated_by').references(() => person.id, { onDelete: 'set null' }),
+		updatedAt: integer('updated_at', { mode: 'timestamp_ms' }).notNull()
+	},
+	(t) => [primaryKey({ columns: [t.accountId, t.year] })]
+);
+
+export type FinSubsidyModel = typeof finSubsidyModel.$inferSelect;
+export type FinSubsidyRule = typeof finSubsidyRule.$inferSelect;
+export type FinPension = typeof finPension.$inferSelect;
+export type FinPensionChild = typeof finPensionChild.$inferSelect;
+export type FinPensionYear = typeof finPensionYear.$inferSelect;

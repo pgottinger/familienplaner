@@ -134,6 +134,41 @@ export const HELP_TOPICS: Record<string, HelpTopic> = {
 		key: 'sparplan',
 		title: 'Abschnitt bearbeiten'
 	},
+	'/(app)/finanzen/konten/[id]/vorsorge': {
+		area: 'finanzen',
+		key: 'vorsorge',
+		title: 'Altersvorsorge'
+	},
+	'/(app)/finanzen/konten/[id]/vorsorge/vertrag': {
+		area: 'finanzen',
+		key: 'vertrag',
+		title: 'Vorsorgevertrag'
+	},
+	'/(app)/finanzen/konten/[id]/vorsorge/[jahr]': {
+		area: 'finanzen',
+		key: 'beitragsjahr',
+		title: 'Beitragsjahr'
+	},
+	'/(app)/finanzen/foerdermodelle': {
+		area: 'finanzen',
+		key: 'foerdermodelle',
+		title: 'Fördermodelle'
+	},
+	'/(app)/finanzen/foerdermodelle/[id]': {
+		area: 'finanzen',
+		key: 'foerdermodell',
+		title: 'Fördermodell'
+	},
+	'/(app)/finanzen/foerdermodelle/[id]/fassung/neu': {
+		area: 'finanzen',
+		key: 'fassung',
+		title: 'Neue Fassung'
+	},
+	'/(app)/finanzen/foerdermodelle/[id]/fassung/[rid]': {
+		area: 'finanzen',
+		key: 'fassung',
+		title: 'Fassung bearbeiten'
+	},
 	'/(app)/finanzen/kredite': { area: 'finanzen', key: 'kredite', title: 'Kredite' },
 	'/(app)/finanzen/kredite/neu': { area: 'finanzen', key: 'kreditform', title: 'Neuer Kredit' },
 	'/(app)/finanzen/kredite/[id]': { area: 'finanzen', key: 'kredit', title: 'Kredit' },
