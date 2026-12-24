@@ -4,6 +4,8 @@
 	import BackLink from '#lib/components/BackLink.svelte';
 	import Icon from '#lib/components/Icon.svelte';
 	import TodoItemRow from '#lib/components/TodoItemRow.svelte';
+	import PhotoPicker from '#lib/components/PhotoPicker.svelte';
+	import type { PhotoPickerHandle } from '#lib/attachments/upload.ts';
 	import TodoPersonPicker from '#lib/components/TodoPersonPicker.svelte';
 	import Toast from '#lib/components/Toast.svelte';
 	import { live } from '#lib/live.svelte.ts';
@@ -20,6 +22,18 @@
 	const addErrors = $derived(form?.add?.errors);
 	const addValues = $derived(form?.add?.values);
 	const deleted = $derived(form && 'deleted' in form ? (form.deleted ?? null) : null);
+
+	// Fotos beim Anlegen (Issue #67): mit JavaScript nach dem Anlegen einzeln hochgeladen.
+	let picker: PhotoPickerHandle | undefined = $state();
+	let adding = $state(false);
+	let uploadErrors = $state<string[]>([]);
+	const photoErrors = $derived(
+		uploadErrors.length > 0
+			? uploadErrors
+			: form && 'photoErrors' in form
+				? (form.photoErrors ?? [])
+				: []
+	);
 
 	const listClass = 'ui-list';
 	const editHref = (itemId: string) =>
@@ -83,13 +97,22 @@
 		method="POST"
 		action="?/add"
 		class="order-2 space-y-4 ui-card lg:sticky lg:top-[calc(4.5rem+env(safe-area-inset-top))] lg:col-start-2 lg:row-start-1"
-		use:enhance={() =>
-			async ({ result, update }) => {
+		enctype="multipart/form-data"
+		use:enhance={() => {
+			adding = true;
+			uploadErrors = [];
+			return async ({ result, update }) => {
+				const newId = result.type === 'success' ? result.data?.id : undefined;
+				if (typeof newId === 'string' && picker && picker.count() > 0) {
+					uploadErrors = await picker.upload(editHref(newId) + '?/attachUpload');
+				}
 				await update({ reset: result.type === 'success' });
+				adding = false;
 				if (result.type === 'success') moreOpen = false;
 				else if (addErrors && !addErrors.title) moreOpen = true;
 				titleInput?.focus();
-			}}
+			};
+		}}
 	>
 		<div>
 			<label for="add-title" class="sr-only">Neues Todo</label>
@@ -108,7 +131,7 @@
 					aria-invalid={addErrors?.title ? 'true' : undefined}
 					class="ui-input mt-0 min-w-0 flex-1"
 				/>
-				<button type="submit" class="ui-btn-primary px-3" aria-label="Hinzufügen">
+				<button type="submit" class="ui-btn-primary px-3" aria-label="Hinzufügen" disabled={adding}>
 					<Icon name="plus" class="size-6" strokeWidth={2.5} />
 				</button>
 			</div>
@@ -120,7 +143,7 @@
 				class="inline-flex cursor-pointer list-none items-center gap-1 py-1 text-sm ui-link [&::-webkit-details-marker]:hidden"
 			>
 				<Icon name="chevronRight" class="size-4 transition-transform group-open:rotate-90" />
-				Datum, Zuständige, Notiz
+				Datum, Zuständige, Notiz, Fotos
 			</summary>
 			<div class="mt-3 space-y-4">
 				<div>
@@ -151,8 +174,12 @@
 						class="ui-input"></textarea>
 					{#if addErrors?.note}<p class="mt-1 ui-field-error">{addErrors.note}</p>{/if}
 				</div>
+				<PhotoPicker bind:this={picker} id="add-photos" max={data.maxAttachments} />
 			</div>
 		</details>
+		{#each photoErrors as message (message)}
+			<p class="ui-alert-error" role="alert">{message}</p>
+		{/each}
 	</form>
 </div>
 

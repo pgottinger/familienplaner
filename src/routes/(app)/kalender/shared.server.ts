@@ -15,10 +15,13 @@ export function loadPersons() {
 export function calendarUrl(
 	month: string,
 	view: 'monat' | 'liste' | null,
-	flag: 'angelegt' | 'geaendert' | 'geloescht'
+	flag: 'angelegt' | 'geaendert' | 'geloescht',
+	/** Diesen Termin geöffnet zeigen (nach dem Anlegen mit Fotos). */
+	termin?: string | null
 ): string {
 	const params = new URLSearchParams({ monat: month });
 	if (view) params.set('ansicht', view);
+	if (termin) params.set('termin', termin);
 	params.set(flag, '1');
 	return `/kalender?${params}`;
 }

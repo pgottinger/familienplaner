@@ -13,8 +13,9 @@
 			offen für das nächste Todo.
 		</li>
 		<li>
-			Unter <strong>Datum, Zuständige, Notiz</strong> legst du gleich Fälligkeit, Personen und eine Notiz
-			fest.
+			Unter <strong>Datum, Zuständige, Notiz, Fotos</strong> legst du gleich Fälligkeit, Personen,
+			eine Notiz und Fotos fest (<strong>Kamera</strong> oder <strong>Hochladen</strong>; ✕ nimmt
+			ein Foto wieder heraus).
 		</li>
 	</ul>
 	<h3>Abhaken und bearbeiten</h3>
@@ -46,9 +47,11 @@
 	<h3>Fotos</h3>
 	<ul>
 		<li>
-			<strong>Foto</strong>
-			<Icon name="camera" class="inline size-4" /> öffnet Kamera oder Fotoauswahl. Die App verkleinert
-			das Bild vor dem Hochladen; höchstens 10 Fotos je Todo.
+			<strong>Kamera</strong>
+			<Icon name="camera" class="inline size-4" /> nimmt direkt ein Foto mit dem Handy oder Tablet auf
+			(nur dort zu sehen), <strong>Hochladen</strong>
+			<Icon name="image" class="inline size-4" /> wählt vorhandene Fotos aus. Die App verkleinert das
+			Bild vor dem Hochladen; höchstens 10 Fotos je Todo.
 		</li>
 		<li>
 			Ein Vorschaubild antippen zeigt das Foto groß. Wischen blättert, der Pfeil oben rechts öffnet

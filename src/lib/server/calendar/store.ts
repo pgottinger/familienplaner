@@ -1,5 +1,5 @@
 /** Lesen aus dem Termin-Cache, inklusive Personenzuordnung (siehe assign.ts). */
-import { and, asc, desc, gte, lte } from 'drizzle-orm';
+import { and, asc, desc, eq, gte, lte, or, sql } from 'drizzle-orm';
 import type { CalendarEvent } from '../../calendar/types.ts';
 import type { Db } from '../auth/db-type.ts';
 import { calendarEvent, person, type CalendarEventRow } from '../db/schema.ts';
@@ -81,4 +81,30 @@ export function queryEventsForPerson(
 	return queryEvents(db, fromDate, addDays(fromDate, days - 1)).filter((e) =>
 		e.personIds.includes(personId)
 	);
+}
+
+/**
+ * ID des Termins im Cache zu einer gerade bei Google angelegten ID: der Termin selbst
+ * oder – bei einer Serie – ihre erste Instanz (`<id>_<Beginn>`, `singleEvents=true`).
+ * Null, wenn der Abgleich ihn (noch) nicht geholt hat. Für Fotos beim Anlegen.
+ */
+export function findCachedEventId(db: Db, googleId: string): string | null {
+	if (!googleId) return null;
+	const row = db
+		.select({ id: calendarEvent.id })
+		.from(calendarEvent)
+		.where(
+			or(
+				eq(calendarEvent.id, googleId),
+				sql`substr(${calendarEvent.id}, 1, ${googleId.length + 1}) = ${googleId + '_'}`
+			)
+		)
+		.orderBy(
+			sql`${calendarEvent.id} = ${googleId} desc`,
+			asc(calendarEvent.startDate),
+			asc(calendarEvent.startTime)
+		)
+		.limit(1)
+		.get();
+	return row?.id ?? null;
 }
