@@ -7,6 +7,9 @@
 # Endet mit 1, wenn etwas Aufmerksamkeit braucht – so lässt sich das Skript per Cron
 # laufen lassen und bei Warnungen eine Nachricht schicken.
 #
+# Schreibt das Ergebnis jedes Laufs nach data/host-status.json; die Statusseite der App
+# (Einstellungen → Status, Issue #125) zeigt daraus, was der Container selbst nicht sieht.
+#
 # Als normaler Nutzer starten. Darf der Nutzer Docker nicht direkt, laufen nur die
 # docker-Abfragen mit sudo; mit --quiet (Cron) ohne Passwortabfrage (`sudo -n`) – geht
 # das nicht, entfallen die Container-Prüfungen (die App selbst prüft /healthz trotzdem).
@@ -32,13 +35,26 @@ if [ -z "${APP_PORT:-}" ]; then
 	APP_PORT=${APP_PORT:-3000}
 fi
 
+STATUS_FILE=data/host-status.json
+
 WARNINGS=0
-ok() { [ "$QUIET" = true ] || printf '✅ %-16s %s\n' "$1" "$2"; }
+ITEMS=()
+# Text als JSON-Zeichenkette (ohne Anführungszeichen): Steuerzeichen raus, \ und " maskiert.
+json_str() { printf '%s' "$1" | tr -d '\000-\037' | sed -e 's/\\/\\\\/g' -e 's/"/\\"/g'; }
+record() { ITEMS+=("{\"level\":\"$1\",\"label\":\"$(json_str "$2")\",\"text\":\"$(json_str "$3")\"}"); }
+ok() {
+	record ok "$1" "$2"
+	[ "$QUIET" = true ] || printf '✅ %-16s %s\n' "$1" "$2"
+}
 warn() {
+	record warn "$1" "$2"
 	printf '⚠️  %-16s %s\n' "$1" "$2"
 	WARNINGS=$((WARNINGS + 1))
 }
-info() { [ "$QUIET" = true ] || printf '   %-16s %s\n' "$1" "$2"; }
+info() {
+	record info "$1" "$2"
+	[ "$QUIET" = true ] || printf '   %-16s %s\n' "$1" "$2"
+}
 # Docker direkt, sonst mit sudo (Cron: nur ohne Passwortabfrage), sonst gar nicht.
 if docker info >/dev/null 2>&1; then
 	DOCKER_OK=true
@@ -172,6 +188,21 @@ if [ -f caddy/certs/site.crt ]; then
 	else
 		warn "Zertifikat (LAN)" "läuft bald ab ($end) – scripts/lan-cert.sh, Cron prüfen"
 	fi
+fi
+
+# Ergebnis für die Statusseite der App (atomar ersetzen, damit sie nie eine halbe Datei liest).
+write_status() {
+	local joined
+	joined=$(
+		IFS=,
+		echo "${ITEMS[*]}"
+	)
+	printf '{"checkedAt":%s,"items":[%s]}\n' "$(date +%s)" "$joined" >"$STATUS_FILE.tmp" &&
+		chmod 644 "$STATUS_FILE.tmp" && mv -f "$STATUS_FILE.tmp" "$STATUS_FILE"
+}
+if [ -d data ] && ! write_status 2>/dev/null; then
+	rm -f "$STATUS_FILE.tmp"
+	warn "Statusseite" "$STATUS_FILE nicht schreibbar – sudo chown -R 1000:1000 data"
 fi
 
 if [ "$QUIET" = false ]; then

@@ -522,6 +522,8 @@ Täglicher Status per Cron (`crontab -e`), Warnungen landen im Log:
 0 7 * * * cd $HOME/apps/familienplaner && scripts/status.sh --quiet >> logs/status.log 2>&1
 ```
 
+Jeder Lauf schreibt sein Ergebnis zusätzlich nach `data/host-status.json`; daraus zeigt die App unter **Einstellungen → Status** die Punkte, die sie im Container nicht selbst prüfen kann (Container, Updates, Backup, Zertifikat). Ohne den Cron steht dort „noch keine Daten“ bzw. nach 26 Stunden eine Warnung.
+
 ## Sicherheit
 
 Tailscale ist deutlich sicherer als eine Portfreigabe am Router: Nichts ist öffentlich im Internet erreichbar, der Datenverkehr ist Ende-zu-Ende verschlüsselt (WireGuard), auch Tailscales Relais-Server können nicht mitlesen. Tailscale sieht aber Metadaten (welche Geräte wann verbunden sind). Die Risiken liegen vor allem darin, **wer im Tailnet ist und was er dort erreicht**.

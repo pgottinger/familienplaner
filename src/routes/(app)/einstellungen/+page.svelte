@@ -42,6 +42,18 @@
 			icon: 'paperclip',
 			title: 'Anhänge',
 			detail: `${data.attachments.count === 1 ? '1 Foto' : `${data.attachments.count} Fotos`} · löschen nach ${data.attachments.retentionDays} Tagen`
+		},
+		{
+			href: resolve('/(app)/einstellungen/status'),
+			icon: 'activity',
+			title: 'Status',
+			detail:
+				data.statusWarnings === 0
+					? 'Alles in Ordnung'
+					: data.statusWarnings === 1
+						? '1 Punkt braucht Aufmerksamkeit'
+						: `${data.statusWarnings} Punkte brauchen Aufmerksamkeit`,
+			warn: data.statusWarnings > 0
 		}
 	]);
 </script>

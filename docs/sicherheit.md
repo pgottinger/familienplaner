@@ -82,7 +82,7 @@ Jede Person hat eine **Rolle** – **Eltern** oder **Kind** (Issue #114, `person
 | nicht angemeldet | Login, Ersteinrichtung (nur solange es keine Person gibt), `/healthz` |
 | Kind | alle gemeinsamen Bereiche lesen und ändern, eigene Darstellung und PIN |
 | Eltern | zusätzlich die **Finanzen** (`/finanzen`) |
-| Admin (immer Eltern) | zusätzlich Personen anlegen, ändern (auch Rolle und Admin-Recht), löschen, PINs zurücksetzen, Familiengeräte und Google Kalender verwalten |
+| Admin (immer Eltern) | zusätzlich Personen anlegen, ändern (auch Rolle und Admin-Recht), löschen, PINs zurücksetzen, Familiengeräte und Google Kalender verwalten, Betriebsstatus sehen |
 | Familiengerät | wie Kind; wo die Person zählt, nur mit Auswahl je Änderung; keine Einstellungen, keine Finanzen – auch nicht nach „Wer bist du?“ |
 | persönlich am Familiengerät angemeldet (#94) | Rechte der Person (Eltern, Admin) für höchstens 1 Stunde, aber **keine Finanzen** (403, kein Menüpunkt) |
 
