@@ -20,6 +20,18 @@ import { assets, immutable } from '$app/manifest';
 import { version } from '$app/env';
 import { metaGet, PAGES_CACHE } from '../lib/shopping/offline-db.ts';
 import { flushOutbox, SYNC_TAG } from '../lib/shopping/sync-core.ts';
+// Entscheidungen (welche Anfrage wie, was in den Cache darf) liegen getestet in sw-rules.ts.
+import {
+	dataKey,
+	isCacheableResponse,
+	isCompleteData,
+	isObsoleteCache,
+	isStalePagesCache,
+	pagesToCache,
+	precachePaths,
+	routeRequest,
+	shouldRetrySync
+} from '../lib/shopping/sw-rules.ts';
 
 const CACHE = `familienplaner-${version}`;
 /** Seiten-Cache gehört zu diesem Build (die HTML verweist auf dessen Skripte). */
@@ -30,31 +42,14 @@ const PAGES_VERSION_KEY = '/__version__';
 const toPathname = (path: string) => new URL(path, self.location.href).pathname;
 
 const OFFLINE_URL = toPathname('offline.html');
-const LIST_PAGE = /^\/einkauf\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-/** Seiten, deren letzter Stand offline verfügbar ist. */
-const isOfflinePage = (path: string) => path === '/' || path === '/einkauf' || LIST_PAGE.test(path);
-/** `__data.json` einer Seite → Pfad der Seite (`/__data.json` gehört zu `/`). */
-function dataPagePath(pathname: string): string | null {
-	if (!pathname.endsWith('/__data.json')) return null;
-	return pathname.slice(0, -'/__data.json'.length) || '/';
-}
-/**
- * Enthält die Antwort die Daten aller Knoten (Layout und Seite)? SvelteKit lässt
- * bereits geladene Knoten weg (`x-sveltekit-invalidated` mit `0`); so ein Teilstand
- * taugt offline nicht für einen späteren Seitenwechsel (dann fehlt das Layout).
- */
-function isCompleteData(url: URL): boolean {
-	const invalidated = url.searchParams.get('x-sveltekit-invalidated');
-	return invalidated === null || /^1*$/.test(invalidated);
-}
-/** Cache-Schlüssel der Daten einer Seite. */
-const dataKey = (page: string) => (page === '/' ? '/__data.json' : `${page}/__data.json`);
 /** Bei schlechtem Empfang nicht ewig warten, wenn ein gecachter Stand da ist. */
 const SLOW_NETWORK_MS = 4000;
 
-// Was aus static/ vorab gecacht wird (keine Dateien für Suchmaschinen o. Ä.).
-const staticFiles = assets.map((a) => a.path).filter((path) => path !== 'robots.txt');
-const precache = [...immutable.map((f) => f.path), ...staticFiles].map(toPathname);
+const precache = precachePaths(
+	immutable.map((f) => f.path),
+	assets.map((a) => a.path),
+	toPathname
+);
 const precacheSet = new Set(precache);
 
 self.addEventListener('install', (event) => {
@@ -71,12 +66,14 @@ self.addEventListener('activate', (event) => {
 	event.waitUntil(
 		(async () => {
 			for (const key of await caches.keys()) {
-				if (key !== CACHE && key !== PAGES_CACHE) await caches.delete(key);
+				if (isObsoleteCache(key, CACHE, PAGES_CACHE)) await caches.delete(key);
 			}
 			// Gecachte Seiten eines älteren Builds verweisen auf nicht mehr vorhandene Skripte.
 			if (await caches.has(PAGES_CACHE)) {
 				const stamp = await (await caches.open(PAGES_CACHE)).match(PAGES_VERSION_KEY);
-				if (!stamp || (await stamp.text()) !== version) await caches.delete(PAGES_CACHE);
+				if (isStalePagesCache(stamp ? await stamp.text() : null, version)) {
+					await caches.delete(PAGES_CACHE);
+				}
 			}
 			await self.clients.claim();
 		})()
@@ -93,9 +90,8 @@ async function fromNetwork(request: Request, fallbackAfter?: number): Promise<Re
 
 /** Speichert erfolgreiche Antworten (nur Offline-Seiten) im Seiten-Cache. */
 async function remember(key: string, response: Response, expectedPath: string) {
-	if (!response.ok || response.type !== 'basic') return;
-	// Weiterleitung (z. B. auf /login) nicht unter der Listenadresse speichern.
-	if (new URL(response.url).pathname !== expectedPath) return;
+	// Nur erfolgreiche eigene Antworten, keine Weiterleitung (z. B. auf /login).
+	if (!isCacheableResponse(response, expectedPath)) return;
 	const cache = await caches.open(PAGES_CACHE);
 	await cache.put(key, response);
 	await cache.put(PAGES_VERSION_KEY, new Response(version));
@@ -112,8 +108,7 @@ function offlinePage(): Promise<Response> {
 	);
 }
 
-async function handleNavigation(request: Request, url: URL): Promise<Response> {
-	const isList = isOfflinePage(url.pathname) && url.search === '';
+async function handleNavigation(request: Request, url: URL, isList: boolean): Promise<Response> {
 	const cached = isList ? await caches.match(url.pathname, { cacheName: PAGES_CACHE }) : undefined;
 
 	const networkPromise = fetch(request);
@@ -191,35 +186,32 @@ async function handleOtherData(request: Request): Promise<Response> {
 
 self.addEventListener('fetch', (event) => {
 	const { request } = event;
-	if (request.method !== 'GET') return;
-
-	const url = new URL(request.url);
-	if (url.origin !== self.location.origin) return;
-
-	if (request.mode === 'navigate') {
-		event.respondWith(handleNavigation(request, url));
-		return;
+	const route = routeRequest(request, self.location.origin, precacheSet);
+	switch (route.kind) {
+		case 'navigate':
+			event.respondWith(handleNavigation(request, new URL(request.url), route.offline));
+			return;
+		case 'offline-data':
+			event.respondWith(handleOfflineData(event, route.page));
+			return;
+		case 'other-data':
+			event.respondWith(handleOtherData(request));
+			return;
+		case 'precache': {
+			// Vorab gecachte Build- und statische Dateien: cache-first.
+			const { pathname } = new URL(request.url);
+			event.respondWith(
+				(async () => {
+					const cached = await caches.match(pathname);
+					return cached ?? fetch(request);
+				})()
+			);
+			return;
+		}
+		case 'ignore':
+			// POST, API, fremde Origins, alles andere: nicht abfangen, Browser lädt normal.
+			return;
 	}
-
-	const page = dataPagePath(url.pathname);
-	if (page !== null) {
-		event.respondWith(
-			isOfflinePage(page) ? handleOfflineData(event, page) : handleOtherData(request)
-		);
-		return;
-	}
-
-	// Vorab gecachte Build- und statische Dateien: cache-first.
-	if (precacheSet.has(url.pathname)) {
-		event.respondWith(
-			(async () => {
-				const cached = await caches.match(url.pathname);
-				return cached ?? fetch(request);
-			})()
-		);
-	}
-
-	// Alles andere: nicht abfangen, Browser lädt normal übers Netz.
 });
 
 /** Seite und Daten einer Offline-Seite übers Netz holen und speichern. */
@@ -236,14 +228,7 @@ async function cachePage(path: string): Promise<void> {
 //   Besuch, bevor dieser Service Worker die Seite kontrollierte;
 // - `cache-pages`: mehrere auf einmal (die Startseite: sich selbst und alle Listen).
 self.addEventListener('message', (event) => {
-	const data = event.data as { type?: string; path?: string; paths?: string[] } | null;
-	const paths =
-		data?.type === 'cache-list-page' && data.path
-			? [data.path]
-			: data?.type === 'cache-pages' && Array.isArray(data.paths)
-				? data.paths
-				: [];
-	const allowed = paths.filter((p) => typeof p === 'string' && isOfflinePage(p)).slice(0, 50);
+	const allowed = pagesToCache(event.data);
 	if (allowed.length > 0) event.waitUntil(Promise.all(allowed.map(cachePage)));
 });
 
@@ -264,7 +249,7 @@ self.addEventListener('sync', ((event: SyncEvent) => {
 			}
 			// Ohne Netz oder bei vorübergehendem Serverfehler: Fehler werfen, damit der
 			// Browser später erneut versucht.
-			if (outcome.status === 'offline' || outcome.status === 'retry') {
+			if (shouldRetrySync(outcome.status)) {
 				throw new Error(outcome.status);
 			}
 		})()

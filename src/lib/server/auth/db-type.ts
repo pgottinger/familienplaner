@@ -1,6 +1,6 @@
 import type { RunResult } from 'better-sqlite3';
 import type { BaseSQLiteDatabase } from 'drizzle-orm/sqlite-core';
-import type * as schema from '../db/schema';
+import type * as schema from '../db/schema.ts';
 
 /**
  * Datenbank oder Transaktion. Die Auth-Funktionen bekommen die DB als Parameter,

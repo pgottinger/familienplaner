@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { eq } from 'drizzle-orm';
 import { finAccount, finSubsidyRule, person } from '../db/schema.ts';
-import { createTestDb } from '../auth/test-db.ts';
+import { createTestDb } from '../db/test-db.ts';
 import type { Db } from '../auth/db-type.ts';
 import { SUBSIDY_TEMPLATES } from '../../finance/subsidy.ts';
 import { createAccount, deleteAccount, getAccount, updateAccount } from './accounts.ts';

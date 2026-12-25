@@ -11,7 +11,7 @@
 	import Icon from '#lib/components/Icon.svelte';
 	import { shortDate, WEEKDAYS_SHORT } from '#lib/calendar/format.ts';
 	import { live } from '#lib/live.svelte.ts';
-	import { addDays } from '#lib/meals/format.ts';
+	import { addDays } from '#lib/dates.ts';
 	import type { PageProps } from './$types';
 
 	let { data, form }: PageProps = $props();

@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import type { NewCalendarEvent } from '../../calendar/types.ts';
-import { parseTitlePrefix, type PersonRef } from './assign.ts';
+import { parseTitlePrefix, type CalendarPerson } from './assign.ts';
 import { buildInsertBody, buildRecurrence, buildSummary } from './write.ts';
 
-const persons: PersonRef[] = [
+const persons: CalendarPerson[] = [
 	{ id: 'p', name: 'Peter', kuerzel: 'PG', googleEmail: null },
 	{ id: 'c', name: 'Christina', kuerzel: 'CG', googleEmail: null },
 	{ id: 'n', name: 'Neela', kuerzel: 'NG', googleEmail: null },
@@ -46,7 +46,7 @@ describe('Titel mit Personen-Präfix', () => {
 	});
 
 	it('weicht auf Namen aus, wenn ein Kürzel nicht eindeutig lesbar wäre', () => {
-		const odd: PersonRef[] = [
+		const odd: CalendarPerson[] = [
 			{ id: 'x', name: 'Xaver', kuerzel: 'X+', googleEmail: null },
 			{ id: 'y', name: 'Yvonne', kuerzel: 'Y', googleEmail: null }
 		];
@@ -54,13 +54,13 @@ describe('Titel mit Personen-Präfix', () => {
 	});
 
 	it('null, wenn weder Kürzel noch Name eindeutig sind oder die ID unbekannt ist', () => {
-		const clash: PersonRef[] = [
+		const clash: CalendarPerson[] = [
 			{ id: 'x', name: 'A,B', kuerzel: 'X:', googleEmail: null },
 			{ id: 'y', name: 'Yvonne', kuerzel: 'Y', googleEmail: null }
 		];
 		expect(buildSummary('Kino', ['x'], clash)).toBeNull();
 		// Name einer Person = Kürzel einer anderen → Parser würde falsch zuordnen
-		const shadow: PersonRef[] = [
+		const shadow: CalendarPerson[] = [
 			{ id: 'x', name: 'Y', kuerzel: 'X:', googleEmail: null },
 			{ id: 'y', name: 'Yvonne', kuerzel: 'Y', googleEmail: null }
 		];

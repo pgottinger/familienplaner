@@ -1,5 +1,5 @@
 import { db } from '#lib/server/db/index.ts';
-import { todayInBerlin } from '#lib/server/todos/index.ts';
+import { todayInBerlin } from '#lib/dates.ts';
 import { KIND_LABELS, leaderboard } from '#lib/server/score/index.ts';
 import type { PageServerLoad } from './$types';
 

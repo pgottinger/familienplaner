@@ -9,7 +9,13 @@ import {
 	type AnySQLiteColumn
 } from 'drizzle-orm/sqlite-core';
 import { sql } from 'drizzle-orm';
-import { POINTS } from '../../score/points.ts';
+import { ACTIVITY_KINDS, POINTS } from '../../score/points.ts';
+import { ASSIGN_MODES, PERIOD_UNITS } from '../../chores/periods.ts';
+import { RATINGS } from '../../meals/ratings.ts';
+import { BLOCK_KINDS, CHANGE_KINDS } from '../../school/day.ts';
+import { ITEM_KINDS } from '../../finance/plan.ts';
+import { SPECIAL_KINDS } from '../../finance/loan.ts';
+import type { SyncStatus } from '../../shopping/ops.ts';
 
 export const person = sqliteTable(
 	'person',
@@ -264,6 +270,19 @@ export const shoppingItem = sqliteTable(
  * auch wenn der Server stattdessen einen vorhandenen Eintrag genommen hat.
  * Alte Zeilen werden beim Abgleich aufgeräumt.
  */
+/** Ergebnisse des Offline-Abgleichs (`SyncStatus`; `error`/`blocked` werden nie gespeichert). */
+const SYNC_STATUSES = [
+	'ok',
+	'duplicate',
+	'stale',
+	'gone',
+	'list_gone',
+	'empty',
+	'invalid',
+	'error',
+	'blocked'
+] as const satisfies readonly SyncStatus[];
+
 export const shoppingSyncOp = sqliteTable(
 	'shopping_sync_op',
 	{
@@ -274,7 +293,7 @@ export const shoppingSyncOp = sqliteTable(
 		/** Tatsächlich betroffener Eintrag auf dem Server. */
 		itemId: text('item_id'),
 		/** Ergebnis, z. B. "ok", "duplicate", "gone" (siehe sync.ts). */
-		status: text('status').notNull(),
+		status: text('status', { enum: SYNC_STATUSES }).notNull(),
 		processedAt: integer('processed_at', { mode: 'timestamp_ms' }).notNull()
 	},
 	(t) => [
@@ -513,7 +532,7 @@ export const recipeRating = sqliteTable(
 		personId: text('person_id')
 			.notNull()
 			.references(() => person.id, { onDelete: 'cascade' }),
-		rating: text('rating').notNull(),
+		rating: text('rating', { enum: RATINGS }).notNull(),
 		ratedAt: integer('rated_at', { mode: 'timestamp_ms' })
 			.notNull()
 			.$defaultFn(() => new Date())
@@ -564,12 +583,12 @@ export const chore = sqliteTable('chore', {
 	name: text('name').notNull(),
 	note: text('note'),
 	/** "day", "week" oder "month". */
-	frequencyUnit: text('frequency_unit').notNull(),
+	frequencyUnit: text('frequency_unit', { enum: PERIOD_UNITS }).notNull(),
 	frequencyCount: integer('frequency_count').notNull().default(1),
 	/** Beginn des ersten Zeitraums ("YYYY-MM-DD"; bei Wochen ein Montag, bei Monaten der 1.). */
 	startDate: text('start_date').notNull(),
-	assignMode: text('assign_mode').notNull(),
-	rotationUnit: text('rotation_unit'),
+	assignMode: text('assign_mode', { enum: ASSIGN_MODES }).notNull(),
+	rotationUnit: text('rotation_unit', { enum: PERIOD_UNITS }),
 	rotationCount: integer('rotation_count'),
 	rotationAnchor: text('rotation_anchor'),
 	rotationAnchorIndex: integer('rotation_anchor_index'),
@@ -662,7 +681,7 @@ export const activity = sqliteTable(
 		id: text('id')
 			.primaryKey()
 			.$defaultFn(() => crypto.randomUUID()),
-		kind: text('kind').notNull(),
+		kind: text('kind', { enum: ACTIVITY_KINDS }).notNull(),
 		personId: text('person_id').references(() => person.id, { onDelete: 'set null' }),
 		at: integer('at', { mode: 'timestamp_ms' }).notNull(),
 		refId: text('ref_id').notNull(),
@@ -849,7 +868,7 @@ export const finPlanItem = sqliteTable(
 			.notNull()
 			.references(() => finPlan.id, { onDelete: 'cascade' }),
 		/** income, expense, transfer. */
-		kind: text('kind').notNull(),
+		kind: text('kind', { enum: ITEM_KINDS }).notNull(),
 		name: text('name').notNull(),
 		categoryId: text('category_id')
 			.notNull()
@@ -1043,7 +1062,7 @@ export const finLoanSpecial = sqliteTable(
 		loanId: text('loan_id')
 			.notNull()
 			.references(() => finLoan.id, { onDelete: 'cascade' }),
-		kind: text('kind').notNull(),
+		kind: text('kind', { enum: SPECIAL_KINDS }).notNull(),
 		month: integer('month'),
 		fromMonth: text('from_month').notNull(),
 		toMonth: text('to_month'),
@@ -1316,7 +1335,7 @@ export const schoolBlock = sqliteTable(
 		start: text('start').notNull(),
 		end: text('end').notNull(),
 		title: text('title').notNull(),
-		kind: text('kind').notNull()
+		kind: text('kind', { enum: BLOCK_KINDS }).notNull()
 	},
 	(t) => [index('school_block_plan_idx').on(t.planId)]
 );
@@ -1338,7 +1357,7 @@ export const schoolDayChange = sqliteTable(
 			.notNull()
 			.references(() => person.id, { onDelete: 'cascade' }),
 		date: text('date').notNull(),
-		kind: text('kind').notNull(),
+		kind: text('kind', { enum: CHANGE_KINDS }).notNull(),
 		periods: text('periods'),
 		endTime: text('end_time'),
 		reason: text('reason'),

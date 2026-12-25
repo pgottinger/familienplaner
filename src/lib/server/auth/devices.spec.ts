@@ -1,14 +1,14 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { device, person } from '../db/schema.ts';
-import { createTestDb } from './test-db.ts';
+import { createTestDb } from '../db/test-db.ts';
 import type { Db } from './db-type.ts';
+import { listPersonRefs } from './persons.ts';
 import {
 	actorPerson,
 	createDevice,
 	deleteDevice,
 	deviceNameError,
 	devicePlaceholder,
-	listActorChoices,
 	listDevices,
 	setDeviceTheme,
 	validateDeviceToken
@@ -83,7 +83,7 @@ describe('Familiengeräte', () => {
 	it('„Wer bist du?“: nur echte Personen; Platzhalter ist kein Admin', () => {
 		expect(actorPerson(db, anna)?.name).toBe('Anna');
 		expect(actorPerson(db, 'gibt-es-nicht')).toBeNull();
-		expect(listActorChoices(db).map((p) => p.name)).toEqual(['Anna']);
+		expect(listPersonRefs(db).map((p) => p.name)).toEqual(['Anna']);
 		const placeholder = devicePlaceholder({ id: 'd1', name: 'Küche', theme: 'dark' });
 		expect(placeholder).toMatchObject({ id: 'd1', isAdmin: false, role: 'child', theme: 'system' });
 	});

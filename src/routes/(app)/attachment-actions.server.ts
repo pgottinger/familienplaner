@@ -9,7 +9,7 @@
 import { error, fail, type RequestEvent } from '@sveltejs/kit';
 import { db } from '#lib/server/db/index.ts';
 import { publish } from '#lib/server/events.ts';
-import { actingPersonId } from '#lib/server/auth/index.ts';
+import { actingPersonId, requirePerson } from '#lib/server/auth/index.ts';
 import { getItemRow } from '#lib/server/todos/index.ts';
 import {
 	MAX_PER_TARGET,
@@ -25,11 +25,6 @@ import { attachmentsDir } from '#lib/server/attachments/service.ts';
 
 /** Ziel des Uploads aus Seite und Formular; wirft 404, wenn es das Ziel nicht gibt. */
 export type ResolveTarget = (event: RequestEvent, form: FormData) => AttachmentTarget;
-
-function requirePerson(locals: App.Locals): CurrentPerson {
-	if (!locals.person) error(401, 'Nicht angemeldet.');
-	return locals.person;
-}
 
 /** Live melden: Todos mit ihrer Liste, Anhänge an Terminen unter `calendar`. */
 function publishChange(target: AttachmentTarget, personId: string): void {

@@ -13,7 +13,7 @@ import {
 	parsePersonRights,
 	personRightsError
 } from '#lib/server/auth/index.ts';
-import { requireAdmin } from '../../admin';
+import { requireAdmin } from '../../admin.ts';
 import type { Actions, PageServerLoad } from './$types';
 
 export const load: PageServerLoad = ({ locals }) => {

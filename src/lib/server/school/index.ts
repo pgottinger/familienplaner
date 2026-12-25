@@ -14,14 +14,9 @@ import {
 	schoolSubject
 } from '../db/schema.ts';
 import type { Db } from '../auth/db-type.ts';
-import { addDays } from '../../chores/periods.ts';
-import {
-	planOn,
-	schoolDay,
-	type BlockKind,
-	type PlanData,
-	type SchoolDay
-} from '../../school/day.ts';
+import type { PersonRef } from '../auth/persons.ts';
+import { addDays } from '../../dates.ts';
+import { planOn, schoolDay, type PlanData, type SchoolDay } from '../../school/day.ts';
 import { weekdaysFrom } from '../../school/focus.ts';
 import { changesBetween, toDayChange } from './changes.ts';
 
@@ -30,12 +25,7 @@ export * from './plans.ts';
 export * from './changes.ts';
 export * from './grades.ts';
 
-export interface SchoolChild {
-	id: string;
-	name: string;
-	kuerzel: string;
-	farbe: string;
-}
+export type SchoolChild = PersonRef;
 
 /** Alle Kinder (Rolle „Kind“) in der Reihenfolge der Personenliste. */
 export function listChildren(db: Db): SchoolChild[] {
@@ -112,7 +102,7 @@ export function loadPlans(db: Db, personIds: readonly string[]): PlanData[] {
 			start,
 			end,
 			title,
-			kind: kind as BlockKind
+			kind
 		}))
 	}));
 }

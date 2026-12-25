@@ -6,40 +6,18 @@
  * bei Monaten am 1. Gezählt wird ab einem Anker (Beginn des ersten Zeitraums), damit
  * auch „alle 2 Wochen“ eindeutig ist.
  */
+import { addDays, daysBetween, mondayOf } from '../dates.ts';
 
-export type PeriodUnit = 'day' | 'week' | 'month';
+export const PERIOD_UNITS = ['day', 'week', 'month'] as const;
+export type PeriodUnit = (typeof PERIOD_UNITS)[number];
+
+/** Zuständigkeit: reihum, fest eingeteilt oder offen (wer Zeit hat). */
+export const ASSIGN_MODES = ['rotation', 'fixed', 'open'] as const;
+export type AssignMode = (typeof ASSIGN_MODES)[number];
 
 export interface Period {
 	unit: PeriodUnit;
 	count: number;
-}
-
-const DAY_MS = 86_400_000;
-
-function toMs(date: string): number {
-	return Date.UTC(
-		Number(date.slice(0, 4)),
-		Number(date.slice(5, 7)) - 1,
-		Number(date.slice(8, 10))
-	);
-}
-
-function toDate(ms: number): string {
-	return new Date(ms).toISOString().slice(0, 10);
-}
-
-export function addDays(date: string, days: number): string {
-	return toDate(toMs(date) + days * DAY_MS);
-}
-
-/** Wochentag 0 = Montag … 6 = Sonntag. */
-export function weekdayMon(date: string): number {
-	return (new Date(toMs(date)).getUTCDay() + 6) % 7;
-}
-
-/** Montag der Woche von `date`. */
-export function mondayOf(date: string): string {
-	return addDays(date, -weekdayMon(date));
 }
 
 /** Beginn der Einheit, in der `date` liegt (Tag selbst, Montag, Monatserster). */
@@ -66,7 +44,7 @@ function unitsBetween(unit: PeriodUnit, from: string, to: string): number {
 			Number(from.slice(5, 7))
 		);
 	}
-	const days = Math.round((toMs(to) - toMs(from)) / DAY_MS);
+	const days = daysBetween(from, to);
 	return unit === 'week' ? Math.round(days / 7) : days;
 }
 

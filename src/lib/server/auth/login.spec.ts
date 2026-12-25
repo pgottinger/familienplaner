@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { eq } from 'drizzle-orm';
-import { person } from '../db/schema';
+import { person } from '../db/schema.ts';
 import {
 	GLOBAL_LIMIT_MESSAGE,
 	GLOBAL_PIN_CHECK_LIMIT,
@@ -11,10 +11,10 @@ import {
 	lockMessage,
 	nextFailureState,
 	safeRedirectTarget
-} from './login';
-import { hashPin } from './pin';
-import { createTestDb } from './test-db';
-import type { Db } from './db-type';
+} from './login.ts';
+import { hashPin } from './pin.ts';
+import { createTestDb } from '../db/test-db.ts';
+import type { Db } from './db-type.ts';
 
 describe('Sperrlogik (rein)', () => {
 	const now = new Date('2026-01-01T12:00:00Z');

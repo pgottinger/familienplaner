@@ -2,7 +2,7 @@ import { fail, redirect } from '@sveltejs/kit';
 import { db } from '#lib/server/db/index.ts';
 import { createEvent, getCalendarStatus } from '#lib/server/calendar/index.ts';
 import { parseEventForm } from '#lib/server/calendar/event-form.ts';
-import { todayInBerlin } from '#lib/server/todos/index.ts';
+import { todayInBerlin } from '#lib/dates.ts';
 import { defaultEventValues, formValues } from '#lib/calendar/event-defaults.ts';
 import { publish } from '#lib/server/events.ts';
 import { attachFormFiles } from '../../attachment-actions.server.ts';

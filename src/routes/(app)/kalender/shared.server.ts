@@ -1,5 +1,5 @@
 import { db } from '#lib/server/db/index.ts';
-import { listPersons } from '#lib/server/auth/index.ts';
+import { listPersonRefs } from '#lib/server/auth/index.ts';
 
 /** Ansicht, in die nach dem Speichern zurückgekehrt wird (Plan = Standard, ohne Parameter). */
 export function parseView(value: string | null): 'monat' | 'liste' | null {
@@ -8,7 +8,7 @@ export function parseView(value: string | null): 'monat' | 'liste' | null {
 
 /** Personen für Auswahl und Farben. */
 export function loadPersons() {
-	return listPersons(db).map(({ id, name, kuerzel, farbe }) => ({ id, name, kuerzel, farbe }));
+	return listPersonRefs(db);
 }
 
 /** Zurück zum Kalender: Monat des Termins, Ansicht beibehalten, Erfolgsmeldung per Parameter. */

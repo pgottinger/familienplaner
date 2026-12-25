@@ -70,13 +70,13 @@ Die Masse der Tests liegt auf den Ebenen 2 und 3: Sie sind schnell (alle zusamme
 
 ### Ebene 2 – Unit-Tests reiner Funktionen
 
-- Funktionen ohne Datenbank und ohne Netz: `src/lib/calendar`, `src/lib/chores/periods.ts`, `src/lib/meals/ingredients.ts`, `src/lib/school`, `src/lib/shopping/ops.ts`, Parser und Formatierer in `src/lib/server/*/`.
+- Funktionen ohne Datenbank und ohne Netz: `src/lib/dates.ts`, `src/lib/calendar`, `src/lib/chores/periods.ts`, `src/lib/meals/ingredients.ts`, `src/lib/school`, `src/lib/shopping/ops.ts`, die Regeln des Service Workers (`src/lib/shopping/sw-rules.ts`), Parser und Formatierer in `src/lib/server/*/`.
 - Viele Fälle pro Funktion, gern tabellarisch mit `it.each`.
 - Hier gehören alle Randfälle von Datum und Zeit hin (siehe [Abschnitt 5](#5-regeln-für-tests)).
 
 ### Ebene 3 – Modultests mit SQLite im Speicher
 
-- Fachfunktionen aus `src/lib/server/<bereich>/` gegen eine **frische In-Memory-Datenbank mit allen Migrationen** (`createTestDb()` aus `src/lib/server/auth/test-db.ts`).
+- Fachfunktionen aus `src/lib/server/<bereich>/` gegen eine **frische In-Memory-Datenbank mit allen Migrationen** (`createTestDb()` aus `src/lib/server/db/test-db.ts`).
 - Prüfen ganze Abläufe eines Bereichs: anlegen, ändern, abhaken, löschen mit Rückgängig, Statistik, Offline-Abgleich mit Konflikten.
 - Externe Dienste werden durch übergebene Funktionen ersetzt (Google: `ListEvents`, `GoogleClient`), nie durch Netzaufrufe.
 - Weil jede Testdatei die echten Migrationen anwendet, fällt eine kaputte Migration hier sofort auf.
@@ -90,10 +90,15 @@ Die Masse der Tests liegt auf den Ebenen 2 und 3: Sie sind schnell (alle zusamme
 - Zugriffsschutz: Umleitung auf `/login`, 401 für API und Form Actions ohne Anmeldung, 403 für Formulare fremder Herkunft (CSRF).
 - Ersteinrichtung, Sitzungs-Cookie (`httpOnly`, `sameSite=lax`), Abmelden beendet die Sitzung auf dem Server, falsche PIN, keine offene Weiterleitung.
 - **Jede Seite** unter `src/routes/(app)/` ohne Parameter rendert ohne Fehler und mit `cache-control: no-store` – neue Seiten sind automatisch dabei.
+- **Detailseiten** (Gruppe „Detailseiten“, #69): Testdaten werden über Form Actions angelegt (Todo-Liste mit Eintrag, Einkaufsliste mit Artikel, Stammartikel, Rezept, Wochenaufgabe, Schulplan mit Fach, Betreuungszeit, Note und Änderung, Finanzdaten nach der Freigabe), danach rendert jede Seite mit Parametern (`[id]`, `[date]` …) mit 200, vollständigem HTML und `no-store`. Die Liste der Routen liest der Test aus `src/routes/(app)/`; für jede Route steht eine URL in `detailUrls` in `smoke-test.mjs` – fehlt sie bei einer neuen Route, schlägt deren Prüfung fehl. Ausnahme: Termin bearbeiten leitet ohne Google-Kalender auf `/kalender` um (geprüft).
+- **Familiengerät** (Gruppe „Familiengerät“): Einrichten nur mit Admin-PIN, kurze persönliche Anmeldung am Gerät, Abmelden und Gerät abmelden (#94, #103), 409 ohne „Wer bist du?“ auch über kodierte Pfade (#97), Anhänge ohne Auswahl. Dazu (#69): jede Detailseite rendert im Kioskmodus (Finanzen 403, Einstellungen leiten um), jede ohne Auswahl erlaubte Action speichert ohne Person statt mit 500 (Einkauf `add`, `check`, `suggest`, `update`, `delete`, Todo `add`, Essensplan `setText` und `random`; Code-Review K-1), Einkauf abschließen ohne Auswahl 409, Offline-Einkaufsabgleich ohne Auswahl wird übernommen, eine Änderung mit Auswahl wird der gewählten Person zugeordnet (und die Auswahl gilt nur einmal), Einstellungen und „Mein Konto“ leiten um bzw. antworten auf Änderungen mit 403 – auch mit Auswahl.
 - Eine Änderung per Form Action erscheint auf der Seite und wird live per Server-Sent Events gemeldet.
+- Rechte: Admin-Funktionen ohne Admin-Recht 403, Finanzen nur für Eltern mit Freigabe, Wertung (fremde erledigte Todos), Anhänge, Schule.
 - PWA-Dateien (Manifest, Offline-Seite, Service Worker) werden ausgeliefert.
 
 Der Smoke-Test deckt ab, was Ebene 3 nicht erreicht: `hooks.server.ts`, Routen, Build-Konfiguration, Umgebungsvariablen. Er braucht keine zusätzliche Abhängigkeit und läuft in wenigen Sekunden.
+
+Der ganze Lauf muss innerhalb des globalen PIN-Limits bleiben (20 Prüfungen je Minute, TM-01): neue Fälle nutzen die vorhandenen Anmeldungen und prüfen eine PIN nur, wenn es genau darum geht.
 
 ### Ebene 5 – Oberflächenprüfung im Browser
 
@@ -116,15 +121,15 @@ Der CI-Job „Docker-Image“ baut das Image für `linux/arm64` und `linux/amd64
 | Bereich / Risiko | Ebene 2 | Ebene 3 | Ebene 4 | Ebene 5 |
 | --- | --- | --- | --- | --- |
 | Anmeldung, PIN, Sperre, Sitzungen, Geräte | PIN-Format | `auth/*.spec.ts` | Einrichtung, Login, Logout, Cookies | Familiengerät |
-| Zugriffsregeln (`hooks.server.ts`) | – | – | 401, 403, Umleitung | Kiosk: „Wer bist du?“ |
-| Todos | Fälligkeiten | `todos.spec.ts` | Liste anlegen + Live | – |
+| Zugriffsregeln (`hooks.server.ts`) | – | – | 401, 403, Umleitung, Familiengerät (409 ohne Auswahl, erlaubte Actions ohne Person, Auswahl zählt einmal) | Kiosk: „Wer bist du?“ |
+| Todos | Fälligkeiten | `todos.spec.ts` | Liste anlegen + Live, Detailseiten | – |
 | Anhänge (Issue #67) | Löschfristen (Schaltjahr, Jahreswechsel, Berliner Tag), Dateityp | `attachments.spec.ts` (Upload-Prüfung, Grenzen, Rückgängig, Todo löschen und zurückholen, Aufräumjob mit verwaisten Dateien, fehlenden und verschobenen Terminen) | Upload und Auslieferung mit Headern, untergeschobene Datei, über 5 MB, 401/404, Admin-Seite 403, Familiengerät | Verkleinern, Fortschritt, Vollbild, Wischen |
-| Einkauf, Stammartikel, Kaufhistorie | Mengen-Parser | `shopping.spec.ts`, `stats.spec.ts`, `spending.spec.ts` | Seiten | Ziehen, Toasts |
-| Offline-Abgleich | `ops.spec.ts` | `sync.spec.ts` (Idempotenz, Konflikte) | Endpunkt-Schutz | Offline/Online-Wechsel |
+| Einkauf, Stammartikel, Kaufhistorie | Mengen-Parser | `shopping.spec.ts`, `stats.spec.ts`, `spending.spec.ts` | Seiten, Detailseiten, Familiengerät ohne Auswahl | Ziehen, Toasts |
+| Offline-Abgleich | `ops.spec.ts`; Gerät mit nachgebildeter Outbox und gefälschtem `fetch`: Reihenfolge, Stapel, Löschen erst nach Antwort, Netzfehler, Zeitlimit, 401, ein Lauf gleichzeitig (`sync-core.spec.ts`), Zustand, Auslöser und Abmelden (`offline-state.spec.ts`), reine Teile der IndexedDB-Hülle (`offline-db.spec.ts`), Service-Worker-Regeln (`sw-rules.spec.ts`) | `sync.spec.ts` (Idempotenz, Konflikte) | Endpunkt-Schutz, Familiengerät ohne Auswahl, `/service-worker.js` | Offline/Online-Wechsel |
 | Kalender | Raster, Monatsansicht, Feiertage, Schulferien, Zeitzonen | Abgleich, Zuordnung, Schreiben, Formular, Steuerung mit gefälschtem Google-Client (`calendar/index.spec.ts`: Sperre, Zeitlimit, Einstellungen, Serie oder Instanz, Fehlertexte) | Seite ohne Google | Ansichten, Querformat |
-| Essensplan, Rezepte | Zutaten-Parser | `meals.spec.ts` | Seiten | Ziehen im Plan |
-| Wochenaufgaben | Zeiträume, Rotation | `chores.spec.ts` | Seiten | – |
-| Schule (Issue #66) | Schultag mit Ferien, Feiertagen, Änderungen und Mitnehmen, Umschaltung 15 Uhr (Sommer-/Winterzeit, Mitternacht), Uhrzeiten, Noten, Kürzel, Kontrast der Fachfarben (`src/lib/school/*.spec.ts`) | Pläne, Kopie, Zeitraster, Fächer, Bezüge zwischen Plänen, Grenzen, Änderungen und Noten mit Rückgängig, Übersicht (`server/school/*.spec.ts`) | – | – |
+| Essensplan, Rezepte | Zutaten-Parser | `meals.spec.ts` | Seiten, Detailseiten, Familiengerät ohne Auswahl | Ziehen im Plan |
+| Wochenaufgaben | Zeiträume, Rotation | `chores.spec.ts` | Seiten, Detailseiten | – |
+| Schule (Issue #66) | Schultag mit Ferien, Feiertagen, Änderungen und Mitnehmen, Umschaltung 15 Uhr (Sommer-/Winterzeit, Mitternacht), Uhrzeiten, Noten, Kürzel, Kontrast der Fachfarben (`src/lib/school/*.spec.ts`) | Pläne, Kopie, Zeitraster, Fächer, Bezüge zwischen Plänen, Grenzen, Änderungen und Noten mit Rückgängig, Übersicht (`server/school/*.spec.ts`) | Plan, Fach, Stunde, Änderung mit Rückgängig, Note, Familiengerät, Detailseiten | – |
 | Wertung, Statistik | Punkte, wer fremde Erledigungen zurücknehmen darf, Grenze für Zeitpunkte vom Gerät (`undo.spec.ts`, TM-06) | `score.spec.ts`, `stats.spec.ts`, Rücknahme in `chores.spec.ts`/`todos.spec.ts`, Rückdatierung in `sync.spec.ts` | Seiten, Kind öffnet fremdes Todo → 403, Eltern dürfen | Diagramme |
 | Hilfe | – | `help.spec.ts` (jede Seite hat ein Thema) | – | Popover |
 | Finanzen (Issue #114) | Geld, Monate, Kaskade, Liquidität, Soll-Kurve, Tilgungsplan, Zulagen (`src/lib/finance/*.spec.ts`, Referenzwerte der Mockups bzw. einer Python-Nachrechnung, T-130 bis T-142, T-150 bis T-160) | Konten, Versionen, Posten, Stände, Sparpläne, Kredite, Fördermodelle und Verträge (T-185), Freigabe, Protokoll, Export (`server/finance/*.spec.ts`), Zugriff (`finance-guard.spec.ts`), Logs (`finance-logs.spec.ts`) | Kind/Gerät 403, Freigabe, Live-Filter, Export, Kredit anlegen bis Tilgungsplan, Vorlage bis Beitragsjahr mit Rückgängig | Test-DB aus `finance-fixture.mjs` |
@@ -177,8 +182,9 @@ Diese Regeln gelten für jeden neuen und geänderten Test.
 | Fachlogik `src/lib/server/**` | 85 % | 75 % | 80 % |
 | Reine Logik `src/lib/{calendar,chores,meals,score,school}/**` | 90 % | 80 % | – |
 | Geldrechnung `src/lib/finance/**` (Issue #114) | 95 % | 90 % | – |
+| Offline-Einkauf `src/lib/shopping/**` (Issue #71) | 75 % | 80 % | – |
 
-Routen, Hooks und Browser-Code (`src/routes`, `src/lib/shopping/offline*.ts`, Service Worker) haben keinen Mindestwert; sie prüfen Smoke-Test und Oberflächenprüfung.
+Routen, Hooks und der Service Worker selbst (`src/routes`, `src/service-worker`) haben keinen Mindestwert; sie prüfen Smoke-Test und Oberflächenprüfung. Der Service Worker enthält nur die Anbindung an Browser-APIs, seine Entscheidungen liegen getestet in `src/lib/shopping/sw-rules.ts`.
 
 Abdeckung ist ein Hinweis auf Lücken, kein Ziel an sich. Neue Fachlogik bringt ihre Tests mit; die Mindestwerte werden angehoben, wenn die Abdeckung dauerhaft deutlich darüber liegt, und nie gesenkt, um eine Änderung durchzubringen.
 
@@ -289,8 +295,6 @@ Eine Änderung ist fertig, wenn alle zutreffenden Punkte erfüllt sind. Diese Li
 | Lücke | Warum noch offen | Möglicher Schritt | Issue |
 | --- | --- | --- | --- |
 | Keine automatisierten End-to-End-Tests im Browser | Playwright brächte eine große Abhängigkeit und Browser-Downloads in die CI; Ebene 5 wird bisher per Skript erledigt | Wenn Oberflächenfehler zunehmen: Playwright für wenige Kernabläufe (Einkauf offline, Termin anlegen, Kiosk) | #70 |
-| Offline-Client (`offline.svelte.ts`, IndexedDB-Hülle `offline-db.ts`) und Service Worker ohne automatische Tests; `sync-core.ts` ist seit #105 mit nachgebildeter Outbox getestet | brauchen Browser-APIs | mit `fake-indexeddb` oder im Rahmen von Playwright | #71 |
+| Die IndexedDB-Zugriffe in `offline-db.ts` (Outbox in Einfügereihenfolge, `outboxSettle` in einer Transaktion, Snapshot nur bei neuerem Stand, Löschen beim Abmelden, Verbindung freigeben bei `versionchange`) und die Handler des Service Workers (Cache API, `respondWith`, Zeitlimit 4 s, Weiterleitung auf die zuletzt benutzte Liste, Background Sync) sind ohne Tests. Getestet sind seit #71 Abgleich, Zustand und Auslöser (nachgebildete Outbox, gefälschtes `fetch`), die reinen Teile von `offline-db.ts` und alle Entscheidungen des Service Workers (`sw-rules.ts`) | IndexedDB und Cache API gibt es in Node nicht; ein selbst geschriebener Ersatz würde das Falsche testen | `fake-indexeddb` als Dev-Abhängigkeit (Entscheidung im PR zu #71), Handler im Rahmen von Playwright | #71, #70 |
 | Svelte-Komponenten ohne Tests | Logik steckt bewusst in `.ts`-Dateien | Komponenten-Logik weiter in testbare Funktionen auslagern | #72 |
-| Familiengerät nicht im Smoke-Test | Einrichtung braucht einen Admin-Ablauf mit Geräte-Token | Smoke-Test um Gerät einrichten, 409 ohne Auswahl und 403 für Einstellungen erweitern | #69 |
-| Seiten mit Parametern (`[id]`) nicht im Smoke-Test | brauchen vorher angelegte Daten | nach dem Anlegen von Testdaten die Detailseiten mit abrufen | #69 |
 | Mindestwerte gelten je Bereich nur zusammen: Vitest rechnet einen Glob-Mindestwert über alle Dateien, eine ungetestete Datei fällt neben gut getesteten nicht auf (so war es bei `calendar/index.ts` bis #109) | Einzeln liegen noch Dateien darunter, vor allem `attachments/service.ts` (0 %, Laufzeit-Hülle mit Aufräum-Timer und Sperre), `auth/devices.ts`, `meals/validate.ts`, `db/index.ts`, `db/schema.ts` und die Zweige mehrerer `stats.ts` | diese Dateien testen oder begründet ausnehmen, dann `perFile: true` für `src/lib/server/**` in `vite.config.ts` | – |

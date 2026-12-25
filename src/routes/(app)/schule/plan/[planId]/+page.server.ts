@@ -12,7 +12,7 @@ import {
 import { formString } from '#lib/server/auth/persons.ts';
 import { planWeekday } from '#lib/school/day.ts';
 import { focusDate } from '#lib/school/focus.ts';
-import { isDate } from '#lib/school/time.ts';
+import { isValidDate } from '#lib/dates.ts';
 import { findPlan, notify, planChild, requirePerson } from '../../shared.server.ts';
 import type { Actions, PageServerLoad } from './$types';
 
@@ -41,7 +41,7 @@ export const actions: Actions = {
 		const me = requirePerson(locals);
 		const plan = findPlan(params.planId);
 		const validFrom = formString(await request.formData(), 'validFrom');
-		if (!isDate(validFrom))
+		if (!isValidDate(validFrom))
 			return fail(400, { validFromError: 'Bitte ein gültiges Datum eingeben.', validFrom });
 		const result = setValidFrom(db, plan.id, validFrom);
 		if (!result.ok) return fail(400, { validFromError: result.error, validFrom });

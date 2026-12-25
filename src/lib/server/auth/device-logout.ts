@@ -12,6 +12,7 @@ import { person } from '../db/schema.ts';
 import type { Db } from './db-type.ts';
 import { deleteDevice } from './devices.ts';
 import { checkPersonPin } from './login.ts';
+import type { PersonRef } from './persons.ts';
 
 export type DeviceLogoutResult =
 	| { ok: true }
@@ -20,7 +21,7 @@ export type DeviceLogoutResult =
 export const NOT_ADMIN_MESSAGE = 'Bitte eine Person mit Admin-Recht auswählen.';
 
 /** Personen, deren PIN das Gerät abmelden darf (Admins, immer Eltern); ohne PIN-Daten. */
-export function listDeviceAdmins(db: Db) {
+export function listDeviceAdmins(db: Db): PersonRef[] {
 	return db
 		.select({ id: person.id, name: person.name, kuerzel: person.kuerzel, farbe: person.farbe })
 		.from(person)

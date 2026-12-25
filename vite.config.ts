@@ -52,7 +52,7 @@ export default defineConfig({
 		coverage: {
 			provider: 'v8',
 			include: ['src/lib/**/*.ts', 'src/routes/**/*.ts', 'src/hooks.server.ts'],
-			exclude: ['**/*.spec.ts', '**/*.d.ts', 'src/lib/server/auth/test-db.ts'],
+			exclude: ['**/*.spec.ts', '**/*.d.ts', 'src/lib/server/db/test-db.ts'],
 			reporter: ['text-summary', 'json-summary', 'html'],
 			reportsDirectory: 'coverage',
 			// Mindestwerte für die Fachlogik; Routen und Browser-Code deckt der Smoke-Test ab.
@@ -62,7 +62,10 @@ export default defineConfig({
 				// Zugriff nur für Eltern (Issue #114): klein und sicherheitskritisch.
 				'src/lib/{roles.ts,server/auth/roles.ts}': { lines: 100, branches: 100 },
 				// Geldrechnung der Finanzen (Issue #114, Kommentar 4): höher als die übrige reine Logik.
-				'src/lib/finance/**/*.ts': { lines: 95, branches: 90 }
+				'src/lib/finance/**/*.ts': { lines: 95, branches: 90 },
+				// Offline-Einkauf (Issue #71): Abgleich, Zustand, Service-Worker-Regeln; die
+				// IndexedDB-Zugriffe in offline-db.ts sind ohne Browser bzw. Ersatz nicht getestet.
+				'src/lib/shopping/**/*.ts': { lines: 75, branches: 80 }
 			}
 		},
 		projects: [

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { berlinParts, fromMinutes, isDate, isTime, normalizeTime, toMinutes } from './time.ts';
+import { fromMinutes, isTime, normalizeTime, toMinutes } from './time.ts';
 
 describe('Uhrzeiten', () => {
 	it.each([
@@ -30,27 +30,5 @@ describe('Uhrzeiten', () => {
 		expect(fromMinutes(785)).toBe('13:05');
 		expect(fromMinutes(-5)).toBe('00:00');
 		expect(fromMinutes(5000)).toBe('23:59');
-	});
-});
-
-describe('Tage', () => {
-	it('29.02. gilt nur im Schaltjahr', () => {
-		expect(isDate('2028-02-29')).toBe(true);
-		expect(isDate('2027-02-29')).toBe(false);
-	});
-
-	it.each(['2026-13-01', '2026-12-32', '17.12.2026', '', '2026-1-01'])('%s ist kein Tag', (v) => {
-		expect(isDate(v)).toBe(false);
-	});
-
-	it('berlinParts rechnet in Berliner Zeit (Winter und Sommer)', () => {
-		expect(berlinParts(new Date('2026-12-17T23:30:00Z'))).toEqual({
-			date: '2026-12-18',
-			time: '00:30'
-		});
-		expect(berlinParts(new Date('2027-07-01T22:15:00Z'))).toEqual({
-			date: '2027-07-02',
-			time: '00:15'
-		});
 	});
 });

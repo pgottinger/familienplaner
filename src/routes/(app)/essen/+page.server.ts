@@ -15,9 +15,7 @@ import {
 	restoreEntry,
 	yesterdayToRate
 } from '#lib/server/meals/index.ts';
-import { daysBetween, todayInBerlin } from '#lib/server/todos/index.ts';
-import { addDays } from '#lib/meals/format.ts';
-import { weekdayMon } from '#lib/calendar/month-view.ts';
+import { addDays, daysBetween, todayInBerlin, weekdayMon } from '#lib/dates.ts';
 import { formText } from '#lib/server/shopping/index.ts';
 import { count } from 'drizzle-orm';
 import { recipe } from '#lib/server/db/schema.ts';

@@ -452,7 +452,6 @@ Diese Punkte sind bekannt und bewusst so entschieden (oder schon als Issue erfas
 | Der Pi kann mit dem restic-Passwort auch alle Backups löschen | zweite Kopie außer Haus geplant | Issue #73 |
 | Portainer und Home Assistant auf demselben Pi (Portainer = Vollzugriff auf Docker) | nur für Eltern per Zugriffsregeln, eigene starke Passwörter | setup.md 2.4, sicherheit.md, Abschnitt 4 |
 | Tailscale ist der Vertrauensanker des Netzzugangs | 2FA aller Konten; Device Approval/Tailnet Lock, falls verfügbar | setup.md 2.3–2.5 |
-| Smoke-Test prüft das Familiengerät noch nicht | geplant | Issue #69 |
 | Familiengerät zeigt Stundenpläne und Noten der Kinder; jeder davor kann sie ansehen und ändern, ohne „Wer bist du?“ | Entscheidung 25.12.2026 (ersetzt E-5 aus #66); Gerät steht in privaten Räumen; Änderungen sieht die Familie sofort | sicherheit.md, Abschnitt 3 |
 | Ein Kind trägt „schulfrei“ oder einen früheren Schluss ein | sichtbar für die ganze Familie, `created_by` zeigt, wer es war (am Gerät leer) | Issue #66 |
 | Jede angemeldete Person (auch am Familiengerät ohne Auswahl) darf jedes Foto löschen | Entscheidung #67; Löschen mit „Rückgängig“, gelöschte Fotos bleiben bis zum Aufräumen noch eine Stunde | sicherheit.md, Abschnitt 3 |

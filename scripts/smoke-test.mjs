@@ -4,8 +4,9 @@
  *
  * Startet `node build` mit einer frischen, leeren Datenbank und prüft über HTTP, was
  * die Unit-Tests nicht erreichen: Migrationen beim Start, Zugriffsregeln in
- * hooks.server.ts, Ersteinrichtung und Anmeldung, dass jede Seite ohne Fehler rendert,
- * eine Änderung per Form Action samt Live-Ereignis, CSRF-Schutz und PWA-Dateien.
+ * hooks.server.ts, Ersteinrichtung und Anmeldung, dass jede Seite ohne Fehler rendert
+ * (auch jede Detailseite mit Parametern, mit Testdaten aus Form Actions), Familiengerät
+ * (Kioskmodus), Änderungen per Form Action samt Live-Ereignis, CSRF-Schutz und PWA-Dateien.
  *
  * Aufruf (nach `npm run build`):  node scripts/smoke-test.mjs
  * Ergebnis: Ausgabe im Terminal und test-results/smoke.json (für die CI-Zusammenfassung).
@@ -58,12 +59,18 @@ const cookieHeader = () => [...jar].map(([k, v]) => `${k}=${v}`).join('; ');
 /** HTTP-Anfrage ohne automatische Weiterleitung; mit `auth` werden Cookies gesendet. */
 async function request(
 	path,
-	{ method = 'GET', form, multipart, auth = true, origin = BASE, headers } = {}
+	{ method = 'GET', form, multipart, json, auth = true, origin = BASE, headers } = {}
 ) {
 	const h = new Headers(headers);
 	if (auth && jar.size) h.set('cookie', cookieHeader());
 	let body;
-	if (multipart) {
+	if (json !== undefined) {
+		// Wie fetch() aus der App (z. B. Offline-Abgleich des Einkaufs).
+		method = 'POST';
+		body = JSON.stringify(json);
+		h.set('content-type', 'application/json');
+		h.set('origin', origin);
+	} else if (multipart) {
 		// Datei-Upload wie ein Browser-Formular (Content-Type mit Boundary setzt fetch).
 		method = 'POST';
 		body = multipart;
@@ -90,18 +97,22 @@ function menuLinks(html, area) {
 	return new RegExp(`href="(?:\\.{1,2}/)*/?${area}"`).test(html);
 }
 
-/** Statische Seiten unter src/routes/(app) (ohne Parameter wie [id]) als URL-Pfade. */
-function appPages() {
+/**
+ * Seiten unter src/routes/(app) als URL-Pfade: ohne `params` die statischen (ohne
+ * Parameter wie [id]), mit `params` nur die mit Parametern (als Route, z. B. `/todos/[id]`).
+ */
+function appPages({ params = false } = {}) {
 	const base = join(ROOT, 'src', 'routes', '(app)');
 	const pages = [];
 	const walk = (dir) => {
 		for (const name of readdirSync(dir)) {
 			const path = join(dir, name);
 			if (statSync(path).isDirectory()) {
-				if (!name.includes('[')) walk(path);
+				if (params || !name.includes('[')) walk(path);
 			} else if (name === '+page.svelte' || name === '+page.server.ts') {
 				const rel = relative(base, dir).split(sep).filter(Boolean);
 				const url = '/' + rel.join('/');
+				if (params !== url.includes('[')) continue;
 				if (!pages.includes(url)) pages.push(url);
 			}
 		}
@@ -226,6 +237,9 @@ function firstId(html, pattern) {
 		`${pattern}([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})`
 	).exec(html)?.[1];
 }
+
+/** IDs der Testdaten für die Gruppe „Detailseiten“ (werden unterwegs gesammelt). */
+const ids = {};
 
 let exitCode = 0;
 try {
@@ -932,6 +946,7 @@ try {
 			}
 			const plan = await (await request(`/finanzen/plan?version=${versionId}`)).text();
 			const itemId = firstId(plan, '/finanzen/plan/posten/');
+			Object.assign(ids, { version: versionId, planItem: itemId, account: accountId });
 			for (const page of [
 				`/finanzen/plan/posten/${itemId}`,
 				`/finanzen/plan/versionen/${versionId}`,
@@ -990,6 +1005,7 @@ try {
 			}
 			const sections = await (await request(`/finanzen/konten/${accountId}/sparplan`)).text();
 			const sectionId = firstId(sections, `/finanzen/konten/${accountId}/sparplan/`);
+			Object.assign(ids, { month, section: sectionId });
 			const edit = await request(`/finanzen/konten/${accountId}/sparplan/${sectionId}`);
 			expect(edit.status === 200, `Abschnitt: Status ${edit.status}`);
 			const future = await request(`/finanzen/konten/${accountId}/stand/2099-12`);
@@ -1043,6 +1059,7 @@ try {
 			const actualId = firstId(actuals, `${base}/bank/`);
 			const periods = await (await request(`${base}/abschnitte`)).text();
 			const periodId = firstId(periods, `${base}/abschnitte/`);
+			Object.assign(ids, { loan: loanId, special: specialId, actual: actualId, period: periodId });
 			for (const path of [
 				'/finanzen/kredite',
 				'/finanzen',
@@ -1121,6 +1138,7 @@ try {
 			expect(model.includes('Fassung ab 2027') || model.includes('ab 2027'), 'Fassung fehlt');
 			expect(model.includes('360,00'), 'Stufe der Grundzulage fehlt');
 			const ruleId = firstId(model, `${modelPath}/fassung/`);
+			Object.assign(ids, { model: modelId, rule: ruleId });
 			for (const path of [
 				'/finanzen/foerdermodelle',
 				`${modelPath}/fassung/neu`,
@@ -1140,6 +1158,7 @@ try {
 					accounts
 				)?.[1];
 			expect(accountId, 'Konto Smoke-Vorsorge fehlt in der Liste');
+			ids.pension = accountId;
 			const accountPath = `/finanzen/konten/${accountId}`;
 			const base = `${accountPath}/vorsorge`;
 			// Ohne Vertrag leitet die Seite zum Einrichten.
@@ -1332,6 +1351,152 @@ try {
 		benPlanPath = res.headers.get('location') ?? '';
 		expect(res.status === 303 && benPlanPath.startsWith('/schule/plan/'), `Plan: ${res.status}`);
 	});
+	// --- Detailseiten (Issue #69): Testdaten über Form Actions, dann jede Seite mit Parametern ---
+	await check('Detailseiten', 'Einkaufsliste mit Artikel und Stammartikel anlegen', async () => {
+		const list = await request('/einkauf?/create', { form: { name: 'Smoke-Markt' } });
+		const location = list.headers.get('location') ?? '';
+		ids.shoppingList = /^\/einkauf\/([0-9a-f-]{36})$/.exec(location)?.[1];
+		expect(list.status === 303 && ids.shoppingList, `Liste: ${list.status} → ${location}`);
+		const add = await request(`/einkauf/${ids.shoppingList}?/add`, {
+			form: { name: 'Milch', quantity: '2 l' }
+		});
+		expect(add.status === 200, `Artikel: Status ${add.status}`);
+		const html = await (await request(`/einkauf/${ids.shoppingList}`)).text();
+		ids.shoppingItem = firstId(html, 'eintrag/');
+		expect(ids.shoppingItem, 'Eintrag fehlt in der Liste');
+		const article = await request('/einkauf/stammartikel?/create', {
+			form: { name: 'Kaffee', defaultQuantity: '1', intervalDays: '7', listId: '' }
+		});
+		expect(article.status === 200, `Stammartikel: Status ${article.status}`);
+		ids.article = firstId(await (await request('/einkauf/stammartikel')).text(), 'artikel/');
+		expect(ids.article, 'Stammartikel fehlt in der Liste');
+	});
+	await check('Detailseiten', 'Rezept anlegen', async () => {
+		const res = await request('/essen/rezepte/neu', {
+			form: { title: 'Smoke-Suppe', ingredients: '1 Karotte', instructions: 'Kochen', tags: '' }
+		});
+		const location = res.headers.get('location') ?? '';
+		ids.recipe = /^\/essen\/rezepte\/([0-9a-f-]{36})\?/.exec(location)?.[1];
+		expect(res.status === 303 && ids.recipe, `${res.status} → ${location}`);
+	});
+	await check('Detailseiten', 'Wochenaufgabe anlegen', async () => {
+		const res = await request('/aufgaben/neu', {
+			form: { name: 'Smoke-Müll', frequency: 'week:1', mode: 'fixed', fixedPerson: personId }
+		});
+		expect(res.status === 303, `Status ${res.status}`);
+		ids.chore = firstId(await (await request('/')).text(), 'aufgaben/');
+		expect(ids.chore, 'Aufgabe fehlt auf der Startseite');
+	});
+	// Schuldaten bei Ben: Er bleibt Kind, so gelten seine Seiten auch am Familiengerät unten.
+	await check('Detailseiten', 'Fach, Betreuungszeit, Note und Änderung für Ben', async () => {
+		const subject = await request(`${benPlanPath}/faecher?/add`, { form: { name: 'Sport' } });
+		expect(subject.status === 200, `Fach: Status ${subject.status}`);
+		ids.subject = firstId(await (await request(`${benPlanPath}/faecher`)).text(), 'faecher/');
+		expect(ids.subject, 'Fach fehlt in der Liste');
+		const block = await request(`${benPlanPath}/betreuung?/add`, {
+			form: { weekday: '1', start: '13:00', end: '15:00', title: 'Hort', kind: 'care' }
+		});
+		expect(block.status === 200, `Betreuung: Status ${block.status}`);
+		ids.block = firstId(await (await request(`${benPlanPath}/betreuung`)).text(), 'betreuung/');
+		expect(ids.block, 'Betreuungszeit fehlt in der Liste');
+		const grade = await request(`/schule/noten?/add&kind=${benId}`, {
+			form: { person: benId, date: '2026-12-10', subject: 'Sport', grade: '2' }
+		});
+		expect(grade.status === 200, `Note: Status ${grade.status}`);
+		ids.grade = firstId(await (await request(`/schule/noten?kind=${benId}`)).text(), 'noten/');
+		expect(ids.grade, 'Note fehlt in der Liste');
+		const change = await request('/schule/aenderung/neu', {
+			form: { person: benId, date: '2027-01-11', kind: 'info', bring: 'Turnbeutel' }
+		});
+		expect(change.status === 303, `Änderung: Status ${change.status}`);
+		const day = await (await request(`/schule?kind=${benId}&tag=2027-01-11`)).text();
+		ids.change = firstId(day, 'schule/aenderung/');
+		expect(ids.change, 'Änderung fehlt in der Tagesansicht');
+	});
+	// Für jede Route mit Parametern eine URL aus den Testdaten. Fehlt eine neue Route hier,
+	// schlägt ihre Prüfung fehl – so bleibt keine Detailseite ungeprüft.
+	const todoList = todoPath.split('/')[2];
+	const loan = `/finanzen/kredite/${ids.loan}`;
+	const account = `/finanzen/konten/${ids.account}`;
+	const pension = `/finanzen/konten/${ids.pension}`;
+	const model = `/finanzen/foerdermodelle/${ids.model}`;
+	/** @type {Record<string, string | { path: string; redirect: string }>} */
+	const detailUrls = {
+		'/aufgaben/[id]': `/aufgaben/${ids.chore}`,
+		'/aufgaben/[id]/bearbeiten': `/aufgaben/${ids.chore}/bearbeiten`,
+		'/einkauf/[id]': `/einkauf/${ids.shoppingList}`,
+		'/einkauf/[id]/eintrag/[itemId]': `/einkauf/${ids.shoppingList}/eintrag/${ids.shoppingItem}`,
+		'/einkauf/artikel/[articleId]': `/einkauf/artikel/${ids.article}`,
+		'/einstellungen/personen/[id]': `/einstellungen/personen/${childId}`,
+		'/essen/rezepte/[id]': `/essen/rezepte/${ids.recipe}`,
+		'/essen/rezepte/[id]/bearbeiten': `/essen/rezepte/${ids.recipe}/bearbeiten`,
+		'/essen/tag/[date]': '/essen/tag/2027-01-11',
+		'/finanzen/foerdermodelle/[id]': model,
+		'/finanzen/foerdermodelle/[id]/fassung/[rid]': `${model}/fassung/${ids.rule}`,
+		'/finanzen/foerdermodelle/[id]/fassung/neu': `${model}/fassung/neu`,
+		'/finanzen/konten/[id]': account,
+		'/finanzen/konten/[id]/bearbeiten': `${account}/bearbeiten`,
+		'/finanzen/konten/[id]/sparplan': `${account}/sparplan`,
+		'/finanzen/konten/[id]/sparplan/[abschnitt]': `${account}/sparplan/${ids.section}`,
+		'/finanzen/konten/[id]/sparplan/neu': `${account}/sparplan/neu`,
+		'/finanzen/konten/[id]/stand/[monat]': `${account}/stand/${ids.month}`,
+		'/finanzen/konten/[id]/vorsorge': `${pension}/vorsorge`,
+		'/finanzen/konten/[id]/vorsorge/[jahr]': `${pension}/vorsorge/2027`,
+		'/finanzen/konten/[id]/vorsorge/vertrag': `${pension}/vorsorge/vertrag`,
+		'/finanzen/kredite/[id]': loan,
+		'/finanzen/kredite/[id]/abschnitte': `${loan}/abschnitte`,
+		'/finanzen/kredite/[id]/abschnitte/[pid]': `${loan}/abschnitte/${ids.period}`,
+		'/finanzen/kredite/[id]/abschnitte/neu': `${loan}/abschnitte/neu`,
+		'/finanzen/kredite/[id]/bank': `${loan}/bank`,
+		'/finanzen/kredite/[id]/bank/[aid]': `${loan}/bank/${ids.actual}`,
+		'/finanzen/kredite/[id]/bank/neu': `${loan}/bank/neu`,
+		'/finanzen/kredite/[id]/bearbeiten': `${loan}/bearbeiten`,
+		'/finanzen/kredite/[id]/sondertilgungen': `${loan}/sondertilgungen`,
+		'/finanzen/kredite/[id]/sondertilgungen/[sid]': `${loan}/sondertilgungen/${ids.special}`,
+		'/finanzen/kredite/[id]/sondertilgungen/neu': `${loan}/sondertilgungen/neu`,
+		'/finanzen/plan/posten/[id]': `/finanzen/plan/posten/${ids.planItem}`,
+		'/finanzen/plan/versionen/[id]': `/finanzen/plan/versionen/${ids.version}`,
+		// Ohne Google-Kalender (Smoke-Test) leitet die Seite auf den Kalender um.
+		'/kalender/termin/[id]/bearbeiten': {
+			path: '/kalender/termin/smoke/bearbeiten',
+			redirect: '/kalender'
+		},
+		'/schule/aenderung/[id]': `/schule/aenderung/${ids.change}`,
+		'/schule/noten/[id]': `/schule/noten/${ids.grade}`,
+		'/schule/plan/[planId]': benPlanPath,
+		'/schule/plan/[planId]/betreuung': `${benPlanPath}/betreuung`,
+		'/schule/plan/[planId]/betreuung/[blockId]': `${benPlanPath}/betreuung/${ids.block}`,
+		'/schule/plan/[planId]/faecher': `${benPlanPath}/faecher`,
+		'/schule/plan/[planId]/faecher/[subjectId]': `${benPlanPath}/faecher/${ids.subject}`,
+		'/schule/plan/[planId]/zeitraster': `${benPlanPath}/zeitraster`,
+		'/todos/[id]': `/todos/${todoList}`,
+		'/todos/[id]/[itemId]': todoPath
+	};
+	/** Prüft eine Detailseite: 200 mit vollständigem HTML (bzw. die erwartete Umleitung). */
+	const checkDetailPage = async (target) => {
+		const { path, redirect, status } = typeof target === 'string' ? { path: target } : target;
+		expect(!/undefined|null/.test(path), `Testdaten fehlen: ${path}`);
+		const res = await request(path);
+		const location = res.headers.get('location') ?? '';
+		if (status) {
+			expect(res.status === status, `Status ${res.status}`);
+			return `${status}`;
+		}
+		if (redirect) {
+			expect(res.status === 303 && location === redirect, `${res.status} → ${location}`);
+			return `→ ${location}`;
+		}
+		expect(res.status === 200, `${path}: Status ${res.status}${location ? ` → ${location}` : ''}`);
+		expect((await res.text()).includes('</html>'), 'kein vollständiges HTML');
+		expect((res.headers.get('cache-control') ?? '').includes('no-store'), 'ohne no-store');
+	};
+	for (const route of appPages({ params: true })) {
+		await check('Detailseiten', route, async () => {
+			const target = detailUrls[route];
+			expect(target, 'keine Testdaten – URL in detailUrls (smoke-test.mjs) ergänzen');
+			return checkDetailPage(target);
+		});
+	}
 	await check(
 		'Finanzen',
 		'Admin macht das Kind zu Eltern → /finanzen in dessen laufender Sitzung 200',
@@ -1441,6 +1606,156 @@ try {
 			const target = path.replace('[list]', list).replace('[item]', item);
 			const res = await request(target, { form: { id: item, done: 'true' } });
 			expect(res.status === expected, `Status ${res.status}`);
+		});
+	}
+	// --- Familiengerät: Detailseiten, Änderungen ohne und mit Auswahl (Issue #69) ---
+	// Am Gerät ist `locals.person` ein Platzhalter ohne Person: Jede Seite muss trotzdem rendern.
+	const detailRoutes = appPages({ params: true });
+	for (const route of detailRoutes.filter((r) => !r.startsWith('/finanzen'))) {
+		await check('Familiengerät', `Detailseite ${route}`, async () => {
+			expect(jar.has('device') && !jar.has('session'), 'nicht im Kioskmodus');
+			const target = detailUrls[route];
+			expect(target, 'keine Testdaten – URL in detailUrls (smoke-test.mjs) ergänzen');
+			// Einstellungen leiten am Gerät auf die Startseite um.
+			if (route.startsWith('/einstellungen'))
+				return checkDetailPage({ path: target, redirect: '/' });
+			return checkDetailPage(target);
+		});
+	}
+	await check('Familiengerät', 'Detailseiten der Finanzen → 403', async () => {
+		const finance = detailRoutes.filter((r) => r.startsWith('/finanzen'));
+		for (const route of finance) {
+			expect(detailUrls[route], `${route}: keine Testdaten`);
+			await checkDetailPage({ path: detailUrls[route], status: 403 });
+		}
+		return `${finance.length} Seiten`;
+	});
+	let kioskTodo = '';
+	const shoppingPath = `/einkauf/${ids.shoppingList}`;
+	// Kommentar zu #69 (Fehler aus #55): Platzhalter-ID des Geräts darf nirgends als Person landen.
+	for (const [label, path, form] of [
+		['Einkauf: Artikel hinzufügen', `${shoppingPath}?/add`, { name: 'Brot' }],
+		['Einkauf: Artikel abhaken', `${shoppingPath}?/check`, { id: '[item]', checked: '1' }],
+		['Einkauf: Haken zurücknehmen', `${shoppingPath}?/check`, { id: '[item]', checked: '0' }],
+		['Einkauf: Vorschlag übernehmen', `${shoppingPath}?/suggest`, { articleId: '[article]' }],
+		['Einkauf: Eintrag ändern', `${shoppingPath}?/update`, { id: '[item]', name: 'Hafermilch' }],
+		['Einkauf: Eintrag löschen', `${shoppingPath}?/delete`, { id: '[item]' }],
+		['Todo anlegen', '/todos/[list]?/add', { title: 'Gerät-Todo' }],
+		['Essensplan: Text eintragen', '/essen/tag/2027-01-12?/setText', { text: 'Nudeln' }],
+		['Essensplan: würfeln', '/essen?/random', { date: '2027-01-13' }]
+	]) {
+		await check('Familiengerät', `ohne „Wer bist du?“ erlaubt: ${label}`, async () => {
+			expect(jar.has('device') && !jar.has('session'), 'nicht im Kioskmodus');
+			const fill = (v) =>
+				v
+					.replace('[item]', ids.shoppingItem)
+					.replace('[article]', ids.article)
+					.replace('[list]', todoPath.split('/')[2]);
+			const res = await request(fill(path), {
+				form: Object.fromEntries(Object.entries(form).map(([k, v]) => [k, fill(v)])),
+				headers: { accept: 'application/json', 'x-sveltekit-action': 'true' }
+			});
+			const body = await res.text();
+			expect(res.status === 200, `Status ${res.status}`);
+			// Actions antworten bei fetch immer mit 200; Fehler stehen im JSON.
+			expect(/^\{"type":"(success|redirect)"/.test(body), body.slice(0, 200));
+			if (label === 'Todo anlegen') kioskTodo = firstId(body, '"') ?? '';
+		});
+	}
+	await check('Familiengerät', 'Gespeicherte Änderungen ohne Person sind sichtbar', async () => {
+		const list = await (await request(shoppingPath)).text();
+		expect(list.includes('Brot') && list.includes('Kaffee'), 'Artikel fehlen auf der Liste');
+		const deleted = await request(`${shoppingPath}/eintrag/${ids.shoppingItem}`);
+		expect(deleted.status === 404, `gelöschter Eintrag: Status ${deleted.status}`);
+		const meals = await (await request('/essen/tag/2027-01-12')).text();
+		expect(meals.includes('Nudeln'), 'Essensplan ohne Eintrag');
+	});
+	await check('Familiengerät', 'ohne „Wer bist du?“: Einkauf abschließen → 409', async () => {
+		const res = await request(`${shoppingPath}?/finish`, { form: { amount: '' } });
+		expect(res.status === 409, `Status ${res.status}`);
+	});
+	await check(
+		'Familiengerät',
+		'Offline-Einkaufsabgleich ohne „Wer bist du?“ wird übernommen',
+		async () => {
+			const itemId = crypto.randomUUID();
+			const at = Date.now();
+			const res = await request('/api/einkauf/sync', {
+				json: {
+					version: 2,
+					ops: [
+						{
+							id: crypto.randomUUID(),
+							type: 'add',
+							listId: ids.shoppingList,
+							itemId,
+							at,
+							name: 'Butter',
+							quantity: null
+						},
+						{
+							id: crypto.randomUUID(),
+							type: 'check',
+							listId: ids.shoppingList,
+							itemId,
+							at: at + 1,
+							checked: true
+						}
+					]
+				}
+			});
+			expect(res.status === 200, `Status ${res.status}`);
+			const { results } = await res.json();
+			expect(
+				results.length === 2 && results.every((r) => r.status === 'ok'),
+				JSON.stringify(results)
+			);
+			expect((await (await request(shoppingPath)).text()).includes('Butter'), 'Butter fehlt');
+		}
+	);
+	await check(
+		'Familiengerät',
+		'mit „Wer bist du?“: Todo abhaken wird der Person zugeordnet',
+		async () => {
+			expect(kioskTodo, 'kein Todo am Gerät angelegt');
+			const path = `/todos/${todoPath.split('/')[2]}/${kioskTodo}`;
+			jar.set('fp_actor', benId);
+			const res = await request(`${path}?/toggle`, { form: { id: kioskTodo, done: '1' } });
+			expect(res.status === 200, `Status ${res.status}`);
+			expect(!jar.has('fp_actor'), 'Auswahl nach der Änderung nicht gelöscht');
+			const html = await (await request(path)).text();
+			expect(html.includes('Erledigt') && html.includes('von Ben'), 'nicht Ben zugeordnet');
+			// Die Auswahl gilt nur für eine Änderung: die nächste braucht sie wieder.
+			const again = await request(`${path}?/toggle`, { form: { id: kioskTodo, done: '0' } });
+			expect(again.status === 409, `ohne neue Auswahl: Status ${again.status}`);
+		}
+	);
+	for (const [method, path, redirect] of [
+		['GET', '/einstellungen', '/'],
+		['GET', '/einstellungen/personen', '/'],
+		['GET', '/einstellungen/geraete', '/'],
+		['GET', '/konto', '/'],
+		['POST', '/einstellungen/personen/neu'],
+		['POST', '/einstellungen/geraete?/signOutAll'],
+		['POST', `/einstellungen/personen/${benId}?/delete`],
+		['POST', '/konto?/setTheme']
+	]) {
+		const expected = method === 'GET' ? `Umleitung auf ${redirect}` : '403';
+		await check('Familiengerät', `${method} ${path} → ${expected}`, async () => {
+			expect(jar.has('device') && !jar.has('session'), 'nicht im Kioskmodus');
+			if (method === 'GET') {
+				const res = await request(path);
+				const location = res.headers.get('location');
+				expect(res.status === 303 && location === redirect, `${res.status} → ${location}`);
+				return;
+			}
+			// Auch mit Auswahl einer Person (hier dem Admin) nicht.
+			for (const actor of [null, personId]) {
+				if (actor) jar.set('fp_actor', actor);
+				const res = await request(path, { form: { theme: 'dark', name: 'x', adminPin: '1234' } });
+				jar.delete('fp_actor');
+				expect(res.status === 403, `${actor ? 'mit' : 'ohne'} Auswahl: Status ${res.status}`);
+			}
 		});
 	}
 	await check(

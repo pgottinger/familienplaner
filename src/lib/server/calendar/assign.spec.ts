@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { assignPersons, matchAttendees, parseTitlePrefix, type PersonRef } from './assign.ts';
+import { assignPersons, matchAttendees, parseTitlePrefix, type CalendarPerson } from './assign.ts';
 
-const persons: PersonRef[] = [
+const persons: CalendarPerson[] = [
 	{ id: 'a', name: 'Anna', kuerzel: 'A', googleEmail: 'anna@gmail.com' },
 	{ id: 'b', name: 'Ben', kuerzel: 'B', googleEmail: null },
 	{ id: 'm', name: 'Anna Maria', kuerzel: 'AM', googleEmail: 'am@example.org' }
@@ -40,7 +40,7 @@ describe('Personen-Präfix im Titel', () => {
 	});
 
 	it('Kürzel hat Vorrang vor gleichlautendem Namen', () => {
-		const p: PersonRef[] = [
+		const p: CalendarPerson[] = [
 			{ id: '1', name: 'B', kuerzel: 'X', googleEmail: null },
 			{ id: '2', name: 'Berta', kuerzel: 'B', googleEmail: null }
 		];

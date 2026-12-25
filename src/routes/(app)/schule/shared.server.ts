@@ -9,10 +9,7 @@ import { getPlan, isUuid, listChildren, type SchoolChild } from '#lib/server/sch
  * Angemeldete Person für `load` und Form Actions. Im Bereich Schule dürfen alle Angemeldeten
  * alles (E-1), auch das Familiengerät ohne „Wer bist du?“ (Entscheidung 25.12.2026).
  */
-export function requirePerson(locals: App.Locals): CurrentPerson {
-	if (!locals.person) error(401, 'Bitte zuerst anmelden.');
-	return locals.person;
-}
+export { requirePerson } from '#lib/server/auth/index.ts';
 
 /** Änderung im Bereich Schule an alle offenen Geräte melden. */
 export function notify(person: CurrentPerson) {

@@ -8,10 +8,11 @@ import type {
 	NewEventRecurrence,
 	RecurrenceFrequency
 } from '../../calendar/types.ts';
-import { assignPersons, parseTitlePrefix, type PersonRef } from './assign.ts';
+import { assignPersons, parseTitlePrefix, type CalendarPerson } from './assign.ts';
 import type { GoogleEvent, GoogleEventPatch } from './google.ts';
 import { attendeeEmails } from './sync.ts';
-import { TIME_ZONE, addDays, berlinDateTime, toLocalSpan, zonedTimeToInstant } from './time.ts';
+import { TIME_ZONE, addDays, berlinDateTime } from '../../dates.ts';
+import { toLocalSpan, zonedTimeToInstant } from './time.ts';
 import { buildRecurrence, buildSummary } from './write.ts';
 
 export const UNSUPPORTED_RECURRENCE =
@@ -128,7 +129,7 @@ function parseUntil(value: string, startTime: string | null): string | null {
  */
 export function toEditable(
 	event: GoogleEvent,
-	persons: PersonRef[]
+	persons: CalendarPerson[]
 ): { event: NewCalendarEvent; recurrence: NewEventRecurrence | null } | null {
 	if (!event.start) return null;
 	const span = toLocalSpan(event.start, event.end);
@@ -178,7 +179,7 @@ function sameSet(a: string[], b: string[]): boolean {
 export function buildUpdatedSummary(
 	original: GoogleEvent,
 	input: NewCalendarEvent,
-	persons: PersonRef[]
+	persons: CalendarPerson[]
 ): string | null {
 	const originalSummary = original.summary ?? '';
 	const before = assignPersons(originalSummary, attendeeEmails(original), persons);
@@ -202,7 +203,7 @@ export function buildUpdatedSummary(
 export function buildPatch(
 	original: GoogleEvent,
 	input: NewCalendarEvent,
-	persons: PersonRef[],
+	persons: CalendarPerson[],
 	withRecurrence: boolean
 ): GoogleEventPatch | null {
 	const summary = buildUpdatedSummary(original, input, persons);
