@@ -7,19 +7,26 @@ import type { Db } from '../auth/db-type.ts';
 import { addMonths, monthOfDate } from '../../finance/months.ts';
 import {
 	deviation,
+	FORECAST_YEARS,
+	forecastEnd,
+	historicReturn,
 	history,
 	historyRange,
+	projectCurve,
 	targetAt,
 	targetCurve,
 	targetStatus,
 	type Deviation,
+	type ExtraInflows,
+	type TaxSettings,
 	type HistoryRow,
 	type TargetPoint,
 	type TargetStatus
 } from '../../finance/savings.ts';
 import { listAccounts, type Account } from './accounts.ts';
-import { balancesByAccount, type Balance } from './balances.ts';
-import { sectionsByAccount, type Section } from './savings-plans.ts';
+import { balancesByAccount, listBalances, type Balance } from './balances.ts';
+import { calendarYear, loadSubsidyInflows, type PlanData } from './pension-view.ts';
+import { listSections, sectionsByAccount, type Section } from './savings-plans.ts';
 
 export interface AccountSavings {
 	account: Account;
@@ -35,6 +42,20 @@ export interface AccountSavings {
 	/** Monatsliste vom ersten Stand bzw. Sparplanbeginn bis zum letzten Stand bzw. Vormonat. */
 	history: HistoryRow<Balance>[];
 	target: TargetStatus | null;
+	/**
+	 * Soll nach dem Ende der Monatsliste bis zum Zielmonat bzw. einige Jahre voraus (Prognose
+	 * fürs Diagramm); leer ohne Sparplan und bei archivierten Konten.
+	 */
+	forecast: TargetPoint[];
+	/** Zulagen der Altersvorsorge, die ins Soll eingehen (Monat → Cent); leer ohne Vertrag. */
+	inflows: ExtraInflows;
+	/**
+	 * Fortschreibung vom neuesten Stand bis zum Ende der Prognose mit der angenommenen Rendite
+	 * des Sparplans; leer ohne Stand oder ohne Prognose.
+	 */
+	projection: TargetPoint[];
+	/** Dasselbe mit der bisherigen Rendite seit dem ersten Stand; null, wenn sie fehlt. */
+	historic: { returnMilliPct: number; curve: TargetPoint[] } | null;
 }
 
 /** Letzter abgeschlossener Monat (Standard für „Stände eintragen“). */
@@ -46,13 +67,30 @@ export function buildAccountSavings(
 	account: Account,
 	balances: Balance[],
 	sections: Section[],
-	now: Date
+	now: Date,
+	inflows: ExtraInflows = new Map(),
+	tax: TaxSettings | null = null
 ): AccountSavings {
 	const until = lastClosedMonth(now);
 	const range = historyRange(balances, sections, until);
-	const curve = range ? targetCurve(sections, range.to) : [];
+	const curve = range ? targetCurve(sections, range.to, inflows, tax) : [];
 	const latest = balances.at(-1) ?? null;
 	const sollAtLatest = latest ? targetAt(curve, latest.month) : null;
+	const target = targetStatus(sections, until, inflows, tax);
+	const end = range && !account.archivedAt ? forecastEnd(sections, range.to, target) : null;
+	const forecast =
+		range && end ? targetCurve(sections, end, inflows, tax).filter((p) => p.month > range.to) : [];
+	const forecastTo = forecast.at(-1)?.month ?? null;
+	const from = latest && forecastTo ? { month: latest.month, cents: latest.balanceCents } : null;
+	const projection = from ? projectCurve(sections, from, forecastTo!, inflows, tax) : [];
+	const historicRate = from ? historicReturn(balances, sections, inflows) : null;
+	const historic =
+		from && historicRate !== null
+			? {
+					returnMilliPct: historicRate,
+					curve: projectCurve(sections, from, forecastTo!, inflows, tax, historicRate)
+				}
+			: null;
 	return {
 		account,
 		balances,
@@ -62,16 +100,68 @@ export function buildAccountSavings(
 		sollAtLatest,
 		deviation: deviation(latest?.balanceCents ?? null, sollAtLatest),
 		history: range ? history(balances, curve, range.from, range.to) : [],
-		target: targetStatus(sections, until)
+		target,
+		forecast,
+		inflows,
+		projection,
+		historic
 	};
 }
 
+/**
+ * Zulagen der Altersvorsorge fürs Soll (Konto → Monat → Cent), so weit, wie Soll, Ziel und
+ * Prognose rechnen (bis zu {@link FORECAST_YEARS} Jahre voraus).
+ */
+export function loadInflows(db: Db, now: Date, plan?: PlanData) {
+	return loadSubsidyInflows(db, now, calendarYear(now) + FORECAST_YEARS + 1, plan);
+}
+
 /** Alle Konten (archivierte eingeschlossen) in Spaltenreihenfolge. */
-export function loadSavings(db: Db, now = new Date()): AccountSavings[] {
+export function loadSavings(db: Db, now = new Date(), plan?: PlanData): AccountSavings[] {
 	const balances = balancesByAccount(db);
 	const sections = sectionsByAccount(db);
+	const inflows = loadInflows(db, now, plan);
 	return listAccounts(db).map((a) =>
-		buildAccountSavings(a, balances.get(a.id) ?? [], sections.get(a.id) ?? [], now)
+		buildAccountSavings(
+			a,
+			balances.get(a.id) ?? [],
+			sections.get(a.id) ?? [],
+			now,
+			inflows.get(a.id)
+		)
+	);
+}
+
+/**
+ * Steuern für die Ansicht „mit Steuern“: nur bei Depots (ETF); Altersvorsorge wird in der
+ * Ansparphase nicht versteuert. Sonst null.
+ */
+export function taxSettingsOf(account: Account): TaxSettings | null {
+	if (account.kind !== 'depot') return null;
+	return {
+		allowanceCents: account.taxAllowanceCents,
+		partialExemptionBp: account.partialExemptionBp,
+		churchTaxBp: account.churchTaxBp
+	};
+}
+
+/**
+ * Sicht auf ein Konto (Kontoseite): wie {@link loadSavings}, nur für dieses Konto; mit
+ * `withTax` Soll, Ziel und Prognose nach Steuern (nur Depots, {@link taxSettingsOf}).
+ */
+export function loadAccountSavings(
+	db: Db,
+	account: Account,
+	now = new Date(),
+	withTax = false
+): AccountSavings {
+	return buildAccountSavings(
+		account,
+		listBalances(db, account.id),
+		listSections(db, account.id),
+		now,
+		loadInflows(db, now).get(account.id),
+		withTax ? taxSettingsOf(account) : null
 	);
 }
 

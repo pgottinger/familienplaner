@@ -5,7 +5,13 @@ import { createTestDb } from '../db/test-db.ts';
 import type { Db } from '../auth/db-type.ts';
 import { ALL_MONTHS } from '../../finance/months.ts';
 import { rhythmMask } from '../../finance/savings.ts';
-import { createAccount, deleteAccount, getAccount, updateAccount } from './accounts.ts';
+import {
+	createAccount,
+	deleteAccount,
+	getAccount,
+	setAccountArchived,
+	updateAccount
+} from './accounts.ts';
 import { listAudit } from './audit.ts';
 import {
 	balanceCount,
@@ -20,6 +26,7 @@ import { seedFinanceFixture, seedSavingsFixture } from './fixture.ts';
 import {
 	BALANCE_CLEARED,
 	LIMITS,
+	parseAccountForm,
 	parseBalanceForm,
 	parseMilliPct,
 	parseSectionForm,
@@ -36,7 +43,13 @@ import {
 	sectionCount,
 	updateSection
 } from './savings-plans.ts';
-import { lastClosedMonth, loadSavings, savingsOverview } from './savings-view.ts';
+import {
+	lastClosedMonth,
+	loadAccountSavings,
+	loadSavings,
+	savingsOverview,
+	taxSettingsOf
+} from './savings-view.ts';
 import { UNDO_MS } from './undo.ts';
 import { loadPlanView } from './view.ts';
 
@@ -534,7 +547,7 @@ describe('Sparplan (US-11)', () => {
 		expect(restoreSection(db, again.token, a, anna, NOW).ok).toBe(false);
 	});
 
-	it('Formular: Rendite in Prozent, Rhythmus, Ziel mit Monat, Fehler je Feld', () => {
+	it('Formular: Rendite in Prozent, Rhythmus, Ziel mit Monat oder nur Zielmonat, Fehler je Feld', () => {
 		const ok = parseSectionForm(
 			form([
 				['fromMonth', '2026-02'],
@@ -581,14 +594,14 @@ describe('Sparplan (US-11)', () => {
 			])
 		);
 		expect(order.errors).toEqual({ targetMonth: 'Der Zielmonat liegt vor dem Beginn.' });
-		expect(
-			parseSectionForm(
-				form([
-					['fromMonth', '2026-02'],
-					['targetMonth', '2027-12']
-				])
-			).errors
-		).toEqual({ target: 'Zum Zielmonat bitte einen Betrag angeben.' });
+		const monthOnly = parseSectionForm(
+			form([
+				['fromMonth', '2026-02'],
+				['targetMonth', '2027-12']
+			])
+		);
+		expect(monthOnly.errors).toEqual({});
+		expect(monthOnly.fields).toMatchObject({ targetCents: null, targetMonth: '2027-12' });
 	});
 
 	it('„wie bisher“ übernimmt die Ratenmonate, statt sie mit dem Beginn zu verschieben (F-K7)', () => {
@@ -642,6 +655,36 @@ describe('Sicht auf die Sparkonten (Bilder 1, 6)', () => {
 		expect(etf.history.find((h) => h.month === '2026-09')!.change).toBeNull();
 		expect(etf.target).toMatchObject({ targetCents: 3000000, targetMonth: '2028-12' });
 		expect(lastClosedMonth(NOW)).toBe('2026-11');
+		// Prognose fürs Diagramm schließt an den Verlauf an und reicht bis zum Zielmonat.
+		expect(etf.forecast[0].month).toBe('2026-12');
+		expect(etf.forecast.at(-1)!.month).toBe('2028-12');
+		expect(etf.forecast[0].cents).toBeGreaterThan(etf.history.at(-1)!.soll!);
+		// Fortschreibungen vom Stand 11/2026 bis zum Ende der Prognose.
+		expect(etf.projection[0].month).toBe('2026-12');
+		expect(etf.projection.at(-1)!.month).toBe('2028-12');
+		// 738,65 € unter Soll gestartet: bleibt darunter.
+		expect(etf.projection.at(-1)!.cents).toBeLessThan(etf.forecast.at(-1)!.cents);
+		expect(etf.historic!.returnMilliPct).toBeLessThan(5000);
+		expect(etf.historic!.curve.at(-1)!.month).toBe('2028-12');
+	});
+
+	it('Prognose auch ohne Stand gleich nach dem Anlegen des Sparplans, nicht bei archivierten Konten', () => {
+		const fresh = account('Neues Depot');
+		createSection(
+			db,
+			fresh,
+			sectionFields({ fromMonth: '2026-12', targetCents: null, targetMonth: '2040-06' }),
+			anna,
+			NOW
+		);
+		const view = loadSavings(db, NOW).find((s) => s.account.id === fresh)!;
+		expect(view.history.map((h) => h.month)).toEqual(['2026-12']);
+		expect(view.forecast[0].month).toBe('2027-01');
+		expect(view.forecast.at(-1)!.month).toBe('2040-06');
+		expect(view.target).toMatchObject({ targetCents: null, targetMonth: '2040-06' });
+		expect(view.target!.sollAtTarget).toBe(view.forecast.at(-1)!.cents);
+		expect(setAccountArchived(db, fresh, true, anna, NOW).ok).toBe(true);
+		expect(loadSavings(db, NOW).find((s) => s.account.id === fresh)!.forecast).toEqual([]);
 	});
 
 	it('Übersicht: Vermögen aus den letzten Ständen, fehlende Stände und Konten unter Soll', () => {
@@ -739,5 +782,111 @@ describe('Sicht auf die Sparkonten (Bilder 1, 6)', () => {
 		for (const entry of listAudit(db, -1)) {
 			for (const d of digits.filter((x) => x.length >= 4)) expect(entry.label).not.toContain(d);
 		}
+	});
+});
+
+describe('Steuern am Depot (Freistellungsauftrag, Ansicht „mit Steuern“)', () => {
+	const accountForm = (extra: [string, string][] = []) =>
+		form([['name', 'ETF'], ['kind', 'depot'], ...extra]);
+
+	it('Formular: Freistellungsauftrag, Teilfreistellung und Kirchensteuer; Fehler je Feld', () => {
+		const ok = parseAccountForm(
+			accountForm([
+				['taxAllowance', '1.000'],
+				['partialExemption', '3000'],
+				['churchTax', '900']
+			]),
+			[]
+		);
+		expect(ok.fields).toMatchObject({
+			taxAllowanceCents: 100_000,
+			partialExemptionBp: 3000,
+			churchTaxBp: 900
+		});
+		const bad = parseAccountForm(
+			accountForm([
+				['taxAllowance', '-5'],
+				['partialExemption', '4200'],
+				['churchTax', '700']
+			]),
+			[]
+		);
+		expect(Object.keys(bad.errors).sort()).toEqual([
+			'churchTax',
+			'partialExemption',
+			'taxAllowance'
+		]);
+		// Ohne die Felder (andere Kontoart) bleiben die gespeicherten Werte unberührt.
+		const none = parseAccountForm(
+			form([
+				['name', 'Giro'],
+				['kind', 'giro']
+			]),
+			[]
+		);
+		expect(none.fields).not.toHaveProperty('taxAllowanceCents');
+		expect(none.fields).not.toHaveProperty('churchTaxBp');
+	});
+
+	it('Speichern behält die Steuerwerte, wenn das Formular sie nicht schickt', () => {
+		const a = account('ETF');
+		updateAccount(
+			db,
+			a,
+			{
+				...accountFields('ETF', { kind: 'depot', isMain: true }),
+				taxAllowanceCents: 80_000,
+				churchTaxBp: 800
+			},
+			anna,
+			NOW
+		);
+		updateAccount(
+			db,
+			a,
+			accountFields('ETF', { kind: 'depot', isMain: true, bank: 'Neu' }),
+			anna,
+			NOW
+		);
+		expect(getAccount(db, a)).toMatchObject({
+			bank: 'Neu',
+			taxAllowanceCents: 80_000,
+			partialExemptionBp: 3000,
+			churchTaxBp: 800
+		});
+	});
+
+	it('nur Depots werden versteuert; Altersvorsorge und Tagesgeld nie', () => {
+		const depot = getAccount(db, account('ETF'))!;
+		expect(taxSettingsOf({ ...depot, kind: 'depot' })).toEqual({
+			allowanceCents: 0,
+			partialExemptionBp: 3000,
+			churchTaxBp: 0
+		});
+		expect(taxSettingsOf({ ...depot, kind: 'pension' })).toBeNull();
+		expect(taxSettingsOf({ ...depot, kind: 'savings' })).toBeNull();
+	});
+
+	it('mit Steuern liegen Soll und Prognose unter dem Soll ohne Steuern, der Stand bleibt', () => {
+		const a = account('ETF');
+		updateAccount(
+			db,
+			a,
+			{ ...accountFields('ETF', { kind: 'depot', isMain: true }), taxAllowanceCents: 100_000 },
+			anna,
+			NOW
+		);
+		createSection(db, a, sectionFields({ targetMonth: '2035-12' }), anna, NOW);
+		saveBalances(db, '2026-11', [row(a, 2_200_000)], anna, NOW);
+		const acc = getAccount(db, a)!;
+		const plain = loadAccountSavings(db, acc, NOW);
+		const taxed = loadAccountSavings(db, acc, NOW, true);
+		expect(taxed.latest).toEqual(plain.latest);
+		expect(taxed.forecast.at(-1)!.month).toBe('2035-12');
+		expect(taxed.target!.sollAtTarget!).toBeLessThan(plain.target!.sollAtTarget!);
+		const paid = [...taxed.curve, ...taxed.forecast].reduce((sum, p) => sum + p.tax, 0);
+		expect(paid).toBeGreaterThan(0);
+		// Ohne „mit Steuern“ wird nichts abgezogen.
+		expect([...plain.curve, ...plain.forecast].every((p) => p.tax === 0)).toBe(true);
 	});
 });

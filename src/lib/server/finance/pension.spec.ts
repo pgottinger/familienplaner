@@ -4,7 +4,7 @@ import { finAccount, finSubsidyRule, person } from '../db/schema.ts';
 import { createTestDb } from '../db/test-db.ts';
 import type { Db } from '../auth/db-type.ts';
 import { SUBSIDY_TEMPLATES } from '../../finance/subsidy.ts';
-import { createAccount, deleteAccount, updateAccount } from './accounts.ts';
+import { createAccount, deleteAccount, getAccount, updateAccount } from './accounts.ts';
 import { listAudit } from './audit.ts';
 import { exportSheets, loadExportData } from './export.ts';
 import { seedFinanceFixture, seedPensionFixture } from './fixture.ts';
@@ -43,6 +43,9 @@ import {
 	type RuleValues
 } from './pension-parse.ts';
 import { loadPensionView, loadPensionViews, pensionOverview } from './pension-view.ts';
+import { createSection } from './savings-plans.ts';
+import { loadAccountSavings, loadSavings } from './savings-view.ts';
+import { ALL_MONTHS } from '../../finance/months.ts';
 import type { AccountFields } from './parse.ts';
 
 /** Issue #114, Stufe 4 (US-16 bis US-19, E-13, E-14): geförderte Altersvorsorge. Nur erfundene Daten. */
@@ -514,6 +517,73 @@ describe('Sicht je Vertrag (Bild 8, US-17, US-18)', () => {
 			expectedCents: 8_000,
 			differenceCents: 0
 		});
+	});
+
+	it('ohne Eingänge im Plan zählen die Raten des Sparplans als Eigenbeitrag', () => {
+		const id = template('avd');
+		const acc = account();
+		savePension(db, acc, contract(id), null, anna, NOW);
+		createSection(
+			db,
+			acc,
+			{
+				fromMonth: '2027-01',
+				startBalanceCents: 0,
+				rateCents: 15_000,
+				rateMonths: ALL_MONTHS,
+				returnMilliPct: 0,
+				targetCents: null,
+				targetMonth: '2030-12'
+			},
+			anna,
+			NOW
+		);
+		const y = loadPensionView(db, acc, NOW)!.years[0];
+		expect(y).toMatchObject({
+			year: 2027,
+			ownCents: 180_000,
+			ownSource: 'savings',
+			ownMonthlyCents: 15_000,
+			expectedCents: 114_000
+		});
+		expect(y.subsidy?.minOwnReached).toBe(true);
+	});
+
+	it('die Zulage geht im April des Folgejahres ins Soll, erhalten vor erwartet', () => {
+		const id = template('avd');
+		const acc = account();
+		savePension(db, acc, contract(id), null, anna, NOW);
+		createSection(
+			db,
+			acc,
+			{
+				fromMonth: '2027-01',
+				startBalanceCents: 0,
+				rateCents: 15_000,
+				rateMonths: ALL_MONTHS,
+				returnMilliPct: 0,
+				targetCents: null,
+				targetMonth: '2028-12'
+			},
+			anna,
+			NOW
+		);
+		const soll = (month: string) =>
+			loadAccountSavings(db, getAccount(db, acc)!, NOW).forecast.find((p) => p.month === month)!
+				.cents;
+		// Ohne Stand: Diagramm und Prognose gleich nach dem Anlegen, mit 1.140 € Zulage für 2027.
+		expect(soll('2028-03')).toBe(15 * 15_000);
+		expect(soll('2028-04')).toBe(16 * 15_000 + 114_000);
+		// Ziel 12/2028: 24 Raten + Zulage 2027; die für 2028 kommt erst 04/2029.
+		expect(loadAccountSavings(db, getAccount(db, acc)!, NOW).target!.sollAtTarget).toBe(
+			24 * 15_000 + 114_000
+		);
+		savePensionYear(db, acc, 2027, yearFields({ receivedCents: 113_000 }), null, anna, NOW);
+		expect(soll('2028-04')).toBe(16 * 15_000 + 113_000);
+		// Dieselbe Rechnung in der Liste aller Konten.
+		const all = loadSavings(db, NOW).find((s) => s.account.id === acc)!;
+		expect(all.inflows.get('2028-04')).toBe(113_000);
+		expect(all.inflows.get('2029-04')).toBe(114_000);
 	});
 
 	it('Eigenbeitrag von Hand geht vor den Plan; Mindesteigenbeitrag laut Anbieter (E-13)', () => {

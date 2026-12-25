@@ -110,7 +110,19 @@
 		</div>
 		<div class="grid grid-cols-2 gap-3">
 			<div>
-				<label for="sec-target" class="ui-label">Ziel (optional)</label>
+				<label for="sec-target-month" class="ui-label">Zielmonat (optional)</label>
+				<input
+					id="sec-target-month"
+					name="targetMonth"
+					type="month"
+					value={values.targetMonth}
+					class="ui-input"
+					aria-describedby={err('targetMonth')}
+				/>
+				{@render fieldError('targetMonth')}
+			</div>
+			<div>
+				<label for="sec-target" class="ui-label">Zielbetrag (optional)</label>
 				<input
 					id="sec-target"
 					name="target"
@@ -121,18 +133,6 @@
 					aria-describedby={err('target')}
 				/>
 				{@render fieldError('target')}
-			</div>
-			<div>
-				<label for="sec-target-month" class="ui-label">bis</label>
-				<input
-					id="sec-target-month"
-					name="targetMonth"
-					type="month"
-					value={values.targetMonth}
-					class="ui-input"
-					aria-describedby={err('targetMonth')}
-				/>
-				{@render fieldError('targetMonth')}
 			</div>
 		</div>
 	</div>

@@ -775,6 +775,13 @@ export const finAccount = sqliteTable('fin_account', {
 	startFromBalance: integer('start_from_balance', { mode: 'boolean' }).notNull().default(false),
 	/** Puffer im Liquiditätsverlauf (U-9). */
 	bufferCents: integer('buffer_cents').notNull().default(0),
+	/**
+	 * Steuern im Diagramm „mit Steuern“ (nur Art Depot): Freistellungsauftrag je Jahr,
+	 * Teilfreistellung und Kirchensteuersatz in Hundertstel Prozent (src/lib/finance/savings.ts).
+	 */
+	taxAllowanceCents: integer('tax_allowance_cents').notNull().default(0),
+	partialExemptionBp: integer('partial_exemption_bp').notNull().default(3000),
+	churchTaxBp: integer('church_tax_bp').notNull().default(0),
 	archivedAt: integer('archived_at', { mode: 'timestamp_ms' }),
 	createdBy: text('created_by').references(() => person.id, { onDelete: 'set null' }),
 	createdAt: integer('created_at', { mode: 'timestamp_ms' }).notNull(),

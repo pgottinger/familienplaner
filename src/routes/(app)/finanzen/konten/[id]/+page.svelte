@@ -31,13 +31,46 @@
 				? { message: 'Stand wiederhergestellt', undo: undefined }
 				: null
 	);
-	const chartLabel = $derived(
-		data.latest
-			? `Verlauf ${data.account.name}: Stand ${monthShort(data.latest.month)} ${formatEuro(data.latest.cents)}` +
-					(data.latest.soll !== null ? `, Soll ${formatEuro(data.latest.soll)}` : '') +
-					(data.latest.deviation ? `, ${deviationText(data.latest.deviation)}` : '')
-			: `Verlauf ${data.account.name}: nur Soll aus dem Sparplan`
+	const forecastLast = $derived(data.chart.findLast((p) => p.forecast) ?? null);
+	const chartTarget = $derived(
+		data.chartTarget
+			? {
+					month: data.chartTarget.targetMonth ?? data.chartTarget.reachedIn,
+					cents: data.chartTarget.targetCents
+				}
+			: null
 	);
+	const accountHref = $derived(resolve('/(app)/finanzen/konten/[id]', { id: data.account.id }));
+	const chartLabel = $derived(
+		(data.latest
+			? `Verlauf ${data.account.name}: Stand ${monthShort(data.latest.month)} ${formatEuro(data.latest.cents)}` +
+				(data.latest.soll !== null ? `, Soll ${formatEuro(data.latest.soll)}` : '') +
+				(data.latest.deviation ? `, ${deviationText(data.latest.deviation)}` : '')
+			: `Verlauf ${data.account.name}: nur Soll aus dem Sparplan`) +
+			(forecastLast?.soll != null
+				? `, Prognose ${monthShort(forecastLast.month)} ${formatEuro(forecastLast.soll)}`
+				: '') +
+			(data.tax?.on ? ', Soll und Prognose nach Steuern' : '')
+	);
+	const hasIst = $derived(data.chart.some((p) => p.ist !== null));
+	const hasProj = $derived(data.chart.some((p) => p.proj !== null));
+	const hasHist = $derived(data.chart.some((p) => p.hist !== null));
+	const planPct = $derived(data.returns.plan ? `${data.returns.plan} p. a.` : '');
+	const histPct = $derived(
+		data.returns.historic !== null ? `bisher ${formatMilliPct(data.returns.historic)} p. a.` : ''
+	);
+	// Kurze Namen für den Kasten beim Antippen (die Legende nennt die Renditen ausführlich).
+	const names = $derived({
+		soll: 'Soll',
+		proj: 'ab Stand, Annahme',
+		hist:
+			data.returns.historic !== null
+				? `ab Stand, ${formatMilliPct(data.returns.historic)}`
+				: 'ab Stand, bisher'
+	});
+	const endMonth = $derived(data.ends.month ? monthShort(data.ends.month) : '');
+	// Geschütztes Leerzeichen: „€“ bricht nicht allein in die nächste Zeile.
+	const euro = (c: number) => formatEuro(c, { whole: true }).replace(' €', '\u00a0€');
 	const tone = (cents: number) => (cents < 0 ? 'text-red-700 dark:text-red-400' : '');
 </script>
 
@@ -45,7 +78,8 @@
 	<title>{data.account.name} · Finanzen · Familienplaner</title>
 </svelte:head>
 
-<div class="mx-auto max-w-xl space-y-4">
+<!-- Ab Desktop-Breite über die ganze Breite: links Stand und Diagramm, rechts Sparplan und Monate. -->
+<div class="mx-auto max-w-xl space-y-4 lg:max-w-none">
 	<div class="flex items-start justify-between gap-2">
 		<div class="min-w-0">
 			<BackLink href={resolve('/(app)/finanzen/konten')}>Konten</BackLink>
@@ -71,168 +105,271 @@
 		<p class="whitespace-pre-line text-slate-700 dark:text-slate-300">{data.account.description}</p>
 	{/if}
 
-	<section class="space-y-3 ui-card">
-		{#if data.latest}
-			<dl class="grid grid-cols-2 gap-3">
-				<div>
-					<dt class="text-sm text-slate-600 dark:text-slate-400">
-						Stand {monthShort(data.latest.month)}
-					</dt>
-					<dd class={['text-xl font-semibold tabular-nums', tone(data.latest.cents)]}>
-						{formatEuro(data.latest.cents)}
-					</dd>
-				</div>
-				{#if data.latest.soll !== null}
+	<div
+		class="space-y-4 lg:grid lg:grid-cols-[minmax(0,1fr)_380px] lg:items-start lg:gap-6 lg:space-y-0"
+	>
+		<section class="space-y-3 ui-card">
+			{#if data.latest}
+				<dl class="grid grid-cols-2 gap-3">
 					<div>
-						<dt class="text-sm text-slate-600 dark:text-slate-400">Soll</dt>
-						<dd class="text-xl font-semibold tabular-nums">{formatEuro(data.latest.soll)}</dd>
+						<dt class="text-sm text-slate-600 dark:text-slate-400">
+							Stand {monthShort(data.latest.month)}
+						</dt>
+						<dd class={['text-xl font-semibold tabular-nums', tone(data.latest.cents)]}>
+							{formatEuro(data.latest.cents)}
+						</dd>
+					</div>
+					{#if data.latest.soll !== null}
+						<div>
+							<dt class="text-sm text-slate-600 dark:text-slate-400">Soll</dt>
+							<dd class="text-xl font-semibold tabular-nums">{formatEuro(data.latest.soll)}</dd>
+						</div>
+					{/if}
+				</dl>
+				{#if data.latest.deviation}
+					<p
+						class={[
+							'font-medium',
+							data.latest.deviation.cents < 0
+								? 'text-red-700 dark:text-red-400'
+								: 'text-teal-800 dark:text-teal-200'
+						]}
+					>
+						{deviationText(data.latest.deviation)}
+					</p>
+				{/if}
+			{:else}
+				<p class="text-slate-600 dark:text-slate-400">Noch kein Stand eingetragen.</p>
+			{/if}
+			{#if data.chart.length > 1}
+				{#if data.tax}
+					<div class="flex gap-2">
+						<a
+							href={accountHref}
+							data-sveltekit-noscroll
+							aria-current={!data.tax.on ? 'page' : undefined}
+							class={['ui-chip', data.tax.on ? 'ui-chip-off' : 'ui-chip-on']}
+						>
+							ohne Steuern
+						</a>
+						<a
+							href="{accountHref}?steuern"
+							data-sveltekit-noscroll
+							aria-current={data.tax.on ? 'page' : undefined}
+							class={['ui-chip', data.tax.on ? 'ui-chip-on' : 'ui-chip-off']}
+						>
+							mit Steuern
+						</a>
 					</div>
 				{/if}
-			</dl>
-			{#if data.latest.deviation}
-				<p
-					class={[
-						'font-medium',
-						data.latest.deviation.cents < 0
-							? 'text-red-700 dark:text-red-400'
-							: 'text-teal-800 dark:text-teal-200'
-					]}
-				>
-					{deviationText(data.latest.deviation)}
-				</p>
-			{/if}
-		{:else}
-			<p class="text-slate-600 dark:text-slate-400">Noch kein Stand eingetragen.</p>
-		{/if}
-		{#if data.chart.length > 1}
-			<SavingsChart points={data.chart} label={chartLabel} />
-			<p class="flex flex-wrap gap-x-4 text-sm text-slate-600 dark:text-slate-400">
-				<span><span aria-hidden="true" class="text-teal-700 dark:text-teal-400">━</span> Ist</span>
-				{#if data.hasSections}<span><span aria-hidden="true">┅</span> Soll</span>{/if}
-			</p>
-		{/if}
-	</section>
-
-	<a href={planHref} class="flex min-h-14 items-center gap-3 ui-card">
-		<span class="min-w-0 flex-1">
-			<span class="block font-medium">Sparplan</span>
-			<span class="block text-sm text-slate-600 dark:text-slate-400">
-				{#if data.plan}
-					{formatEuro(data.plan.rateCents)}
-					{data.plan.rhythm}{data.plan.returnMilliPct
-						? ` · ${formatMilliPct(data.plan.returnMilliPct)} p. a.`
-						: ''}{data.plan.sections > 1 ? ` · ${data.plan.sections} Abschnitte` : ''}
-				{:else if data.hasSections}
-					beginnt später
-				{:else}
-					Noch kein Sparplan – Soll festlegen
+				{#if data.hasSections && data.now.soll !== null}
+					<!-- Soll/Ist des laufenden Monats, im Diagramm schwer abzulesen. -->
+					<p class="text-sm">
+						<span class="font-medium">{monthLabel(data.now.month)}:</span>
+						Soll <span class="font-semibold tabular-nums">{formatEuro(data.now.soll)}</span>
+						·
+						{#if data.now.ist !== null}
+							Ist <span class="font-semibold tabular-nums">{formatEuro(data.now.ist)}</span>
+						{:else}
+							<span class="text-slate-600 dark:text-slate-400">Ist noch nicht eingetragen</span>
+						{/if}
+					</p>
 				{/if}
-			</span>
-			{#if data.target}
-				<span class="block text-sm text-slate-600 dark:text-slate-400">
-					Ziel {formatEuro(data.target.targetCents, { whole: true })}{data.target.targetMonth
-						? ` bis ${monthShort(data.target.targetMonth)}`
-						: ''}:
-					{#if data.target.reachedIn && data.target.reachedIn > data.until && !data.target.targetMonth}
-						voraussichtlich {monthShort(data.target.reachedIn)}
-					{:else if data.target.reachedIn && (!data.target.targetMonth || data.target.reachedIn <= data.target.targetMonth)}
-						laut Soll erreicht {monthShort(data.target.reachedIn)}
-					{:else if data.target.sollAtTarget !== null}
-						laut Soll {formatEuro(data.target.sollAtTarget, { whole: true })}, es fehlen
-						{formatEuro(data.target.targetCents - data.target.sollAtTarget, { whole: true })}
-					{:else}
-						laut Soll nicht innerhalb von {FORECAST_YEARS} Jahren
+				<SavingsChart points={data.chart} target={chartTarget} {names} label={chartLabel} />
+				<ul class="space-y-1 text-sm text-slate-600 dark:text-slate-400">
+					{#if hasIst}
+						<li class="flex gap-2">
+							<span aria-hidden="true" class="w-5 text-teal-700 dark:text-teal-400">━</span>
+							<span>
+								Ist{data.latest
+									? ` (${monthShort(data.latest.month)}: ${euro(data.latest.cents)})`
+									: ''}
+							</span>
+						</li>
 					{/if}
-				</span>
+					{#if data.hasSections}
+						<li class="flex gap-2">
+							<span aria-hidden="true" class="w-5">┅</span>
+							<span>
+								Soll{forecastLast ? ' und Prognose' : ''}{planPct ? ` mit ${planPct}` : ''}{data
+									.ends.soll !== null
+									? ` – ${endMonth}: ${euro(data.ends.soll)}`
+									: ''}
+							</span>
+						</li>
+					{/if}
+					{#if hasProj}
+						<li class="flex gap-2">
+							<span aria-hidden="true" class="w-5 text-teal-600">╌</span>
+							<span>
+								Ab Stand mit {planPct || 'angenommener Rendite'}{data.ends.proj !== null
+									? ` – ${endMonth}: ${euro(data.ends.proj)}`
+									: ''}
+							</span>
+						</li>
+					{/if}
+					{#if hasHist}
+						<li class="flex gap-2">
+							<span aria-hidden="true" class="w-5 text-orange-700 dark:text-orange-600">╌</span>
+							<span>
+								Ab Stand mit {histPct}{data.ends.hist !== null
+									? ` – ${endMonth}: ${euro(data.ends.hist)}`
+									: ''}
+							</span>
+						</li>
+					{/if}
+					{#if chartTarget?.month || chartTarget?.cents != null}
+						<li class="flex gap-2">
+							<span aria-hidden="true" class="w-5 text-teal-700 dark:text-teal-400">○</span>
+							<span>Ziel</span>
+						</li>
+					{/if}
+				</ul>
+				{#if data.tax?.on}
+					<p class="text-sm text-slate-600 dark:text-slate-400">
+						Soll und Prognose nach Steuern{data.tax.until
+							? `: bis ${monthShort(data.tax.until)} zusammen ${formatEuro(data.tax.totalCents, { whole: true })}`
+							: ''}. Freistellungsauftrag {formatEuro(data.tax.allowanceCents, { whole: true })} im Jahr,
+						Teilfreistellung {formatMilliPct(data.tax.partialExemptionBp * 10)}{data.tax.churchTaxBp
+							? `, Kirchensteuer ${formatMilliPct(data.tax.churchTaxBp * 10)}`
+							: ''}.
+					</p>
+				{/if}
 			{/if}
-		</span>
-		<Icon name="chevronRight" class="size-5 text-slate-400" />
-	</a>
+		</section>
 
-	{#if data.account.pension}
-		<a
-			href={resolve('/(app)/finanzen/konten/[id]/vorsorge', { id: data.account.id })}
-			class="flex min-h-14 items-center gap-3 ui-card"
-		>
-			<span class="min-w-0 flex-1">
-				<span class="block font-medium">Altersvorsorge</span>
-				<span class="block text-sm text-slate-600 dark:text-slate-400">
-					{#if !data.pension}
-						Noch kein Vertrag – Fördermodell und Kinder festlegen
-					{:else if data.pension.expectedCents !== null}
-						{data.pension.model} · {data.pension.year}
-						{data.pension.state ? 'erwartet' : 'Zulage erwartet'}
-						{formatEuro(data.pension.expectedCents)}
-					{:else}
-						{data.pension.model ?? 'ohne Fördermodell'} · keine Fassung für {data.pension.year}
+		<div class="space-y-4">
+			<a href={planHref} class="flex min-h-14 items-center gap-3 ui-card">
+				<span class="min-w-0 flex-1">
+					<span class="block font-medium">Sparplan</span>
+					<span class="block text-sm text-slate-600 dark:text-slate-400">
+						{#if data.plan}
+							{formatEuro(data.plan.rateCents)}
+							{data.plan.rhythm}{data.plan.returnMilliPct
+								? ` · ${formatMilliPct(data.plan.returnMilliPct)} p. a.`
+								: ''}{data.plan.sections > 1 ? ` · ${data.plan.sections} Abschnitte` : ''}
+						{:else if data.hasSections}
+							beginnt später
+						{:else}
+							Noch kein Sparplan – Soll festlegen
+						{/if}
+					</span>
+					{#if data.target && data.target.targetCents === null}
+						{#if data.target.targetMonth && data.target.sollAtTarget !== null}
+							<span class="block text-sm text-slate-600 dark:text-slate-400">
+								Ziel {monthShort(data.target.targetMonth)}: laut Soll
+								{formatEuro(data.target.sollAtTarget, { whole: true })}
+							</span>
+						{/if}
+					{:else if data.target && data.target.targetCents !== null}
+						<span class="block text-sm text-slate-600 dark:text-slate-400">
+							Ziel {formatEuro(data.target.targetCents, { whole: true })}{data.target.targetMonth
+								? ` bis ${monthShort(data.target.targetMonth)}`
+								: ''}:
+							{#if data.target.reachedIn && data.target.reachedIn > data.until && !data.target.targetMonth}
+								voraussichtlich {monthShort(data.target.reachedIn)}
+							{:else if data.target.reachedIn && (!data.target.targetMonth || data.target.reachedIn <= data.target.targetMonth)}
+								laut Soll erreicht {monthShort(data.target.reachedIn)}
+							{:else if data.target.sollAtTarget !== null}
+								laut Soll {formatEuro(data.target.sollAtTarget, { whole: true })}, es fehlen
+								{formatEuro(data.target.targetCents - data.target.sollAtTarget, { whole: true })}
+							{:else}
+								laut Soll nicht innerhalb von {FORECAST_YEARS} Jahren
+							{/if}
+						</span>
 					{/if}
 				</span>
-			</span>
-			<Icon name="chevronRight" class="size-5 text-slate-400" />
-		</a>
-	{/if}
+				<Icon name="chevronRight" class="size-5 text-slate-400" />
+			</a>
 
-	<section class="space-y-2">
-		<div class="flex items-center justify-between gap-2">
-			<h3 class="ui-section-title">Monate</h3>
-			{#if !data.account.archived}
-				<a href={resolve('/(app)/finanzen/konten/staende')} class="text-sm ui-link">
-					Stände eintragen
+			{#if data.account.pension}
+				<a
+					href={resolve('/(app)/finanzen/konten/[id]/vorsorge', { id: data.account.id })}
+					class="flex min-h-14 items-center gap-3 ui-card"
+				>
+					<span class="min-w-0 flex-1">
+						<span class="block font-medium">Altersvorsorge</span>
+						<span class="block text-sm text-slate-600 dark:text-slate-400">
+							{#if !data.pension}
+								Noch kein Vertrag – Fördermodell und Kinder festlegen
+							{:else if data.pension.expectedCents !== null}
+								{data.pension.model} · {data.pension.year}
+								{data.pension.state ? 'erwartet' : 'Zulage erwartet'}
+								{formatEuro(data.pension.expectedCents)}
+							{:else}
+								{data.pension.model ?? 'ohne Fördermodell'} · keine Fassung für {data.pension.year}
+							{/if}
+						</span>
+					</span>
+					<Icon name="chevronRight" class="size-5 text-slate-400" />
 				</a>
 			{/if}
-		</div>
-		{#if form && 'balanceError' in form && form.balanceError}
-			<p role="alert" class="ui-alert-error">{form.balanceError}</p>
-		{/if}
-		{#if data.months.length === 0}
-			<div class="ui-empty">
-				<p class="font-medium">Noch keine Monatsstände</p>
-			</div>
-		{:else}
-			<ul class="ui-list">
-				{#each data.months as m (m.month)}
-					<li>
-						<a href={monthHref(m.month)} class="flex min-h-14 items-start gap-3 px-4 py-3">
-							<span class="min-w-0 flex-1">
-								<span class="block font-medium">{monthLabel(m.month)}</span>
-								{#if m.cents === null}
-									<span class="block text-sm text-slate-500 italic dark:text-slate-400">
-										kein Stand{m.soll !== null ? ` · Soll ${formatEuro(m.soll)}` : ''}
-									</span>
-								{:else}
-									{#if m.contribution !== null}
-										<span class="block text-sm text-slate-600 dark:text-slate-400">
-											davon eingezahlt {formatEuro(m.contribution)}{m.valueChange !== null
-												? ` · Wertänderung ${formatEuro(m.valueChange, { plus: true })}`
-												: ''}
-										</span>
-									{/if}
-									{#if m.deviation}
-										<span class="block text-sm text-slate-600 dark:text-slate-400">
-											{deviationText(m.deviation)}
-										</span>
-									{/if}
-									{#if m.comment}
-										<span class="block text-sm whitespace-pre-line">{m.comment}</span>
-									{/if}
-								{/if}
-							</span>
-							<span class="text-right tabular-nums">
-								{#if m.cents !== null}
-									<span class={['block font-semibold', tone(m.cents)]}>{formatEuro(m.cents)}</span>
-									<span class="block text-sm text-slate-600 dark:text-slate-400">
-										{m.change === null ? '–' : formatEuro(m.change, { plus: true })}
-									</span>
-								{:else}
-									<span class="block text-slate-500 dark:text-slate-400">–</span>
-								{/if}
-							</span>
+
+			<section class="space-y-2">
+				<div class="flex items-center justify-between gap-2">
+					<h3 class="ui-section-title">Monate</h3>
+					{#if !data.account.archived}
+						<a href={resolve('/(app)/finanzen/konten/staende')} class="text-sm ui-link">
+							Stände eintragen
 						</a>
-					</li>
-				{/each}
-			</ul>
-		{/if}
-	</section>
+					{/if}
+				</div>
+				{#if form && 'balanceError' in form && form.balanceError}
+					<p role="alert" class="ui-alert-error">{form.balanceError}</p>
+				{/if}
+				{#if data.months.length === 0}
+					<div class="ui-empty">
+						<p class="font-medium">Noch keine Monatsstände</p>
+					</div>
+				{:else}
+					<ul class="ui-list">
+						{#each data.months as m (m.month)}
+							<li>
+								<a href={monthHref(m.month)} class="flex min-h-14 items-start gap-3 px-4 py-3">
+									<span class="min-w-0 flex-1">
+										<span class="block font-medium">{monthLabel(m.month)}</span>
+										{#if m.cents === null}
+											<span class="block text-sm text-slate-500 italic dark:text-slate-400">
+												kein Stand{m.soll !== null ? ` · Soll ${formatEuro(m.soll)}` : ''}
+											</span>
+										{:else}
+											{#if m.contribution !== null}
+												<span class="block text-sm text-slate-600 dark:text-slate-400">
+													davon eingezahlt {formatEuro(m.contribution)}{m.valueChange !== null
+														? ` · Wertänderung ${formatEuro(m.valueChange, { plus: true })}`
+														: ''}
+												</span>
+											{/if}
+											{#if m.deviation}
+												<span class="block text-sm text-slate-600 dark:text-slate-400">
+													{deviationText(m.deviation)}
+												</span>
+											{/if}
+											{#if m.comment}
+												<span class="block text-sm whitespace-pre-line">{m.comment}</span>
+											{/if}
+										{/if}
+									</span>
+									<span class="text-right tabular-nums">
+										{#if m.cents !== null}
+											<span class={['block font-semibold', tone(m.cents)]}>
+												{formatEuro(m.cents)}
+											</span>
+											<span class="block text-sm text-slate-600 dark:text-slate-400">
+												{m.change === null ? '–' : formatEuro(m.change, { plus: true })}
+											</span>
+										{:else}
+											<span class="block text-slate-500 dark:text-slate-400">–</span>
+										{/if}
+									</span>
+								</a>
+							</li>
+						{/each}
+					</ul>
+				{/if}
+			</section>
+		</div>
+	</div>
 </div>
 
 <Toast message={toast?.message ?? null} undo={toast?.undo} />

@@ -43,7 +43,10 @@ export const load: PageServerLoad = (event) => {
 			cycleStartDay: String(a.cycleStartDay),
 			startBalance: euroInput(a.startBalanceCents),
 			startFromBalance: a.startFromBalance,
-			buffer: euroInput(a.bufferCents)
+			buffer: euroInput(a.bufferCents),
+			taxAllowance: a.taxAllowanceCents ? euroInput(a.taxAllowanceCents) : '',
+			partialExemption: String(a.partialExemptionBp),
+			churchTax: String(a.churchTaxBp)
 		}
 	};
 };

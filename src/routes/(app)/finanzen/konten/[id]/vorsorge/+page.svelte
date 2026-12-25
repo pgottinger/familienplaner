@@ -14,6 +14,8 @@
 	let { data, form }: PageProps = $props();
 	live('finance');
 
+	const sourceLabel = (source: 'plan' | 'savings') => (source === 'plan' ? 'Plan' : 'Sparplan');
+
 	const c = $derived(data.contract);
 	const yearHref = (year: number) =>
 		resolve('/(app)/finanzen/konten/[id]/vorsorge/[jahr]', {
@@ -71,8 +73,8 @@
 						{y.ownSource === 'manual'
 							? '(von Hand)'
 							: y.ownMonthlyCents
-								? `(Plan: ${formatEuro(y.ownMonthlyCents, { whole: y.ownMonthlyCents % 100 === 0 })}/Monat)`
-								: '(Plan)'}
+								? `(${sourceLabel(y.ownSource)}: ${formatEuro(y.ownMonthlyCents, { whole: y.ownMonthlyCents % 100 === 0 })}/Monat)`
+								: `(${sourceLabel(y.ownSource)})`}
 					</span>
 				</dt>
 				<dd>{formatEuro(y.ownCents)}</dd>

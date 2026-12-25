@@ -3,19 +3,28 @@ import { ALL_MONTHS, maskOf } from './months.ts';
 import {
 	deviation,
 	deviationText,
+	capitalGainsTax,
+	CHART_FORECAST_YEARS,
+	forecastEnd,
 	formatMilliPct,
+	formatReturns,
 	formatTenthsPct,
 	history,
+	historicReturn,
 	maskLabel,
 	SOLL_LIMIT_CENTS,
 	historyRange,
+	plannedRates,
+	projectCurve,
 	rhythmMask,
 	rhythmOf,
 	sectionAt,
 	targetAt,
 	targetCurve,
 	targetStatus,
-	type SavingsSection
+	yearlyTax,
+	type SavingsSection,
+	type TaxSettings
 } from './savings.ts';
 
 /**
@@ -38,7 +47,14 @@ describe('Soll-Kurve des Sparplans', () => {
 	it('ohne Rendite: 12.000 € und 400 € im Monat ab 01/2025 ergeben 11/2026 21.200,00 € (T-127)', () => {
 		const curve = targetCurve([section()], '2026-11');
 		expect(curve).toHaveLength(23);
-		expect(curve[0]).toEqual({ month: '2025-01', cents: 1240000, rate: 40000, interest: 0 });
+		expect(curve[0]).toEqual({
+			month: '2025-01',
+			cents: 1240000,
+			rate: 40000,
+			interest: 0,
+			extra: 0,
+			tax: 0
+		});
 		expect(targetAt(curve, '2026-11')).toBe(2120000);
 	});
 
@@ -245,5 +261,192 @@ describe('Prognose, Grenzen und Ratenmonate (Review)', () => {
 	it('Ratenmonate als Text für „wie bisher“ (F-K7)', () => {
 		expect(maskLabel(rhythmMask('quarterly', '2026-02'))).toBe('Februar, Mai, August, November');
 		expect(maskLabel(ALL_MONTHS)).toBe('jeden Monat');
+	});
+});
+
+describe('Prognose im Diagramm und Ziel nur mit Monat', () => {
+	it('Ziel nur mit Zielmonat: Soll im Zielmonat, kein Zielbetrag und kein „erreicht“', () => {
+		const s = targetStatus([section({ targetMonth: '2027-12' })], '2026-11')!;
+		// 12.000 + 36 × 400 = 26.400 € im 36. Monat ab 01/2025.
+		expect(s).toEqual({
+			targetCents: null,
+			targetMonth: '2027-12',
+			reachedIn: null,
+			sollAtTarget: 2640000
+		});
+	});
+
+	it('die Prognose reicht bis zum Zielmonat', () => {
+		const sections = [section({ targetMonth: '2035-06' })];
+		expect(forecastEnd(sections, '2026-11', targetStatus(sections, '2026-11'))).toBe('2035-06');
+	});
+
+	it('mit Zielbetrag ohne Monat bis zu dem Monat, in dem das Soll ihn erreicht', () => {
+		const sections = [section({ targetCents: 10_000_000 })];
+		expect(forecastEnd(sections, '2026-11', targetStatus(sections, '2026-11'))).toBe('2043-04');
+	});
+
+	it('ein nahes Ziel zeigt trotzdem ein Jahr Prognose', () => {
+		const sections = [section({ targetMonth: '2027-02' })];
+		expect(forecastEnd(sections, '2026-11', targetStatus(sections, '2026-11'))).toBe('2027-11');
+	});
+
+	it('ohne Ziel oder mit vergangenem Ziel reicht die Prognose zehn Jahre voraus', () => {
+		expect(CHART_FORECAST_YEARS).toBe(10);
+		expect(forecastEnd([section()], '2026-11', null)).toBe('2036-11');
+		const past = [section({ targetMonth: '2025-06' })];
+		expect(forecastEnd(past, '2026-11', targetStatus(past, '2026-11'))).toBe('2036-11');
+	});
+
+	it('ohne Sparplan gibt es keine Prognose', () => {
+		expect(forecastEnd([], '2026-11', null)).toBeNull();
+	});
+});
+
+describe('Weitere Einzahlungen (Zulagen) im Soll', () => {
+	it('eine Zulage geht am Monatsanfang ein und wird ab dann mitverzinst', () => {
+		const extras = new Map([['2025-03', 50000]]);
+		const plain = targetCurve([section({ returnMilliPct: 5000 })], '2025-12');
+		const withExtra = targetCurve([section({ returnMilliPct: 5000 })], '2025-12', extras);
+		expect(withExtra[1]).toEqual(plain[1]);
+		expect(withExtra[2].extra).toBe(50000);
+		// 500 € mehr, im März mit 5 % ÷ 12 verzinst: 500 + 2,08 €.
+		expect(withExtra[2].cents - plain[2].cents).toBe(50208);
+		expect(withExtra.at(-1)!.cents - plain.at(-1)!.cents).toBeGreaterThan(50208);
+	});
+
+	it('Ziel und Prognose zählen die Zulagen mit', () => {
+		const extras = new Map([['2026-04', 100000]]);
+		const s = targetStatus([section({ targetMonth: '2026-12' })], '2026-11', extras)!;
+		expect(s.sollAtTarget).toBe(2160000 + 100000);
+	});
+
+	it('Raten laut Sparplan je Monat: vor dem Beginn 0, Rhythmus beachtet', () => {
+		const sections = [
+			section({ fromMonth: '2026-11', rateCents: 15000 }),
+			section({
+				fromMonth: '2027-07',
+				rateCents: 45000,
+				rateMonths: rhythmMask('quarterly', '2027-07')
+			})
+		];
+		const year2026 = plannedRates(sections, ['2026-10', '2026-11', '2026-12']);
+		expect(year2026).toEqual({ totalCents: 30000, perMonth: [0, 15000, 15000] });
+		const months2027 = Array.from(
+			{ length: 12 },
+			(_, i) => `2027-${String(i + 1).padStart(2, '0')}`
+		);
+		// Januar bis Juni je 150 €, dann Juli und Oktober je 450 €.
+		expect(plannedRates(sections, months2027).totalCents).toBe(6 * 15000 + 2 * 45000);
+	});
+});
+
+describe('Steuern im Depot (Ansicht „mit Steuern“)', () => {
+	const etf = (extra: Partial<TaxSettings> = {}): TaxSettings => ({
+		allowanceCents: 100_000,
+		partialExemptionBp: 3000,
+		churchTaxBp: 0,
+		...extra
+	});
+
+	it('Abgeltungsteuer mit Soli: 26,375 %; mit Kirchensteuer 8 % bzw. 9 % ermäßigt', () => {
+		expect(capitalGainsTax(100_000, 0)).toBe(26_375);
+		// 1.000 € ÷ 4,08 = 245,10 KapESt, Soli 13,48, KiSt 19,61.
+		expect(capitalGainsTax(100_000, 800)).toBe(24_510 + 1_348 + 1_961);
+		// 1.000 € ÷ 4,09 = 244,50 KapESt, Soli 13,45, KiSt 22,01.
+		expect(capitalGainsTax(100_000, 900)).toBe(24_450 + 1_345 + 2_201);
+		expect(capitalGainsTax(0, 0)).toBe(0);
+		expect(capitalGainsTax(-5_000, 0)).toBe(0);
+	});
+
+	it('Teilfreistellung und Freistellungsauftrag mindern den steuerpflichtigen Ertrag', () => {
+		// 3.000 € Ertrag, 30 % frei → 2.100 €, minus 1.000 € → 1.100 € × 26,375 % = 290,13 €.
+		expect(yearlyTax(300_000, etf())).toBe(29_013);
+		// Ertrag unter dem Freistellungsauftrag: keine Steuer.
+		expect(yearlyTax(140_000, etf())).toBe(0);
+		// Verlustjahr: keine Steuer (kein Verlustvortrag).
+		expect(yearlyTax(-50_000, etf())).toBe(0);
+	});
+
+	it('die Steuer des Jahres geht im Dezember vom Soll ab und mindert den Zinseszins', () => {
+		const sections = [section({ startCents: 10_000_000, rateCents: 0, returnMilliPct: 6000 })];
+		const plain = targetCurve(sections, '2026-12');
+		const taxed = targetCurve(sections, '2026-12', undefined, etf({ allowanceCents: 0 }));
+		// Bis November gleich, im Dezember die Steuer auf den Jahresertrag 2025.
+		expect(taxed[10]).toEqual(plain[10]);
+		const gain2025 = plain.slice(0, 12).reduce((sum, p) => sum + p.interest, 0);
+		expect(taxed[11].tax).toBe(yearlyTax(gain2025, etf({ allowanceCents: 0 })));
+		expect(taxed[11].cents).toBe(plain[11].cents - taxed[11].tax);
+		expect(taxed.at(-1)!.tax).toBeGreaterThan(0);
+		expect(plain.every((p) => p.tax === 0)).toBe(true);
+	});
+});
+
+describe('Fortschreibung vom Stand und bisherige Rendite', () => {
+	it('vom Soll aus fortgeschrieben ergibt sich genau das Soll (gleiche Rechnung)', () => {
+		const sections = [section({ returnMilliPct: 5000 })];
+		const soll = targetCurve(sections, '2030-12');
+		const from = { month: '2026-11', cents: targetAt(soll, '2026-11')! };
+		const projected = projectCurve(sections, from, '2030-12');
+		expect(projected[0].month).toBe('2026-12');
+		expect(projected.at(-1)!.cents).toBe(soll.at(-1)!.cents);
+	});
+
+	it('vom niedrigeren Stand aus bleibt die Fortschreibung unter dem Soll; feste Rendite möglich', () => {
+		const sections = [section({ returnMilliPct: 5000 })];
+		const from = { month: '2026-11', cents: 2_214_000 };
+		const plan = projectCurve(sections, from, '2027-11');
+		const soll = targetCurve(sections, '2027-11');
+		expect(plan.at(-1)!.cents).toBeLessThan(soll.at(-1)!.cents);
+		const zero = projectCurve(sections, from, '2027-11', undefined, null, 0);
+		// Ohne Rendite: Stand + 12 Raten.
+		expect(zero.at(-1)!.cents).toBe(2_214_000 + 12 * 40_000);
+		expect(projectCurve(sections, from, '2026-11')).toEqual([]);
+		expect(projectCurve([], from, '2027-11')).toEqual([]);
+	});
+
+	it('bisherige Rendite: 10.000 € wachsen in 12 Monaten auf 10.616,78 € → 6 % p. a.', () => {
+		const balances = [
+			{ month: '2025-01', balanceCents: 1_000_000, contributionCents: null },
+			{ month: '2026-01', balanceCents: 1_061_678, contributionCents: null }
+		];
+		expect(historicReturn(balances, [])).toBe(6000);
+	});
+
+	it('bisherige Rendite zählt die Raten des Sparplans bzw. „davon eingezahlt“ als Einzahlung', () => {
+		const sections = [section({ rateCents: 40_000, returnMilliPct: 5000 })];
+		const soll = targetCurve(sections, '2026-11');
+		const balances = [
+			{ month: '2025-01', balanceCents: targetAt(soll, '2025-01')!, contributionCents: null },
+			{ month: '2026-11', balanceCents: targetAt(soll, '2026-11')!, contributionCents: null }
+		];
+		// Genau nach Soll gespart: bisherige Rendite = angenommene (bis auf Rundung).
+		expect(Math.abs(historicReturn(balances, sections)! - 5000)).toBeLessThanOrEqual(5);
+		// Mit eingetragenem „davon eingezahlt“ 0 € im letzten Monat zählt die Rate dort nicht.
+		const withEntry = [balances[0], { ...balances[1], contributionCents: 0 }];
+		expect(historicReturn(withEntry, sections)!).toBeGreaterThan(5000);
+	});
+
+	it('ohne genug Verlauf oder ohne Lösung keine bisherige Rendite', () => {
+		const one = [{ month: '2026-01', balanceCents: 1_000_000, contributionCents: null }];
+		expect(historicReturn(one, [])).toBeNull();
+		const short = [...one, { month: '2026-03', balanceCents: 1_100_000, contributionCents: null }];
+		expect(historicReturn(short, [])).toBeNull();
+		// Verdreifacht in vier Monaten: weit über ± 50 % p. a.
+		const wild = [...one, { month: '2026-05', balanceCents: 3_000_000, contributionCents: null }];
+		expect(historicReturn(wild, [])).toBeNull();
+	});
+});
+
+describe('Rendite der Abschnitte als Text', () => {
+	it('gleiche Renditen einmal, Wechsel mit Monat', () => {
+		expect(formatReturns([section({ returnMilliPct: 5000 })])).toBe('5 %');
+		expect(
+			formatReturns([
+				section({ fromMonth: '2027-07', returnMilliPct: 6000 }),
+				section({ returnMilliPct: 5000 }),
+				section({ fromMonth: '2026-01', returnMilliPct: 5000 })
+			])
+		).toBe('5 %, ab 07/2027 6 %');
 	});
 });

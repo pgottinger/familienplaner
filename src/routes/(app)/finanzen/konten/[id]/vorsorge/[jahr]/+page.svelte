@@ -78,7 +78,7 @@
 					'Eigenbeitrag im Jahr',
 					values.own,
 					data.planned !== null
-						? `leer = laut Plan (${formatEuro(data.planned)})`
+						? `leer = laut ${data.plannedSource} (${formatEuro(data.planned)})`
 						: 'leer = laut Plan',
 					data.planned !== null ? formatEuro(data.planned, { symbol: false }) : ''
 				)}

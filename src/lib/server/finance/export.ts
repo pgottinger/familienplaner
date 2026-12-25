@@ -34,7 +34,7 @@ import { listAudit, writeAudit, type Actor } from './audit.ts';
 import { listCategories } from './categories.ts';
 import { itemsByPlan, listAllItems, listVersions, type FinItem } from './plans.ts';
 import { balancesByAccount } from './balances.ts';
-import { buildAccountSavings, type AccountSavings } from './savings-view.ts';
+import { buildAccountSavings, loadInflows, type AccountSavings } from './savings-view.ts';
 import { sectionsByAccount } from './savings-plans.ts';
 import { buildPlanView, type PlanView } from './view.ts';
 import { writeXlsx, type Cell, type Sheet } from './xlsx/xlsx.ts';
@@ -86,7 +86,7 @@ export interface ExportData {
 function accountsSheet(data: ExportData): Sheet {
 	return {
 		name: 'Konten',
-		widths: [24, 16, 20, 16, 12, 12, 12, 14, 18, 14, 14, 50],
+		widths: [24, 16, 20, 16, 12, 12, 12, 14, 18, 14, 18, 16, 14, 14, 50],
 		rows: [
 			[
 				'Konto',
@@ -99,6 +99,9 @@ function accountsSheet(data: ExportData): Sheet {
 				'Startstand',
 				'Startstand aus Monatsstand',
 				'Puffer',
+				'Freistellungsauftrag',
+				'Teilfreistellung',
+				'Kirchensteuer',
 				'Archiviert am',
 				'Beschreibung'
 			].map(head),
@@ -113,6 +116,10 @@ function accountsSheet(data: ExportData): Sheet {
 				{ euro: a.startBalanceCents },
 				a.startFromBalance ? 'ja' : '',
 				{ euro: a.bufferCents },
+				// Steuern zählen nur bei Depots.
+				a.kind === 'depot' ? { euro: a.taxAllowanceCents } : null,
+				a.kind === 'depot' ? { pct: a.partialExemptionBp / 10_000 } : null,
+				a.kind === 'depot' ? { pct: a.churchTaxBp / 10_000 } : null,
 				a.archivedAt ? { date: berlinDay(a.archivedAt) } : null,
 				a.description
 			])
@@ -816,7 +823,7 @@ function subsidiesSheet(views: PensionView[]): Sheet {
 				y.year,
 				y.rule?.fromYear ?? null,
 				{ euro: y.ownCents },
-				y.ownSource === 'manual' ? 'von Hand' : 'Plan',
+				y.ownSource === 'manual' ? 'von Hand' : y.ownSource === 'plan' ? 'Plan' : 'Sparplan',
 				s ? { euro: s.baseCents } : null,
 				s ? { euro: s.childCents } : null,
 				s?.starterCents ? { euro: s.starterCents } : null,
@@ -940,8 +947,16 @@ export function loadExportData(db: Db, persons: Map<string, string>, now = new D
 	const views = listVersions(db, now).map((v) =>
 		buildPlanView(v, byPlan.get(v.id) ?? [], accounts, categories, now, balances)
 	);
+	const plan = { versions: views.map((v) => v.version), items: byPlan };
+	const inflows = loadInflows(db, now, plan);
 	const savings = accounts.map((a) =>
-		buildAccountSavings(a, balances.get(a.id) ?? [], sections.get(a.id) ?? [], now)
+		buildAccountSavings(
+			a,
+			balances.get(a.id) ?? [],
+			sections.get(a.id) ?? [],
+			now,
+			inflows.get(a.id)
+		)
 	);
 	// Protokoll vollständig (SQLite: LIMIT -1 = ohne Grenze).
 	return {
@@ -954,10 +969,7 @@ export function loadExportData(db: Db, persons: Map<string, string>, now = new D
 		savings,
 		loans: loadLoanViews(db, now),
 		models: listSubsidyModels(db),
-		pensions: loadPensionViews(db, now, {
-			versions: views.map((v) => v.version),
-			items: byPlan
-		})
+		pensions: loadPensionViews(db, now, plan)
 	};
 }
 

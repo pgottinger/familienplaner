@@ -97,23 +97,78 @@ export interface SavingsPoint {
 	month: string;
 	ist: number | null;
 	soll: number | null;
+	/** Monat nach dem Verlauf (Prognose, nur Soll aus dem Sparplan). */
+	forecast?: boolean;
+	/** Fortschreibung vom Stand mit der angenommenen bzw. der bisherigen Rendite. */
+	proj?: number | null;
+	hist?: number | null;
+}
+
+export type SavingsKey = 'ist' | 'soll' | 'proj' | 'hist';
+
+/** Ziel des Sparplans: Monat (Punkt auf dem Soll) und/oder Betrag (waagrechte Linie). */
+export interface SavingsTarget {
+	month: string | null;
+	cents: number | null;
+}
+
+/**
+ * Zeichenfläche für die gemessene Breite in Pixeln: am Handy (und vor dem Messen) 320
+ * Einheiten, sonst die echte Breite, damit die Schrift nicht mitwächst. Höhe 35 % der Breite
+ * (180 bis 360), Schrift am Desktop 12 statt 10, Ränder mit der Schrift skaliert.
+ */
+export function savingsFrame(measured: number): { frame: ChartFrame; fs: number } {
+	const width = measured > 320 ? Math.round(measured) : 320;
+	const height = Math.round(Math.min(360, Math.max(180, width * 0.35)));
+	const fs = width > 500 ? 12 : 10;
+	return {
+		frame: { width, height, pad: { top: 2.2 * fs, right: 8, bottom: 2.2 * fs, left: 5.6 * fs } },
+		fs
+	};
 }
 
 export interface SavingsChart {
 	top: number;
 	bottom: number;
+	/** Kleinster Wert (für Beschriftungen unten in der Fläche). */
+	lo: number;
 	x: (index: number) => number;
 	y: (cents: number) => number;
 	/** Beschriftung der y-Achse: größter und kleinster Wert (einer, wenn gleich). */
 	yTicks: number[];
-	/** Indizes der beschrifteten Monate: erster, mittlerer, letzter (ohne Doppelte). */
+	/** Indizes der beschrifteten Monate: etwa alle 110 Einheiten, mindestens erster, mittlerer, letzter. */
 	ticks: number[];
-	/** Linie aus Teilstücken: Jede Lücke (`null`) beginnt ein neues Stück (`M`). */
-	path: (key: 'ist' | 'soll') => string;
+	/**
+	 * Linie aus Teilstücken: Jede Lücke (`null`) beginnt ein neues Stück (`M`). `part` wählt den
+	 * Verlauf, die Prognose (setzt am letzten Verlaufsmonat an, kein Spalt) oder alles.
+	 */
+	path: (key: SavingsKey, part?: 'history' | 'forecast' | 'all') => string;
+	/** Erster Monat der Prognose (Index), sonst -1. */
+	forecastFrom: number;
+	/** Linker Rand der Prognosefläche (Mitte zwischen Verlauf und Prognose), sonst null. */
+	forecastX: number | null;
+	/** Monat des Ziels in der Reihe, sonst -1. */
+	targetIndex: number;
+	/** Zielbetrag an der y-Achse beschriften (nur mit genug Abstand zu den anderen Beträgen). */
+	targetTick: boolean;
+	/** Monat zur x-Position (Antippen), auf die Reihe begrenzt; null ohne Punkte. */
+	indexAt: (svgX: number) => number | null;
 }
 
-export function savingsChart(points: SavingsPoint[], frame: ChartFrame): SavingsChart {
-	const values = points.flatMap((p) => [p.ist, p.soll]).filter((v): v is number => v !== null);
+/** Abstand der Monatsbeschriftungen in Einheiten. */
+const TICK_GAP = 110;
+
+export function savingsChart(
+	points: SavingsPoint[],
+	frame: ChartFrame,
+	target: SavingsTarget | null = null
+): SavingsChart {
+	const values = [
+		...points
+			.flatMap((p) => [p.ist, p.soll, p.proj ?? null, p.hist ?? null])
+			.filter((v): v is number => v !== null),
+		...(target?.cents != null ? [target.cents] : [])
+	];
 	// Bereich von kleinstem bis größtem Wert mit etwas Rand, nicht ab 0 (Review F-K4): Sonst
 	// liegen Ist und Soll bei großen Ständen als eine Linie oben am Rand.
 	const lo = values.length ? Math.min(...values) : 0;
@@ -127,11 +182,24 @@ export function savingsChart(points: SavingsPoint[], frame: ChartFrame): Savings
 	const x = (i: number) =>
 		pad.left + (points.length <= 1 ? inner / 2 : (i / (points.length - 1)) * inner);
 
-	function path(key: 'ist' | 'soll'): string {
+	const forecastFrom = points.findIndex((p) => p.forecast);
+	const forecastX =
+		forecastFrom < 0
+			? null
+			: forecastFrom === 0
+				? pad.left
+				: (x(forecastFrom - 1) + x(forecastFrom)) / 2;
+
+	function path(key: SavingsKey, part: 'history' | 'forecast' | 'all' = 'all'): string {
 		let d = '';
 		let open = false;
 		points.forEach((p, i) => {
-			const v = p[key];
+			const inPart =
+				part === 'all' ||
+				(part === 'history'
+					? !p.forecast
+					: !!p.forecast || (forecastFrom > 0 && i === forecastFrom - 1));
+			const v = inPart ? (p[key] ?? null) : null;
 			if (v === null) {
 				open = false;
 				return;
@@ -142,12 +210,39 @@ export function savingsChart(points: SavingsPoint[], frame: ChartFrame): Savings
 		return d;
 	}
 
-	const ticks =
-		points.length <= 1
-			? points.map((_, i) => i)
-			: [0, Math.floor((points.length - 1) / 2), points.length - 1].filter(
-					(v, i, a) => a.indexOf(v) === i
-				);
+	let ticks: number[];
+	if (points.length <= 1) ticks = points.map((_, i) => i);
+	else {
+		const count = Math.max(3, Math.min(10, Math.floor(inner / TICK_GAP) + 1));
+		ticks = Array.from({ length: count }, (_, j) =>
+			Math.floor((j * (points.length - 1)) / (count - 1))
+		).filter((v, i, a) => a.indexOf(v) === i);
+	}
 
-	return { top, bottom, x, y, yTicks: hi === lo ? [hi] : [hi, lo], ticks, path };
+	const yTicks = hi === lo ? [hi] : [hi, lo];
+	const targetIndex = target?.month ? points.findIndex((p) => p.month === target.month) : -1;
+	const targetTick =
+		target?.cents != null && yTicks.every((v) => Math.abs(y(v) - y(target.cents!)) > 12);
+
+	const indexAt = (svgX: number) => {
+		if (points.length === 0) return null;
+		const t = points.length <= 1 ? 0 : (svgX - pad.left) / inner;
+		return Math.max(0, Math.min(points.length - 1, Math.round(t * (points.length - 1))));
+	};
+
+	return {
+		top,
+		bottom,
+		lo,
+		x,
+		y,
+		yTicks,
+		ticks,
+		path,
+		forecastFrom,
+		forecastX,
+		targetIndex,
+		targetTick,
+		indexAt
+	};
 }

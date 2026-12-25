@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
 	liquidityChart,
 	savingsChart,
+	savingsFrame,
 	type ChartFrame,
 	type LiquidityChartInput
 } from './charts.ts';
@@ -154,5 +155,78 @@ describe('savingsChart', () => {
 	it('beschriftet ersten, mittleren und letzten Monat ohne Doppelte', () => {
 		expect(savingsChart(points, FRAME).ticks).toEqual([0, 1, 3]);
 		expect(savingsChart(points.slice(0, 2), FRAME).ticks).toEqual([0, 1]);
+	});
+});
+
+describe('savingsChart mit Prognose, Fortschreibung und Ziel', () => {
+	const points = [
+		{ month: '2026-10', ist: 1000_00, soll: 1000_00, forecast: false, proj: null, hist: null },
+		{
+			month: '2026-11',
+			ist: 1100_00,
+			soll: 1150_00,
+			forecast: false,
+			proj: 1100_00,
+			hist: 1100_00
+		},
+		{ month: '2026-12', ist: null, soll: 1300_00, forecast: true, proj: 1250_00, hist: 1200_00 },
+		{ month: '2027-01', ist: null, soll: 1450_00, forecast: true, proj: 1400_00, hist: 1300_00 }
+	];
+
+	it('die Prognose setzt am letzten Verlaufsmonat an, die Fläche beginnt dazwischen', () => {
+		const chart = savingsChart(points, FRAME);
+		expect(chart.forecastFrom).toBe(2);
+		// x: 10, 43,3, 76,7, 110 → Mitte zwischen Index 1 und 2.
+		expect(chart.forecastX).toBeCloseTo(60);
+		expect(chart.path('soll', 'history').match(/[ML]/g)).toEqual(['M', 'L']);
+		expect(chart.path('soll', 'forecast').match(/[ML]/g)).toEqual(['M', 'L', 'L']);
+		expect(chart.path('proj').match(/[ML]/g)).toEqual(['M', 'L', 'L']);
+	});
+
+	it('Fortschreibungen und Zielbetrag gehören zum Wertebereich', () => {
+		const chart = savingsChart(points, FRAME, { month: '2027-01', cents: 2000_00 });
+		expect(chart.yTicks).toEqual([2000_00, 1000_00]);
+		expect(chart.targetIndex).toBe(3);
+		// Der Zielbetrag ist zugleich der größte Wert: keine zweite Beschriftung.
+		expect(chart.targetTick).toBe(false);
+		const mid = savingsChart(points, FRAME, { month: null, cents: 1200_00 });
+		expect(mid.targetTick).toBe(true);
+		expect(mid.targetIndex).toBe(-1);
+	});
+
+	it('Antippen wählt den nächsten Monat, begrenzt auf die Reihe', () => {
+		const chart = savingsChart(points, FRAME);
+		expect(chart.indexAt(10)).toBe(0);
+		expect(chart.indexAt(70)).toBe(2);
+		expect(chart.indexAt(500)).toBe(3);
+		expect(chart.indexAt(-50)).toBe(0);
+		expect(savingsChart([], FRAME).indexAt(50)).toBeNull();
+	});
+
+	it('breite Diagramme beschriften mehr Monate', () => {
+		const many = Array.from({ length: 121 }, (_, i) => ({
+			month: `m${i}`,
+			ist: null,
+			soll: i * 100
+		}));
+		const wide = savingsFrame(1000).frame;
+		expect(savingsChart(many, wide).ticks.length).toBeGreaterThan(3);
+		expect(savingsChart(many, savingsFrame(300).frame).ticks).toEqual([0, 60, 120]);
+	});
+});
+
+describe('savingsFrame', () => {
+	it('am Handy und vor dem Messen 320 × 180 mit Schrift 10', () => {
+		expect(savingsFrame(0)).toEqual({
+			frame: { width: 320, height: 180, pad: { top: 22, right: 8, bottom: 22, left: 56 } },
+			fs: 10
+		});
+		expect(savingsFrame(311).frame.width).toBe(320);
+	});
+
+	it('am Desktop echte Breite, Höhe bis 360 und Schrift 12', () => {
+		const { frame, fs } = savingsFrame(800);
+		expect([frame.width, frame.height, fs]).toEqual([800, 280, 12]);
+		expect(savingsFrame(2000).frame.height).toBe(360);
 	});
 });

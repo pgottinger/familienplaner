@@ -46,7 +46,7 @@ export const load: PageServerLoad = (event) => {
 				id: s.account.id,
 				name: s.account.name,
 				previous: prev?.balanceCents ?? null,
-				soll: section ? targetAt(targetCurve(s.sections, month), month) : null,
+				soll: section ? targetAt(targetCurve(s.sections, month, s.inflows), month) : null,
 				hasPlan: s.sections.length > 0,
 				updated: b && { by: b.updatedByName, at: b.updatedAt },
 				values: {

@@ -80,6 +80,10 @@
 										? ` bis ${monthShort(s.targetMonth)}`
 										: ''}
 								</span>
+							{:else if s.targetMonth}
+								<span class="block text-sm text-slate-600 dark:text-slate-400">
+									Zielmonat {monthShort(s.targetMonth)}
+								</span>
 							{/if}
 						</span>
 						<Icon name="chevronRight" class="size-5 text-slate-400" />

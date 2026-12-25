@@ -41,6 +41,10 @@ export interface Account {
 	startBalanceCents: number;
 	startFromBalance: boolean;
 	bufferCents: number;
+	/** Steuern (nur Depot): Freistellungsauftrag, Teilfreistellung, Kirchensteuer. */
+	taxAllowanceCents: number;
+	partialExemptionBp: number;
+	churchTaxBp: number;
 	archivedAt: Date | null;
 	createdAt: Date;
 	updatedAt: Date;
@@ -61,6 +65,9 @@ function toAccount(row: typeof finAccount.$inferSelect): Account {
 		startBalanceCents: row.startBalanceCents,
 		startFromBalance: row.startFromBalance,
 		bufferCents: row.bufferCents,
+		taxAllowanceCents: row.taxAllowanceCents,
+		partialExemptionBp: row.partialExemptionBp,
+		churchTaxBp: row.churchTaxBp,
 		archivedAt: row.archivedAt,
 		createdAt: row.createdAt,
 		updatedAt: row.updatedAt
