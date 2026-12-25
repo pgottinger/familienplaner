@@ -1381,13 +1381,29 @@ try {
 		new Date()
 	);
 	const savingsPath = `/sparen?kind=${childId}`;
+	await check('Sparen', 'Sparkonto anlegen: Kind wählbar, ohne Kind abgelehnt', async () => {
+		const page = await request('/sparen/sparplan');
+		const html = await page.text();
+		expect(page.status === 200, `Status ${page.status}`);
+		expect(html.includes('name="person"') && html.includes(childId), 'Auswahl des Kindes fehlt');
+		const res = await request('/sparen/sparplan?/save', {
+			form: {
+				fromMonth: berlinToday.slice(0, 7),
+				rate: '5,00',
+				interest: '3',
+				interval: 'quarterly'
+			}
+		});
+		expect(res.status === 400, `Ohne Kind: Status ${res.status}`);
+	});
 	await check('Sparen', 'Sparkonto mit Sparplan anlegen meldet „savings“ live', async () => {
 		await waitForEvent(
 			'/api/events?topic=savings',
 			(e) => e.topic === 'savings',
 			async () => {
-				const res = await request(`/sparen/sparplan?kind=${childId}&/save`, {
+				const res = await request(`/sparen/sparplan?/save`, {
 					form: {
+						person: childId,
 						fromMonth: berlinToday.slice(0, 7),
 						rate: '5,00',
 						interest: '3',
