@@ -31,7 +31,7 @@ Entstanden aus Issue #22; der Bestand wurde im Dezember 2026 an diese Regeln ang
 
 Überall gleiches Verhalten: Der gezogene Eintrag wird **eingefügt**, die anderen rücken schon während des Ziehens nach. Das gilt auch für den Essensplan – dort bleiben die Tage stehen und die Gerichte dazwischen rücken um einen Tag weiter (leere Tage eingeschlossen). Ein Tauschen gibt es nicht.
 
-- **Sortierbar ist jede Liste mit manueller Reihenfolge:** Einkaufsartikel, Einkaufslisten, Todo-Listen, Wochenaufgaben, Reihum-Reihenfolge, Essensplan.
+- **Sortierbar ist jede Liste mit manueller Reihenfolge:** Einkaufsartikel, Einkaufslisten, Todo-Listen, Wochenaufgaben, Reihum-Reihenfolge, Essensplan, Konten und Kategorien der Finanzen, Posten im Plan (nur innerhalb ihrer Kategorie, in Kaskade und Tabelle; in der Tabelle mit `SortableTableRows.svelte`, das per `fetch` speichert, weil im `<tbody>` kein Formular stehen darf).
 - **Nicht sortierbar** sind Listen mit fachlicher Ordnung: Rezepte (alphabetisch), Stammartikel, Termine (Zeit), Erledigtes (Zeitpunkt), Todos (Fälligkeit – auch innerhalb einer Liste).
 - Ziehen nur am Griff (sonst Konflikt mit Scrollen), Auto-Scroll am Rand, Speichern beim Loslassen.
 - **Tastatur:** Griff ist fokussierbar, Pfeil hoch/runter verschiebt um eine Stelle.

@@ -56,6 +56,7 @@ import {
 	itemValues,
 	listItems,
 	listVersions,
+	reorderItem,
 	restoreDeletedItem,
 	setVersionLock,
 	updateItem,
@@ -1116,6 +1117,69 @@ describe('Posten (US-4, US-21)', () => {
 			});
 			expect(getItem(db, item.id)!.validTo).toBe('2026-12');
 			expect(extendItem(db, crypto.randomUUID(), anna, NOW)).toMatchObject({ ok: false });
+		});
+	});
+
+	describe('Verschieben innerhalb der Kategorie', () => {
+		/** Kategorie mit den meisten Posten und deren IDs in Reihenfolge. */
+		const biggest = () => {
+			const byCat = new Map<string, string[]>();
+			for (const i of listItems(db, plan)) {
+				byCat.set(i.categoryId, [...(byCat.get(i.categoryId) ?? []), i.id]);
+			}
+			return [...byCat.entries()].sort((a, b) => b[1].length - a[1].length)[0];
+		};
+		const idsIn = (categoryId: string) =>
+			listItems(db, plan)
+				.filter((i) => i.categoryId === categoryId)
+				.map((i) => i.id);
+		const others = (categoryId: string) =>
+			listItems(db, plan)
+				.filter((i) => i.categoryId !== categoryId)
+				.map((i) => i.id);
+
+		it('fügt den letzten Posten vor den ersten ein; andere Kategorien behalten ihre Reihenfolge', () => {
+			const [cat, ids] = biggest();
+			expect(ids.length).toBeGreaterThanOrEqual(3);
+			const rest = others(cat);
+			const last = ids.at(-1)!;
+			expect(reorderItem(db, last, ids[0], null, anna, NOW)).toEqual({ ok: true, id: last });
+			expect(idsIn(cat)).toEqual([last, ...ids.slice(0, -1)]);
+			expect(others(cat)).toEqual(rest);
+			expect(listAudit(db)[0]).toMatchObject({ action: 'reorder', entity: 'item' });
+		});
+
+		it('hinter den letzten der Kategorie: wird letzter, auch wenn danach andere Kategorien folgen', () => {
+			const [cat, ids] = biggest();
+			expect(reorderItem(db, ids[0], null, ids.at(-1)!, anna, NOW).ok).toBe(true);
+			expect(idsIn(cat)).toEqual([...ids.slice(1), ids[0]]);
+		});
+
+		it('lehnt Nachbarn aus einer anderen Kategorie ab und ändert nichts', () => {
+			const [cat, ids] = biggest();
+			const before = listItems(db, plan).map((i) => i.id);
+			expect(reorderItem(db, ids[0], others(cat)[0], null, anna, NOW)).toEqual({
+				ok: false,
+				error: 'Posten lassen sich nur innerhalb ihrer Kategorie verschieben.'
+			});
+			expect(listItems(db, plan).map((i) => i.id)).toEqual(before);
+		});
+
+		it('gleiche Stelle ändert nichts und schreibt kein Protokoll', () => {
+			const [, ids] = biggest();
+			const n = listAudit(db).length;
+			expect(reorderItem(db, ids[0], ids[1], null, anna, NOW).ok).toBe(true);
+			expect(listAudit(db)).toHaveLength(n);
+		});
+
+		it('lehnt gesperrte Versionen und unbekannte Posten ab', () => {
+			const [cat, ids] = biggest();
+			setVersionLock(db, plan, true, anna, NOW);
+			expect(reorderItem(db, ids.at(-1)!, ids[0], null, anna, NOW)).toMatchObject({ ok: false });
+			expect(idsIn(cat)).toEqual(ids);
+			expect(reorderItem(db, crypto.randomUUID(), null, null, anna, NOW)).toMatchObject({
+				ok: false
+			});
 		});
 	});
 });
