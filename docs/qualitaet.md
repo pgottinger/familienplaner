@@ -70,7 +70,7 @@ Die Masse der Tests liegt auf den Ebenen 2 und 3: Sie sind schnell (alle zusamme
 
 ### Ebene 2 – Unit-Tests reiner Funktionen
 
-- Funktionen ohne Datenbank und ohne Netz: `src/lib/dates.ts`, `src/lib/calendar`, `src/lib/chores`, `src/lib/meals`, `src/lib/score`, `src/lib/school`, `src/lib/finance`, `src/lib/shopping/ops.ts`, die Regeln des Service Workers (`src/lib/shopping/sw-rules.ts`), Parser und Formatierer in `src/lib/server/*/`.
+- Funktionen ohne Datenbank und ohne Netz: `src/lib/dates.ts`, `src/lib/calendar`, `src/lib/chores`, `src/lib/meals`, `src/lib/score`, `src/lib/school`, `src/lib/savings`, `src/lib/finance`, `src/lib/shopping/ops.ts`, die Regeln des Service Workers (`src/lib/shopping/sw-rules.ts`), Parser und Formatierer in `src/lib/server/*/`.
 - Dazu die aus Komponenten ausgelagerte Logik (Issue #72): Links mit Query, Diagramm-Geometrie, Abhängigkeiten zwischen Formularfeldern, Auswahl- und Eingabezustände (siehe [Abschnitt 5](#5-regeln-für-tests), „Komponenten“).
 - Viele Fälle pro Funktion, gern tabellarisch mit `it.each`.
 - Hier gehören alle Randfälle von Datum und Zeit hin (siehe [Abschnitt 5](#5-regeln-für-tests)).
@@ -94,7 +94,7 @@ Die Masse der Tests liegt auf den Ebenen 2 und 3: Sie sind schnell (alle zusamme
 - **Detailseiten** (Gruppe „Detailseiten“, #69): Testdaten werden über Form Actions angelegt (Todo-Liste mit Eintrag, Einkaufsliste mit Artikel, Stammartikel, Rezept, Wochenaufgabe, Schulplan mit Fach, Betreuungszeit, Note und Änderung, Finanzdaten nach der Freigabe), danach rendert jede Seite mit Parametern (`[id]`, `[date]` …) mit 200, vollständigem HTML und `no-store`. Die Liste der Routen liest der Test aus `src/routes/(app)/`; für jede Route steht eine URL in `detailUrls` in `smoke-test.mjs` – fehlt sie bei einer neuen Route, schlägt deren Prüfung fehl. Ausnahme: Termin bearbeiten leitet ohne Google-Kalender auf `/kalender` um (geprüft).
 - **Familiengerät** (Gruppe „Familiengerät“): Einrichten nur mit Admin-PIN, kurze persönliche Anmeldung am Gerät, Abmelden und Gerät abmelden (#94, #103), 409 ohne „Wer bist du?“ auch über kodierte Pfade (#97), Anhänge ohne Auswahl. Dazu (#69): jede Detailseite rendert im Kioskmodus (Finanzen 403, Einstellungen leiten um), jede ohne Auswahl erlaubte Action speichert ohne Person statt mit 500 (Einkauf `add`, `check`, `suggest`, `update`, `delete`, Todo `add`, Essensplan `setText` und `random`; Code-Review K-1), Einkauf abschließen ohne Auswahl 409, Offline-Einkaufsabgleich ohne Auswahl wird übernommen, eine Änderung mit Auswahl wird der gewählten Person zugeordnet (und die Auswahl gilt nur einmal), Einstellungen und „Mein Konto“ leiten um bzw. antworten auf Änderungen mit 403 – auch mit Auswahl.
 - Eine Änderung per Form Action erscheint auf der Seite und wird live per Server-Sent Events gemeldet.
-- Rechte: Admin-Funktionen ohne Admin-Recht 403, Finanzen nur für Eltern mit Freigabe, Wertung (fremde erledigte Todos), Anhänge, Schule.
+- Rechte: Admin-Funktionen ohne Admin-Recht 403, Finanzen nur für Eltern mit Freigabe, Sparen nur lesend für Kinder und Gerät, Wertung (fremde erledigte Todos), Anhänge, Schule.
 - PWA-Dateien (Manifest, Offline-Seite, Service Worker) werden ausgeliefert.
 
 Der Smoke-Test deckt ab, was Ebene 3 nicht erreicht: `hooks.server.ts`, Routen, Build-Konfiguration, Umgebungsvariablen. Er braucht keine zusätzliche Abhängigkeit und läuft in wenigen Sekunden.
@@ -131,6 +131,7 @@ Der CI-Job „Docker-Image“ baut das Image für `linux/arm64` und `linux/amd64
 | Essensplan, Rezepte | Zutaten-Parser | `meals.spec.ts` | Seiten, Detailseiten, Familiengerät ohne Auswahl | Ziehen im Plan |
 | Wochenaufgaben | Zeiträume, Rotation | `chores.spec.ts` | Seiten, Detailseiten | – |
 | Schule (Issue #66) | Schultag mit Ferien, Feiertagen, Änderungen und Mitnehmen, Umschaltung 15 Uhr (Sommer-/Winterzeit, Mitternacht), Uhrzeiten, Noten, Kürzel, Kontrast der Fachfarben (`src/lib/school/*.spec.ts`) | Pläne, Kopie, Zeitraster, Fächer, Bezüge zwischen Plänen, Grenzen, Änderungen und Noten mit Rückgängig, Übersicht (`server/school/*.spec.ts`) | Plan, Fach, Stunde, Änderung mit Rückgängig, Note, Familiengerät, Detailseiten | – |
+| Kindersparplan (Issue #157) | Sparraten, Zinsen je Rhythmus, Zinseszins, Aussetzen, Versionswechsel, Prognose und „Was wäre, wenn“ mit dem Beispiel aus dem Issue, Prozente, Texte, Diagramm (`src/lib/savings/*.spec.ts`) | Konten, Versionen, Buchungen mit Grenzen, Entnahme nie ins Minus, Rückgängig (`server/savings/savings.spec.ts`), Zugriff (`savings-guard.spec.ts`) | Kind und Gerät lesen, 403 beim Ändern, Sparplan bis Rückgängig, Live | Kontoseite, Buchung, Sparplan, Löschen mit Rückgängig |
 | Wertung, Statistik | Punkte, wer fremde Erledigungen zurücknehmen darf, Grenze für Zeitpunkte vom Gerät (`undo.spec.ts`, TM-06) | `score.spec.ts`, `stats.spec.ts`, Rücknahme in `chores.spec.ts`/`todos.spec.ts`, Rückdatierung in `sync.spec.ts` | Seiten, Kind öffnet fremdes Todo → 403, Eltern dürfen | Diagramme |
 | Hilfe | – | `help.spec.ts` (jede Seite hat ein Thema) | – | Popover |
 | Finanzen (Issue #114) | Geld, Monate, Kaskade, Liquidität, Soll-Kurve, Tilgungsplan, Zulagen (`src/lib/finance/*.spec.ts`, Referenzwerte der Mockups bzw. einer Python-Nachrechnung, T-130 bis T-142, T-150 bis T-160) | Konten, Versionen, Posten, Stände, Sparpläne, Kredite, Fördermodelle und Verträge (T-185), Freigabe, Protokoll, Export (`server/finance/*.spec.ts`), Zugriff (`finance-guard.spec.ts`), Logs (`finance-logs.spec.ts`) | Kind/Gerät 403, Freigabe, Live-Filter, Export, Kredit anlegen bis Tilgungsplan, Vorlage bis Beitragsjahr mit Rückgängig | Test-DB aus `finance-fixture.mjs` |
@@ -188,7 +189,7 @@ Diese Regeln gelten für jeden neuen und geänderten Test.
 | Bereich | Zeilen | Zweige | Funktionen |
 | --- | ---: | ---: | ---: |
 | Fachlogik `src/lib/server/**` | 85 % | 75 % | 80 % |
-| Reine Logik `src/lib/{calendar,chores,meals,score,school}/**` | 90 % | 80 % | – |
+| Reine Logik `src/lib/{calendar,chores,meals,score,school,savings}/**` | 90 % | 80 % | – |
 | Geldrechnung `src/lib/finance/**` (Issue #114) | 95 % | 90 % | – |
 | Offline-Einkauf `src/lib/shopping/**` (Issue #71) | 75 % | 80 % | – |
 

@@ -8,6 +8,7 @@
 	import HelpFinanzen from './HelpFinanzen.svelte';
 	import HelpKalender from './HelpKalender.svelte';
 	import HelpSchule from './HelpSchule.svelte';
+	import HelpSparen from './HelpSparen.svelte';
 	import HelpStart from './HelpStart.svelte';
 	import HelpStatistik from './HelpStatistik.svelte';
 	import HelpTodos from './HelpTodos.svelte';
@@ -29,6 +30,7 @@
 		aufgaben: HelpAufgaben,
 		statistik: HelpStatistik,
 		schule: HelpSchule,
+		sparen: HelpSparen,
 		finanzen: HelpFinanzen,
 		einstellungen: HelpEinstellungen
 	};

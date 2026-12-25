@@ -14,6 +14,7 @@ export type HelpArea =
 	| 'aufgaben'
 	| 'statistik'
 	| 'schule'
+	| 'sparen'
 	| 'finanzen'
 	| 'einstellungen';
 
@@ -119,6 +120,10 @@ export const HELP_TOPICS: Record<string, HelpTopic> = {
 	},
 	'/(app)/schule/noten': { area: 'schule', key: 'noten', title: 'Noten' },
 	'/(app)/schule/noten/[id]': { area: 'schule', key: 'note', title: 'Note bearbeiten' },
+
+	'/(app)/sparen': { area: 'sparen', key: 'konto', title: 'Sparen' },
+	'/(app)/sparen/buchung': { area: 'sparen', key: 'buchung', title: 'Neue Buchung' },
+	'/(app)/sparen/sparplan': { area: 'sparen', key: 'sparplan', title: 'Sparplan' },
 
 	'/(app)/finanzen': { area: 'finanzen', key: 'uebersicht', title: 'Finanzen' },
 	'/(app)/finanzen/freigabe': { area: 'finanzen', key: 'freigabe', title: 'Finanzen entsperren' },

@@ -104,7 +104,7 @@ flowchart TB
         dbmod["db/index.ts + schema.ts<br/>Drizzle, Migrationen"]
     end
 
-    shared["Gemeinsame reine Logik (Client + Server)<br/>src/lib/calendar, chores, meals, school, score, shopping/ops.ts, theme.ts, url.ts"]
+    shared["Gemeinsame reine Logik (Client + Server)<br/>src/lib/calendar, chores, meals, school, savings, score, shopping/ops.ts, theme.ts, url.ts"]
 
     pages --> clientlib
     pages -- "HTTP: Seiten, __data.json, Form Actions" --> hooks
@@ -136,6 +136,7 @@ Abhängigkeiten zeigen nur nach unten: Routen kennen Fachmodule, Fachmodule kenn
 | `src/lib/dates.ts` | Datums- und Zeitzonen-Hilfen für Client und Server (Issue #108): `TIME_ZONE`, `todayInBerlin`, `berlinDay`, `berlinDateTime`, `addDays`, `daysBetween`, `weekdayMon`, `mondayOf`, `isValidDate`; alle Bereiche nutzen nur diese |
 | `src/lib/calendar`, `chores`, `meals`, `score` | reine Funktionen für Client und Server (Raster, Zeiträume, Zutaten-Parser, Punkte); dazu ausgelagerte Logik der Seiten (Issue #72): Kalender-Links (`calendar/links.ts`), Grid-Vorlagen und Listentage (`calendar/grid.ts`), Termin-Farben (`calendar/colors.ts`), Tage am Familiengerät (`calendar/upcoming.ts`), Aufgaben-Formular und -Links (`chores/form.ts`, `chores/links.ts`), Zutaten-Auswahl beim Einkaufen (`meals/shopping-picks.ts`), Wochenüberschriften im Essensplan (`meals/format.ts`), Texte der Familienwertung (`score/format.ts`) |
 | `src/lib/reorder.ts` | Reihenfolge ohne Ziehen (Pfeil-Knöpfe ohne JavaScript) und Nachbarn `beforeId`/`afterId` für `SortableList` und die Wochenaufgaben |
+| `src/lib/savings` | reine Funktionen des Kindersparplans (Issue #157): Kontoauszug mit berechneten Sparraten und Zinsen, Prognose (`ledger.ts`), Texte, Prozente und Zinsrhythmus (`format.ts`), Diagramm-Geometrie (`chart.ts`), Zustand einer Version, Vorschau und Links (`plan.ts`) |
 | `src/lib/school` | reine Funktionen der Schule (Issue #66): Schultag aus Plan, Ferien, Feiertagen und Änderung (`day.ts`), Umschaltung heute/morgen um 15 Uhr (`focus.ts`), Uhrzeiten (`time.ts`), Fachfarben (`colors.ts`), Kürzel (`subjects.ts`), Noten (`grades.ts`) |
 | `src/lib/finance` | reine, deterministische Geldrechnung der Finanzen: Cent-Beträge und Rundung (`money.ts`), Monate (`months.ts`), Kaskade, Blöcke, Konten-Netto, Flüsse, Versionen (`plan.ts`), Liquiditätsverlauf (`liquidity.ts`), Geometrie der Diagramme (`charts.ts`), Eingaben auf der Seite „Monatsstände“ (`balance-edits.ts`), erfundene Beispieldaten (`fixture.ts`) |
 | `src/lib/shopping/` | Offline-Einkauf im Browser und Service Worker: Operationen, IndexedDB, Outbox |
@@ -159,6 +160,7 @@ Abhängigkeiten zeigen nur nach unten: Routen kennen Fachmodule, Fachmodule kenn
 | `meals` | Rezepte, Tags, Bewertungen, Essensplan, Zutaten auf die Einkaufsliste | `recipes.ts`, `plan.ts`, `shopping.ts`, `stats.ts` |
 | `chores` | Wochenaufgaben, berechnete Zuständigkeit, Übernehmen und Abhaken | `index.ts`, `stats.ts` |
 | `school` | Schule (Issue #66): Stundenpläne der Kinder mit Zeitraster, Fächern, Wochenraster und Betreuung, Kopie zum Halbjahr, Änderungen für einen Tag mit Rückgängig, Noten; Übersicht für Startseite und Familiengerät; Formular-Parser mit Grenzen | `index.ts`, `plans.ts`, `changes.ts`, `grades.ts`, `parse.ts` |
+| `savings` | Kindersparplan (Issue #157): Sparkonten der Kinder, Sparplan in Versionen ab Monat, Buchungen der Eltern (Einzahlung, Entnahme, Sparrate aussetzen) mit Prüfungen und Rückgängig; Formular-Parser mit Grenzen | `index.ts` |
 | `score` | Protokoll erledigter Dinge, Punkte, Wochenwertung | `log.ts`, `index.ts` |
 | `stats` | gemeinsame Hilfen für Statistik-Zeiträume | `common.ts` |
 | `status` | Statusseite (Issue #125): Prüfungen wie `scripts/status.sh` im Container, Stand vom Pi aus `host-status.json` | `index.ts` |
@@ -286,6 +288,9 @@ erDiagram
     school_plan ||--o{ school_block : "Betreuung/AG"
     person ||--o{ school_day_change : "Änderung je Tag"
     person ||--o{ school_grade : "Noten"
+    person ||--o| kid_savings_account : "Sparkonto"
+    kid_savings_account ||--o{ kid_savings_rule : "Sparplan"
+    kid_savings_account ||--o{ kid_savings_entry : "Buchungen"
 ```
 
 Ohne Beziehungen im Bild: `calendar_event` und `calendar_sync_state` (Cache des Google-Kalenders), `shopping_sync_op` (Protokoll verarbeiteter Offline-Operationen).
@@ -330,6 +335,9 @@ Ohne Beziehungen im Bild: `calendar_event` und `calendar_sync_state` (Cache des 
 | `school_block` | Betreuung (`care`) oder AG (`club`) mit eigener Uhrzeit | zählt für „aus um“; höchstens 20 je Plan |
 | `school_day_change` | Änderung für einen Tag (US-7) | an der **Person**, nicht am Plan (übersteht Planwechsel); eindeutig je Person und Tag; `kind` `cancel` (Stunden in `periods`), `end_early` (`end_time`), `off` (`reason`), `info`; dazu `bring`, `note`, `created_by` (am Familiengerät null) |
 | `school_grade` | Note eines Kindes (einfache Liste) | Datum, Fach als **Name (Kopie)**, Note normiert (`1`–`6`, Tendenz `+`/`-` oder `2,5`), Notiz; ohne Gewichtung und Schnitt; höchstens 1000 je Kind |
+| `kid_savings_account` | Sparkonto eines Kindes (Issue #157) | eines je Person (`unique`), `cascade` mit der Person; angelegt nur für die Rolle Kind (mit der ersten Version des Sparplans) |
+| `kid_savings_rule` | Version des Sparplans ab `from_month` (`YYYY-MM`) | Sparrate `rate_cents`, Zinssatz `interest_bp` (Basispunkte, 3 % = 300, höchstens 20 %), `interval` `monthly`/`quarterly`/`yearly`; eindeutig je Konto und Monat; höchstens 120 je Konto |
+| `kid_savings_entry` | Buchung der Eltern | `kind` `deposit`/`withdrawal` (Betrag positiv in Cent, höchstens 10.000 €) oder `skip` (Sparrate im Monat von `date` aussetzen, Betrag 0); `note` sieht das Kind; `created_by`; höchstens 5.000 je Konto. Sparraten und Zinsen werden **nicht** gespeichert |
 | `activity` | Protokoll erledigter Dinge | Grundlage für Wertung und Statistik, Punkte werden berechnet; nur bei Aufgaben steht deren Punktwert beim Abhaken in `points` |
 
 Die Felder sind in `src/lib/server/db/schema.ts` ausführlich kommentiert; das Schema ist die maßgebliche Quelle.
@@ -358,7 +366,7 @@ sequenceDiagram
 - **Server:** `publish()` aus `src/lib/server/events.ts` nach jeder erfolgreichen Änderung. Der Bus ist ein `EventEmitter` im Prozess – das genügt, weil die App als einzelner Prozess läuft.
 - **Endpunkt** `src/routes/api/events/+server.ts`: Filter nach `topic`, `retry: 3000`, Kommentarzeile alle 25 s gegen Proxy-Timeouts, `x-accel-buffering: no`. Caddy reicht mit `flush_interval -1` sofort durch.
 - **Client:** `live('<topic>')` aus `src/lib/live.svelte.ts` im Komponenten-Skript; im `load` `depends('live:<topic>')`. Mehrere Ereignisse in 150 ms ergeben ein Neuladen. Beim Zurückkehren in die App (`visibilitychange`) wird ohnehin neu geladen, weil Ereignisse verpasst sein können.
-- **Topics** (`src/lib/live-topics.ts`): `todos`, `shopping`, `calendar`, `meals`, `chores`, `finance`, `school`, `persons`. `persons` meldet `src/lib/server/auth/persons.ts` nach Anlegen, Ändern und Löschen einer Person (#107); `live()` hört es auf jeder Seite mit und lädt dann mit `invalidateAll()` alles neu (auch die Kopfzeile), weil Namen, Kürzel und Farben fast überall stehen – ein `depends` ist dafür nicht nötig. `finance` steht zusätzlich in `PARENT_ONLY_TOPICS`: `/api/events` liefert es nur an Eltern (nie an Kinder oder Familiengeräte), das Ereignis enthält nur das Topic.
+- **Topics** (`src/lib/live-topics.ts`): `todos`, `shopping`, `calendar`, `meals`, `chores`, `finance`, `school`, `savings`, `persons`. `persons` meldet `src/lib/server/auth/persons.ts` nach Anlegen, Ändern und Löschen einer Person (#107); `live()` hört es auf jeder Seite mit und lädt dann mit `invalidateAll()` alles neu (auch die Kopfzeile), weil Namen, Kürzel und Farben fast überall stehen – ein `depends` ist dafür nicht nötig. `finance` steht zusätzlich in `PARENT_ONLY_TOPICS`: `/api/events` liefert es nur an Eltern (nie an Kinder oder Familiengeräte), das Ereignis enthält nur das Topic.
 
 ## 7. Google-Kalender
 
@@ -496,6 +504,15 @@ Listen sind sortierbar; Einträge innerhalb einer Liste sind nach Fälligkeit so
 - **Rechte:** Stundenpläne und Noten gibt es nur für Personen mit Rolle Kind; bearbeiten dürfen alle Angemeldeten. Löschen von Änderungen und Noten mit Rückgängig (die Werte kommen vom Browser zurück und werden erneut geprüft).
 - **Seiten** unter `src/routes/(app)/schule/` (Menüpunkt „Schule“, Symbol Buch): `/schule` zeigt die Woche Mo–Fr eines Kindes (die mit dem gemeinten Tag oder die, in der `?tag=` liegt; keine Tagesansicht) (`?kind=`, zuletzt gewähltes Kind im Cookie `fp_schule_kind`), Chips nur für Kinder mit Plan. Bearbeiten unter `/schule/plaene` (alle Kinder mit Plänen), `/schule/neu`, `/schule/plan/[planId]` (gilt ab, Wochenraster je Wochentag `?tag=1…5`) mit `zeitraster`, `faecher[/subjectId]` und `betreuung[/blockId]`; Noten unter `/schule/noten[/id]`. Änderungen für einen Tag unter `/schule/aenderung/neu` (`?kind=&tag=`; gibt es für den Tag schon eine, öffnet sie sich) und `/schule/aenderung/[id]`; gelöscht wird über die Action `deleteChange` von `/schule` mit Kind und Tag in der Query, dort steht „Rückgängig“ (`restoreChange`). Gemeinsames in `schule/shared.server.ts` (`requirePerson`, `chooseChild`, `dayHref`, `notify` mit Topic `school`).
 - **Familiengerät:** darf im Bereich Schule alles – Stundenplan ansehen, Änderungen für einen Tag, Pläne bearbeiten, Noten ansehen und erfassen –, ohne „Wer bist du?“ (`created_by` dann null). Es gibt keine Sperre im Hook (Entscheidung 25.12.2026, ersetzt E-5).
+
+### Kindersparplan (Issue #157)
+
+- **Virtuelles Sparkonto je Kind bei den Eltern.** Gespeichert sind nur der Sparplan (Versionen ab Monat: Sparrate, Zinssatz, Zinsrhythmus) und die Buchungen der Eltern. Sparraten (am 1. jedes Monats, außer ausgesetzt) und Zinsen rechnet `src/lib/savings/ledger.ts` bei jedem Aufruf vom ersten Monat an (`simulate`); rückwirkende Änderungen ergeben so immer einen stimmigen Kontoauszug.
+- **Zinsen:** je Monat Kontostand am Monatsende × Zinssatz ÷ 12, kaufmännisch auf Cent gerundet (nur bei positivem Stand), gesammelt und am letzten Tag des Zinszeitraums gutgeschrieben; danach mitverzinst. Die Gutschrift kennt ihre Monate (`months`) – daraus rechnet „Wie entstehen Zinsen?“ auf der Seite vor.
+- **Prognose** (`forecast`): bis 23 Monate Verlauf und 24 Monate voraus mit dem Sparplan (auch künftigen Versionen), ohne weitere Ein- und Auszahlungen; „Was wäre, wenn …?“ (`?rate=` in Cent) rechnet ab dem nächsten Monat mit einer anderen Rate, ohne etwas zu speichern.
+- **Prüfungen** (`src/lib/server/savings/index.ts`): Ein- und Auszahlungen höchstens bis heute und nicht vor dem Beginn des Sparplans; eine Entnahme darf den Stand an keinem Tag bis heute unter 0 bringen; je Monat ein Aussetzen, höchstens ein Jahr voraus. Rückgängig legt die Buchung mit denselben Prüfungen wieder an.
+- **Rechte** (Entscheidung im Issue): Alle Angemeldeten und das Familiengerät sehen alle Konten. Ändern dürfen nur Eltern, nie am Familiengerät (auch nicht nach „Wer bist du?“): `requireEditor` (= `requireParent`) steht in jedem `load` der Eltern-Seiten und in jeder Action; `savings-guard.spec.ts` führt alle Exporte als Kind, Gerät und ohne Anmeldung aus. Der Hook hat keine eigene Regel, weil die Kontoseite für alle lesbar ist; das Topic `savings` geht an alle.
+- **Seiten** unter `src/routes/(app)/sparen/` (Menüpunkt „Sparen“, Symbol Sparschwein, für alle): `/sparen` (`?kind=`, zuletzt gewähltes Konto im Cookie `fp_sparen_kind`, `?rate=`, `?alle`) mit den Actions `deleteEntry`/`restoreEntry`; `/sparen/buchung?kind=` und `/sparen/sparplan?kind=` (Actions `save`, `deleteRule`, `deleteAccount`) nur für Eltern. Ohne gültiges `?kind=` leiten die Eltern-Seiten auf `/sparen` um.
 
 ### Wertung und Statistik
 

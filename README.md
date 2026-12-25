@@ -108,6 +108,12 @@ Der bestehende Google-Familienkalender bleibt die gemeinsame Quelle – die App 
 - **Halbjahr:** neuen Plan als Kopie anlegen, der alte gilt automatisch bis zum Vortag.
 - **Noten** als einfache Liste je Kind mit Datum, Fach, Note (auch „2-“ oder „2,5“) und Notiz – ohne Schnitt, sichtbar für die Familie. Pläne und Noten lassen sich auch am Familiengerät erfassen.
 
+### Kindersparplan
+
+- **Sparkonto je Kind bei den Eltern:** Jeden Monat wird automatisch ein Teil des Taschengelds gespart und verzinst. Sparrate, Zinssatz und Zinsrhythmus (monatlich, vierteljährlich, jährlich) stellen die Eltern ein, auch mit Änderungen ab einem Monat.
+- **Für Kinder erklärt:** Kontostand mit dem Anteil der Zinsen, was als Nächstes kommt, ein Diagramm für die nächsten zwei Jahre mit „Was wäre, wenn …?“ und eine Rechnung, wie die nächsten Zinsen zustande kommen (inklusive Zinseszins).
+- **Eltern** buchen Einzahlungen und Entnahmen mit Text für den Kontoauszug und setzen die Sparrate für einen Monat aus. Alle in der Familie sehen alle Sparkonten, auch am Familiengerät (dort nur lesend).
+
 ### Familienfinanzen (nur für Eltern)
 
 - **Monatsplan statt Excel-Tabelle:** Konten als Spalten, Einnahmen, Ausgaben und Umbuchungen (auch auf mehrere Konten) als Posten, Beträge je Monat oder je Jahr (÷ 12), Buchungstag und Gültigkeit mit „Ende unsicher“.

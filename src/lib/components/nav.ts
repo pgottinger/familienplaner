@@ -13,6 +13,7 @@ export interface NavItem {
 		| '/(app)/aufgaben'
 		| '/(app)/statistik'
 		| '/(app)/schule'
+		| '/(app)/sparen'
 		| '/(app)/finanzen'
 		| '/(app)/einstellungen';
 	/** Kurzer Name für Tab-Leiste und Seitenleiste. */
@@ -104,6 +105,16 @@ export const navItems: NavItem[] = [
 		title: 'Schule',
 		icon: 'book',
 		description: 'Stundenpläne und Noten der Kinder',
+		phase: null,
+		offline: false
+	},
+	{
+		href: '/sparen',
+		route: '/(app)/sparen',
+		label: 'Sparen',
+		title: 'Sparen',
+		icon: 'piggy',
+		description: 'Sparkonten der Kinder mit Zinsen',
 		phase: null,
 		offline: false
 	},

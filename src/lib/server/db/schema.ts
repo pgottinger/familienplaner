@@ -15,6 +15,7 @@ import { RATINGS } from '../../meals/ratings.ts';
 import { BLOCK_KINDS, CHANGE_KINDS } from '../../school/day.ts';
 import { ITEM_KINDS } from '../../finance/plan.ts';
 import { SPECIAL_KINDS } from '../../finance/loan.ts';
+import { ENTRY_KINDS, INTERVALS } from '../../savings/ledger.ts';
 import type { SyncStatus } from '../../shopping/ops.ts';
 
 export const person = sqliteTable(
@@ -1405,3 +1406,76 @@ export type SchoolLesson = typeof schoolLesson.$inferSelect;
 export type SchoolBlock = typeof schoolBlock.$inferSelect;
 export type SchoolDayChange = typeof schoolDayChange.$inferSelect;
 export type SchoolGrade = typeof schoolGrade.$inferSelect;
+
+/**
+ * Kindersparplan (Issue #157): ein virtuelles Sparkonto je Kind bei den Eltern. Gespeichert
+ * werden nur der Sparplan (Versionen ab Monat) und die Buchungen der Eltern; Sparraten und
+ * Zinsen rechnet `#lib/savings/ledger.ts` daraus. Alle sehen alle Konten, ändern dürfen nur
+ * Eltern (nicht am Familiengerät).
+ */
+export const kidSavingsAccount = sqliteTable('kid_savings_account', {
+	id: text('id')
+		.primaryKey()
+		.$defaultFn(() => crypto.randomUUID()),
+	personId: text('person_id')
+		.notNull()
+		.unique()
+		.references(() => person.id, { onDelete: 'cascade' }),
+	createdAt: integer('created_at', { mode: 'timestamp_ms' })
+		.notNull()
+		.$defaultFn(() => new Date())
+});
+
+/**
+ * Version des Sparplans ab `fromMonth` (`YYYY-MM`): Sparrate je Monat in Cent, Zinssatz in
+ * Basispunkten (3 % = 300) und Rhythmus der Gutschrift. Je Konto und Monat eine Version.
+ */
+export const kidSavingsRule = sqliteTable(
+	'kid_savings_rule',
+	{
+		id: text('id')
+			.primaryKey()
+			.$defaultFn(() => crypto.randomUUID()),
+		accountId: text('account_id')
+			.notNull()
+			.references(() => kidSavingsAccount.id, { onDelete: 'cascade' }),
+		fromMonth: text('from_month').notNull(),
+		rateCents: integer('rate_cents').notNull(),
+		interestBp: integer('interest_bp').notNull(),
+		interval: text('interval', { enum: INTERVALS }).notNull(),
+		createdAt: integer('created_at', { mode: 'timestamp_ms' })
+			.notNull()
+			.$defaultFn(() => new Date())
+	},
+	(t) => [uniqueIndex('kid_savings_rule_account_month_idx').on(t.accountId, t.fromMonth)]
+);
+
+/**
+ * Buchung der Eltern: Einzahlung oder Entnahme (Betrag in Cent, immer positiv) oder
+ * „Sparrate aussetzen“ für den Monat von `date` (Betrag 0). `note` sieht das Kind im
+ * Kontoauszug.
+ */
+export const kidSavingsEntry = sqliteTable(
+	'kid_savings_entry',
+	{
+		id: text('id')
+			.primaryKey()
+			.$defaultFn(() => crypto.randomUUID()),
+		accountId: text('account_id')
+			.notNull()
+			.references(() => kidSavingsAccount.id, { onDelete: 'cascade' }),
+		date: text('date').notNull(),
+		kind: text('kind', { enum: ENTRY_KINDS }).notNull(),
+		cents: integer('cents').notNull(),
+		note: text('note').notNull().default(''),
+		createdBy: text('created_by').references(() => person.id, { onDelete: 'set null' }),
+		createdAt: integer('created_at', { mode: 'timestamp_ms' })
+			.notNull()
+			.$defaultFn(() => new Date())
+	},
+	(t) => [index('kid_savings_entry_account_date_idx').on(t.accountId, t.date)]
+);
+
+export type KidSavingsAccount = typeof kidSavingsAccount.$inferSelect;
+export type KidSavingsRule = typeof kidSavingsRule.$inferSelect;
+export type KidSavingsEntry = typeof kidSavingsEntry.$inferSelect;

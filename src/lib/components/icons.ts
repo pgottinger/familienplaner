@@ -167,6 +167,11 @@ export const icons = {
 	],
 	pin: ['M9 4h6l-1 6 3 3H7l3-3-1-6z', 'M12 13v7'],
 	// Aufgeschlagenes Buch: Bereich Schule (Issue #66, U-6).
+	piggy: [
+		'M11 17h3v2a1 1 0 0 0 1 1h2a1 1 0 0 0 1-1v-3a3.16 3.16 0 0 0 2-2h1a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1h-1a5 5 0 0 0-2-4V3a4 4 0 0 0-3.2 1.6l-.3.4H11a6 6 0 0 0-6 6v1a5 5 0 0 0 2 4v3a1 1 0 0 0 1 1h2a1 1 0 0 0 1-1z',
+		'M16 10h.01',
+		'M2 8v1a2 2 0 0 0 2 2h1'
+	],
 	book: ['M2 4h6a4 4 0 0 1 4 4v13a3 3 0 0 0-3-3H2z', 'M22 4h-6a4 4 0 0 0-4 4v13a3 3 0 0 1 3-3h7z']
 } satisfies Record<string, string[]>;
 
