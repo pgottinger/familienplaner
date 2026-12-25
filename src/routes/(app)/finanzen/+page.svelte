@@ -263,19 +263,21 @@
 			<ul class="space-y-1">
 				{#each data.pensions as p (p.id)}
 					<li>
+						<!-- Kontostand des Depots; der Tipp öffnet die Kontoseite mit Verlauf und Prognose. -->
 						<a
-							href={resolve('/(app)/finanzen/konten/[id]/vorsorge', { id: p.id })}
+							href={resolve('/(app)/finanzen/konten/[id]', { id: p.id })}
 							class="-mx-2 flex min-h-12 items-center gap-3 rounded-lg px-2 hover:bg-slate-50 dark:hover:bg-slate-800/50"
 						>
 							<span class="min-w-0 flex-1">
 								<span class="block font-medium">{p.name}</span>
 								<span class="block text-sm text-slate-600 dark:text-slate-400">
-									{p.model ?? 'ohne Fördermodell'} · {p.state ? 'erwartet' : 'Zulage'}
-									{p.year}
+									{p.model ?? 'ohne Fördermodell'} · {p.balance
+										? `Stand ${monthShort(p.balance.month)}`
+										: 'noch kein Stand'}
 								</span>
 							</span>
-							{#if p.expectedCents !== null}
-								<span class="font-semibold tabular-nums">{whole(p.expectedCents)}</span>
+							{#if p.balance}
+								<span class="font-semibold tabular-nums">{whole(p.balance.balanceCents)}</span>
 							{/if}
 							<Icon name="chevronRight" class="size-4 text-slate-400" />
 						</a>

@@ -22,6 +22,8 @@ export const load: PageServerLoad = (event) => {
 	event.depends('live:finance');
 	const { versions, view } = loadPlanView(db, null);
 	const lastExport = listAudit(db, 500).find((e) => e.action === 'export') ?? null;
+	const now = new Date();
+	const savings = loadSavings(db, now);
 	return {
 		hasVersions: versions.length > 0,
 		plan: view && {
@@ -57,9 +59,18 @@ export const load: PageServerLoad = (event) => {
 					buffer: l.result.bufferCents
 				}))
 		},
-		savings: savingsOverview(loadSavings(db), new Date()),
+		savings: savingsOverview(savings, now),
 		loans: loansOverview(loadLoanViews(db)),
-		pensions: pensionOverview(loadPensionViews(db)),
+		pensions: pensionOverview(
+			loadPensionViews(db, now),
+			now,
+			new Map(
+				savings.map((s) => [
+					s.account.id,
+					s.latest && { month: s.latest.month, balanceCents: s.latest.balanceCents }
+				])
+			)
+		),
 		lastExport: lastExport && { at: lastExport.at, by: lastExport.personName }
 	};
 };
