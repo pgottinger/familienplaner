@@ -509,12 +509,12 @@ Die Essensvorschläge laufen über einen eigenen API-Schlüssel und werden **nic
 
 ```bash
 cd ~/apps/familienplaner
-scripts/update.sh             # neuer Stand von main: sichern, bauen, starten, prüfen
+scripts/update.sh             # neuer Stand von main: bauen, sichern, starten, prüfen
 scripts/update.sh --rebuild   # monatlich: Sicherheitsupdates des Basis-Images
 scripts/status.sh             # Betriebsstatus
 ```
 
-`update.sh` sichert vorher die Datenbank und rollt automatisch zurück, wenn die neue Version nicht startet. Ablauf, Zurückrollen von Hand und regelmäßige Aufgaben: [Betriebskonzept](betrieb.md#4-updates-einspielen-und-zurückrollen).
+`update.sh` sichert vor dem Neustart die Datenbank und rollt automatisch zurück, wenn die neue Version nicht startet. Ablauf, Zurückrollen von Hand und regelmäßige Aufgaben: [Betriebskonzept](betrieb.md#4-updates-einspielen-und-zurückrollen).
 
 Täglicher Status per Cron (`crontab -e`), Warnungen landen im Log:
 

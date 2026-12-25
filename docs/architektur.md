@@ -104,7 +104,7 @@ flowchart TB
         dbmod["db/index.ts + schema.ts<br/>Drizzle, Migrationen"]
     end
 
-    shared["Gemeinsame reine Logik (Client + Server)<br/>src/lib/calendar, chores, meals, school, score, shopping/ops.ts, theme.ts"]
+    shared["Gemeinsame reine Logik (Client + Server)<br/>src/lib/calendar, chores, meals, school, score, shopping/ops.ts, theme.ts, url.ts"]
 
     pages --> clientlib
     pages -- "HTTP: Seiten, __data.json, Form Actions" --> hooks
@@ -560,7 +560,7 @@ Ein Tablet in der Küche ist **ohne Person** angemeldet, über das Cookie `devic
 | Daten im Browser-Cache | `cache-control: private, no-store` für HTML; beim Abmelden Offline-Daten löschen |
 | Container | läuft als Nutzer `node`, Dateisystem schreibgeschützt (außer `/data`, `/tmp`), keine Capabilities; keine Geheimnisse als Datei im Container (Google-Schlüssel in der Datenbank) |
 | Geheimnisse | `.env` nicht im Repository; Google-Schlüssel nur in der Datenbank (`app_setting`); Geheimnissuche in der CI |
-| Eingeschleuster Code (XSS) | Svelte maskiert Ausgaben, kein `{@html}`, Content Security Policy und Sicherheits-Header |
+| Eingeschleuster Code (XSS) | Svelte maskiert Ausgaben, kein `{@html}`, Links aus Daten nur http(s) (`isWebUrl` in `src/lib/url.ts`), Content Security Policy und Sicherheits-Header |
 
 Das vollständige Konzept mit Bedrohungen, Betrieb, Lieferkette und Regeln für neue Features: [Sicherheitskonzept](sicherheit.md).
 
@@ -595,7 +595,7 @@ flowchart TB
 - **Image** (`Dockerfile`): mehrstufig auf `node:24-slim` (glibc, damit die vorgebauten `better-sqlite3`-Binaries passen). `npm ci --ignore-scripts`, Build, nur Produktions-Abhängigkeiten im Laufzeit-Image. Migrationen liegen in `/app/drizzle`.
 - **Konfiguration** über `.env`: `ORIGIN` (öffentliche Adresse, wichtig für die CSRF-Prüfung), optional `APP_PORT`, `COMPOSE_PROFILES=lan` und `LAN_IP`; `DATABASE_URL` setzt das Dockerfile. Der Google Kalender wird in der App eingerichtet (`app_setting`), nicht in `.env`.
 - **Healthcheck:** `/healthz` führt `select 1` aus; Docker prüft alle 30 s.
-- **Updates:** `scripts/update.sh` (Sicherung, Build mit aktuellem Basis-Image, Healthcheck, automatisches Zurückrollen); Migrationen laufen beim Start. Status: `scripts/status.sh`; dasselbe für Admins in der App unter Einstellungen → Status (`src/lib/server/status/`), die Punkte vom Pi liest sie aus `data/host-status.json`, das `status.sh` bei jedem Lauf schreibt. Logs sind auf 3 × 10 MB begrenzt (SD-Karte). Betrieb im Alltag: [Betriebskonzept](betrieb.md).
+- **Updates:** `scripts/update.sh` (Build mit aktuellem Basis-Image, Sicherung bei angehaltener App, Healthcheck, automatisches Zurückrollen); Migrationen laufen beim Start. Status: `scripts/status.sh`; dasselbe für Admins in der App unter Einstellungen → Status (`src/lib/server/status/`), die Punkte vom Pi liest sie aus `data/host-status.json`, das `status.sh` bei jedem Lauf schreibt. Logs sind auf 3 × 10 MB begrenzt (SD-Karte). Betrieb im Alltag: [Betriebskonzept](betrieb.md).
 - **Backup:** konsistente Kopie per `sqlite3 .backup`, dann restic auf das NAS – Details in [setup.md](setup.md#7-backups-und-sd-karten-schutz).
 
 ## 13. Build, Tests und CI

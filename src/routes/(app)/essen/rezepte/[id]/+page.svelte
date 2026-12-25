@@ -11,6 +11,7 @@
 	import { planDayLabel } from '#lib/meals/format.ts';
 	import { formatQuantity } from '#lib/meals/ingredients.ts';
 	import { splitSteps } from '#lib/meals/steps.ts';
+	import { isWebUrl } from '#lib/url.ts';
 	import type { PageProps } from './$types';
 
 	let { data, form }: PageProps = $props();
@@ -18,14 +19,12 @@
 
 	const r = $derived(data.recipe);
 	const steps = $derived(splitSteps(r.instructions));
-	const host = $derived.by(() => {
-		if (!r.sourceUrl) return null;
-		try {
-			return new URL(r.sourceUrl).hostname.replace(/^www\./, '');
-		} catch {
-			return r.sourceUrl;
-		}
-	});
+	// Nur http(s)-Links ausgeben, auch bei Altdaten (Prüfung beim Speichern in validate.ts).
+	const host = $derived(
+		r.sourceUrl && isWebUrl(r.sourceUrl)
+			? new URL(r.sourceUrl).hostname.replace(/^www\./, '')
+			: null
+	);
 	const notice = $derived(
 		page.url.searchParams.has('angelegt')
 			? 'Rezept angelegt.'
