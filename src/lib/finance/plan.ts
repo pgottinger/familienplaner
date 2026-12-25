@@ -145,6 +145,29 @@ export function uncertainItems<T extends PlanItem & { endUncertain: boolean }>(
 	return items.filter((i) => i.endUncertain && isActive(i, month));
 }
 
+/**
+ * Endet der Posten vor dem Beginn der Version (Issue #154)? Typisch nach dem Kopieren: Ein
+ * Posten „bis 12/2026“ zählt in der Version ab 01/2027 nie und wartet aufs Übernehmen.
+ */
+export function endsBeforeVersion(
+	item: Pick<PlanItem, 'validTo'>,
+	versionValidFrom: string
+): boolean {
+	return item.validTo !== null && item.validTo < versionValidFrom;
+}
+
+/**
+ * Neues Ende eines übernommenen Postens (Issue #154): das Ende der Version, bei der neuesten
+ * Version (offenes Ende) ihr zwölfter Monat – eine Version gilt in der Regel ein Jahr. So
+ * bleibt der Posten befristet und meldet sich mit der nächsten Kopie wieder zum Prüfen.
+ */
+export function extendedValidTo(
+	version: { validFrom: string },
+	state: Pick<VersionState, 'validTo'>
+): string {
+	return state.validTo ?? addMonths(version.validFrom, 11);
+}
+
 // ---------------------------------------------------------------------------
 // Versionen
 

@@ -4,6 +4,7 @@
 	Liquiditätsverlauf. Jahresbeträge stehen als Monatsanteil (÷ 12) in den Konten.
 -->
 <script lang="ts">
+	import { enhance } from '$app/forms';
 	import { goto } from '$app/navigation';
 	import { SvelteURLSearchParams } from 'svelte/reactivity';
 	import { resolve } from '$app/paths';
@@ -30,6 +31,11 @@
 		for (const [k, v] of Object.entries(extra)) q.set(k, v);
 		const s = q.toString();
 		return s ? `${base}?${s}` : base;
+	}
+	/** Action der Seite, Version und Ansicht bleiben in der Adresse. */
+	function actionHref(name: string): string {
+		const h = href(data.ansicht);
+		return `${h}${h.includes('?') ? '&' : '?'}/${name}`;
 	}
 	const itemHref = (id: string) => resolve('/(app)/finanzen/plan/posten/[id]', { id });
 	const newItemHref = $derived(
@@ -122,6 +128,21 @@
 <svelte:head>
 	<title>Plan · Finanzen · Familienplaner</title>
 </svelte:head>
+
+<!-- „Übernehmen“: Posten, der vor der Version endet, gilt danach bis zu ihrem Ende (#154). -->
+{#snippet extendButton(item: { id: string; name: string }, until: string)}
+	<form method="POST" action={actionHref('extendItem')} use:enhance class="shrink-0">
+		<input type="hidden" name="id" value={item.id} />
+		<button
+			type="submit"
+			class="min-h-11 rounded-lg px-2 text-sm font-semibold text-teal-700 hover:bg-teal-50 dark:text-teal-400 dark:hover:bg-teal-950"
+			aria-label="„{item.name}“ bis {monthShort(until)} übernehmen"
+			title="Gilt danach bis {monthShort(until)}"
+		>
+			Übernehmen
+		</button>
+	</form>
+{/snippet}
 
 {#snippet signed(cents: number, cls = '')}
 	<Money {cents} class={cls} />
@@ -240,6 +261,25 @@
 					{u.validTo ? `(bis ${monthShort(u.validTo)})` : ''}
 				{/each}
 			</p>
+		{/if}
+
+		{#if p.ended.length}
+			<section id="uebernehmen" class="ui-alert-warning" aria-labelledby="uebernehmen-titel">
+				<p id="uebernehmen-titel">
+					{p.ended.length === 1
+						? '1 Posten gilt in dieser Version nicht mehr:'
+						: `${p.ended.length} Posten gelten in dieser Version nicht mehr:`}
+				</p>
+				<ul class="mt-1">
+					{#each p.ended as e (e.id)}
+						<li class="flex items-center gap-2">
+							<a href={itemHref(e.id)} class="min-w-0 flex-1 font-semibold underline">{e.name}</a>
+							{#if e.validTo}<span class="shrink-0 text-sm">bis {monthShort(e.validTo)}</span>{/if}
+							{@render extendButton(e, p.version.extendTo)}
+						</li>
+					{/each}
+				</ul>
+			</section>
 		{/if}
 
 		<!-- Kaskade (Bild 2) -->
@@ -434,11 +474,11 @@
 								<ul class="border-t border-slate-200 dark:border-slate-800">
 									{#each b.rows as r (r.id)}
 										{@const own = Object.entries(r.monthly)}
-										<li>
+										<li class="flex items-center">
 											<a
 												href={itemHref(r.id)}
 												class={[
-													'flex min-h-12 items-center gap-3 py-2 pr-4 pl-6 hover:bg-slate-50 dark:hover:bg-slate-800/50',
+													'flex min-h-12 min-w-0 flex-1 items-center gap-3 py-2 pr-4 pl-6 hover:bg-slate-50 dark:hover:bg-slate-800/50',
 													!r.active && 'opacity-60'
 												]}
 											>
@@ -459,6 +499,9 @@
 													</span>
 												</span>
 											</a>
+											{#if r.ended}
+												<span class="pr-2">{@render extendButton(r, p.version.extendTo)}</span>
+											{/if}
 										</li>
 									{/each}
 								</ul>
@@ -698,6 +741,9 @@
 											</span>{/if}
 										{#if !r.active}<span class="ml-1 text-xs text-slate-500">
 												nicht gültig
+											</span>{/if}
+										{#if r.ended}<span class="ml-1 inline-block">
+												{@render extendButton(r, p.version.extendTo)}
 											</span>{/if}
 									</th>
 									<td class="px-3 py-1.5 text-right">

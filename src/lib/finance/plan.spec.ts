@@ -12,6 +12,8 @@ import {
 	blocks,
 	cascade,
 	compare,
+	endsBeforeVersion,
+	extendedValidTo,
 	flows,
 	isActive,
 	itemAmount,
@@ -495,6 +497,18 @@ describe('Gültigkeit (US-4, E-22)', () => {
 		expect(accountTotals(certain, fx.accountIds, MONTH)).toEqual(
 			accountTotals(fx.items, fx.accountIds, MONTH)
 		);
+	});
+
+	it('#154: ein Posten bis 12/2026 endet vor der Version ab 01/2027, bis 01/2027 oder offen nicht', () => {
+		expect(endsBeforeVersion({ validTo: '2026-12' }, '2027-01')).toBe(true);
+		expect(endsBeforeVersion({ validTo: '2027-01' }, '2027-01')).toBe(false);
+		expect(endsBeforeVersion({ validTo: null }, '2027-01')).toBe(false);
+	});
+
+	it('#154: übernommen gilt bis zum Ende der Version, bei offenem Ende bis zu ihrem zwölften Monat', () => {
+		expect(extendedValidTo({ validFrom: '2026-01' }, { validTo: '2026-12' })).toBe('2026-12');
+		expect(extendedValidTo({ validFrom: '2027-01' }, { validTo: null })).toBe('2027-12');
+		expect(extendedValidTo({ validFrom: '2027-07' }, { validTo: null })).toBe('2028-06');
 	});
 });
 

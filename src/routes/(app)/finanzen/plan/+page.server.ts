@@ -2,12 +2,14 @@ import { fail } from '@sveltejs/kit';
 import { db } from '#lib/server/db/index.ts';
 import {
 	deleteItem,
+	extendItem,
 	getItem,
 	listLoans,
 	loadPlanView,
 	restoreDeletedItem
 } from '#lib/server/finance/index.ts';
 import { isUuid } from '#lib/server/finance/parse.ts';
+import { endsBeforeVersion, extendedValidTo } from '#lib/finance/plan.ts';
 import { formId, notifyFinance, requireFinance } from '../shared.server.ts';
 import type { Actions, PageServerLoad } from './$types';
 
@@ -44,6 +46,9 @@ export const load: PageServerLoad = (event) => {
 	const c = view.cascade;
 	const previous = versions.find((v) => v.validFrom < view.version.validFrom);
 	const konto = params.get('konto');
+	// Posten, die vor dem Beginn der Version enden (nach dem Kopieren), zum Übernehmen (#154).
+	const ended = (item: { validTo: string | null }) =>
+		!view.version.state.locked && endsBeforeVersion(item, view.version.validFrom);
 	return {
 		versions: list,
 		ansicht,
@@ -54,7 +59,8 @@ export const load: PageServerLoad = (event) => {
 				validFrom: view.version.validFrom,
 				validTo: view.version.state.validTo,
 				status: view.version.state.status,
-				locked: view.version.state.locked
+				locked: view.version.state.locked,
+				extendTo: extendedValidTo(view.version, view.version.state)
 			},
 			previous: previous ? { id: previous.id, name: previous.name } : null,
 			month: view.month,
@@ -111,6 +117,7 @@ export const load: PageServerLoad = (event) => {
 					validFrom: r.item.validFrom,
 					validTo: r.item.validTo,
 					endUncertain: r.item.endUncertain,
+					ended: ended(r.item),
 					// Verweis auf einen Kredit (E-20, ↗ in der Tabelle).
 					loan: loanOf(r.item.id)
 				}))
@@ -132,7 +139,8 @@ export const load: PageServerLoad = (event) => {
 				view.liquidity.find((l) => l.account.id === konto)?.account.id ??
 				view.liquidity[0]?.account.id ??
 				null,
-			uncertain: view.uncertain.map((i) => ({ id: i.id, name: i.name, validTo: i.validTo }))
+			uncertain: view.uncertain.map((i) => ({ id: i.id, name: i.name, validTo: i.validTo })),
+			ended: view.items.filter(ended).map((i) => ({ id: i.id, name: i.name, validTo: i.validTo }))
 		}
 	};
 };
@@ -148,6 +156,17 @@ export const actions: Actions = {
 		notifyFinance();
 		// Nur Name und Schlüssel an den Browser: Die Werte merkt sich der Server (K-b).
 		return { deleted: { name: result.deleted.values.name, token: result.token } };
+	},
+
+	/** Posten für den Zeitraum der Version übernehmen (Issue #154). */
+	extendItem: async (event) => {
+		const actor = requireFinance(event);
+		const id = formId(await event.request.formData(), 'id');
+		if (!id || !isUuid(id)) return fail(400, { itemError: 'Posten nicht gefunden.' });
+		const result = extendItem(db, id, actor);
+		if (!result.ok) return fail(409, { itemError: result.error });
+		// Ergebnis steht an Ort und Stelle (Posten fällt aus dem Hinweis), daher keine Leiste.
+		if (result.changed) notifyFinance();
 	},
 
 	/** „Rückgängig“: Posten mit allen Feldern an alter Position wiederherstellen. */

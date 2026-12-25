@@ -14,8 +14,16 @@ import {
 } from '../db/schema.ts';
 import type { Db } from '../auth/db-type.ts';
 import { euroInput } from '../../finance/money.ts';
-import { addMonths, ALL_MONTHS, monthOfDate, monthsOfMask } from '../../finance/months.ts';
 import {
+	addMonths,
+	ALL_MONTHS,
+	monthOfDate,
+	monthShort,
+	monthsOfMask
+} from '../../finance/months.ts';
+import {
+	endsBeforeVersion,
+	extendedValidTo,
 	itemAmount,
 	toLockMode,
 	versionState,
@@ -633,6 +641,45 @@ export function updateItem(
 			at: now
 		});
 		return { ok: true, id };
+	});
+}
+
+/**
+ * Posten für den Zeitraum der Version übernehmen (Issue #154): Endet er vor ihrem Beginn
+ * (nach dem Kopieren), gilt er danach bis zum Ende der Version (`extendedValidTo`). Sonst
+ * ändert sich nichts (`changed: false`), etwa bei doppeltem Tippen.
+ */
+export function extendItem(
+	db: Db,
+	id: string,
+	actor: Actor,
+	now = new Date()
+):
+	| { ok: true; id: string; name: string; changed: boolean; validTo: string }
+	| { ok: false; error: string } {
+	return db.transaction((tx) => {
+		const old = tx.select().from(finPlanItem).where(eq(finPlanItem.id, id)).get();
+		if (!old) return { ok: false, error: 'Posten nicht gefunden.' };
+		const version = getVersion(tx, old.planId, now);
+		if (!version) return { ok: false, error: 'Version nicht gefunden.' };
+		if (version.state.locked) return { ok: false, error: LOCKED_ERROR };
+		const validTo = extendedValidTo(version, version.state);
+		if (!endsBeforeVersion(old, version.validFrom)) {
+			return { ok: true, id, name: old.name, changed: false, validTo: old.validTo ?? '' };
+		}
+		tx.update(finPlanItem)
+			.set({ validTo, updatedBy: actor.id, updatedAt: now })
+			.where(eq(finPlanItem.id, id))
+			.run();
+		writeAudit(tx, {
+			actor,
+			action: 'update',
+			entity: 'item',
+			entityId: id,
+			label: `Posten „${old.name}“ für Version „${version.name}“ übernommen (gültig bis ${monthShort(validTo)})`,
+			at: now
+		});
+		return { ok: true, id, name: old.name, changed: true, validTo };
 	});
 }
 
