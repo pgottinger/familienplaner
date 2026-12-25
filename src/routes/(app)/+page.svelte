@@ -1,7 +1,7 @@
 <!--
 	Startseite „Mein Tag“: persönlicher Überblick der angemeldeten Person.
 	Abschnitte erscheinen in der Reihenfolge, in der man morgens draufschaut:
-	Termine, eigene Todos, Aufgaben, Essen, Einkauf. Aktualisiert sich live.
+	Termine, Schule, eigene Todos, Aufgaben, Essen, Einkauf. Aktualisiert sich live.
 -->
 <script lang="ts">
 	import { enhance } from '$app/forms';
@@ -12,6 +12,7 @@
 	import { OFFLINE_OFF, checkReachable, connection } from '#lib/connection.svelte.ts';
 	import Icon from '#lib/components/Icon.svelte';
 	import KioskHome from '#lib/components/KioskHome.svelte';
+	import SchoolCard from '#lib/components/school/SchoolCard.svelte';
 	import TodoCheck from '#lib/components/TodoCheck.svelte';
 	import TodoItemRow from '#lib/components/TodoItemRow.svelte';
 	import { occurrenceLabel } from '#lib/chores/format.ts';
@@ -23,7 +24,7 @@
 
 	let { data }: PageProps = $props();
 
-	live('todos', 'shopping', 'calendar', 'meals', 'chores');
+	live('todos', 'shopping', 'calendar', 'meals', 'chores', 'school');
 
 	// Offline (Issue #32): Startseite und Einkaufslisten für offline speichern lassen
 	// (nur mit Verbindung) und wartende Einkaufsänderungen übertragen. Die Verbindung
@@ -116,6 +117,7 @@
 		chores={data.kiosk.chores}
 		todos={data.kiosk.todos}
 		meals={data.kiosk.meals}
+		school={data.school}
 		offline={!reachable}
 		shopping={data.shopping}
 	/>
@@ -203,6 +205,12 @@
 					{/if}
 				</section>
 			{/if}
+
+			<!--
+				Schule heute/morgen (Issue #66, U-2: unter „Meine Termine“). Bleibt offline sichtbar:
+				Die Tage sind vorab geladen, der Browser wählt den Tag selbst.
+			-->
+			<SchoolCard entries={data.school} selfId={data.person?.id ?? null} />
 
 			<!-- Eigene Todos: überfällig und in den nächsten Tagen fällig -->
 			<section

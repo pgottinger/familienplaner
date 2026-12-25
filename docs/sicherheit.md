@@ -147,7 +147,7 @@ Die CSP steht in `vite.config.ts` (`csp`), die übrigen Header in `src/hooks.ser
 
 ### Daten auf den Geräten
 
-- Offline gespeichert werden nur Einkaufslisten (IndexedDB) und die letzten Stände von Startseite und Einkauf (Cache des Service Workers). Sie sind nicht zusätzlich verschlüsselt; geschützt sind sie durch die Gerätesperre.
+- Offline gespeichert werden nur Einkaufslisten (IndexedDB) und die letzten Stände von Startseite und Einkauf (Cache des Service Workers); die Startseite enthält auch die Karte „Schule“ mit den nächsten drei Schultagen der Kinder (Issue #66). Sie sind nicht zusätzlich verschlüsselt; geschützt sind sie durch die Gerätesperre.
 - Beim Abmelden werden sie gelöscht.
 
 ### Externe Dienste

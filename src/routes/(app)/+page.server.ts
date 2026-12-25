@@ -10,6 +10,7 @@ import {
 } from '#lib/server/calendar/index.ts';
 import { listPlan } from '#lib/server/meals/index.ts';
 import { listCurrent, myChores } from '#lib/server/chores/index.ts';
+import { overview } from '#lib/server/school/index.ts';
 import { groupUpcoming } from '#lib/calendar/upcoming.ts';
 import { addDays, sortByFrequency } from '#lib/chores/periods.ts';
 import { requirePerson, toggleAction } from './todos/shared.server.ts';
@@ -20,6 +21,11 @@ import type { Actions, PageServerLoad } from './$types';
 const TODO_HORIZON_DAYS = 7;
 /** Eigene Termine (am Familiengerät: alle Termine): heute plus so viele weitere Tage. */
 const EVENT_HORIZON_DAYS = 7;
+/**
+ * Schule (Issue #66): so viele Werktage je Kind. Der Browser wählt daraus den gemeinten Tag,
+ * damit die Karte nach 15 Uhr und offline aus dem Seiten-Cache noch stimmt.
+ */
+const SCHOOL_DAYS = 3;
 /** Essen am Familiengerät: so viele Tage ab heute. */
 const KIOSK_MEAL_DAYS = 5;
 
@@ -67,6 +73,7 @@ export const load: PageServerLoad = async ({ locals, depends }) => {
 	depends('live:calendar');
 	depends('live:meals');
 	depends('live:chores');
+	depends('live:school');
 	const me = requirePerson(locals);
 	const today = todayInBerlin();
 
@@ -96,7 +103,9 @@ export const load: PageServerLoad = async ({ locals, depends }) => {
 		// Aufgaben im aktuellen Zeitraum (täglich: heute, wöchentlich: diese Woche …)
 		chores: myChores(db, today, me.id),
 		// Essen heute und morgen
-		meals: listPlan(db, today, 2)
+		meals: listPlan(db, today, 2),
+		// Schule heute/morgen: je Kind mit Plan die nächsten Werktage
+		school: overview(db, today, SCHOOL_DAYS)
 	};
 };
 

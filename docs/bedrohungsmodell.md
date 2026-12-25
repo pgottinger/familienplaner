@@ -105,6 +105,7 @@ Schutzbedarf und Begründung stehen im [Sicherheitskonzept, Abschnitt 1](sicherh
 - **Zugangsdaten** (PINs, Sitzungs- und Geräte-Tokens) und **Admin-Rechte** – wer Admin ist, kann Personen anlegen, PINs zurücksetzen und Familiengeräte einrichten.
 - **Termine** (Vertraulichkeit hoch: wann ist das Haus leer) und der **Google-Schlüssel** (darf Termine schreiben).
 - **PINs als Geheimnis außerhalb der App:** Familienmitglieder nutzen erfahrungsgemäß dieselbe PIN auch für Handy oder Karte. Eine erratene oder geknackte PIN schadet also auch außerhalb der App.
+- **Stundenpläne und Noten der Kinder** (Issue #66, Vertraulichkeit hoch): Der Plan verrät, wann ein minderjähriges Kind wo und allein unterwegs ist. Gespeichert werden weder Schule noch Lehrkräfte noch Räume.
 - **Wertung und Statistik** sind kein Sicherheitswert, aber in der Familie emotional wichtig (Gamification); Manipulation sorgt für Streit.
 
 ## 5. Angreifermodell
@@ -428,7 +429,7 @@ Diese Punkte sind bekannt und bewusst so entschieden (oder schon als Issue erfas
 | Am Familiengerät kann jeder für jede Person handeln | Entscheidung #12/#65; Gerät steht in privaten Räumen | sicherheit.md, Abschnitt 3 |
 | Innerhalb der Familie keine privaten Daten (alle sehen und ändern alles, auch Google-Termine; Kinder sehen Ausgaben und Google-Adressen) | Familien-App; gelöschte Termine liegen 30 Tage im Google-Papierkorb | sicherheit.md, Abschnitt 3 |
 | Kurze PINs, Sperre (und seit #93 das globale Limit) missbrauchbar zum Aussperren | Issue #58; nach TM-01 neu bewertet (im Mittel ~10 Tage je 4-stelliger PIN) | sicherheit.md, Abschnitt 9 |
-| Offline-Daten (Startseite, Einkauf) unverschlüsselt; bleiben auf einem verlorenen Handy auch nach PIN-Reset im Cache | Gerätesperre; geringer Umfang | sicherheit.md, Abschnitt 9 |
+| Offline-Daten (Startseite samt Schule der nächsten drei Schultage, Einkauf) unverschlüsselt; bleiben auf einem verlorenen Handy auch nach PIN-Reset im Cache | Gerätesperre; geringer Umfang | sicherheit.md, Abschnitt 9 |
 | Viele SSE-Verbindungen eines angemeldeten Geräts belasten den Pi | nur nach Anmeldung, Familie | – |
 | `style-src 'unsafe-inline'` | nötig für Svelte, Skripte bleiben streng | sicherheit.md, Abschnitt 9 |
 | Kein Branch-Schutz, `update.sh` baut ungeprüft, was auf `main` liegt | ein Entwickler, 2FA mit Passkey, PR + grüne CI als Ablauf | sicherheit.md, Abschnitt 6 |
@@ -437,6 +438,8 @@ Diese Punkte sind bekannt und bewusst so entschieden (oder schon als Issue erfas
 | Portainer und Home Assistant auf demselben Pi (Portainer = Vollzugriff auf Docker) | nur für Eltern per Zugriffsregeln, eigene starke Passwörter | setup.md 2.4, sicherheit.md, Abschnitt 4 |
 | Tailscale ist der Vertrauensanker des Netzzugangs | 2FA aller Konten; Device Approval/Tailnet Lock, falls verfügbar | setup.md 2.3–2.5 |
 | Smoke-Test prüft das Familiengerät noch nicht | geplant | Issue #69 |
+| Familiengerät zeigt Stundenpläne und Noten der Kinder; jeder davor kann sie ansehen und ändern, ohne „Wer bist du?“ | Entscheidung 25.12.2026 (ersetzt E-5 aus #66); Gerät steht in privaten Räumen; Änderungen sieht die Familie sofort | sicherheit.md, Abschnitt 3 |
+| Ein Kind trägt „schulfrei“ oder einen früheren Schluss ein | sichtbar für die ganze Familie, `created_by` zeigt, wer es war (am Gerät leer) | Issue #66 |
 | Jede angemeldete Person (auch am Familiengerät ohne Auswahl) darf jedes Foto löschen | Entscheidung #67; Löschen mit „Rückgängig“, gelöschte Fotos bleiben bis zum Aufräumen noch eine Stunde | sicherheit.md, Abschnitt 3 |
 
 ## 10. Das Modell aktuell halten
