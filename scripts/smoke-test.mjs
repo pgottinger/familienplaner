@@ -1215,6 +1215,11 @@ try {
 		expect(html.includes(`schule?kind=${childId}&amp;tag=`), 'Karte oder Link zum Kind fehlt');
 	});
 	await check('Schule', 'Note eintragen erscheint in der Liste', async () => {
+		const form = await (await request(`/schule/noten?kind=${childId}`)).text();
+		expect(
+			/type="radio"[^>]*name="subject"[^>]*value="Mathe"/.test(form),
+			'Fach „Mathe“ aus dem Plan fehlt als Auswahl'
+		);
 		const res = await request(`/schule/noten?/add&kind=${childId}`, {
 			form: { person: childId, date: '2026-12-17', subject: 'mathe', grade: '2 -', note: '' }
 		});

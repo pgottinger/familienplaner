@@ -8,6 +8,7 @@ import {
 	deleteGrade,
 	deletePlan,
 	getGrade,
+	gradeSubjectChoices,
 	gradeSubjects,
 	LIMITS,
 	listGrades,
@@ -89,6 +90,44 @@ describe('Schule – Noten', () => {
 		ok(createPlan(db, { personId: tom, validFrom: '2027-02-01', copyFromId: plan }, anna));
 		ok(saveGrade(db, null, grade({ subject: 'Ethik' }), anna));
 		expect(gradeSubjects(db, tom)).toEqual(['Deutsch', 'Ethik', 'Mathe']);
+	});
+
+	it('Auswahl beim Eintragen: Fächer des heute gültigen Plans mit Kürzel und Farbe', () => {
+		const old = ok(
+			createPlan(db, { personId: tom, validFrom: '2026-09-14', copyFromId: '' }, anna)
+		);
+		ok(saveSubject(db, old, null, { name: 'Mathe', kuerzel: 'M', farbe: 'blue', bring: '' }));
+		ok(saveSubject(db, old, null, { name: 'Latein', kuerzel: 'L', farbe: 'red', bring: '' }));
+		const next = ok(
+			createPlan(db, { personId: tom, validFrom: '2027-02-01', copyFromId: '' }, anna)
+		);
+		ok(saveSubject(db, next, null, { name: 'Physik', kuerzel: 'Ph', farbe: 'teal', bring: '' }));
+		expect(gradeSubjectChoices(db, tom, '2026-12-17')).toEqual([
+			{ name: 'Latein', kuerzel: 'L', farbe: 'red' },
+			{ name: 'Mathe', kuerzel: 'M', farbe: 'blue' }
+		]);
+		expect(gradeSubjectChoices(db, tom, '2027-02-01').map((c) => c.name)).toEqual(['Physik']);
+	});
+
+	it('Auswahl: vor dem ersten Plan der zuletzt angelegte, ohne Plan keine Fächer', () => {
+		expect(gradeSubjectChoices(db, tom, '2026-12-17')).toEqual([]);
+		const plan = ok(
+			createPlan(db, { personId: tom, validFrom: '2027-02-01', copyFromId: '' }, anna)
+		);
+		ok(saveSubject(db, plan, null, { name: 'Mathe', kuerzel: 'M', farbe: 'blue', bring: '' }));
+		expect(gradeSubjectChoices(db, tom, '2026-12-17').map((c) => c.name)).toEqual(['Mathe']);
+	});
+
+	it('Auswahl: das Fach einer vorhandenen Note bleibt grau wählbar, auch ohne Plan', () => {
+		const plan = ok(
+			createPlan(db, { personId: tom, validFrom: '2026-09-14', copyFromId: '' }, anna)
+		);
+		ok(saveSubject(db, plan, null, { name: 'Mathe', kuerzel: 'M', farbe: 'blue', bring: '' }));
+		expect(gradeSubjectChoices(db, tom, '2026-12-17', 'Ethik')).toEqual([
+			{ name: 'Ethik', kuerzel: 'Et', farbe: 'slate' },
+			{ name: 'Mathe', kuerzel: 'M', farbe: 'blue' }
+		]);
+		expect(gradeSubjectChoices(db, tom, '2026-12-17', 'mathe')).toHaveLength(1);
 	});
 
 	it('Noten überstehen das Löschen des Plans', () => {

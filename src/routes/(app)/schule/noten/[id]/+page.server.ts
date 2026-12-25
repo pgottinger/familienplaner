@@ -2,7 +2,7 @@ import { error, fail, redirect } from '@sveltejs/kit';
 import { db } from '#lib/server/db/index.ts';
 import {
 	getGrade,
-	gradeSubjects,
+	gradeSubjectChoices,
 	isUuid,
 	listChildren,
 	parseGradeForm,
@@ -32,7 +32,8 @@ export const load: PageServerLoad = ({ locals, params }) => {
 			grade: grade.grade,
 			note: grade.note ?? ''
 		},
-		subjects: gradeSubjects(db, child.id)
+		// Fächer des Plans, der am Tag der Note galt; ihr Fach bleibt immer wählbar.
+		subjects: gradeSubjectChoices(db, child.id, grade.date, grade.subject)
 	};
 };
 
