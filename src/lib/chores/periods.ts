@@ -8,7 +8,12 @@
  */
 import { addDays, daysBetween, mondayOf } from '../dates.ts';
 
-export type PeriodUnit = 'day' | 'week' | 'month';
+export const PERIOD_UNITS = ['day', 'week', 'month'] as const;
+export type PeriodUnit = (typeof PERIOD_UNITS)[number];
+
+/** Zuständigkeit: reihum, fest eingeteilt oder offen (wer Zeit hat). */
+export const ASSIGN_MODES = ['rotation', 'fixed', 'open'] as const;
+export type AssignMode = (typeof ASSIGN_MODES)[number];
 
 export interface Period {
 	unit: PeriodUnit;

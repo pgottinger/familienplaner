@@ -92,9 +92,11 @@ Neue Issues: [#105](https://github.com/pgottinger/familienplaner/issues/105) Off
 
 - **Behoben in #108:** `requirePerson` nur noch in `server/auth/guards.ts` (einheitlich 401 „Bitte zuerst anmelden.“); die `shared.server.ts` von Todos, Aufgaben, Essen, Einkauf und Schule reichen sie weiter, `attachment-actions.server.ts` nutzt sie direkt. `ensureDefaultList` liefert auch in Todos `{ lists, created }`. `createTestDb()` liegt in `server/db/test-db.ts`. Relative Importe haben überall eine Dateiendung (auch `server/todos/`, Tests in `chores/` und zwei Routen der Personenverwaltung); CLAUDE.md nennt die Regel.
 
-### V-4 Enum-Spalten untypisiert → #108
+### V-4 Enum-Spalten untypisiert → #108 – behoben
 
 `assign_mode`, `rotation_unit`, `status`, `kind`, `rating` sind im Schema `string` und werden beim Lesen gecastet (`chores/index.ts:137, 167, 432`, `shopping/sync.ts:236`, `score/index.ts:118, 191`, `meals/stats.ts:156`). `text(…, { enum: [...] })` in Drizzle typisiert ohne Migration.
+
+- **Behoben in #108:** Typisiert sind `chore.assign_mode`, `frequency_unit`, `rotation_unit`, `shopping_sync_op.status`, `activity.kind`, `recipe_rating.rating` und aus den neuen Bereichen `school_block.kind`, `school_day_change.kind`, `fin_plan_item.kind`, `fin_loan_special.kind` – mit den Konstanten der reinen Module (`ASSIGN_MODES`, `PERIOD_UNITS`, `ACTIVITY_KINDS`, `RATINGS`, `BLOCK_KINDS`, `CHANGE_KINDS`, `ITEM_KINDS`, `SPECIAL_KINDS`). `npm run db:generate` erzeugt keine Migration. Die Casts beim Lesen sind entfernt; die vorsichtigen Prüfungen beim Lesen (`kind in counts`, Rückfall auf „expense“/„once“) bleiben. Formularwerte werden weiter nach der Prüfung gecastet. Nicht typisiert sind Spalten, die beim Lesen ohnehin über eine Funktion laufen (`person.role` → `toRole`, `theme` → `toTheme`, `fin_account.kind`, `fin_plan.lock_mode`), und `source`-Spalten ohne Cast.
 
 ### V-5 Live-Topics doppelt gepflegt – behoben
 

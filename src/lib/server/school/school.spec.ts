@@ -583,7 +583,7 @@ describe('Schule – Stundenpläne', () => {
 					Array.from({ length: LIMITS.changesPerPerson }, (_, i) => ({
 						personId: tom,
 						date: new Date(Date.UTC(2026, 0, 1) + i * 86_400_000).toISOString().slice(0, 10),
-						kind: 'info'
+						kind: 'info' as const
 					}))
 				)
 				.run();

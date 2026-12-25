@@ -25,9 +25,10 @@ import {
 	startOfUnit,
 	type Period
 } from '../../chores/periods.ts';
+import { ASSIGN_MODES, type AssignMode } from '../../chores/periods.ts';
 
-export type AssignMode = 'rotation' | 'fixed' | 'open';
-const MODES: AssignMode[] = ['rotation', 'fixed', 'open'];
+export type { AssignMode };
+const MODES: readonly string[] = ASSIGN_MODES;
 
 export const NAME_MAX = 100;
 export const NOTE_MAX = 500;
@@ -105,7 +106,7 @@ export function parseChoreForm(
 		frequency: formString(form, 'frequency'),
 		// Leer (oder Formular ohne das Feld, z. B. noch alte Seite im Browser): Standard.
 		points: formString(form, 'points') || String(POINTS.chore),
-		mode: (MODES as string[]).includes(modeRaw) ? (modeRaw as AssignMode) : 'rotation',
+		mode: MODES.includes(modeRaw) ? (modeRaw as AssignMode) : 'rotation',
 		rotation: formString(form, 'rotation'),
 		rotationPersonIds: uniqueValues(form, 'rotationPerson'),
 		currentId: formString(form, 'current'),
@@ -122,7 +123,7 @@ export function parseChoreForm(
 	if (!frequency) errors.frequency = 'Bitte auswählen, wie oft die Aufgabe anfällt.';
 	if (parsePoints(values.points) === null)
 		errors.points = `Bitte eine ganze Zahl von ${CHORE_POINTS_MIN} bis ${CHORE_POINTS_MAX} eingeben.`;
-	if (!(MODES as string[]).includes(modeRaw)) errors.mode = 'Bitte die Zuständigkeit auswählen.';
+	if (!MODES.includes(modeRaw)) errors.mode = 'Bitte die Zuständigkeit auswählen.';
 
 	const knownIds = new Set(listPersonRefs(db).map((p) => p.id));
 	if (values.mode === 'rotation') {
@@ -157,7 +158,7 @@ export function choreFrequency(c: Chore): Period {
 
 function choreRotation(c: Chore): Period | null {
 	return c.rotationUnit && c.rotationCount
-		? { unit: c.rotationUnit as Period['unit'], count: c.rotationCount }
+		? { unit: c.rotationUnit, count: c.rotationCount }
 		: null;
 }
 
@@ -187,7 +188,7 @@ export function getChoreValues(
 	const c = db.select().from(chore).where(eq(chore.id, id)).get();
 	if (!c) return undefined;
 	const ids = personIdsOf(db, id);
-	const mode = c.assignMode as AssignMode;
+	const mode = c.assignMode;
 	const rotation = choreRotation(c);
 	return {
 		id,
@@ -459,7 +460,7 @@ function toView(
 		frequency,
 		frequencyLabel: frequencyLabel(frequency),
 		points: c.points,
-		mode: c.assignMode as AssignMode,
+		mode: c.assignMode,
 		modeLabel: modeLabel(c),
 		persons: ids.map(ref).filter((p) => p !== null),
 		occurrences: starts.map((start) => {

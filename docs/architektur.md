@@ -221,7 +221,8 @@ sequenceDiagram
 | --- | --- |
 | IDs | `text`, `crypto.randomUUID()`; Ausnahmen: `calendar_event.id` (Google-ID), `meal_plan_entry.date`, `session.id` (Token-Hash) |
 | Zeitpunkte | `integer` mit `mode: 'timestamp_ms'` |
-| Kalendertage | `text` `"YYYY-MM-DD"`, immer **Europe/Berlin** |
+| Kalendertage | `text` `"YYYY-MM-DD"`, immer **Europe/Berlin**; Hilfen in `src/lib/dates.ts` |
+| Feste Werte | `text(…, { enum: KONSTANTE })` mit der Konstante aus dem reinen Modul (z. B. `ASSIGN_MODES`, `RATINGS`, `ACTIVITY_KINDS`, `CHANGE_KINDS`): nur Typen, keine Migration; gelesene Werte brauchen keinen Cast, falsche Werte fallen beim Schreiben im Typprüfer auf |
 | Reihenfolgen | `position REAL`; Einfügen zwischen zwei Einträgen = Mittelwert der Nachbarn |
 | Normalisierte Namen | `name_key` (klein, getrimmt) mit eindeutigem Index für Artikel und Tags; Rezepte haben `title_key` nur zum Sortieren und Suchen (gleiche Titel sind erlaubt) |
 | Historie | Namen werden **kopiert** (`purchase.name`, `activity.title`, `meal_plan_entry.text`), damit Verläufe nach dem Löschen lesbar bleiben; Fremdschlüssel dort mit `on delete set null` |
@@ -633,7 +634,7 @@ Weitere, planerische Entscheidungen stehen im [Umsetzungsplan](umsetzungsplan.md
 
 ## 15. Einen neuen Bereich hinzufügen
 
-1. **Schema** in `src/lib/server/db/schema.ts` ergänzen, `npm run db:generate`, Migration einchecken.
+1. **Schema** in `src/lib/server/db/schema.ts` ergänzen (Spalten mit festen Werten als `text(…, { enum })`), `npm run db:generate`, Migration einchecken.
 2. **Fachmodul** `src/lib/server/<bereich>/` mit `index.ts`; Funktionen nehmen `db: Db`, Eingaben werden dort geprüft. Tests mit `createTestDb()` (`server/db/test-db.ts`). Kalendertage, „heute“ und Zeitzone nur über `src/lib/dates.ts`, keine eigenen Datumshilfen.
 3. **Tests** nach [Qualität und Tests](qualitaet.md#5-regeln-für-tests); die Definition of Done dort gilt für jeden neuen Bereich.
 4. **Live-Topic** in `LIVE_TOPICS` (`src/lib/live-topics.ts`) eintragen; Typ und SSE-Endpunkt übernehmen es von dort.

@@ -65,7 +65,7 @@ interface Input {
 	/** Alle Plan-Einträge bis heute (aufsteigend). */
 	plan: PlanRow[];
 	recipes: { id: string; title: string }[];
-	ratings: { recipeId: string; personId: string; rating: string }[];
+	ratings: { recipeId: string; personId: string; rating: Rating }[];
 	recipeTags: { recipeId: string; name: string }[];
 	persons: PersonRef[];
 }
@@ -154,7 +154,7 @@ export function computeMealStats(
 		.map((p) => {
 			const counts = Object.fromEntries(RATINGS.map((r) => [r, 0])) as Record<Rating, number>;
 			for (const r of input.ratings) {
-				if (r.personId === p.id && r.rating in counts) counts[r.rating as Rating]++;
+				if (r.personId === p.id && r.rating in counts) counts[r.rating]++;
 			}
 			return { ...p, counts, total: RATINGS.reduce((n, r) => n + counts[r], 0) };
 		})

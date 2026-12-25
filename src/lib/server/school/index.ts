@@ -16,13 +16,7 @@ import {
 import type { Db } from '../auth/db-type.ts';
 import type { PersonRef } from '../auth/persons.ts';
 import { addDays } from '../../dates.ts';
-import {
-	planOn,
-	schoolDay,
-	type BlockKind,
-	type PlanData,
-	type SchoolDay
-} from '../../school/day.ts';
+import { planOn, schoolDay, type PlanData, type SchoolDay } from '../../school/day.ts';
 import { weekdaysFrom } from '../../school/focus.ts';
 import { changesBetween, toDayChange } from './changes.ts';
 
@@ -108,7 +102,7 @@ export function loadPlans(db: Db, personIds: readonly string[]): PlanData[] {
 			start,
 			end,
 			title,
-			kind: kind as BlockKind
+			kind
 		}))
 	}));
 }

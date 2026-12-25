@@ -18,6 +18,7 @@ import {
 import { createRecipe, setRating } from '../meals/recipes.ts';
 import type { PersonRef } from '../auth/persons.ts';
 import { computeLeaderboard, leaderboard, POINTS } from './index.ts';
+import type { ActivityKind } from './log.ts';
 
 // Sonntag; die Woche beginnt am Montag, 7.12.
 const TODAY = '2026-12-13';
@@ -159,7 +160,7 @@ describe('Wertung', () => {
 	];
 	let n = 0;
 	const row = (
-		kind: string,
+		kind: ActivityKind,
 		personId: string | null,
 		at: string,
 		extra: Partial<Activity> = {}

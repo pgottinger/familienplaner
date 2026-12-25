@@ -114,7 +114,7 @@ export function scoreWeek(start: string, rows: Activity[], persons: PersonRef[])
 	for (const r of rows) {
 		const s = r.personId ? byId.get(r.personId) : undefined;
 		if (!s) continue; // ohne Person (Familiengerät) oder gelöschte Person
-		const kind = r.kind as ActivityKind;
+		const kind = r.kind;
 		if (!(kind in s.counts)) continue;
 		s.points += pointsOf(r);
 		s.counts[kind]++;
@@ -187,7 +187,7 @@ export function computeLeaderboard(
 		.slice(0, feedLimit)
 		.map((r) => ({
 			id: r.id,
-			kind: r.kind as ActivityKind,
+			kind: r.kind,
 			title: r.title,
 			at: r.at,
 			points: pointsOf(r),
