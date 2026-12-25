@@ -640,11 +640,6 @@ section {
 	margin-top: 70px !important;
 }
 
-.feature-narrow {
-	align-items: start;
-	margin-bottom: 48px;
-}
-
 .browser-wide {
 	max-width: 1000px;
 	margin: 0 auto;

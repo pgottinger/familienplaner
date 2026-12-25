@@ -115,11 +115,11 @@ Der bestehende Google-Familienkalender bleibt die gemeinsame Quelle – die App 
 
 ### Schule
 
-- **Stundenplan je Kind** mit Zeitraster, Fächern in zwölf gut lesbaren Farben, Betreuung und AGs. Bis 15 Uhr zeigt die App den heutigen Tag, danach schon den nächsten Schultag: wann das Kind aus ist und was es mitnehmen muss (aus den Fächern des Tages, ohne Dopplungen).
+- **Stundenplan je Kind** mit Zeitraster, Fächern in zwölf gut lesbaren Farben, Betreuung und AGs. Bis 15 Uhr zeigt die App den heutigen Tag, danach schon den nächsten Schultag: wann der Unterricht endet und was das Kind mitnehmen muss (aus den Fächern des Tages, ohne Dopplungen).
 - **Ferien und Feiertage** in Baden-Württemberg sind eingerechnet: An solchen Tagen steht der Hinweis statt Unterricht, ohne dass jemand etwas pflegen muss.
 - **Woche** als Tabelle Montag bis Freitag; eingetragen wird am Handy ein Wochentag auf einmal, ein Tipp auf ein Fach genügt.
-- **Startseite und Familiengerät:** Karte „Schule heute“ bzw. ab 15 Uhr „Schule morgen“ mit „aus um“ und Mitnehmen je Kind – stimmt auch offline.
-- **Änderungen für einen Tag:** Stunden fallen aus, früher Schluss, schulfrei oder nur ein Hinweis, dazu etwas zusätzlich zum Mitnehmen. „Aus um“ und Mitnehmen rechnen das sofort ein; eintragen geht auch am Familiengerät, Löschen mit „Rückgängig“.
+- **Startseite und Familiengerät:** Karte „Schule heute“ bzw. ab 15 Uhr „Schule morgen“ mit Schulschluss und Mitnehmen je Kind – stimmt auch offline.
+- **Änderungen für einen Tag:** Stunden fallen aus, früher Schluss, schulfrei oder nur ein Hinweis, dazu etwas zusätzlich zum Mitnehmen. Schulschluss und Mitnehmen berücksichtigen das sofort; eintragen geht auch am Familiengerät, Löschen mit „Rückgängig“.
 - **Halbjahr:** neuen Plan als Kopie anlegen, der alte gilt automatisch bis zum Vortag.
 - **Noten** als einfache Liste je Kind mit Datum, Fach, Note (auch „2-“ oder „2,5“) und Notiz – ohne Schnitt, sichtbar für die Familie. Pläne und Noten lassen sich auch am Familiengerät erfassen.
 

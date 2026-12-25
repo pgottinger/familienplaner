@@ -260,7 +260,7 @@
 									><svg class="icon"><use href="#i-book" /></svg
 								></span>
 								<strong>Schule</strong>
-								<span>Stundenplan, „aus um“, Mitnehmen, Noten</span>
+								<span>Stundenplan, Schulschluss, Mitnehmen, Noten</span>
 							</a>
 						</li>
 						<li class="reveal">
@@ -282,7 +282,7 @@
 							</a>
 						</li>
 						<li class="reveal">
-							<a href="#statistik">
+							<a href="#aufgaben">
 								<span class="module-icon" style="--c: #475569"
 									><svg class="icon"><use href="#i-chart" /></svg
 								></span>
@@ -308,7 +308,7 @@
 						<ul class="checks">
 							<li>Termine für heute und die nächsten 7 Tage</li>
 							<li>Todos, die überfällig oder bald fällig sind – direkt abhakbar</li>
-							<li>„Schule heute“: wann die Kinder aus sind und was mit muss</li>
+							<li>„Schule heute“: wann der Unterricht endet und was die Kinder mitnehmen müssen</li>
 							<li>Auf großen Bildschirmen in mehreren Spalten</li>
 						</ul>
 					</div>
@@ -493,8 +493,7 @@
 					</div>
 				</div>
 			</section>
-
-			<!-- ============ Todos und Aufgaben ============ -->
+			<!-- ============ Todos ============ -->
 			<section class="feature feature-flip feature-tint" id="todos">
 				<div class="wrap feature-inner">
 					<div class="feature-text reveal">
@@ -523,20 +522,12 @@
 								alt="Todo-Liste Haushalt mit Zuständigen und Fälligkeiten"
 							/>
 						</figure>
-						<figure class="phone phone-low" id="aufgaben">
-							<img
-								src="img/aufgaben.jpg"
-								width="780"
-								height="1688"
-								loading="lazy"
-								alt="Wochenaufgaben mit täglicher Spülmaschine reihum und wöchentlichen Aufgaben"
-							/>
-						</figure>
 					</div>
 				</div>
 			</section>
 
-			<section class="feature" id="statistik">
+			<!-- ============ Wochenaufgaben und Wertung ============ -->
+			<section class="feature" id="aufgaben">
 				<div class="wrap feature-inner">
 					<div class="feature-text reveal">
 						<p class="eyebrow" style="--c: #16a34a">
@@ -558,6 +549,15 @@
 					<div class="feature-media feature-phones reveal">
 						<figure class="phone">
 							<img
+								src="img/aufgaben.jpg"
+								width="780"
+								height="1688"
+								loading="lazy"
+								alt="Wochenaufgaben mit täglicher Spülmaschine reihum und wöchentlichen Aufgaben"
+							/>
+						</figure>
+						<figure class="phone phone-low">
+							<img
 								src="img/statistik.jpg"
 								width="780"
 								height="1688"
@@ -569,21 +569,25 @@
 				</div>
 			</section>
 
-			<!-- ============ Schule und Sparen ============ -->
+			<!-- ============ Schule ============ -->
 			<section class="feature feature-flip feature-tint" id="schule">
 				<div class="wrap feature-inner">
 					<div class="feature-text reveal">
 						<p class="eyebrow" style="--c: #db2777">
 							<svg class="icon"><use href="#i-book" /></svg> Schule
 						</p>
-						<h2>Wann ist Mia aus, und was muss Tom mitnehmen?</h2>
+						<h2>Wann hat Mia Schulschluss, und was muss Tom mitnehmen?</h2>
 						<p>
 							Ein Stundenplan je Kind mit Fächern in gut lesbaren Farben, Betreuung und AGs. Bis 15
-							Uhr zeigt die App den heutigen Tag, danach schon den nächsten Schultag – mit „aus um“
-							und allem, was mit muss. Ferien und Feiertage sind eingerechnet.
+							Uhr zeigt die App den heutigen Tag, danach schon den nächsten Schultag: wann der
+							Unterricht endet und was die Kinder mitnehmen müssen. Ferien und Feiertage sind
+							eingerechnet.
 						</p>
 						<ul class="checks">
-							<li>Stunden fallen aus, früher Schluss, schulfrei – für einen Tag eingetragen</li>
+							<li>
+								Ausfallende Stunden, früherer Schulschluss oder schulfrei – für einen einzelnen Tag
+								eingetragen
+							</li>
 							<li>Neues Halbjahr als Kopie, der alte Plan endet von selbst</li>
 							<li>Noten als einfache Liste je Kind</li>
 						</ul>
@@ -598,7 +602,32 @@
 								alt="Stundenplan von Tom mit farbigen Fächern; am Donnerstag fallen Stunden aus"
 							/>
 						</figure>
-						<figure class="phone phone-low" id="sparen">
+					</div>
+				</div>
+			</section>
+
+			<!-- ============ Kindersparplan ============ -->
+			<section class="feature" id="sparen">
+				<div class="wrap feature-inner">
+					<div class="feature-text reveal">
+						<p class="eyebrow" style="--c: #ea580c">
+							<svg class="icon"><use href="#i-piggy" /></svg> Kindersparplan
+						</p>
+						<h2>Sparen lernen mit der Bank der Eltern</h2>
+						<p>
+							Jeden Monat wird automatisch ein Teil des Taschengelds gespart und verzinst. Die
+							Kinder sehen ihren Kontostand, wann die nächsten Zinsen kommen und wie das Geld in
+							zwei Jahren wachsen könnte.
+						</p>
+						<ul class="checks">
+							<li>Sparrate, Zinssatz und Zinsrhythmus stellen die Eltern ein</li>
+							<li>„Was wäre, wenn …?“ mit einer anderen Sparrate ausprobieren</li>
+							<li>Eine Beispielrechnung erklärt den Zinseszins</li>
+							<li>Einzahlungen und Entnahmen mit Text wie auf dem Kontoauszug</li>
+						</ul>
+					</div>
+					<div class="feature-media feature-phones reveal">
+						<figure class="phone">
 							<img
 								src="img/sparen.jpg"
 								width="780"
@@ -611,31 +640,18 @@
 				</div>
 			</section>
 
-			<section class="feature" id="kindersparplan">
-				<div class="wrap feature-inner feature-narrow">
-					<div class="feature-text reveal">
-						<p class="eyebrow" style="--c: #ea580c">
-							<svg class="icon"><use href="#i-piggy" /></svg> Kindersparplan
-						</p>
-						<h2>Sparen lernen mit der Bank der Eltern</h2>
-						<p>
-							Jeden Monat wird automatisch ein Teil des Taschengelds gespart und verzinst. Die
-							Kinder sehen ihren Kontostand, wann die nächsten Zinsen kommen und wie das Geld in
-							zwei Jahren wachsen könnte – mit „Was wäre, wenn …?“ und einer Rechnung, die den
-							Zinseszins erklärt.
-						</p>
-					</div>
-					<div class="reveal" id="finanzen">
-						<p class="eyebrow" style="--c: #0891b2">
-							<svg class="icon"><use href="#i-wallet" /></svg> Familienfinanzen
-						</p>
-						<h2>Der Monatsplan statt der Excel-Tabelle</h2>
-						<p>
-							Nur für Eltern und zusätzlich mit PIN gesichert: Konten, Einnahmen, Ausgaben und
-							Sparraten als Monatsplan, Kontostände mit Sparplan und Prognose, Kredite mit
-							Tilgungsplan und Sondertilgungen, Altersvorsorge mit Zulagen. Mit Excel-Export.
-						</p>
-					</div>
+			<!-- ============ Finanzen ============ -->
+			<section class="feature feature-tint" id="finanzen">
+				<div class="wrap section-head reveal">
+					<p class="eyebrow" style="--c: #0891b2">
+						<svg class="icon"><use href="#i-wallet" /></svg> Familienfinanzen
+					</p>
+					<h2>Der Monatsplan statt der Excel-Tabelle</h2>
+					<p>
+						Nur für Eltern und zusätzlich mit PIN gesichert: Konten, Einnahmen, Ausgaben und
+						Sparraten als Monatsplan, Kontostände mit Sparplan und Prognose, Kredite mit
+						Tilgungsplan und Sondertilgungen, Altersvorsorge mit Zulagen. Mit Excel-Export.
+					</p>
 				</div>
 				<div class="wrap reveal">
 					<figure class="browser browser-wide">
