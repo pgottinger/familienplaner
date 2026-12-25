@@ -23,7 +23,13 @@ import {
 	type TargetPoint,
 	type TargetStatus
 } from '../../finance/savings.ts';
-import { withdrawalPlan, type WithdrawalPlan } from '../../finance/withdrawal.ts';
+import {
+	WITHDRAWAL_BASES,
+	withdrawalPlan,
+	withdrawalStart,
+	type WithdrawalBasis,
+	type WithdrawalPlan
+} from '../../finance/withdrawal.ts';
 import { listAccounts, type Account } from './accounts.ts';
 import { balancesByAccount, listBalances, type Balance } from './balances.ts';
 import { calendarYear, loadSubsidyInflows, type PlanData } from './pension-view.ts';
@@ -208,12 +214,48 @@ export function savingsOverview(list: AccountSavings[], now: Date): SavingsOverv
 	};
 }
 
+/** Grundlagen des Entnahmeplans zur Auswahl: verfügbar nur mit Stand bzw. bisheriger Rendite. */
+export interface WithdrawalView {
+	/** Gewählte Grundlage (die erste verfügbare, wenn die gewünschte fehlt). */
+	basis: WithdrawalBasis;
+	/** Ob die Sparphase ein Ende hat (sonst Hinweis statt Plan). */
+	hasEnd: boolean;
+	plan: WithdrawalPlan | null;
+	options: { basis: WithdrawalBasis; available: boolean; returnMilliPct: number | null }[];
+}
+
 /**
- * Entnahmeplan (Issue #156) nur für aktive Depots mit Sparplan: vom Soll am Ende der
- * Sparphase (ohne Steuern), netto mit den Steuereinstellungen des Depots. `undefined` = für
- * dieses Konto nicht vorgesehen, null = die Sparphase hat kein Ende oder kein Kapital.
+ * Entnahmeplan (Issue #156) nur für aktive Depots mit Sparplan, immer mit dem Sparplan „mit
+ * Steuern“ ({@link taxSettingsOf}). Grundlage `basis` (Standard: ab Stand mit angenommener
+ * Rendite); ist sie nicht verfügbar, die erste verfügbare. `undefined` = für dieses Konto
+ * nicht vorgesehen, `plan: null` = die Sparphase hat kein Ende oder kein Kapital.
  */
-export function accountWithdrawal(s: AccountSavings): WithdrawalPlan | null | undefined {
+export function accountWithdrawal(
+	s: AccountSavings,
+	basis: WithdrawalBasis = 'stand'
+): WithdrawalView | undefined {
 	if (s.account.kind !== 'depot' || s.account.archivedAt || !s.sections.length) return undefined;
-	return withdrawalPlan(s.sections, s.target, s.inflows, taxSettingsOf(s.account));
+	const latest = s.latest && { month: s.latest.month, cents: s.latest.balanceCents };
+	const historic = latest ? historicReturn(s.balances, s.sections, s.inflows) : null;
+	const options = WITHDRAWAL_BASES.map((b) => ({
+		basis: b,
+		available: b === 'soll' || (!!latest && (b === 'stand' || historic !== null)),
+		returnMilliPct: b === 'bisher' ? historic : null
+	}));
+	const chosen =
+		options.find((o) => o.basis === basis && o.available) ?? options.find((o) => o.available)!;
+	return {
+		basis: chosen.basis,
+		hasEnd: withdrawalStart(s.sections, s.target) !== null,
+		plan: withdrawalPlan(
+			s.sections,
+			s.target,
+			s.inflows,
+			taxSettingsOf(s.account),
+			chosen.basis,
+			latest,
+			historic
+		),
+		options
+	};
 }

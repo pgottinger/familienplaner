@@ -11,13 +11,14 @@
  * der Anteil des Depots, der über dem Einstand (eingezahltes Geld) liegt, Durchschnittsmethode –
  * nach Teilfreistellung und abzüglich des im Kalenderjahr noch freien Freistellungsauftrags
  * (jeden Januar wieder voll), darauf Abgeltungsteuer ({@link capitalGainsTax}). Die Steuer
- * mindert die Auszahlung, nicht das Kapital. In der Sparphase fällt keine Steuer an
- * (Vorabpauschale nicht berücksichtigt).
+ * mindert die Auszahlung, nicht das Kapital. In der Sparphase rechnet der Plan mit dem
+ * Sparplan „mit Steuern“ ({@link startCapital}).
  */
 import { roundDiv } from './money.ts';
 import { addMonths, monthRange } from './months.ts';
 import {
 	capitalGainsTax,
+	projectCurve,
 	sortSections,
 	targetCurve,
 	type ExtraInflows,
@@ -67,34 +68,103 @@ export function withdrawalStart(
 }
 
 /**
- * Kapital und Einstand zu Beginn der Entnahme: das Soll am Ende der Sparphase (Monatsletzter
- * vor dem Beginn) und die Summe der Einzahlungen bis dahin (Startstände, Raten, Zulagen; ein
- * Abschnitt mit eigenem Startstand setzt den Einstand auf diesen). Hat der Abschnitt, mit dem
- * die Entnahme beginnt, einen Startstand, gilt er als Kapital (Einstand unverändert). Null
- * ohne Soll.
+ * Grundlage des Entnahmeplans: vom neuesten Stand mit der angenommenen Rendite des Sparplans
+ * (`stand`, Standard), vom neuesten Stand mit der bisherigen Rendite (`bisher`) oder das Soll
+ * laut Sparplan (`soll`, reine Prognose).
+ */
+export const WITHDRAWAL_BASES = ['stand', 'bisher', 'soll'] as const;
+export type WithdrawalBasis = (typeof WITHDRAWAL_BASES)[number];
+
+/** Grundlage aus dem Adressparameter; Unbekanntes wird zum Standard. */
+export function toWithdrawalBasis(value: string | null): WithdrawalBasis {
+	return (WITHDRAWAL_BASES as readonly string[]).includes(value ?? '')
+		? (value as WithdrawalBasis)
+		: 'stand';
+}
+
+/**
+ * Einzahlungen laut Sparplan bis einschließlich `month`: Startstände, Raten und Zulagen; ein
+ * Abschnitt mit eigenem Startstand setzt die Summe auf diesen.
+ */
+export function plannedContributions(
+	sections: SavingsSection[],
+	month: string,
+	extras: ExtraInflows
+): number {
+	const sorted = sortSections(sections);
+	const starts = new Map(
+		sorted.map((s, i) => [s.fromMonth, i === 0 ? (s.startCents ?? 0) : s.startCents])
+	);
+	let sum = 0;
+	for (const p of targetCurve(sorted, month, extras)) {
+		const reset = starts.get(p.month);
+		if (reset != null) sum = reset;
+		sum += p.rate + p.extra;
+	}
+	return sum;
+}
+
+export interface WithdrawalCapital {
+	/** Kapital am Monatsletzten vor dem Beginn der Entnahme. */
+	capitalCents: number;
+	/** Einstand: der Teil des Kapitals, auf den bei der Entnahme keine Steuer mehr anfällt. */
+	basisCents: number;
+	/** Rendite in der Entnahme. */
+	returnMilliPct: number;
+}
+
+/**
+ * Kapital und Einstand zu Beginn der Entnahme je Grundlage, in der Sparphase mit `tax`
+ * versteuert (Konvention von {@link targetCurve}: der Jahresertrag gilt im Dezember als
+ * versteuert und zählt danach zum Einstand).
+ *
+ * - `soll`: Soll am Ende der Sparphase, Rendite des letzten Abschnitts. Einstand mit Steuern
+ *   das ganze Kapital, ohne die Einzahlungen.
+ * - `stand`/`bisher`: Fortschreibung vom neuesten Stand ({@link projectCurve}) mit den
+ *   Renditen der Abschnitte bzw. der bisherigen Rendite, die auch in der Entnahme gilt.
+ *   Einstand = Einzahlungen laut Sparplan bis zum Stand (höchstens der Stand: dessen
+ *   Wertzuwachs ist noch nicht versteuert) plus der Zuwachs danach (mit Steuern) bzw. die
+ *   Einzahlungen danach (ohne). Liegt der Stand schon am Ende der Sparphase oder danach, ist
+ *   er das Kapital.
+ *
+ * Null ohne Soll, ohne Stand bzw. ohne bisherige Rendite.
  */
 export function startCapital(
 	sections: SavingsSection[],
 	start: WithdrawalStart,
-	extras: ExtraInflows
-): { capitalCents: number; basisCents: number } | null {
+	extras: ExtraInflows,
+	tax: TaxSettings | null,
+	basis: WithdrawalBasis = 'soll',
+	latest: { month: string; cents: number } | null = null,
+	historicMilliPct: number | null = null
+): WithdrawalCapital | null {
 	const sorted = sortSections(sections);
-	const curve = targetCurve(sorted, addMonths(start.month, -1), extras);
-	const end = curve.at(-1);
-	if (!end) return null;
-	const starts = new Map(
-		sorted.map((s, i) => [s.fromMonth, i === 0 ? (s.startCents ?? 0) : s.startCents])
-	);
-	let basis = 0;
-	for (const p of curve) {
-		const reset = starts.get(p.month);
-		if (reset != null) basis = reset;
-		basis += p.rate + p.extra;
+	const last = sorted.at(-1);
+	if (!last) return null;
+	const end = addMonths(start.month, -1);
+	if (basis === 'soll') {
+		const point = targetCurve(sorted, end, extras, tax).at(-1);
+		if (!point) return null;
+		return {
+			capitalCents: point.cents,
+			basisCents: tax ? point.cents : plannedContributions(sorted, end, extras),
+			returnMilliPct: last.returnMilliPct
+		};
 	}
-	const last = sorted.at(-1)!;
-	const capital =
-		start.reason === 'planEnd' && last.startCents != null ? last.startCents : end.cents;
-	return { capitalCents: capital, basisCents: basis };
+	if (!latest || (basis === 'bisher' && historicMilliPct === null)) return null;
+	const override = basis === 'bisher' ? historicMilliPct : null;
+	const curve = projectCurve(sorted, latest, end, extras, tax, override);
+	const capital = curve.at(-1)?.cents ?? latest.cents;
+	const atStand = Math.min(
+		Math.max(0, latest.cents),
+		plannedContributions(sorted, latest.month, extras)
+	);
+	const after = tax ? capital - latest.cents : curve.reduce((sum, p) => sum + p.rate + p.extra, 0);
+	return {
+		capitalCents: capital,
+		basisCents: Math.max(0, atStand + after),
+		returnMilliPct: override ?? last.returnMilliPct
+	};
 }
 
 /**
@@ -189,13 +259,10 @@ export interface WithdrawalVariant {
 	curve: number[];
 }
 
-export interface WithdrawalPlan {
+export interface WithdrawalPlan extends WithdrawalCapital {
 	start: WithdrawalStart;
-	/** Kapital und Einstand am Ende der Sparphase (Soll laut Sparplan). */
-	capitalCents: number;
-	basisCents: number;
-	/** Rendite in der Entnahme: die des letzten Abschnitts. */
-	returnMilliPct: number;
+	/** Grundlage von Kapital, Einstand und Rendite ({@link startCapital}). */
+	basis: WithdrawalBasis;
 	/** Monate des Diagramms ab Beginn ({@link WITHDRAWAL_HORIZON_YEARS} Jahre). */
 	months: string[];
 	/** Ohne Verzehr, dann mit Verzehr über {@link WITHDRAWAL_YEARS}. */
@@ -215,20 +282,23 @@ const average = (values: number[]) =>
  * Entnahmeplan eines Depots mit Sparplan: ohne Verzehr (Kapital nach
  * {@link WITHDRAWAL_HORIZON_YEARS} Jahren mindestens so hoch wie zu Beginn) und mit Verzehr
  * (Kapital am Ende mindestens 0). Null, wenn die Sparphase kein Ende hat
- * ({@link withdrawalStart}) oder am Ende kein Kapital da ist. Ohne `tax` keine Nettowerte.
+ * ({@link withdrawalStart}) oder für die Grundlage am Ende kein Kapital da ist. `tax` gilt in
+ * der Sparphase und für die Nettowerte; ohne `tax` keine Nettowerte.
  */
 export function withdrawalPlan(
 	sections: SavingsSection[],
 	target: TargetStatus | null,
 	extras: ExtraInflows,
-	tax: TaxSettings | null
+	tax: TaxSettings | null,
+	basis: WithdrawalBasis = 'soll',
+	latest: { month: string; cents: number } | null = null,
+	historicMilliPct: number | null = null
 ): WithdrawalPlan | null {
 	const start = withdrawalStart(sections, target);
 	if (!start) return null;
-	const capital = startCapital(sections, start, extras);
+	const capital = startCapital(sections, start, extras, tax, basis, latest, historicMilliPct);
 	if (!capital || capital.capitalCents <= 0) return null;
-	const { capitalCents, basisCents } = capital;
-	const returnMilliPct = sortSections(sections).at(-1)!.returnMilliPct;
+	const { capitalCents, basisCents, returnMilliPct } = capital;
 	const months = monthRange(start.month, addMonths(start.month, WITHDRAWAL_HORIZON_YEARS * 12 - 1));
 	const variant = (years: number | null): WithdrawalVariant => {
 		const span = years === null ? months : months.slice(0, years * 12);
@@ -262,6 +332,7 @@ export function withdrawalPlan(
 	};
 	return {
 		start,
+		basis,
 		capitalCents,
 		basisCents,
 		returnMilliPct,

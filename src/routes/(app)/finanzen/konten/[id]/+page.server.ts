@@ -13,6 +13,7 @@ import {
 import { isUuid } from '#lib/server/finance/parse.ts';
 import { ACCOUNT_KIND_LABELS } from '#lib/finance/accounts.ts';
 import { isMonth, monthOfDate } from '#lib/finance/months.ts';
+import { toWithdrawalBasis } from '#lib/finance/withdrawal.ts';
 import {
 	formatReturns,
 	RHYTHM_LABELS,
@@ -37,9 +38,10 @@ export const load: PageServerLoad = (event) => {
 	const a = account(event.params.id);
 	const now = new Date();
 	const s = loadAccountSavings(db, a, now);
-	// Umschalter „mit Steuern“ als Link (?steuern), nur bei Depots mit Sparplan (ohne JS bedienbar).
+	// Umschalter „mit/ohne Steuern“ als Link (?ohne-steuern), nur bei Depots mit Sparplan (ohne
+	// JS bedienbar); Standard ist „mit Steuern“ (Issue #156).
 	const tax = s.sections.length ? taxSettingsOf(a) : null;
-	const withTax = !!tax && event.url.searchParams.has('steuern');
+	const withTax = !!tax && !event.url.searchParams.has('ohne-steuern');
 	/** Sicht fürs Diagramm: Soll, Ziel und Prognose ggf. nach Steuern; Ist bleibt der Stand. */
 	const c = withTax ? loadAccountSavings(db, a, now, true) : s;
 	const thisMonth = monthOfDate(now);
@@ -56,7 +58,11 @@ export const load: PageServerLoad = (event) => {
 	const pensionYear = pension?.years.find((y) => y.year === pension.currentYear) ?? null;
 	const current = latestMonth ? sectionAt(s.sections, latestMonth) : null;
 	// Entnahmeplan (Issue #156): undefined = kein Depot mit Sparplan, null = ohne Ende der Sparphase.
-	const withdrawal = accountWithdrawal(s);
+	// Grundlage als Link (?entnahme=bisher|soll), Standard: ab Stand mit angenommener Rendite.
+	const withdrawal = accountWithdrawal(
+		s,
+		toWithdrawalBasis(event.url.searchParams.get('entnahme'))
+	);
 	return {
 		account: {
 			id: a.id,

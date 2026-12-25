@@ -1,13 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import { ALL_MONTHS, monthRange } from './months.ts';
-import { targetStatus, type SavingsSection, type TaxSettings } from './savings.ts';
+import { projectCurve, targetStatus, type SavingsSection, type TaxSettings } from './savings.ts';
 import {
+	plannedContributions,
 	solvePayout,
 	startCapital,
 	withdrawalCurve,
 	withdrawalPlan,
 	withdrawalStart,
-	withdrawalTaxes
+	withdrawalTaxes,
+	toWithdrawalBasis
 } from './withdrawal.ts';
 
 /**
@@ -64,32 +66,70 @@ describe('Beginn der Entnahme', () => {
 });
 
 describe('Kapital und Einstand am Ende der Sparphase', () => {
-	it('nimmt das Soll des Vormonats und zählt Startstand, Raten und Zulagen als Einstand', () => {
-		const sections = [
-			section({ startCents: 100000, returnMilliPct: 6000 }),
-			section({ fromMonth: '2026-01', rateCents: 0, returnMilliPct: 6000 })
-		];
-		const extras = new Map([['2025-04', 17500]]);
-		const start = withdrawalStart(sections, null)!;
-		const result = startCapital(sections, start, extras)!;
-		expect(result.basisCents).toBe(100000 + 12 * 50000 + 17500);
-		expect(result.capitalCents).toBeGreaterThan(result.basisCents);
-	});
+	const saving = [
+		section({ startCents: 100000, returnMilliPct: 6000 }),
+		section({ fromMonth: '2026-01', rateCents: 0, returnMilliPct: 6000 })
+	];
+	const start = withdrawalStart(saving, null)!;
+	const extras = new Map([['2025-04', 17500]]);
 
-	it('setzt den Einstand bei einem Abschnitt mit eigenem Startstand neu an', () => {
-		const sections = [
+	it('zählt Startstand, Raten und Zulagen als Einzahlungen; ein eigener Startstand setzt sie neu an', () => {
+		expect(plannedContributions(saving, '2025-12', extras)).toBe(100000 + 12 * 50000 + 17500);
+		const reset = [
 			section({ startCents: 100000 }),
-			section({ fromMonth: '2025-07', startCents: 900000 }),
-			section({ fromMonth: '2026-01', rateCents: 0 })
+			section({ fromMonth: '2025-07', startCents: 900000 })
 		];
-		const result = startCapital(sections, withdrawalStart(sections, null)!, new Map())!;
-		expect(result).toEqual({ capitalCents: 900000 + 6 * 50000, basisCents: 900000 + 6 * 50000 });
+		expect(plannedContributions(reset, '2025-12', new Map())).toBe(900000 + 6 * 50000);
 	});
 
-	it('nimmt den Startstand des letzten Abschnitts als Kapital, wenn er einen hat', () => {
-		const sections = [section(), section({ fromMonth: '2026-01', rateCents: 0, startCents: 42 })];
-		const result = startCapital(sections, withdrawalStart(sections, null)!, new Map())!;
-		expect(result.capitalCents).toBe(42);
+	it('Soll: ohne Steuern sind nur die Einzahlungen Einstand, mit Steuern das ganze (versteuerte) Kapital', () => {
+		const plain = startCapital(saving, start, extras, null, 'soll')!;
+		expect(plain.basisCents).toBe(100000 + 12 * 50000 + 17500);
+		expect(plain.capitalCents).toBeGreaterThan(plain.basisCents);
+		expect(plain.returnMilliPct).toBe(6000);
+		const taxed = startCapital(saving, start, extras, TAX, 'soll')!;
+		expect(taxed.basisCents).toBe(taxed.capitalCents);
+		expect(taxed.capitalCents).toBeLessThanOrEqual(plain.capitalCents);
+	});
+
+	it('ab Stand: vom Stand fortgeschrieben, Einstand bis zum Stand höchstens der Stand, danach der Zuwachs', () => {
+		const latest = { month: '2025-06', cents: 400000 };
+		const r = startCapital(saving, start, extras, TAX, 'stand', latest)!;
+		// Bis zum Stand eingezahlt 417.500 Cent, mehr als der Stand: Einstand = Stand.
+		const tail = projectCurve(saving, latest, '2025-12', extras, TAX);
+		expect(r.capitalCents).toBe(tail.at(-1)!.cents);
+		expect(r.basisCents).toBe(400000 + (r.capitalCents - 400000));
+		expect(r.returnMilliPct).toBe(6000);
+		// Ohne Steuern zählen nach dem Stand nur die Einzahlungen.
+		const plain = startCapital(saving, start, extras, null, 'stand', latest)!;
+		expect(plain.basisCents).toBe(400000 + 6 * 50000);
+	});
+
+	it('bisherige Rendite: gilt in Sparphase und Entnahme; ohne sie oder ohne Stand kein Kapital', () => {
+		const latest = { month: '2025-06', cents: 400000 };
+		const r = startCapital(saving, start, extras, TAX, 'bisher', latest, 2000)!;
+		expect(r.returnMilliPct).toBe(2000);
+		expect(r.capitalCents).toBe(
+			projectCurve(saving, latest, '2025-12', extras, TAX, 2000).at(-1)!.cents
+		);
+		expect(startCapital(saving, start, extras, TAX, 'bisher', latest, null)).toBeNull();
+		expect(startCapital(saving, start, extras, TAX, 'stand', null)).toBeNull();
+	});
+
+	it('ab Stand: liegt der Stand schon am Ende der Sparphase, ist er das Kapital', () => {
+		const latest = { month: '2025-12', cents: 2_000_000 };
+		expect(startCapital(saving, start, extras, TAX, 'stand', latest)).toEqual({
+			capitalCents: 2_000_000,
+			basisCents: 100000 + 12 * 50000 + 17500,
+			returnMilliPct: 6000
+		});
+	});
+
+	it('nimmt unbekannte Grundlagen als „ab Stand“', () => {
+		expect(toWithdrawalBasis('soll')).toBe('soll');
+		expect(toWithdrawalBasis('bisher')).toBe('bisher');
+		expect(toWithdrawalBasis('x')).toBe('stand');
+		expect(toWithdrawalBasis(null)).toBe('stand');
 	});
 });
 
@@ -186,13 +226,14 @@ describe('Entnahmeplan eines Depots', () => {
 		expect(plan.variants[1].curve.slice(180).every((c) => c === 0)).toBe(true);
 	});
 
-	it('nimmt für netto die Referenzwerte und lässt sie ohne Steuereinstellungen weg', () => {
+	it('nimmt für netto die Referenzwerte (ab Stand) und lässt sie ohne Steuereinstellungen weg', () => {
 		const saving = [
-			section({ fromMonth: '2039-12', startCents: 6_000_000 - 50000, rateCents: 50000 }),
-			section({ fromMonth: '2040-01', rateCents: 0, startCents: C, returnMilliPct: 6000 })
+			section({ fromMonth: '2039-01', startCents: 5_400_000, rateCents: 50000 }),
+			section({ fromMonth: '2040-01', rateCents: 0, returnMilliPct: 6000 })
 		];
-		const plan = withdrawalPlan(saving, null, new Map(), TAX)!;
-		expect(plan.basisCents).toBe(6_000_000);
+		const latest = { month: '2039-12', cents: C };
+		const plan = withdrawalPlan(saving, null, new Map(), TAX, 'stand', latest)!;
+		expect(plan).toMatchObject({ basis: 'stand', capitalCents: C, basisCents: 6_000_000 });
 		const [keep, y15, , , y30] = plan.variants;
 		expect([keep.netAverageCents, keep.netFirstYearCents, keep.taxTotalCents]).toEqual([
 			45330, 48126, 1591662
@@ -204,8 +245,10 @@ describe('Entnahmeplan eines Depots', () => {
 			53917, 57270, 2066091
 		]);
 
-		const gross = withdrawalPlan(saving, null, new Map(), null)!;
+		const gross = withdrawalPlan(saving, null, new Map(), null, 'stand', latest)!;
 		expect(gross.variants[0]).toMatchObject({ grossCents: 49751, netAverageCents: null });
+		// Ohne Stand gibt es diese Grundlage nicht.
+		expect(withdrawalPlan(saving, null, new Map(), TAX, 'stand', null)).toBeNull();
 	});
 
 	it('zeigt ohne Verzehr bei negativer Rendite keine Entnahme, mit Verzehr schon', () => {
@@ -220,8 +263,8 @@ describe('Entnahmeplan eines Depots', () => {
 
 	it('gibt es ohne Kapital am Ende der Sparphase nicht', () => {
 		const saving = [
-			section({ rateCents: 10 }),
-			section({ fromMonth: '2025-02', rateCents: 0, startCents: 0 })
+			section({ startCents: -100000, rateCents: 10 }),
+			section({ fromMonth: '2025-02', rateCents: 0 })
 		];
 		expect(withdrawalPlan(saving, null, new Map(), TAX)).toBeNull();
 	});

@@ -8,6 +8,7 @@
 	import SavingsChart from '#lib/components/finance/SavingsChart.svelte';
 	import WithdrawalChart from '#lib/components/finance/WithdrawalChart.svelte';
 	import { live } from '#lib/live.svelte.ts';
+	import type { WithdrawalBasis } from '#lib/finance/withdrawal.ts';
 	import { formatEuro } from '#lib/finance/money.ts';
 	import { monthLabel, monthShort } from '#lib/finance/months.ts';
 	import { deviationText, FORECAST_YEARS, formatMilliPct } from '#lib/finance/savings.ts';
@@ -107,9 +108,11 @@
 	];
 	const variantName = (years: number | null) =>
 		years === null ? 'ohne Verzehr' : `${years} Jahre`;
+	const withdrawalPlan = $derived(data.withdrawal?.plan ?? null);
+	const basisOptions = $derived(data.withdrawal?.options.filter((o) => o.available) ?? []);
 	const withdrawalRows = $derived(
-		data.withdrawal
-			? data.withdrawal.variants.map((v, k) => ({
+		withdrawalPlan
+			? withdrawalPlan.variants.map((v, k) => ({
 					...v,
 					...WITHDRAWAL_STYLES[k],
 					name: variantName(v.years)
@@ -122,8 +125,8 @@
 			.map((r) => ({ name: r.name, values: r.curve, cls: r.cls, dash: r.dash }))
 	);
 	const withdrawalLabel = $derived(
-		data.withdrawal
-			? `Entnahmeplan ${data.account.name}: Kapital ${formatEuro(data.withdrawal.capitalCents, { whole: true })} ab ${monthShort(data.withdrawal.start.month)}, ` +
+		withdrawalPlan
+			? `Entnahmeplan ${data.account.name}: Kapital ${formatEuro(withdrawalPlan.capitalCents, { whole: true })} ab ${monthShort(withdrawalPlan.start.month)}, ` +
 					withdrawalRows
 						.map(
 							(r) =>
@@ -137,6 +140,24 @@
 		targetMonth: 'nach dem Zielmonat des Sparplans',
 		targetReached: 'nachdem das Soll den Zielbetrag erreicht'
 	} as const;
+	/**
+	 * Abfrage der Kontoseite mit den Umschaltern (ohne JavaScript bedienbar): Standard „mit
+	 * Steuern“ und Entnahme „ab Stand“ stehen nicht in der Adresse.
+	 */
+	function viewQuery(change: { withTax?: boolean; basis?: WithdrawalBasis }) {
+		const withTax = change.withTax ?? data.tax?.on ?? true;
+		const basis = change.basis ?? data.withdrawal?.basis ?? 'stand';
+		const params = [withTax ? '' : 'ohne-steuern', basis === 'stand' ? '' : `entnahme=${basis}`]
+			.filter(Boolean)
+			.join('&');
+		return params ? `?${params}` : '';
+	}
+	const basisLabel = (o: { basis: WithdrawalBasis; returnMilliPct: number | null }) =>
+		o.basis === 'stand'
+			? `ab Stand${planPct ? `, ${planPct.replace(' p. a.', '')}` : ''}`
+			: o.basis === 'bisher'
+				? `ab Stand, bisher${o.returnMilliPct !== null ? ` ${formatMilliPct(o.returnMilliPct)}` : ''}`
+				: 'Prognose (Soll)';
 	const tone = (cents: number) => (cents < 0 ? 'text-red-700 dark:text-red-400' : '');
 </script>
 
@@ -212,20 +233,20 @@
 					{#if data.tax}
 						<div class="flex gap-2">
 							<a
-								href={accountHref}
-								data-sveltekit-noscroll
-								aria-current={!data.tax.on ? 'page' : undefined}
-								class={['ui-chip', data.tax.on ? 'ui-chip-off' : 'ui-chip-on']}
-							>
-								ohne Steuern
-							</a>
-							<a
-								href="{accountHref}?steuern"
+								href="{accountHref}{viewQuery({ withTax: true })}"
 								data-sveltekit-noscroll
 								aria-current={data.tax.on ? 'page' : undefined}
 								class={['ui-chip', data.tax.on ? 'ui-chip-on' : 'ui-chip-off']}
 							>
 								mit Steuern
+							</a>
+							<a
+								href="{accountHref}{viewQuery({ withTax: false })}"
+								data-sveltekit-noscroll
+								aria-current={!data.tax.on ? 'page' : undefined}
+								class={['ui-chip', data.tax.on ? 'ui-chip-off' : 'ui-chip-on']}
+							>
+								ohne Steuern
 							</a>
 						</div>
 					{/if}
@@ -309,13 +330,32 @@
 			{#if data.withdrawal !== undefined}
 				<section class="space-y-3 ui-card" aria-labelledby="entnahme-titel">
 					<h3 id="entnahme-titel" class="ui-section-title">Entnahmeplan</h3>
-					{#if data.withdrawal === null}
+					{#if data.withdrawal.hasEnd && basisOptions.length > 1}
+						<div class="flex flex-wrap gap-2">
+							{#each basisOptions as o (o.basis)}
+								{@const on = o.basis === data.withdrawal.basis}
+								<a
+									href="{accountHref}{viewQuery({ basis: o.basis })}"
+									data-sveltekit-noscroll
+									aria-current={on ? 'page' : undefined}
+									class={['ui-chip', on ? 'ui-chip-on' : 'ui-chip-off']}
+								>
+									{basisLabel(o)}
+								</a>
+							{/each}
+						</div>
+					{/if}
+					{#if !data.withdrawal.hasEnd}
 						<p class="text-sm text-slate-600 dark:text-slate-400">
 							Der Sparplan hat noch kein Ende. Legt einen Zielmonat oder Zielbetrag fest oder
 							beendet die Sparphase mit einem letzten Abschnitt ohne Rate.
 						</p>
+					{:else if !withdrawalPlan}
+						<p class="text-sm text-slate-600 dark:text-slate-400">
+							Am Ende der Sparphase ist auf dieser Grundlage kein Kapital da.
+						</p>
 					{:else}
-						{@const w = data.withdrawal}
+						{@const w = withdrawalPlan}
 						{@const hasNet = w.variants.some((v) => v.netAverageCents !== null)}
 						<p class="text-sm">
 							Ab <span class="font-semibold">{monthShort(w.start.month)}</span>
@@ -323,11 +363,20 @@
 							<span class="font-semibold tabular-nums">
 								{formatEuro(w.capitalCents, { whole: true })}
 							</span>
-							laut Soll, davon eingezahlt {formatEuro(w.basisCents, { whole: true })}; Rendite
-							{formatMilliPct(w.returnMilliPct)} p. a.
+							{w.basis === 'soll'
+								? 'laut Soll'
+								: `vom Stand ${data.latest ? monthShort(data.latest.month) : ''} fortgeschrieben`}
+							(nach Steuern), davon Einstand {formatEuro(w.basisCents, { whole: true })}; Rendite {formatMilliPct(
+								w.returnMilliPct
+							)} p. a.
 						</p>
 						{#if withdrawalLines.length}
-							<WithdrawalChart months={w.months} lines={withdrawalLines} label={withdrawalLabel} />
+							<WithdrawalChart
+								months={w.months}
+								lines={withdrawalLines}
+								startCents={w.capitalCents}
+								label={withdrawalLabel}
+							/>
 							<ul class="flex flex-wrap gap-x-4 gap-y-1 text-sm text-slate-600 dark:text-slate-400">
 								{#each withdrawalRows.filter((r) => r.curve.length) as r (r.name)}
 									<li class="flex gap-1.5">

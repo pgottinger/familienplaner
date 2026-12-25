@@ -21,11 +21,13 @@
 	interface Props {
 		months: string[];
 		lines: WithdrawalLine[];
+		/** Kapital zu Beginn (oberste Beschriftung der y-Achse). */
+		startCents: number;
 		/** Textalternative (Kapital zu Beginn, Entnahmen), T-242. */
 		label: string;
 	}
 
-	let { months, lines, label }: Props = $props();
+	let { months, lines, startCents, label }: Props = $props();
 
 	let measured = $state(0);
 	const { frame, fs } = $derived(savingsFrame(measured));
@@ -39,7 +41,8 @@
 		withdrawalChart(
 			lines.map((l) => l.values),
 			months.length,
-			frame
+			frame,
+			startCents
 		)
 	);
 

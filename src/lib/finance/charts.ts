@@ -264,14 +264,16 @@ export interface WithdrawalChart {
 
 /**
  * Kapital je Variante über die Monate der Entnahme. Die y-Achse beginnt bei 0 (das Kapital
- * fällt dorthin), oben mit etwas Rand über dem höchsten Wert.
+ * fällt dorthin), oben mit etwas Rand über dem höchsten Wert; `startCents` (Kapital zu Beginn)
+ * zählt mit, damit es an der Achse steht.
  */
 export function withdrawalChart(
 	series: number[][],
 	months: number,
-	frame: ChartFrame
+	frame: ChartFrame,
+	startCents = 0
 ): WithdrawalChart {
-	const hi = Math.max(0, ...series.flat());
+	const hi = Math.max(0, startCents, ...series.flat());
 	const top = hi * 1.08 || 100;
 	const y = scaleY(frame, top, 0);
 	const { pad, width } = frame;

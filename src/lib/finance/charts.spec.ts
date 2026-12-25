@@ -241,6 +241,10 @@ describe('withdrawalChart', () => {
 		expect(chart.paths[0]).toBe('M10.0,17.4L60.0,63.7L110.0,110.0');
 	});
 
+	it('beschriftet oben das Kapital zu Beginn, auch wenn die Kurven darunter beginnen', () => {
+		expect(withdrawalChart([[90, 80]], 2, FRAME, 100).yTicks).toEqual([100, 0]);
+	});
+
 	it('beschriftet Beginn, alle zehn Jahre und das Ende', () => {
 		expect(withdrawalChart([new Array<number>(360).fill(1)], 360, FRAME).ticks).toEqual([
 			0, 120, 240, 359
