@@ -78,7 +78,7 @@ flowchart LR
 | --- | --- | --- |
 | Browser/PWA | eingehend, HTTPS | Seiten, Form Actions, Server-Sent Events, Offline-Abgleich |
 | Tailscale (`tailscale serve`) | eingehend | TLS-Endpunkt im Tailnet, leitet auf `127.0.0.1:3000` |
-| Caddy (Profil `lan`) | eingehend | gleicher Name und gleiches Zertifikat im Heimnetz (Pi-hole löst auf) |
+| Caddy (Profil `lan`) | eingehend | gleicher Name und gleiches Zertifikat im Heimnetz (Pi-hole löst auf); optional nur bekannte Geräte (`LAN_ALLOWED_IPS`) |
 | Google Calendar API | ausgehend | Termine lesen (inkrementell) und schreiben |
 | restic | außerhalb der App | tägliche Sicherung der SQLite-Datei (siehe [setup.md](setup.md#72-tägliches-backup-mit-restic)) |
 
@@ -488,7 +488,7 @@ Listen sind sortierbar; Einträge innerhalb einer Liste sind nach Fälligkeit so
 
 - **Stundenplan je Kind** mit Zeitraster, Fächern, Wochenraster Mo–Fr und Betreuung/AGs. Zum Halbjahr legt man den Plan als **Kopie** an (eine Transaktion, neue IDs); der alte gilt dann bis zum Vortag. Es gibt keine A/B-Wochen.
 - **Abgeleitetes wird berechnet** (`src/lib/school/day.ts`), nichts je Tag gespeichert: Reihenfolge der Prüfungen Wochenende → kein Plan → schulfrei laut Änderung → gesetzlicher Feiertag (`holidays.ts`) → Schulferien BW (`school-holidays.ts`) → Unterricht. Ausgefallene Stunden bleiben in der Liste und sind markiert. „aus um“ ist das spätere Ende von Unterricht und Betreuung; **Mitnehmen** fasst die Angaben der stattfindenden Fächer und den Zusatz der Änderung ohne Dopplungen zusammen.
-- **Heute oder morgen:** bis 15:00 Uhr Berliner Zeit heute, danach der nächste Werktag (`focus.ts`). `overview` liefert je Kind die nächsten Werktage samt Datum; der Browser wählt den Tag, damit die Anzeige nach 15 Uhr und offline aus dem Seiten-Cache stimmt.
+- **Heute oder morgen:** bis 15:00 Uhr Berliner Zeit heute, danach der nächste Werktag (`focus.ts`). Die Startseite (auch am Familiengerät) lädt mit `overview` je Kind die nächsten drei Werktage samt Datum; `SchoolCard.svelte` wählt im Browser mit `schoolCard` (`src/lib/school/card.ts`) den Tag und prüft ihn jede Minute neu, ohne Anfrage. So stimmt die Karte nach 15 Uhr und offline aus dem Seiten-Cache bis zu drei Schultage lang. Ein angemeldetes Kind sieht nur die eigene Zeile mit seinen Fächern, sonst steht je Kind eine Zeile da; die Startseite hängt an `live:school`.
 - **Noten** sind eine einfache Liste je Kind. Das Fach ist eine Kopie des Namens; Vorschläge kommen aus den Fächern der Pläne und schon benutzten Fächern.
 - **Rechte:** Stundenpläne und Noten gibt es nur für Personen mit Rolle Kind; bearbeiten dürfen alle Angemeldeten. Löschen von Änderungen und Noten mit Rückgängig (die Werte kommen vom Browser zurück und werden erneut geprüft).
 - **Seiten** unter `src/routes/(app)/schule/` (Menüpunkt „Schule“, Symbol Buch): `/schule` zeigt den Tag (`?tag=`) oder die Woche (`?ansicht=woche`) eines Kindes (`?kind=`, zuletzt gewähltes Kind im Cookie `fp_schule_kind`), Chips nur für Kinder mit Plan. Bearbeiten unter `/schule/plaene` (alle Kinder mit Plänen), `/schule/neu`, `/schule/plan/[planId]` (gilt ab, Wochenraster je Wochentag `?tag=1…5`) mit `zeitraster`, `faecher[/subjectId]` und `betreuung[/blockId]`; Noten unter `/schule/noten[/id]`. Änderungen für einen Tag unter `/schule/aenderung/neu` (`?kind=&tag=`; gibt es für den Tag schon eine, öffnet sie sich) und `/schule/aenderung/[id]`; gelöscht wird über die Action `deleteChange` von `/schule` mit Kind und Tag in der Query, dort steht „Rückgängig“ (`restoreChange`). Gemeinsames in `schule/shared.server.ts` (`requirePerson`, `chooseChild`, `dayHref`, `notify` mit Topic `school`).
@@ -497,6 +497,7 @@ Listen sind sortierbar; Einträge innerhalb einer Liste sind nach Fälligkeit so
 ### Wertung und Statistik
 
 - `activity` ist ein **Ereignisprotokoll**: eine Zeile je Erledigung (Aufgabe, Todo, Einkauf, erste Bewertung eines Gerichts), beim Zurücknehmen wieder gelöscht. Titel und Listennamen sind Kopien.
+- **Zurücknehmen fremder Erledigungen** (TM-06, Issue #98): Wieder öffnen bzw. eine Übernahme abgeben dürfen nur die Person selbst und Eltern; ohne eingetragene Person jeder. Regel und Meldungen in `src/lib/score/undo.ts` (gemeinsam für Server und Browser); `setOccurrenceDone`, `setOccurrenceTaken` und `setDone` prüfen sie in der Transaktion und liefern `'ok' | 'not-found' | 'forbidden'`. Zeitpunkte vom Gerät (Offline-Abgleich) begrenzt `clampClientTime` auf höchstens 14 Tage zurück.
 - **Punkte werden beim Lesen berechnet** (`src/lib/score/points.ts`: Aufgabe 10, übernommen +5, Todo 3, Einkauf 10, Bewertung 1). Regeländerungen gelten so auch für vergangene Wochen. Woche = Montag bis Sonntag, Europe/Berlin.
 - **Ausnahme Wochenaufgaben** (Issue #81): Jede Aufgabe hat eigene Punkte (`chore.points`, 1–50, Standard 10, im Aufgabenformular einstellbar). Beim Abhaken wird der Wert wie der Titel nach `activity.points` kopiert; `pointsOf` rechnet damit plus festem Übernahme-Bonus. So verschiebt eine spätere Änderung an der Aufgabe keine abgeschlossenen Wochen und Pokale. Ältere Zeilen ohne Wert zählen mit `POINTS.chore`.
 - Die Statistikseiten (`/statistik/*`) werten `activity`, `purchase` und `meal_plan_entry` mit SQL-Aggregaten aus; Diagramme sind eigene Svelte-Komponenten (`BucketChart`, `StatsColumns`).
@@ -546,7 +547,7 @@ Ein Tablet in der Küche ist **ohne Person** angemeldet, über das Cookie `devic
 - Seitenaufrufe sehen eine Platzhalter-Person (nichts ist „meins“); die Startseite zeigt die Kiosk-Ansicht (`KioskHome`, `KioskShell`).
 - Bei Änderungen, bei denen die Person zählt (Liste `ACTOR_ACTIONS` in `src/lib/kiosk.ts`: Todo abhaken, Aufgabe erledigt/übernehmen, Einkauf abschließen, Bewerten), fragt die Oberfläche „Wer bist du?“ und setzt das kurzlebige Cookie `fp_actor` (15 s). Der Hook übernimmt diese Person **nur für genau diese schreibende Anfrage** und löscht das Cookie sofort. Alle anderen Änderungen laufen ohne Nachfrage und speichern über `actingPersonId(locals)` keine Person (Issue #65).
 - Die gewählte Person hat am Gerät nie Admin- oder Elternrechte (`actorPerson` setzt `isAdmin: false`, `role: 'child'`; TM-04/#96). Finanzen sind am Gerät immer gesperrt (403, auch mit Auswahl).
-- Schreiben ohne Auswahl ⇒ **409** nur bei den Actions aus `ACTOR_ACTIONS`; der Rest und der Offline-Einkaufsabgleich speichern ohne Person – außer „Einkauf abschließen“, das die gewählte Person in der Operation mitbringt (Abschnitt 8). Einstellungen, `/konto` sowie Stundenpläne bearbeiten und Noten (Issue #66) sind am Gerät gesperrt (**403**). Ein vorhandenes `session`-Cookie hat Vorrang vor `device`.
+- Schreiben ohne Auswahl ⇒ **409** nur bei den Actions aus `ACTOR_ACTIONS` (Schlüssel: Route-ID; der Hook prüft `event.route.id` und den Action-Namen, nicht den Pfad, #97); der Rest und der Offline-Einkaufsabgleich speichern ohne Person – außer „Einkauf abschließen“, das die gewählte Person in der Operation mitbringt (Abschnitt 8). Einstellungen, `/konto` sowie Stundenpläne bearbeiten und Noten (Issue #66) sind am Gerät gesperrt (**403**). Ein vorhandenes `session`-Cookie hat Vorrang vor `device`.
 
 ### Sicherheitsmaßnahmen im Überblick
 
@@ -638,7 +639,7 @@ Weitere, planerische Entscheidungen stehen im [Umsetzungsplan](umsetzungsplan.md
 6. **Oberfläche** nach den [UX-Richtlinien](ux-richtlinien.md) mit den gemeinsamen Bausteinen; Menüeintrag in `nav.ts`.
 7. **Hilfe**: Thema in `src/lib/help/topics.ts` und Text in `Help<Bereich>.svelte`.
 8. Wenn Erledigungen zählen sollen: in `activity` protokollieren (`server/score/log.ts`) und Punkte in `score/points.ts`.
-9. Am Familiengerät prüfen: Zählt bei einer Action die Person, in `ACTOR_ACTIONS` (`src/lib/kiosk.ts`) eintragen; sonst `actingPersonId(locals)` statt `locals.person.id` speichern.
+9. Am Familiengerät prüfen: Zählt bei einer Action die Person, mit Route-ID in `ACTOR_ACTIONS` (`src/lib/kiosk.ts`) eintragen; sonst `actingPersonId(locals)` statt `locals.person.id` speichern.
 
 ## 16. Grenzen und bekannte Kompromisse
 

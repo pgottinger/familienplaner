@@ -8,10 +8,14 @@ import { getArticle, listCatalog, saveRecurringArticle } from './articles.ts';
 import { addItem, deleteItem, finishShopping, getItem, listItems } from './items.ts';
 import { createList, deleteList } from './lists.ts';
 import { applySyncOps, needsLegacyRetry, parseSyncOp, pruneSyncOps } from './sync.ts';
+import { MAX_BACKDATE_DAYS } from '../../score/undo.ts';
 
 const NOW = new Date('2026-12-10T10:00:00Z');
 const MIN = 60_000;
 const at = (minutesBeforeNow: number) => NOW.getTime() - minutesBeforeNow * MIN;
+const DAY = 24 * 60 * MIN;
+/** Frühester Zeitpunkt, den der Abgleich übernimmt (TM-06). */
+const EARLIEST = new Date(NOW.getTime() - MAX_BACKDATE_DAYS * DAY);
 
 let db: Db;
 let listId: string;
@@ -161,6 +165,21 @@ describe('Abgleich: Konflikte', () => {
 		finishShopping(db, listId);
 		expect(getArticle(db, milk.articleId!)!.lastBoughtAt).toEqual(new Date(at(45)));
 		expect(getArticle(db, bread.articleId!)!.lastBoughtAt).toEqual(NOW);
+	});
+
+	it('Abhakzeit älter als 14 Tage wird auf die Grenze gesetzt, nicht verworfen (TM-06)', () => {
+		const milk = addItem(db, { listId, name: 'Milch', quantity: null, personId: anna }).item;
+		const r = sync(anna, [check(milk.id, true, 30 * 24 * 60)]);
+		expect(statuses(r)).toEqual(['ok']);
+		expect(getItem(db, listId, milk.id)!.checkedAt).toEqual(EARLIEST);
+	});
+
+	it('altes Zurücknehmen vor einem späteren Haken bleibt überholt, auch jenseits der Grenze', () => {
+		const milk = addItem(db, { listId, name: 'Milch', quantity: null, personId: anna }).item;
+		sync(ben, [check(milk.id, true, 20 * 24 * 60)]); // gespeichert: Grenze (vor 14 Tagen)
+		const r = sync(anna, [check(milk.id, false, 30 * 24 * 60)]);
+		expect(statuses(r)).toEqual(['stale']);
+		expect(getItem(db, listId, milk.id)!.checkedAt).toEqual(EARLIEST);
 	});
 
 	it('beide fügen offline „Milch“ hinzu: ein Eintrag; Abhaken über die zweite Geräte-ID trifft ihn', () => {
@@ -442,6 +461,25 @@ describe('Abgleich: Einkauf abschließen (Issue #62)', () => {
 			{ ...finish([milk.id], 0), at: NOW.getTime() + 3600_000 }
 		]);
 		expect(trips()[0].at).toEqual(NOW);
+	});
+
+	it('Abschluss älter als 14 Tage zählt mit der Grenze als Zeitpunkt (TM-06)', () => {
+		const milk = newItem('Milch');
+		const r = sync(anna, [
+			check(milk.id, true, 60 * 24 * 60),
+			finish([milk.id], 60 * 24 * 60, { amountCents: 500 })
+		]);
+		expect(statuses(r)).toEqual(['ok', 'ok']);
+		expect(trips().map((t) => [t.personId, t.at, t.amountCents])).toEqual([[anna, EARLIEST, 500]]);
+	});
+
+	it('Abschluss knapp innerhalb der Grenze bleibt unverändert', () => {
+		const milk = newItem('Milch');
+		sync(anna, [
+			check(milk.id, true, 20),
+			{ ...finish([milk.id], 0), at: EARLIEST.getTime() + MIN }
+		]);
+		expect(trips()[0].at).toEqual(new Date(EARLIEST.getTime() + MIN));
 	});
 
 	it('gelöschte Liste: list_gone', () => {

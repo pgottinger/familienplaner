@@ -53,7 +53,7 @@ Auf demselben Pi laufen weitere Dienste (Pi-hole, Home Assistant, evcc, Portaine
 | `data/` | SQLite-Datenbank (`familienplaner.db`, dazu `-wal`/`-shm`), enthält auch Kalender-ID und Schlüssel des Google-Dienstkontos | ja (konsistente Kopie) |
 | `data/host-status.json` | letztes Ergebnis von `scripts/status.sh` für die Statusseite der App (Issue #125) | nein (entsteht beim nächsten Lauf neu) |
 | `.env` | Konfiguration | ja |
-| `backups/` | Sicherungen vor Updates (die letzten 10); `backups/restic/` kurz während des Backups | nein (lokal, für schnelles Zurückrollen) |
+| `backups/` | Sicherungen vor Updates (die letzten 10); `backups/restic/` kurz während des Backups. Nur für den Nutzer lesbar (Ordner `700`, Dateien `600`): enthält PIN-Hashes und den Google-Schlüssel | nein (lokal, für schnelles Zurückrollen) |
 | `logs/` | Logs von Backup, Status und Zertifikat (`backup.log`, `status.log`, `lan-cert.log`) | nein |
 | `backup.env`, `.restic-password` | Ziel und Passwort des restic-Backups (Rechte `600`, nicht im Container) | `backup.env` ja; das Passwort nur im Passwort-Manager |
 | `caddy/certs/` | Zertifikat für den Heimnetz-Zugang | nein (wird neu geholt) |
@@ -74,7 +74,7 @@ Auf demselben Pi laufen weitere Dienste (Pi-hole, Home Assistant, evcc, Portaine
 | halbjährlich | Wiederherstellung üben, Geräte prüfen | [Abschnitt 6](#wiederherstellung-üben); Tailscale-Geräteliste, Familiengeräte in der App, Zugriffsregeln | – |
 | jährlich | Konzepte und GitHub-Einstellungen prüfen, Node-Version planen | [Sicherheitskonzept](sicherheit.md#6-github-repository), [Abschnitt 8](#8-kapazität-und-lebenszyklus) | – |
 | jährlich (Dezember) | Fördermodelle der Altersvorsorge prüfen (Issue #114): Grund- und Kinderzulage, Mindesteigenbeitrag, Frühstart-Rente | Finanzen → Konten → Fördermodelle: je Modell Quelle öffnen, bei Änderungen „Fassung ab <Jahr>“ anlegen, sonst Prüfdatum setzen. Erhaltene Zulagen des Vorjahres eintragen | – |
-| jährlich (Herbst) | Schulferien des nächsten Schuljahrs nachtragen, sobald veröffentlicht (hinterlegt bis Sommerferien 2030) | Tabelle `src/lib/calendar/school-holidays.ts` nach [km.baden-wuerttemberg.de/de/service/ferien](https://km.baden-wuerttemberg.de/de/service/ferien) ergänzen, PR | – |
+| jährlich (Herbst) | Schulferien des nächsten Schuljahrs nachtragen, sobald veröffentlicht (hinterlegt bis Sommerferien 2030); wirkt auch auf die Stundenpläne – fehlt ein Jahr, zeigt die Schule in den Ferien Unterricht | Tabelle `src/lib/calendar/school-holidays.ts` nach [km.baden-wuerttemberg.de/de/service/ferien](https://km.baden-wuerttemberg.de/de/service/ferien) ergänzen, PR | – |
 
 Die manuellen Termine am besten als wiederkehrende Termine in den Familienkalender eintragen – dann erinnert die App selbst daran.
 
@@ -127,6 +127,8 @@ Danach die App am Handy öffnen und kurz prüfen. Neue Migrationen laufen beim S
 **Release-Notiz Kredite (Issue #114, Stufe 3, Migration `0022_finanzen_kredite`):** Additiv: neue Tabellen `fin_loan`, `fin_loan_period`, `fin_loan_special`, `fin_loan_actual` und die Spalten `fin_plan_item.loan_id` (Fremdschlüssel `set null`) und `loan_part`; bestehende Posten bleiben ohne Verweis. Ein Zurückrollen ohne Datenbank ist ungefährlich: Der alte Code ignoriert Tabellen und Spalten; kopiert er eine Version, gehen die Verweise der Kopie verloren (der Kredit selbst nicht) – nach dem erneuten Update die Posten mit Kreditrate und Sondertilgung in der neuen Version wieder dem Kredit zuordnen. Kapazität: höchstens 20 Kredite mit je 100 Sondertilgungen und 100 Bankständen; der Tilgungsplan wird bei jedem Aufruf berechnet (wenige Millisekunden je Kredit), nichts wird gespeichert.
 
 **Release-Notiz Altersvorsorge (Issue #114, Stufe 4, Migration `0023_finanzen_altersvorsorge`):** Additiv: neue Tabellen `fin_subsidy_model`, `fin_subsidy_rule`, `fin_pension`, `fin_pension_child`, `fin_pension_year`; bestehende Tabellen bleiben unverändert. **Nach dem Update:** unter Finanzen → Konten → Fördermodelle die passenden Vorlagen übernehmen und die Werte gegen die Quelle prüfen, dann bei jedem Konto der Art Altersvorsorge den Vertrag einrichten. Ein Zurückrollen ohne Datenbank ist ungefährlich: Der alte Code ignoriert die Tabellen; löscht er ein Konto mit Vertrag, gehen Vertrag und Beitragsjahre mit (`cascade`) – mit dem alten Code deshalb Vorsorgekonten nur archivieren. Kapazität: höchstens 20 Fördermodelle mit je 20 Fassungen, je Vertrag 10 Kinder und eine Zeile je Beitragsjahr; die Zulagen werden bei jedem Aufruf berechnet (Bruchteile einer Millisekunde), nichts wird gespeichert.
+
+**Release-Notiz Schule (Issue #66, Migration `0025_schule`):** Additiv: nur neue Tabellen `school_plan`, `school_period`, `school_subject`, `school_lesson`, `school_block`, `school_day_change`, `school_grade`; bestehende Tabellen bleiben unverändert. **Nach dem Update:** Personen, die Kinder sind, unter Einstellungen → Personen auf die Rolle „Kind“ prüfen, dann unter Schule → Bearbeiten die Pläne anlegen. Ein Zurückrollen ohne Datenbank ist ungefährlich: Der alte Code fasst die Tabellen nicht an; nur ein Löschen einer Person entfernt dann deren Pläne und Noten mit (`cascade`). Kein Hintergrundjob, keine neue Umgebungsvariable, kein neuer Check in `status.sh`. Die Ferientabelle `school-holidays.ts` wirkt auch auf die Stundenpläne (jährliche Nachpflege, Abschnitt 3).
 
 ### Von Hand zurückrollen
 
@@ -281,6 +283,7 @@ Nach jeder größeren Störung: kurz als Issue festhalten (Ursache, Behebung) un
 | Kaufhistorie, Aktivitäten, Essensplan | einige tausend Zeilen pro Jahr | – (bleibt im Megabyte-Bereich; für Statistiken gewollt) |
 | Finanzen: Posten, Buchungen, Protokoll (`fin_*`) | ~50 Posten und ~100 Buchungen je Version und Jahr; Protokoll vor allem durch die Freigaben (jede PIN-Freigabe und jeder Fehlversuch ein Eintrag): bei zwei Eltern und täglicher Nutzung etwa 1.000–2.000 Zeilen im Jahr | Obergrenzen im Fachmodul (30 Versionen, 300 Posten je Version); auch nach Jahren nur wenige hundert KB, kein Aufräumen nötig |
 | Anhänge (Fotos, Issue #67) | je Foto 300–600 KB (im Browser verkleinert), ohne JavaScript bis 5 MB. Bei etwa fünf Fotos pro Woche bleiben durch die Frist einige 10 MB stehen; was „Behalten“ ist, wächst um etwa 100–150 MB im Jahr | Frist nach Erledigen bzw. Terminende (Standard 30 Tage, Einstellungen → Anhänge), höchstens 10 je Todo bzw. Termin, insgesamt höchstens 2 GB; „Behalten“-Fotos wachsen ohne Grenze bis dahin |
+| Schule (Issue #66): Pläne, Änderungen, Noten (`school_*`) | je Kind und Halbjahr ein Plan mit wenigen hundert Zeilen; einige Dutzend Änderungen und Noten im Jahr | Obergrenzen im Fachmodul (10 Pläne, 400 Änderungen, 1.000 Noten je Kind); kein Aufräumen nötig, alte Pläne lassen sich von Hand löschen |
 | Docker-Logs | konstant | 3 × 10 MB je Container |
 | Sicherungen vor Updates | konstant | die letzten 10 |
 

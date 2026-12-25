@@ -74,7 +74,7 @@ describe('Protokoll', () => {
 			{ ...newChoreValues(db), name: 'Müll', mode: 'open', frequency: 'week:1' },
 			TODAY
 		);
-		setOccurrenceTaken(db, id, MONDAY, ben);
+		setOccurrenceTaken(db, id, MONDAY, true, ben);
 		setOccurrenceDone(db, id, MONDAY, true, ben, NOW);
 		const [row] = db.select().from(activity).all();
 		expect(row).toMatchObject({ kind: 'chore', personId: ben, period: MONDAY, takenOver: true });

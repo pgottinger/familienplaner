@@ -7,6 +7,7 @@
 	import { enhance } from '$app/forms';
 	import Avatar from './Avatar.svelte';
 	import TodoCheck from './TodoCheck.svelte';
+	import { reopenLock, type Actor } from '#lib/score/undo.ts';
 
 	type PersonRef = { id: string; name: string; kuerzel: string; farbe: string };
 
@@ -19,6 +20,7 @@
 			assignees: PersonRef[];
 			done: boolean;
 			doneByName: string | null;
+			doneById?: string | null;
 		};
 		/** Bereits aufgelöster Link zur Bearbeiten-Seite. */
 		href: string;
@@ -28,14 +30,34 @@
 		context?: string;
 		/** Überfällige Einträge farblich hinterlegen. */
 		highlightOverdue?: boolean;
+		/**
+		 * Wer die Seite ansieht (Seitendaten mit `person` und `device`): Erledigt jemand
+		 * anderes, dürfen nur diese Person und Eltern wieder öffnen (TM-06) – der Knopf ist
+		 * dann gesperrt. Ohne Angabe entscheidet nur der Server.
+		 */
+		viewer?: { person: Actor | null; device: unknown };
 	}
 
-	let { item, href, action = '?/toggle', context, highlightOverdue = false }: Props = $props();
+	let {
+		item,
+		href,
+		action = '?/toggle',
+		context,
+		highlightOverdue = false,
+		viewer
+	}: Props = $props();
+
+	const lockedHint = $derived(
+		viewer && item.done && item.doneById
+			? reopenLock({ id: item.doneById, name: item.doneByName ?? '' }, viewer)
+			: null
+	);
 
 	/** Optimistischer Zustand bis zur Antwort des Servers. */
 	let pending = $state<boolean | null>(null);
 	const done = $derived(pending ?? item.done);
 	const overdue = $derived(!done && item.due?.tone === 'overdue');
+	const locked = $derived(done && !!lockedHint);
 
 	const toneClass = {
 		overdue: 'font-semibold text-red-600 dark:text-red-400',
@@ -62,8 +84,14 @@
 		<input type="hidden" name="done" value={done ? '0' : '1'} />
 		<button
 			type="submit"
-			class="group flex min-h-14 w-14 items-center justify-center focus-visible:outline-2 focus-visible:-outline-offset-4 focus-visible:outline-teal-600"
-			aria-label={done ? `„${item.title}“ wieder öffnen` : `„${item.title}“ erledigt`}
+			disabled={locked}
+			title={locked ? lockedHint : undefined}
+			class="group flex min-h-14 w-14 items-center justify-center focus-visible:outline-2 focus-visible:-outline-offset-4 focus-visible:outline-teal-600 disabled:cursor-not-allowed disabled:opacity-60"
+			aria-label={locked
+				? `„${item.title}“: ${lockedHint}`
+				: done
+					? `„${item.title}“ wieder öffnen`
+					: `„${item.title}“ erledigt`}
 		>
 			<TodoCheck checked={done} />
 		</button>

@@ -2,6 +2,7 @@ import { error, fail, type RequestEvent } from '@sveltejs/kit';
 import { db } from '#lib/server/db/index.ts';
 import { publish } from '#lib/server/events.ts';
 import { setOccurrenceDone, setOccurrenceTaken } from '#lib/server/chores/index.ts';
+import { RELEASE_FORBIDDEN, REOPEN_FORBIDDEN } from '#lib/score/undo.ts';
 
 /** Angemeldete Person für Form Actions (die laufen ohne das Layout-`load`). */
 export function requirePerson(locals: App.Locals): CurrentPerson {
@@ -34,7 +35,9 @@ async function occurrenceForm(request: Request, flag: string) {
 export async function choreDoneAction({ request, locals }: RequestEvent) {
 	const me = requirePerson(locals);
 	const f = await occurrenceForm(request, 'done');
-	if (!f || !setOccurrenceDone(db, f.choreId, f.start, f.on, me.id)) {
+	const result = f ? setOccurrenceDone(db, f.choreId, f.start, f.on, me) : 'not-found';
+	if (result === 'forbidden') return fail(403, { choreError: REOPEN_FORBIDDEN });
+	if (!f || result !== 'ok') {
 		return fail(400, { choreError: 'Die Aufgabe gibt es so nicht (mehr).' });
 	}
 	notify(me);
@@ -45,7 +48,9 @@ export async function choreDoneAction({ request, locals }: RequestEvent) {
 export async function choreTakeAction({ request, locals }: RequestEvent) {
 	const me = requirePerson(locals);
 	const f = await occurrenceForm(request, 'take');
-	if (!f || !setOccurrenceTaken(db, f.choreId, f.start, f.on ? me.id : null)) {
+	const result = f ? setOccurrenceTaken(db, f.choreId, f.start, f.on, me) : 'not-found';
+	if (result === 'forbidden') return fail(403, { choreError: RELEASE_FORBIDDEN });
+	if (!f || result !== 'ok') {
 		return fail(400, { choreError: 'Die Aufgabe gibt es so nicht (mehr).' });
 	}
 	notify(me);

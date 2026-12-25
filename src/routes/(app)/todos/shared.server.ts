@@ -2,6 +2,7 @@ import { error, fail, type RequestEvent } from '@sveltejs/kit';
 import { db } from '#lib/server/db/index.ts';
 import { publish } from '#lib/server/events.ts';
 import { getItemRow, getList, setDone } from '#lib/server/todos/index.ts';
+import { REOPEN_FORBIDDEN } from '#lib/score/undo.ts';
 
 /** Angemeldete Person oder 401 (Actions laufen ohne das Layout-`load`). */
 export function requirePerson(locals: App.Locals): CurrentPerson {
@@ -38,7 +39,9 @@ export async function toggleAction({ request, locals }: RequestEvent) {
 		return fail(400, { toggleError: 'Ungültige Anfrage.' });
 	}
 	const item = findItem(id);
-	setDone(db, item.id, done === '1', me.id);
+	const result = setDone(db, item.id, done === '1', me);
+	if (result === 'forbidden') return fail(403, { toggleError: REOPEN_FORBIDDEN });
+	if (result === 'not-found') error(404, 'Eintrag nicht gefunden.');
 	publish({ topic: 'todos', listId: item.listId, personId: me.id });
 	return { toggled: item.id };
 }

@@ -65,7 +65,8 @@
 		Offline kannst du weiter abhaken, hinzufügen und den Einkauf abschließen. Noch nicht übertragene
 		Änderungen tragen das Symbol <Icon name="offline" class="inline size-4" />; sie werden
 		automatisch übertragen, sobald die Verbindung steht. Listen anlegen und Bearbeiten gehen nur mit
-		Verbindung. Vor dem Abmelden überträgt die App offene Änderungen bzw. warnt dich.
+		Verbindung. Vor dem Abmelden überträgt die App offene Änderungen bzw. warnt dich. Was länger als
+		14 Tage offline lag, zählt mit dem Datum von vor 14 Tagen.
 	</p>
 	<p>
 		Beim Abschließen zählt, was bei dir im Wagen liegt: Hat jemand anderes inzwischen etwas

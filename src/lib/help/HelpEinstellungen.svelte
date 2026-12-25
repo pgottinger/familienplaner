@@ -59,6 +59,12 @@
 			<strong>Mein Konto</strong> (mit der bisherigen PIN).
 		</li>
 		<li>
+			Beim Anlegen und Zurücksetzen eine PIN wählen, die die Person <strong>nirgends sonst</strong>
+			nutzt (nicht die vom Handy oder von der Bankkarte) – aus einer Kopie der Datenbank ist eine kurze
+			PIN in Minuten herauszufinden. Am besten ändert die Person sie danach selbst unter
+			<strong>Mein Konto</strong>.
+		</li>
+		<li>
 			<strong>Person löschen</strong> entfernt sie mit allen Anmeldungen. Das lässt sich nicht rückgängig
 			machen. Bei den Wochenaufgaben bleibt die Einteilung der anderen: Wer gerade dran ist, bleibt dran.
 			War die gelöschte Person dran, übernimmt die nächste in der Reihenfolge. Bleibt bei „Reihum“ nur
@@ -179,6 +185,11 @@
 		</li>
 		<li>
 			<strong>PIN ändern</strong> – 4 bis 8 Ziffern. Danach wirst du auf allen anderen Geräten abgemeldet.
+		</li>
+		<li>
+			Nimm eine PIN, die du <strong>nirgends sonst</strong> nutzt – nicht die vom Handy, von der Bankkarte
+			oder vom Türschloss. Eine kurze PIN schützt die App gut gegen Raten, aber wer an eine Kopie der
+			Datenbank kommt, kann sie in Minuten herausfinden.
 		</li>
 	</ul>
 {:else}

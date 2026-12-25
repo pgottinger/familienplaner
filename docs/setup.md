@@ -11,7 +11,7 @@ Diese Anleitung beschreibt alles, was außerhalb des Codes eingerichtet werden m
 | 3 | Zugriff auf das GitHub-Repository vom Pi | GitHub, Pi | Phase 0 |
 | 4 | App auf dem Pi starten | Pi | Phase 0 |
 | 5 | App über Tailscale mit HTTPS freigeben | Pi | Phase 0 |
-| 5a | Zugriff im Heimnetz ohne Tailscale (optional), Alternative WireGuard der FRITZ!Box (5a.5) | Pi-hole, Pi, FRITZ!Box | Phase 1 |
+| 5a | Zugriff im Heimnetz ohne Tailscale (optional), Alternative WireGuard der FRITZ!Box (5a.5), nur bekannte Geräte (5a.6) | Pi-hole, Pi, FRITZ!Box | Phase 1 |
 | 6 | App auf den Handys installieren (PWA) | Handys | Phase 0 |
 | 7 | Backups und SD-Karten-Schutz | Pi, NAS/Cloud | Phase 1 |
 | 8 | Google Kalender anbinden | Google Cloud, Google Kalender | Phase 2 |
@@ -255,6 +255,8 @@ Login, Live-Abgleich und die installierte App funktionieren in beiden Fällen gl
 
 **Voraussetzungen**
 
+- **Getrenntes Gäste- und IoT-WLAN.** Im Heimnetz erreicht jedes Gerät die Anmeldeseite und sieht dort die Namen aller Familienmitglieder – ohne Tailscale-Konto und ohne die Zugriffsregeln, die Kinder im Tailnet begrenzen (Bedrohungsmodell, TM-10). Gäste kommen deshalb ins **Gäste-WLAN** der FRITZ!Box (WLAN → Gastzugang, ohne Zugriff aufs Heimnetz), Smart-Home-Geräte, Fernseher und Steckdosen in ein eigenes IoT- bzw. Gästenetz. Im Heimnetz sind nur Geräte der Familie. Ist das nicht so, diesen Schritt nicht einrichten oder zusätzlich auf bekannte Geräte begrenzen ([5a.6](#5a6-optional-nur-bekannte-geräte-zulassen)).
+- Die Sperre nach falschen PINs hält auch gleichzeitige Versuche auf (TM-01, behoben in #93). Ein Stand des Familienplaners vor #93 darf nicht im Heimnetz erreichbar sein.
 - Feste LAN-IP des Pi (im Router als DHCP-Reservierung), hier `192.168.0.3`.
 - Die Geräte im Heimnetz nutzen Pi-hole als DNS-Server (üblicherweise per DHCP-Einstellung im Router).
 - Port 443 auf der LAN-IP ist frei (geprüft am 10.12.2026: Pi-hole veröffentlicht 443 nicht).
@@ -307,7 +309,7 @@ Von einem Gerät im Heimnetz **mit ausgeschaltetem Tailscale**: `https://bruchta
 Hinweise:
 
 - **Android:** Steht „Privates DNS“ auf einem festen Anbieter, umgeht das Handy Pi-hole und findet den Namen nicht. Auf „Automatisch“ oder „Aus“ stellen.
-- Jedes Gerät im WLAN erreicht jetzt die Anmeldeseite. Die PIN schützt weiterhin; ein Gäste-WLAN ohne Zugang zum Heimnetz bleibt außen vor.
+- Jedes Gerät im Heimnetz erreicht jetzt die Anmeldeseite und sieht die Namen der Familie. Die PIN schützt weiterhin; Geräte im Gäste-WLAN bleiben außen vor (siehe Voraussetzungen). Wer es enger möchte: [5a.6](#5a6-optional-nur-bekannte-geräte-zulassen).
 - Abschalten: `COMPOSE_PROFILES=lan` aus `.env` entfernen, `sudo docker compose up -d --remove-orphans`, DNS-Eintrag in Pi-hole löschen.
 
 ### 5a.4 Verlässlich im Heimnetz
@@ -373,6 +375,26 @@ Wird der Name über WireGuard nicht aufgelöst, obwohl der DNS-Server stimmt: Im
 **Empfehlung:** WireGuard für die Geräte der Eltern ist in Ordnung. Für Kinderhandys Tailscale mit Zugriffsregeln (Schritt 2.4) verwenden oder gar keinen Fernzugriff einrichten.
 
 Ganz ohne Tailscale ginge es nur mit einem anderen gültigen Zertifikat, z. B. eigene Domain + Let's Encrypt per DNS-Challenge in Caddy (eigenes Caddy-Image mit DNS-Modul des Domain-Anbieters). Selbst signierte Zertifikate sind keine gute Wahl: Sie müssten auf jedem Gerät installiert werden, und ohne gültiges HTTPS funktionieren Anmeldung, App-Installation und Offline-Modus nicht.
+
+### 5a.6 Optional: nur bekannte Geräte zulassen
+
+Caddy kann den Zugriff auf feste Adressen beschränken (Matcher `remote_ip` in `caddy/Caddyfile`). Andere Geräte im Heimnetz bekommen dann nur „Kein Zugriff von diesem Gerät.“ (403) und sehen weder Anmeldeseite noch Namen. Über Tailscale ändert sich nichts – `tailscale serve` geht nicht über Caddy.
+
+1. **Feste Adressen vergeben:** In der FRITZ!Box für jedes zugelassene Gerät (Wandtablet, Handys und Laptops ohne Tailscale) eine feste IPv4-Adresse einstellen: Heimnetz → Netzwerk → Gerät bearbeiten → „Diesem Netzwerkgerät immer die gleiche IPv4-Adresse zuweisen“. Handys nutzen je WLAN eine eigene „private“ MAC-Adresse; die bleibt fest, solange sie nicht rotiert (iPhone: WLAN → (i) → „Private WLAN-Adresse“ auf **Fest**; Android: „Zufällige MAC-Adresse“ ist pro Netz fest, „nicht persistent“ nicht verwenden). Ein Bereich ist bequemer, z. B. alle Familiengeräte in `192.168.0.64/28` (`.64` bis `.79`).
+2. **In `.env` eintragen** (mehrere Adressen oder Bereiche durch Leerzeichen getrennt; die FRITZ!Box-WireGuard-Geräte aus 5a.5 nicht vergessen):
+
+   ```bash
+   LAN_ALLOWED_IPS=192.168.0.64/28 192.168.0.20
+   ```
+
+3. **Caddy neu starten:** `sudo docker compose up -d caddy` (Compose erstellt den Container mit der neuen Umgebung neu).
+4. **Testen:** Von einem zugelassenen Gerät ohne Tailscale lädt die App wie gewohnt; von einem anderen Gerät im Heimnetz (oder nach kurzem Entfernen der eigenen Adresse aus der Liste) erscheint „Kein Zugriff von diesem Gerät.“.
+
+Ohne `LAN_ALLOWED_IPS` (Standard) sind alle Adressen erlaubt. Hinweise:
+
+- Caddy sieht die echte Adresse des Geräts, weil Docker veröffentlichte IPv4-Ports per NAT weiterleitet. Bekommen **alle** Geräte die 403-Seite, kommt die Anfrage mit einer Docker-Adresse (`172.x`) an – dann die Einschränkung wieder entfernen und nicht etwa das Docker-Netz freigeben.
+- Das ist ein zusätzlicher Riegel, keine Anmeldung: Wer im Heimnetz die Adresse eines zugelassenen Geräts übernimmt, kommt an die Anmeldeseite. Das getrennte Gäste-/IoT-WLAN bleibt die eigentliche Voraussetzung, die PIN der eigentliche Schutz.
+- Ein neues Gerät ohne Tailscale braucht erst eine feste Adresse in der Liste.
 
 ## 6. App auf den Handys installieren (PWA)
 
@@ -537,7 +559,7 @@ Tailscale ist deutlich sicherer als eine Portfreigabe am Router: Nichts ist öff
 | Übernommenes Login-Konto (Google, Apple …) bringt fremde Geräte ins Tailnet | Zwei-Faktor-Anmeldung oder Passkey; Device approval | Schritte 2.3, 2.5 |
 | Kompromittierter Koordinationsserver von Tailscale | Tailnet Lock | Schritt 2.5 |
 | Dienst versehentlich öffentlich freigegeben | Nur `tailscale serve`, nie `tailscale funnel`; `tailscale serve status` prüfen | Schritt 5 |
-| Mit Schritt 5a erreicht jedes Gerät im WLAN die Anmeldeseite | PIN-Login mit Sperre; Gäste ins Gäste-WLAN; Caddy hat nur Lesezugriff auf das Zertifikat, keinen Zugriff auf Tailscale | Schritt 5a |
+| Mit Schritt 5a erreicht jedes Gerät im Heimnetz die Anmeldeseite und sieht die Namen der Familie | Nur mit getrenntem Gäste-/IoT-WLAN einrichten; PIN-Login mit Sperre (auch gegen gleichzeitige Versuche, #93); optional nur bekannte Geräte (`LAN_ALLOWED_IPS`); Caddy hat nur Lesezugriff auf das Zertifikat, keinen Zugriff auf Tailscale | Schritte 5a, 5a.6 |
 | Ganzes Heimnetz (NAS, Router, Drucker) aus dem Tailnet erreichbar | Pi **nicht** als Subnet Router oder Exit Node einrichten, solange es nicht gebraucht wird | – |
 | Sicherheitslücken in Tailscale | `sudo tailscale set --auto-update` | Schritt 2.2 |
 
@@ -555,6 +577,7 @@ Unabhängig von Tailscale:
 | --- | --- |
 | App vom Handy nicht erreichbar | Tailscale-App aktiv? `tailscale status` auf dem Pi; `tailscale serve status` |
 | Im Heimnetz ohne Tailscale: „Adresse nicht gefunden“ oder in der App „Keine Verbindung“ | Gerät fragt nicht Pi-hole (Query Log prüfen). Ursachen: IPv6-DNS vom Router, „Privates DNS“ (Android), „Sicheres DNS“ (Chrome) – siehe 5a.4. Direkt nach dem Ausschalten von Tailscale: WLAN aus und an. In Chrome statt in der App öffnen zeigt den genauen Fehlercode |
+| Im Heimnetz ohne Tailscale: „Kein Zugriff von diesem Gerät.“ | Adresse des Geräts steht nicht in `LAN_ALLOWED_IPS` (5a.6). Feste Adresse in der FRITZ!Box prüfen, „Private WLAN-Adresse“ am Handy auf fest |
 | Im Heimnetz ohne Tailscale: Zertifikatsfehler oder Verbindung abgelehnt | `sudo docker compose ps` (läuft `familienplaner-caddy`?), `./scripts/lan-cert.sh` erneut ausführen, `sudo docker compose logs caddy` |
 | Statt der App erscheint eine andere Seite oder nichts | Adresse mit `https://` aufrufen. Ohne landet der Browser auf Port 80 des Pi (dort antwortet ein anderer Dienst). Am besten die App installieren (Schritt 6) oder ein Lesezeichen mit `https://` anlegen |
 | Zertifikatsfehler im Browser | HTTPS Certificates in der Tailscale-Konsole aktiviert? Adresse mit vollem Namen `pi5.<tailnet>.ts.net` aufgerufen? |

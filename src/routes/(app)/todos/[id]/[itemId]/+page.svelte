@@ -6,6 +6,7 @@
 	import Icon from '#lib/components/Icon.svelte';
 	import TodoCheck from '#lib/components/TodoCheck.svelte';
 	import TodoPersonPicker from '#lib/components/TodoPersonPicker.svelte';
+	import { reopenLock } from '#lib/score/undo.ts';
 	import type { PageProps } from './$types';
 
 	// Bewusst ohne live(): ein Neuladen während der Eingabe würde die Felder überschreiben.
@@ -26,6 +27,12 @@
 		resolve('/(app)/todos/[id]/[itemId]', { id: data.list.id, itemId: item.id })
 	);
 	const viewerHref = (id: string | null) => (id ? `${itemHref}?anhang=${id}` : itemHref);
+	// Von jemand anderem erledigt: nur diese Person und Eltern dürfen wieder öffnen (TM-06).
+	const lockedHint = $derived(
+		item.done && item.doneById
+			? reopenLock({ id: item.doneById, name: item.doneByName ?? '' }, data)
+			: null
+	);
 </script>
 
 <svelte:head>
@@ -41,20 +48,31 @@
 	<form method="POST" action="?/toggle" use:enhance class="ui-card">
 		<input type="hidden" name="id" value={item.id} />
 		<input type="hidden" name="done" value={item.done ? '0' : '1'} />
-		<button type="submit" class="group flex w-full items-center gap-3 text-left">
-			<TodoCheck checked={item.done} />
+		<button
+			type="submit"
+			disabled={!!lockedHint}
+			class="group flex w-full items-center gap-3 text-left disabled:cursor-not-allowed"
+		>
+			<span class={lockedHint ? 'opacity-60' : undefined}><TodoCheck checked={item.done} /></span>
 			<span class="flex-1">
 				<span class="block font-medium">
 					{item.done ? 'Erledigt' : 'Offen'}
 				</span>
 				<span class="block ui-hint">
-					{item.done
-						? `${item.doneByName ? `von ${item.doneByName} · ` : ''}Antippen zum Wiederöffnen`
-						: 'Antippen zum Abhaken'}
+					{#if lockedHint}
+						{lockedHint}
+					{:else}
+						{item.done
+							? `${item.doneByName ? `von ${item.doneByName} · ` : ''}Antippen zum Wiederöffnen`
+							: 'Antippen zum Abhaken'}
+					{/if}
 				</span>
 			</span>
 		</button>
 	</form>
+	{#if form && 'toggleError' in form && form.toggleError}
+		<p role="alert" class="ui-alert-error">{form.toggleError}</p>
+	{/if}
 
 	<!-- Fotos (Issue #67): eigene Karte, weil der Upload eine eigene Form Action ist. -->
 	<section class="ui-card" aria-labelledby="anhaenge-titel">

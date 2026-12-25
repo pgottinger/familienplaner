@@ -107,7 +107,7 @@
 					/>
 				</div>
 			</div>
-			<p class="ui-hint">4–8 Ziffern</p>
+			<p class="ui-hint">4–8 Ziffern, keine anderswo genutzte PIN (Handy, Bankkarte)</p>
 			{#if pinErrors.pin}<p class="ui-field-error">{pinErrors.pin}</p>{/if}
 			{#if pinErrors.pinRepeat}<p class="ui-field-error">{pinErrors.pinRepeat}</p>{/if}
 			<button type="submit" class="ui-btn-primary w-full">PIN ändern</button>

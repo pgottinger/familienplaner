@@ -20,7 +20,11 @@
 	</ul>
 	<h3>Abhaken und bearbeiten</h3>
 	<ul>
-		<li>Den Kreis links antippen hakt ein Todo ab – noch einmal antippen öffnet es wieder.</li>
+		<li>
+			Den Kreis links antippen hakt ein Todo ab – noch einmal antippen öffnet es wieder. Hat es
+			jemand anderes erledigt, können es nur diese Person und Eltern wieder öffnen (der Kreis ist
+			dann blass), damit niemand fremde Punkte wegnehmen kann.
+		</li>
 		<li>Den Titel antippen öffnet das Todo zum Bearbeiten.</li>
 		<li>
 			Erledigtes sammelt sich unten unter <strong>Erledigt</strong>. Dort räumt
@@ -32,7 +36,7 @@
 	<ul>
 		<li>
 			Der große Knopf oben hakt das Todo ab bzw. öffnet es wieder; bei erledigten steht, wer es
-			erledigt hat.
+			erledigt hat. Wieder öffnen können nur diese Person und Eltern.
 		</li>
 		<li><strong>Fällig am</strong> leer lassen für ein Todo ohne Datum.</li>
 		<li>
