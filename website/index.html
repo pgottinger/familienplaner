@@ -1,0 +1,1395 @@
+<!doctype html>
+<html lang="de">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<title>Familienplaner – der Familienalltag an einem Ort</title>
+		<meta
+			name="description"
+			content="Gemeinsamer Kalender, Einkaufslisten, Essensplan, Wochenaufgaben, Schule und Sparen – als App auf jedem Handy der Familie. Läuft auf dem eigenen Raspberry Pi, ohne Cloud und ohne Abo."
+		/>
+		<meta name="theme-color" content="#0f766e" />
+		<meta property="og:title" content="Familienplaner – der Familienalltag an einem Ort" />
+		<meta
+			property="og:description"
+			content="Kalender, Listen, Essensplan und Aufgaben für die ganze Familie – privat auf dem eigenen Raspberry Pi."
+		/>
+		<meta property="og:image" content="img/kalender-plan.jpg" />
+		<link rel="icon" href="img/icon.svg" type="image/svg+xml" />
+		<link rel="apple-touch-icon" href="img/apple-touch-icon.png" />
+		<link rel="stylesheet" href="style.css" />
+		<script>
+			document.documentElement.classList.add('js');
+		</script>
+		<script src="script.js" defer></script>
+	</head>
+	<body>
+		<!-- Wiederverwendete Symbole (Linien-Icons im Stil der App) -->
+		<svg width="0" height="0" class="sprite" aria-hidden="true">
+			<symbol id="i-calendar" viewBox="0 0 24 24">
+				<rect x="3" y="4.5" width="18" height="16.5" rx="2.5" />
+				<path
+					d="M3 9.5h18M8 2.5v4M16 2.5v4M8 13.5h.01M12 13.5h.01M16 13.5h.01M8 17h.01M12 17h.01"
+				/>
+			</symbol>
+			<symbol id="i-cart" viewBox="0 0 24 24">
+				<path d="M3 4h2l2.2 10.2a2 2 0 0 0 2 1.6h7.7a2 2 0 0 0 1.9-1.4L21 8H6.2" />
+				<circle cx="10" cy="20" r="1.2" />
+				<circle cx="17" cy="20" r="1.2" />
+			</symbol>
+			<symbol id="i-food" viewBox="0 0 24 24">
+				<path d="M6 3v7a3 3 0 0 0 6 0V3M9 3v18M17 21V3c-2.2 1.2-3.5 3.8-3.5 7v3H17" />
+			</symbol>
+			<symbol id="i-check" viewBox="0 0 24 24">
+				<circle cx="12" cy="12" r="9" />
+				<path d="m8 12.5 2.8 2.8L16.5 9.5" />
+			</symbol>
+			<symbol id="i-list" viewBox="0 0 24 24">
+				<path d="M10 6h11M10 12h11M10 18h11M3.5 6l1.5 1.5L7.5 5M3.5 12l1.5 1.5 2.5-2.5M4 18h2" />
+			</symbol>
+			<symbol id="i-book" viewBox="0 0 24 24">
+				<path
+					d="M2.5 5.5C5 4 8.5 4 12 6c3.5-2 7-2 9.5-.5V19c-2.5-1.5-6-1.5-9.5.5-3.5-2-7-2-9.5-.5zM12 6v13.5"
+				/>
+			</symbol>
+			<symbol id="i-piggy" viewBox="0 0 24 24">
+				<path
+					d="M19 10.5c1 0 1.5-.7 1.5-1.5M5.5 9.5C6.7 7 9.2 5.5 12 5.5c4.4 0 8 2.9 8 6.5 0 1.9-1 3.6-2.5 4.8V19h-2.5l-.6-1.2c-.8.2-1.6.2-2.4.2s-1.6-.1-2.4-.2L9 19H6.5v-2.4c-1-.8-1.8-1.8-2.2-3.1H3v-3h1.4c.3-.4.6-.7 1.1-1z"
+				/>
+				<path d="M15.5 10.5h.01" />
+			</symbol>
+			<symbol id="i-wallet" viewBox="0 0 24 24">
+				<path d="M4 7.5h15a2 2 0 0 1 2 2V18a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h11.5" />
+				<path d="M16.5 14h.01" />
+			</symbol>
+			<symbol id="i-chart" viewBox="0 0 24 24">
+				<path d="M3 3v18h18M8 17v-5M12.5 17V8M17 17v-8" />
+			</symbol>
+			<symbol id="i-tablet" viewBox="0 0 24 24">
+				<rect x="4.5" y="2.5" width="15" height="19" rx="2.5" />
+				<path d="M11 18h2" />
+			</symbol>
+			<symbol id="i-lock" viewBox="0 0 24 24">
+				<rect x="4.5" y="10.5" width="15" height="10.5" rx="2.5" />
+				<path d="M8 10.5V7.5a4 4 0 0 1 8 0v3" />
+			</symbol>
+			<symbol id="i-bolt" viewBox="0 0 24 24">
+				<path d="M13 2.5 4.5 13.5H12l-1 8 8.5-11H12z" />
+			</symbol>
+			<symbol id="i-offline" viewBox="0 0 24 24">
+				<path
+					d="M2 8.8a15 15 0 0 1 4.3-2.8M9.5 5.2A15 15 0 0 1 22 8.8M5.2 12.4a10 10 0 0 1 3.5-2M15 10.6a10 10 0 0 1 3.8 1.8M8.6 15.9a5 5 0 0 1 6.8 0M12 20h.01M3 3l18 18"
+				/>
+			</symbol>
+			<symbol id="i-moon" viewBox="0 0 24 24">
+				<path d="M20.5 14.5A8.5 8.5 0 1 1 9.5 3.5a7 7 0 0 0 11 11z" />
+			</symbol>
+			<symbol id="i-phone" viewBox="0 0 24 24">
+				<rect x="6.5" y="2.5" width="11" height="19" rx="2.5" />
+				<path d="M11 18h2" />
+			</symbol>
+			<symbol id="i-house" viewBox="0 0 24 24">
+				<path d="M3 10.5 12 3l9 7.5M5.5 8.5V20a1 1 0 0 0 1 1h11a1 1 0 0 0 1-1V8.5M10 21v-6h4v6" />
+			</symbol>
+			<symbol id="i-users" viewBox="0 0 24 24">
+				<circle cx="9" cy="8" r="3.5" />
+				<path
+					d="M2.5 20.5a6.5 6.5 0 0 1 13 0M16 4.7a3.5 3.5 0 0 1 0 6.6M18.5 14.2a6.5 6.5 0 0 1 3 6.3"
+				/>
+			</symbol>
+			<symbol id="i-arrow" viewBox="0 0 24 24">
+				<path d="M5 12h14M13 6l6 6-6 6" />
+			</symbol>
+		</svg>
+
+		<header class="topbar">
+			<div class="wrap topbar-inner">
+				<a class="brand" href="#top">
+					<img src="img/icon.svg" alt="" width="36" height="36" />
+					<span>Familienplaner</span>
+				</a>
+				<button class="menu-toggle" type="button" aria-expanded="false" aria-controls="nav">
+					<span class="sr-only">Menü</span>
+					<span></span><span></span><span></span>
+				</button>
+				<nav id="nav" class="nav">
+					<a href="#funktionen">Funktionen</a>
+					<a href="#familiengeraet">Familiengerät</a>
+					<a href="#privat">Privat &amp; sicher</a>
+					<a href="#bilder">Bilder</a>
+					<a href="#fragen">Fragen</a>
+					<a class="btn btn-small" href="#start">Loslegen</a>
+				</nav>
+				<a
+					class="gh-link"
+					href="https://github.com/pgottinger/familienplaner"
+					title="Quellcode auf GitHub"
+				>
+					<span class="sr-only">Quellcode auf GitHub</span>
+					<svg viewBox="0 0 16 16" aria-hidden="true">
+						<path
+							d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0 0 16 8c0-4.42-3.58-8-8-8z"
+						/>
+					</svg>
+				</a>
+			</div>
+		</header>
+
+		<main id="top">
+			<!-- ============ Hero ============ -->
+			<section class="hero">
+				<div class="hero-bg" aria-hidden="true">
+					<span class="blob blob-1"></span>
+					<span class="blob blob-2"></span>
+					<span class="blob blob-3"></span>
+				</div>
+				<div class="wrap hero-inner">
+					<div class="hero-text reveal">
+						<p class="eyebrow">Die Familien-App für zu Hause</p>
+						<h1>Der Familienalltag <span class="accent">an einem Ort.</span></h1>
+						<p class="lead">
+							Wer holt die Kinder vom Training? Ist noch Milch da? Was gibt es heute zu essen? Der
+							Familienplaner beantwortet das auf einen Blick: auf jedem Handy der Familie, live
+							abgeglichen, ohne Cloud-Abo.
+						</p>
+						<div class="hero-actions">
+							<a class="btn" href="#funktionen">
+								Funktionen ansehen
+								<svg class="icon"><use href="#i-arrow" /></svg>
+							</a>
+							<a class="btn btn-ghost" href="#start">So kommt er auf euren Pi</a>
+						</div>
+						<ul class="hero-facts">
+							<li>
+								<svg class="icon"><use href="#i-house" /></svg> Läuft auf dem eigenen Raspberry Pi
+							</li>
+							<li>
+								<svg class="icon"><use href="#i-lock" /></svg> Keine Cloud, kein Abo, keine Werbung
+							</li>
+							<li>
+								<svg class="icon"><use href="#i-phone" /></svg> iPhone, Android, Tablet und PC
+							</li>
+						</ul>
+					</div>
+					<div class="hero-visual reveal">
+						<figure class="phone phone-back">
+							<img
+								src="img/dunkel.jpg"
+								width="780"
+								height="1688"
+								alt="Kalender in der Monatsansicht im Dunkelmodus"
+							/>
+						</figure>
+						<figure class="phone phone-front">
+							<img
+								src="img/start.jpg"
+								width="780"
+								height="1688"
+								alt="Startseite „Hallo Anna!“ mit den Terminen von heute und der Schule"
+							/>
+						</figure>
+						<div class="toast toast-1" aria-hidden="true">
+							<span class="avatar" style="--c: #ea580c">T</span>
+							<span><strong>Tom</strong> hat die Spülmaschine ausgeräumt</span>
+						</div>
+						<div class="toast toast-2" aria-hidden="true">
+							<span class="toast-icon"
+								><svg class="icon"><use href="#i-cart" /></svg
+							></span>
+							<span><strong>Milch</strong> ist wieder fällig</span>
+						</div>
+						<div class="toast toast-3" aria-hidden="true">
+							<span class="toast-icon amber"
+								><svg class="icon"><use href="#i-food" /></svg
+							></span>
+							<span>Heute: <strong>Pizza vom Blech</strong></span>
+						</div>
+					</div>
+				</div>
+			</section>
+
+			<!-- ============ Modul-Übersicht ============ -->
+			<section class="modules" id="funktionen">
+				<div class="wrap">
+					<div class="section-head reveal">
+						<p class="eyebrow">Alles drin</p>
+						<h2>Eine App statt zehn Zettel, Gruppen und Tabellen</h2>
+						<p>
+							Neun Bereiche, die zusammenarbeiten: Was im Essensplan steht, landet mit einem Tipp
+							auf der Einkaufsliste. Der Kalender zeigt, was es abends zu essen gibt. Die Startseite
+							sammelt für jede Person, was heute ansteht.
+						</p>
+					</div>
+					<ul class="module-grid">
+						<li class="reveal">
+							<a href="#kalender">
+								<span class="module-icon" style="--c: #2563eb"
+									><svg class="icon"><use href="#i-calendar" /></svg
+								></span>
+								<strong>Kalender</strong>
+								<span>Eine Spalte pro Person, mit Google abgeglichen</span>
+							</a>
+						</li>
+						<li class="reveal">
+							<a href="#einkauf">
+								<span class="module-icon" style="--c: #0f766e"
+									><svg class="icon"><use href="#i-cart" /></svg
+								></span>
+								<strong>Einkauf</strong>
+								<span>Listen in Ladenreihenfolge, auch offline</span>
+							</a>
+						</li>
+						<li class="reveal">
+							<a href="#essen">
+								<span class="module-icon" style="--c: #d97706"
+									><svg class="icon"><use href="#i-food" /></svg
+								></span>
+								<strong>Essensplan</strong>
+								<span>14 Tage planen, Rezepte, Bewertungen</span>
+							</a>
+						</li>
+						<li class="reveal">
+							<a href="#todos">
+								<span class="module-icon" style="--c: #7c3aed"
+									><svg class="icon"><use href="#i-list" /></svg
+								></span>
+								<strong>Todos</strong>
+								<span>Wer erledigt was bis wann</span>
+							</a>
+						</li>
+						<li class="reveal">
+							<a href="#aufgaben">
+								<span class="module-icon" style="--c: #16a34a"
+									><svg class="icon"><use href="#i-check" /></svg
+								></span>
+								<strong>Wochenaufgaben</strong>
+								<span>Reihum, fest oder offen – mit Punkten</span>
+							</a>
+						</li>
+						<li class="reveal">
+							<a href="#schule">
+								<span class="module-icon" style="--c: #db2777"
+									><svg class="icon"><use href="#i-book" /></svg
+								></span>
+								<strong>Schule</strong>
+								<span>Stundenplan, Schulschluss, Mitnehmen, Noten</span>
+							</a>
+						</li>
+						<li class="reveal">
+							<a href="#sparen">
+								<span class="module-icon" style="--c: #ea580c"
+									><svg class="icon"><use href="#i-piggy" /></svg
+								></span>
+								<strong>Kindersparplan</strong>
+								<span>Taschengeld sparen, Zinsen verstehen</span>
+							</a>
+						</li>
+						<li class="reveal">
+							<a href="#finanzen">
+								<span class="module-icon" style="--c: #0891b2"
+									><svg class="icon"><use href="#i-wallet" /></svg
+								></span>
+								<strong>Finanzen</strong>
+								<span>Monatsplan, Sparpläne, Kredite, Altersvorsorge – nur für Eltern</span>
+							</a>
+						</li>
+						<li class="reveal">
+							<a href="#aufgaben">
+								<span class="module-icon" style="--c: #475569"
+									><svg class="icon"><use href="#i-chart" /></svg
+								></span>
+								<strong>Statistik</strong>
+								<span>Familienwertung, Einkäufe, Lieblingsgerichte</span>
+							</a>
+						</li>
+					</ul>
+				</div>
+			</section>
+
+			<!-- ============ Mein Tag ============ -->
+			<section class="feature feature-tint">
+				<div class="wrap feature-inner">
+					<div class="feature-text reveal">
+						<p class="eyebrow">Startseite „Mein Tag“</p>
+						<h2>Jeder sieht sofort, was heute für ihn ansteht</h2>
+						<p>
+							Nach dem Öffnen begrüßt die App jede Person mit ihrem Tag: eigene Termine, fällige
+							Todos, die eigenen Wochenaufgaben zum Abhaken, was es heute und morgen zu essen gibt
+							und wie viel auf den Einkaufslisten steht.
+						</p>
+						<ul class="checks">
+							<li>Termine für heute und die nächsten 7 Tage</li>
+							<li>Todos, die überfällig oder bald fällig sind – direkt abhakbar</li>
+							<li>„Schule heute“: wann der Unterricht endet und was die Kinder mitnehmen müssen</li>
+							<li>Auf großen Bildschirmen in mehreren Spalten</li>
+						</ul>
+					</div>
+					<div class="feature-media reveal">
+						<figure class="browser">
+							<div class="browser-bar" aria-hidden="true">
+								<span></span><span></span><span></span>
+							</div>
+							<img
+								src="img/start-desktop.jpg"
+								width="2160"
+								height="1350"
+								loading="lazy"
+								alt="Startseite am Computer: Termine, Todos, Aufgaben, Schule und Essen in zwei Spalten"
+							/>
+						</figure>
+					</div>
+				</div>
+			</section>
+
+			<!-- ============ Kalender ============ -->
+			<section class="feature" id="kalender">
+				<div class="wrap feature-inner">
+					<div class="feature-text reveal">
+						<p class="eyebrow" style="--c: #2563eb">
+							<svg class="icon"><use href="#i-calendar" /></svg> Familienkalender
+						</p>
+						<h2>Der Familienkalender, endlich übersichtlich</h2>
+						<p>
+							Der bestehende Google-Familienkalender bleibt die gemeinsame Quelle – die App macht
+							daraus einen Plan mit einer Spalte pro Person. Urlaub und Klassenfahrt laufen als
+							Balken über die Tage, Termine für alle als Band über die Zeile, und ganz rechts steht,
+							was es zu essen gibt.
+						</p>
+						<ul class="checks">
+							<li>Drei Ansichten: Plan, Monat und Liste</li>
+							<li>Termine anlegen, ändern, löschen – auch Serien</li>
+							<li>Personen per Kürzel zuordnen: <code>T: Fußball</code> landet in Toms Spalte</li>
+							<li>Feiertage und Schulferien (Baden-Württemberg) eingezeichnet</li>
+							<li>Zu jedem Monat eine eigene saisonale Illustration</li>
+						</ul>
+					</div>
+					<div class="feature-media reveal">
+						<figure class="browser">
+							<div class="browser-bar" aria-hidden="true">
+								<span></span><span></span><span></span>
+							</div>
+							<img
+								src="img/kalender-plan.jpg"
+								width="2160"
+								height="1350"
+								loading="lazy"
+								alt="Kalender als Plan: Spalten für Anna, Ben, Tom, Mia, Familie und Essen"
+							/>
+						</figure>
+						<figure class="phone phone-overlap">
+							<img
+								src="img/kalender-monat.jpg"
+								width="780"
+								height="1688"
+								loading="lazy"
+								alt="Monatsansicht März mit farbigen Terminen je Person"
+							/>
+						</figure>
+					</div>
+				</div>
+			</section>
+
+			<!-- ============ Monatsbilder ============ -->
+			<section class="months" aria-label="Die zwölf Monatsbilder des Kalenders">
+				<div class="wrap section-head reveal">
+					<p class="eyebrow">Schöne Details</p>
+					<h2>Zwölf Monate, zwölf Bilder</h2>
+					<p>
+						Von der Schneelandschaft im Januar über den Badesee im Juli bis zum Lichterbaum im
+						Dezember: Über jedem Monat im Kalender steht eine eigene Illustration.
+					</p>
+				</div>
+				<div class="month-track" aria-hidden="true">
+					<div class="month-row">
+						<img src="img/monate/01.svg" alt="" loading="lazy" />
+						<img src="img/monate/02.svg" alt="" loading="lazy" />
+						<img src="img/monate/03.svg" alt="" loading="lazy" />
+						<img src="img/monate/04.svg" alt="" loading="lazy" />
+						<img src="img/monate/05.svg" alt="" loading="lazy" />
+						<img src="img/monate/06.svg" alt="" loading="lazy" />
+						<img src="img/monate/07.svg" alt="" loading="lazy" />
+						<img src="img/monate/08.svg" alt="" loading="lazy" />
+						<img src="img/monate/09.svg" alt="" loading="lazy" />
+						<img src="img/monate/10.svg" alt="" loading="lazy" />
+						<img src="img/monate/11.svg" alt="" loading="lazy" />
+						<img src="img/monate/12.svg" alt="" loading="lazy" />
+					</div>
+				</div>
+			</section>
+
+			<!-- ============ Einkauf ============ -->
+			<section class="feature feature-flip feature-tint" id="einkauf">
+				<div class="wrap feature-inner">
+					<div class="feature-text reveal">
+						<p class="eyebrow" style="--c: #0f766e">
+							<svg class="icon"><use href="#i-cart" /></svg> Einkauf
+						</p>
+						<h2>Einkaufen wie im Laden – und im Funkloch geht nichts verloren</h2>
+						<p>
+							Eine Liste pro Geschäft, sortiert in der Reihenfolge, in der man durch den Laden geht.
+							Was einer abhakt, verschwindet sofort bei allen anderen. Und wenn im Supermarkt kein
+							Empfang ist, merkt sich das Handy alles und gleicht ab, sobald es wieder Netz hat.
+						</p>
+						<ul class="checks">
+							<li>„2 l Milch“ wird zu Artikel „Milch“ mit Menge „2 l“</li>
+							<li>Stammartikel melden sich von selbst, wenn sie wieder fällig sind</li>
+							<li>Gemeinsam einkaufen, auch wenn zwei gleichzeitig unterwegs sind</li>
+							<li>Statistik: häufigste Artikel, Einkäufe pro Woche, Ausgaben je Monat</li>
+						</ul>
+					</div>
+					<div class="feature-media feature-phones reveal">
+						<figure class="phone">
+							<img
+								src="img/einkauf.jpg"
+								width="780"
+								height="1688"
+								loading="lazy"
+								alt="Einkaufsliste Supermarkt mit Vorschlägen und Mengen"
+							/>
+						</figure>
+						<figure class="phone phone-low">
+							<img
+								src="img/einkauf-statistik.jpg"
+								width="780"
+								height="1688"
+								loading="lazy"
+								alt="Einkaufsstatistik mit Einkäufen pro Woche und Ausgaben"
+							/>
+						</figure>
+					</div>
+				</div>
+			</section>
+
+			<!-- ============ Essen ============ -->
+			<section class="feature" id="essen">
+				<div class="wrap feature-inner">
+					<div class="feature-text reveal">
+						<p class="eyebrow" style="--c: #d97706">
+							<svg class="icon"><use href="#i-food" /></svg> Essensplan und Rezepte
+						</p>
+						<h2>Nie wieder „Was essen wir heute?“</h2>
+						<p>
+							Die nächsten 14 Tage planen, Gerichte mit dem Finger verschieben oder freie Tage
+							auswürfeln lassen – auf Wunsch nur vegetarisch oder schnell. Was gerade erst dran war
+							oder „nicht wieder“ bekommen hat, bleibt außen vor.
+						</p>
+						<ul class="checks">
+							<li>Rezeptsammlung mit Zutaten, Zubereitung, Tags und Suche</li>
+							<li>Zutaten einfach eintippen – Menge und Einheit erkennt die App</li>
+							<li>Bewertung je Person: gern wieder, geht so, nicht wieder</li>
+							<li>Alle Zutaten eines Zeitraums mit einem Klick auf die richtigen Einkaufslisten</li>
+						</ul>
+					</div>
+					<div class="feature-media reveal">
+						<figure class="browser">
+							<div class="browser-bar" aria-hidden="true">
+								<span></span><span></span><span></span>
+							</div>
+							<img
+								src="img/essen-woche.jpg"
+								width="2160"
+								height="1350"
+								loading="lazy"
+								alt="Essensplan als Wochenraster mit Gerichten und Tags"
+							/>
+						</figure>
+						<figure class="phone phone-overlap">
+							<img
+								src="img/rezept.jpg"
+								width="780"
+								height="1688"
+								loading="lazy"
+								alt="Rezept „Pizza vom Blech“ mit Bewertungen der Familie und Zutaten"
+							/>
+						</figure>
+					</div>
+				</div>
+			</section>
+			<!-- ============ Todos ============ -->
+			<section class="feature feature-flip feature-tint" id="todos">
+				<div class="wrap feature-inner">
+					<div class="feature-text reveal">
+						<p class="eyebrow" style="--c: #7c3aed">
+							<svg class="icon"><use href="#i-list" /></svg> Todos
+						</p>
+						<h2>Klar, wer was bis wann erledigt</h2>
+						<p>
+							Beliebig viele Listen – Haushalt, Schule, Urlaub planen – mit Zuständigen, Fälligkeit
+							und Notiz. „Meine Todos“ sammelt alles, wofür man selbst zuständig ist. Elternbrief
+							oder Rechnung? Einfach mit der Handykamera fotografieren und anhängen.
+						</p>
+						<ul class="checks">
+							<li>„Heute“ und „überfällig“ auf einen Blick</li>
+							<li>Fotos am Todo, automatisch verkleinert und später aufgeräumt</li>
+							<li>Abhaken mit einem Tipp, live auf allen Handys</li>
+						</ul>
+					</div>
+					<div class="feature-media feature-phones reveal">
+						<figure class="phone">
+							<img
+								src="img/todos.jpg"
+								width="780"
+								height="1688"
+								loading="lazy"
+								alt="Todo-Liste Haushalt mit Zuständigen und Fälligkeiten"
+							/>
+						</figure>
+					</div>
+				</div>
+			</section>
+
+			<!-- ============ Wochenaufgaben und Wertung ============ -->
+			<section class="feature" id="aufgaben">
+				<div class="wrap feature-inner">
+					<div class="feature-text reveal">
+						<p class="eyebrow" style="--c: #16a34a">
+							<svg class="icon"><use href="#i-check" /></svg> Wochenaufgaben und Wertung
+						</p>
+						<h2>Haushalt fair verteilt – mit Pokal für die Woche</h2>
+						<p>
+							Müll, Bad, Spülmaschine: Jede Aufgabe läuft reihum, fest für bestimmte Personen oder
+							offen für den, der Zeit hat. Jedes Mal kann jemand anderes übernehmen, ohne die
+							Reihenfolge durcheinanderzubringen. Für erledigte Aufgaben, Todos, Einkäufe und
+							Bewertungen gibt es Punkte – und am Ende der Woche einen Pokal.
+						</p>
+						<ul class="checks">
+							<li>Täglich, wöchentlich, alle 2 Wochen oder monatlich</li>
+							<li>Punkte je Aufgabe: Bad putzen zählt mehr als Blumen gießen</li>
+							<li>Statistik zu Todos, Aufgaben, Einkauf und Lieblingsgerichten</li>
+						</ul>
+					</div>
+					<div class="feature-media feature-phones reveal">
+						<figure class="phone">
+							<img
+								src="img/aufgaben.jpg"
+								width="780"
+								height="1688"
+								loading="lazy"
+								alt="Wochenaufgaben mit täglicher Spülmaschine reihum und wöchentlichen Aufgaben"
+							/>
+						</figure>
+						<figure class="phone phone-low">
+							<img
+								src="img/statistik.jpg"
+								width="780"
+								height="1688"
+								loading="lazy"
+								alt="Familienwertung der Woche mit Punkten je Person"
+							/>
+						</figure>
+					</div>
+				</div>
+			</section>
+
+			<!-- ============ Schule ============ -->
+			<section class="feature feature-flip feature-tint" id="schule">
+				<div class="wrap feature-inner">
+					<div class="feature-text reveal">
+						<p class="eyebrow" style="--c: #db2777">
+							<svg class="icon"><use href="#i-book" /></svg> Schule
+						</p>
+						<h2>Wann hat Mia Schulschluss, und was muss Tom mitnehmen?</h2>
+						<p>
+							Ein Stundenplan je Kind mit Fächern in gut lesbaren Farben, Betreuung und AGs. Bis 15
+							Uhr zeigt die App den heutigen Tag, danach schon den nächsten Schultag: wann der
+							Unterricht endet und was die Kinder mitnehmen müssen. Ferien und Feiertage sind
+							eingerechnet.
+						</p>
+						<ul class="checks">
+							<li>
+								Ausfallende Stunden, früherer Schulschluss oder schulfrei – für einen einzelnen Tag
+								eingetragen
+							</li>
+							<li>Neues Halbjahr als Kopie, der alte Plan endet von selbst</li>
+							<li>Noten als einfache Liste je Kind</li>
+						</ul>
+					</div>
+					<div class="feature-media feature-phones reveal">
+						<figure class="phone">
+							<img
+								src="img/schule.jpg"
+								width="780"
+								height="1688"
+								loading="lazy"
+								alt="Stundenplan von Tom mit farbigen Fächern; am Donnerstag fallen Stunden aus"
+							/>
+						</figure>
+					</div>
+				</div>
+			</section>
+
+			<!-- ============ Kindersparplan ============ -->
+			<section class="feature" id="sparen">
+				<div class="wrap feature-inner">
+					<div class="feature-text reveal">
+						<p class="eyebrow" style="--c: #ea580c">
+							<svg class="icon"><use href="#i-piggy" /></svg> Kindersparplan
+						</p>
+						<h2>Sparen lernen mit der Bank der Eltern</h2>
+						<p>
+							Jeden Monat wird automatisch ein Teil des Taschengelds gespart und verzinst. Die
+							Kinder sehen ihren Kontostand, wann die nächsten Zinsen kommen und wie das Geld in
+							zwei Jahren wachsen könnte.
+						</p>
+						<ul class="checks">
+							<li>Sparrate, Zinssatz und Zinsrhythmus stellen die Eltern ein</li>
+							<li>„Was wäre, wenn …?“ mit einer anderen Sparrate ausprobieren</li>
+							<li>Eine Beispielrechnung erklärt den Zinseszins</li>
+							<li>Einzahlungen und Entnahmen mit Text wie auf dem Kontoauszug</li>
+						</ul>
+					</div>
+					<div class="feature-media feature-phones reveal">
+						<figure class="phone">
+							<img
+								src="img/sparen.jpg"
+								width="780"
+								height="1688"
+								loading="lazy"
+								alt="Sparkonto von Tom mit Kontostand, Zinsen und Prognose"
+							/>
+						</figure>
+					</div>
+				</div>
+			</section>
+
+			<!-- ============ Finanzen ============ -->
+			<section class="feature feature-tint" id="finanzen">
+				<div class="wrap section-head reveal">
+					<p class="eyebrow" style="--c: #0891b2">
+						<svg class="icon"><use href="#i-wallet" /></svg> Familienfinanzen
+					</p>
+					<h2>Der Monatsplan statt der Excel-Tabelle</h2>
+					<p>
+						Nur für Eltern und zusätzlich mit PIN gesichert: Monatsplan, Konten, Sparpläne,
+						Entnahmepläne, Kredite und Altersvorsorge in einer Anwendung – mit Excel-Export und
+						einem Protokoll ohne Beträge.
+					</p>
+					<ul class="pills pills-left">
+						<li>Girokonto</li>
+						<li>Tagesgeld</li>
+						<li>ETF-Depot</li>
+						<li>Sparpläne</li>
+						<li>Entnahmepläne</li>
+						<li>Baukredit</li>
+						<li>Sondertilgungen</li>
+						<li>Altersvorsorgedepot</li>
+						<li>Riester</li>
+						<li>Frühstart-Rente</li>
+						<li>Excel-Export</li>
+					</ul>
+				</div>
+				<div class="wrap fin-grid">
+					<article class="fin-card reveal">
+						<figure class="browser">
+							<div class="browser-bar" aria-hidden="true">
+								<span></span><span></span><span></span>
+							</div>
+							<img
+								src="img/finanzen-plan.jpg"
+								width="2160"
+								height="1350"
+								loading="lazy"
+								alt="Monatsplan 2027 als Tabelle mit Konten als Spalten und der Kaskade des Hauptgiros"
+							/>
+						</figure>
+						<div class="fin-card-text">
+							<h3>Monatsplan mit Kaskade</h3>
+							<p>
+								Konten als Spalten, Einnahmen, Ausgaben und Umbuchungen als Posten – je Monat oder
+								je Jahr.
+							</p>
+							<ul class="checks checks-small">
+								<li>Einnahmen → nach laufenden Kosten → nach Sparen → frei verfügbar</li>
+								<li>Mehrere Hauptkonten, z.&nbsp;B. zwei Gehaltskonten</li>
+								<li>Liquiditätsverlauf vom Gehaltstag bis zum nächsten Gehalt</li>
+								<li>Versionen je Jahr mit Vergleich zum Vorjahr</li>
+							</ul>
+						</div>
+					</article>
+					<article class="fin-card reveal">
+						<figure class="browser">
+							<div class="browser-bar" aria-hidden="true">
+								<span></span><span></span><span></span>
+							</div>
+							<img
+								src="img/finanzen-konten.jpg"
+								width="2160"
+								height="1350"
+								loading="lazy"
+								alt="Kontenliste mit Girokonten, Tagesgeld, ETF-Depot und Altersvorsorge-Verträgen"
+							/>
+						</figure>
+						<div class="fin-card-text">
+							<h3>Alle Konten an einem Ort</h3>
+							<p>
+								Girokonten, Tagesgeld, Depots und Altersvorsorge-Verträge – gemeinsam oder je
+								Person.
+							</p>
+							<ul class="checks checks-small">
+								<li>Monatsstände aller Konten auf einer Seite eintragen</li>
+								<li>Verlauf je Konto, Lücken statt Nullen</li>
+								<li>Hinweis, wenn Stände fehlen oder ein Konto unter Soll liegt</li>
+							</ul>
+						</div>
+					</article>
+					<article class="fin-card reveal">
+						<figure class="browser">
+							<div class="browser-bar" aria-hidden="true">
+								<span></span><span></span><span></span>
+							</div>
+							<img
+								src="img/finanzen-sparplan.jpg"
+								width="2160"
+								height="1350"
+								loading="lazy"
+								alt="ETF-Depot mit Sparplan, Soll-Linie, Ist-Werten und Prognose bis zum Ziel"
+							/>
+						</figure>
+						<div class="fin-card-text">
+							<h3>Sparpläne mit Soll und Prognose</h3>
+							<p>Je Konto ein Sparplan aus Abschnitten mit Rate, angenommener Rendite und Ziel.</p>
+							<ul class="checks checks-small">
+								<li>Soll gegen Ist mit Abweichung in Euro und Prozent</li>
+								<li>Prognose bis zum Zielmonat – mit und ohne Steuern</li>
+								<li>Wertänderung und Einzahlungen je Monat</li>
+							</ul>
+						</div>
+					</article>
+					<article class="fin-card reveal">
+						<figure class="browser">
+							<div class="browser-bar" aria-hidden="true">
+								<span></span><span></span><span></span>
+							</div>
+							<img
+								src="img/finanzen-entnahme.jpg"
+								width="2160"
+								height="1350"
+								loading="lazy"
+								alt="Entnahmeplan für das ETF-Depot mit Varianten ohne Verzehr sowie über 15 bis 30 Jahre"
+							/>
+						</figure>
+						<div class="fin-card-text">
+							<h3>Entnahmeplan für Depots</h3>
+							<p>
+								Was nach der Sparphase monatlich herauskommt – ab dem letzten Stand oder aus der
+								Prognose.
+							</p>
+							<ul class="checks checks-small">
+								<li>Ohne Verzehr oder über 15, 20, 25 und 30 Jahre</li>
+								<li>Monatlich brutto und netto nach Abgeltungsteuer</li>
+								<li>Rendite des Sparplans oder die bisher erreichte</li>
+							</ul>
+						</div>
+					</article>
+					<article class="fin-card reveal">
+						<figure class="browser">
+							<div class="browser-bar" aria-hidden="true">
+								<span></span><span></span><span></span>
+							</div>
+							<img
+								src="img/finanzen-kredit.jpg"
+								width="2160"
+								height="1350"
+								loading="lazy"
+								alt="Baudarlehen mit Tilgungsplan je Jahr und Monat, Restschuld, Zinsbindung und Zinsersparnis"
+							/>
+						</figure>
+						<div class="fin-card-text">
+							<h3>Kredite mit Tilgungsplan</h3>
+							<p>Tilgungsplan je Jahr, aufklappbar je Monat – mit und ohne Sondertilgungen.</p>
+							<ul class="checks checks-small">
+								<li>Restschuld, Ende der Zinsbindung, schuldenfrei, Zinsen gesamt</li>
+								<li>Sondertilgungen gegen das Sondertilgungsrecht, Zinsersparnis</li>
+								<li>Restschuld laut Bank mit Abweichung, Anschlussfinanzierung</li>
+							</ul>
+						</div>
+					</article>
+					<article class="fin-card reveal">
+						<figure class="browser">
+							<div class="browser-bar" aria-hidden="true">
+								<span></span><span></span><span></span>
+							</div>
+							<img
+								src="img/finanzen-vorsorge.jpg"
+								width="2160"
+								height="1350"
+								loading="lazy"
+								alt="Altersvorsorgedepot mit Eigenbeitrag, Grundzulage, Kinderzulagen und erwarteter Zulage"
+							/>
+						</figure>
+						<div class="fin-card-text">
+							<h3>Altersvorsorge mit Zulagen</h3>
+							<p>Fördermodelle mit Fassungen je Jahr und Quelle – ohne Steuerberatung.</p>
+							<ul class="checks checks-small">
+								<li>Vorlagen für Altersvorsorgedepot ab 2027, Riester (alt) und Frühstart-Rente</li>
+								<li>Erwartete Zulage je Beitragsjahr: Grund-, Kinderzulage, Bonus</li>
+								<li>Erhaltene Zulage mit Differenz, Hinweis bei zu niedrigem Eigenbeitrag</li>
+							</ul>
+						</div>
+					</article>
+				</div>
+			</section>
+
+			<!-- ============ Familiengerät ============ -->
+			<section class="kiosk" id="familiengeraet">
+				<div class="wrap">
+					<div class="section-head section-head-light reveal">
+						<p class="eyebrow">
+							<svg class="icon"><use href="#i-tablet" /></svg> Familiengerät
+						</p>
+						<h2>Das Tablet in der Küche zeigt den Tag der ganzen Familie</h2>
+						<p>
+							Im Kioskmodus ist niemand angemeldet: Termine, Schule, Aufgaben, Essen und Einkauf in
+							drei Spalten, das Menü nur als Symbole am unteren Rand. Wer etwas abhakt, tippt kurz
+							auf sein Bild. Einstellungen und Finanzen sind auf dem Gerät gesperrt.
+						</p>
+					</div>
+					<figure class="tablet reveal">
+						<img
+							src="img/familiengeraet.jpg"
+							width="1770"
+							height="1230"
+							loading="lazy"
+							alt="Familiengerät im Querformat: Termine, Schule heute, Aufgaben, Essen und Einkauf"
+						/>
+					</figure>
+				</div>
+			</section>
+
+			<!-- ============ Für jedes Format ============ -->
+			<section class="formats">
+				<div class="wrap">
+					<div class="section-head reveal">
+						<p class="eyebrow">Als App auf jedem Gerät</p>
+						<h2>Für das Handy gemacht, auf dem Tablet zu Hause</h2>
+						<p>
+							Der Familienplaner lässt sich auf iPhone und Android wie eine normale App installieren
+							– mit eigenem Symbol, ohne App Store. Tab-Leiste auf dem Handy, Seitenleiste auf
+							Tablet und PC, kompakte Ansicht im Querformat.
+						</p>
+					</div>
+					<div class="format-grid">
+						<div class="format-card reveal">
+							<figure class="phone phone-landscape">
+								<img
+									src="img/querformat.jpg"
+									width="1688"
+									height="780"
+									loading="lazy"
+									alt="Kalender im Querformat auf dem Handy"
+								/>
+							</figure>
+							<h3>
+								<svg class="icon"><use href="#i-phone" /></svg> Hoch- und Querformat
+							</h3>
+							<p>Im Querformat wird die Navigation zur schmalen Leiste – ideal für den Kalender.</p>
+						</div>
+						<div class="format-card reveal">
+							<div class="mini-phones">
+								<figure class="phone">
+									<img
+										src="img/kalender-liste.jpg"
+										width="780"
+										height="1688"
+										loading="lazy"
+										alt="Kalender als Liste im hellen Modus"
+									/>
+								</figure>
+								<figure class="phone">
+									<img
+										src="img/dunkel.jpg"
+										width="780"
+										height="1688"
+										loading="lazy"
+										alt="Kalender im Dunkelmodus"
+									/>
+								</figure>
+							</div>
+							<h3>
+								<svg class="icon"><use href="#i-moon" /></svg> Hell, dunkel oder wie das Gerät
+							</h3>
+							<p>
+								Jede Person wählt ihre Darstellung, gespeichert im Konto und auf allen Geräten
+								gleich.
+							</p>
+						</div>
+					</div>
+					<ul class="pills reveal">
+						<li>
+							<svg class="icon"><use href="#i-bolt" /></svg> Live auf allen Geräten, ohne Neuladen
+						</li>
+						<li>
+							<svg class="icon"><use href="#i-offline" /></svg> Einkauf und Startseite auch offline
+						</li>
+						<li>
+							<svg class="icon"><use href="#i-users" /></svg> Eigener Login mit PIN, auch für Kinder
+						</li>
+						<li>
+							<svg class="icon"><use href="#i-check" /></svg> Hilfe zu jeder Seite eingebaut
+						</li>
+					</ul>
+				</div>
+			</section>
+
+			<!-- ============ Privat und sicher ============ -->
+			<section class="privacy" id="privat">
+				<div class="wrap privacy-inner">
+					<div class="privacy-art reveal" aria-hidden="true">
+						<svg viewBox="0 0 360 300" class="pi-art">
+							<defs>
+								<linearGradient id="board" x1="0" y1="0" x2="1" y2="1">
+									<stop offset="0" stop-color="#14b8a6" />
+									<stop offset="1" stop-color="#0f766e" />
+								</linearGradient>
+							</defs>
+							<!-- Haus -->
+							<path
+								d="M40 150 180 40l140 110"
+								fill="none"
+								stroke="#99f6e4"
+								stroke-width="10"
+								stroke-linecap="round"
+								stroke-linejoin="round"
+							/>
+							<rect
+								x="70"
+								y="140"
+								width="220"
+								height="140"
+								rx="18"
+								fill="#f0fdfa"
+								stroke="#99f6e4"
+								stroke-width="6"
+							/>
+							<!-- Raspberry Pi -->
+							<rect x="110" y="175" width="140" height="80" rx="10" fill="url(#board)" />
+							<rect x="128" y="190" width="38" height="30" rx="4" fill="#134e4a" />
+							<rect x="178" y="190" width="54" height="10" rx="3" fill="#ccfbf1" opacity=".7" />
+							<rect x="178" y="206" width="54" height="10" rx="3" fill="#ccfbf1" opacity=".5" />
+							<g fill="#f59e0b">
+								<circle cx="124" cy="240" r="4" />
+								<circle cx="138" cy="240" r="4" />
+								<circle cx="152" cy="240" r="4" />
+								<circle cx="166" cy="240" r="4" />
+							</g>
+							<circle cx="236" cy="240" r="6" fill="#4ade80" class="pulse" />
+							<!-- Schild -->
+							<g transform="translate(250 70)">
+								<path d="M40 0 76 14v30c0 26-17 42-36 50C21 86 4 70 4 44V14z" fill="#0f766e" />
+								<path
+									d="m24 46 11 11 21-23"
+									fill="none"
+									stroke="#fff"
+									stroke-width="8"
+									stroke-linecap="round"
+									stroke-linejoin="round"
+								/>
+							</g>
+							<!-- Handys -->
+							<g transform="translate(14 30)">
+								<rect width="44" height="78" rx="9" fill="#fff" stroke="#0f766e" stroke-width="4" />
+								<circle cx="22" cy="30" r="9" fill="#2563eb" />
+							</g>
+							<g transform="translate(0 196)">
+								<rect width="44" height="78" rx="9" fill="#fff" stroke="#0f766e" stroke-width="4" />
+								<circle cx="22" cy="30" r="9" fill="#db2777" />
+							</g>
+							<g transform="translate(310 196)">
+								<rect width="44" height="78" rx="9" fill="#fff" stroke="#0f766e" stroke-width="4" />
+								<circle cx="22" cy="30" r="9" fill="#ea580c" />
+							</g>
+							<g
+								stroke="#5eead4"
+								stroke-width="3"
+								stroke-dasharray="4 7"
+								fill="none"
+								stroke-linecap="round"
+							>
+								<path d="M58 78c50 10 70 50 80 97" />
+								<path d="M44 236c25 0 50-4 66-10" />
+								<path d="M310 236c-25 0-45-4-60-10" />
+							</g>
+						</svg>
+					</div>
+					<div class="reveal">
+						<p class="eyebrow">
+							<svg class="icon"><use href="#i-lock" /></svg> Privat und sicher
+						</p>
+						<h2>Eure Daten bleiben in Familienhand</h2>
+						<p>
+							Der Familienplaner läuft auf einem Raspberry Pi bei euch zu Hause. Keine Cloud, kein
+							Abo, keine Werbung, keine laufenden Kosten.
+						</p>
+						<ul class="privacy-list">
+							<li>
+								<strong>Nicht öffentlich im Internet</strong>
+								<span
+									>Erreichbar nur im Heimnetz und unterwegs über Tailscale oder WireGuard, immer per
+									HTTPS.</span
+								>
+							</li>
+							<li>
+								<strong>PIN pro Person</strong>
+								<span
+									>PINs und Sitzungen werden nur gehasht gespeichert; nach Fehlversuchen wird kurz
+									gesperrt.</span
+								>
+							</li>
+							<li>
+								<strong>Finanzen nur für Eltern</strong>
+								<span
+									>Zusätzlich mit PIN freigegeben, Kinder und das Familiengerät sehen davon
+									nichts.</span
+								>
+							</li>
+							<li>
+								<strong>Fotos bleiben zu Hause</strong>
+								<span>Anhänge liegen auf dem eigenen Pi und gehen nicht an Google.</span>
+							</li>
+							<li>
+								<strong>Backups und Updates</strong>
+								<span
+									>Ein Skript sichert vor jedem Update und rollt bei Problemen automatisch
+									zurück.</span
+								>
+							</li>
+						</ul>
+					</div>
+				</div>
+			</section>
+
+			<!-- ============ Galerie ============ -->
+			<section class="gallery" id="bilder">
+				<div class="wrap">
+					<div class="section-head reveal">
+						<p class="eyebrow">Bilder</p>
+						<h2>So sieht es aus</h2>
+						<p>
+							Zum Vergrößern antippen. Alle Bilder zeigen eine erfundene Demo-Familie: Anna, Ben,
+							Tom und Mia.
+						</p>
+					</div>
+					<ul class="gallery-grid">
+						<li>
+							<button type="button" data-full="img/start.jpg">
+								<img
+									src="img/start.jpg"
+									width="780"
+									height="1688"
+									loading="lazy"
+									alt="Startseite „Mein Tag“"
+								/><span>Mein Tag</span>
+							</button>
+						</li>
+						<li>
+							<button type="button" data-full="img/kalender-monat.jpg">
+								<img
+									src="img/kalender-monat.jpg"
+									width="780"
+									height="1688"
+									loading="lazy"
+									alt="Kalender in der Monatsansicht"
+								/><span>Kalender – Monat</span>
+							</button>
+						</li>
+						<li>
+							<button type="button" data-full="img/kalender-liste.jpg">
+								<img
+									src="img/kalender-liste.jpg"
+									width="780"
+									height="1688"
+									loading="lazy"
+									alt="Kalender als Liste"
+								/><span>Kalender – Liste</span>
+							</button>
+						</li>
+						<li>
+							<button type="button" data-full="img/termin-neu.jpg">
+								<img
+									src="img/termin-neu.jpg"
+									width="780"
+									height="1688"
+									loading="lazy"
+									alt="Formular „Neuer Termin“"
+								/><span>Termin anlegen</span>
+							</button>
+						</li>
+						<li>
+							<button type="button" data-full="img/todos.jpg">
+								<img
+									src="img/todos.jpg"
+									width="780"
+									height="1688"
+									loading="lazy"
+									alt="Todo-Liste"
+								/><span>Todos</span>
+							</button>
+						</li>
+						<li>
+							<button type="button" data-full="img/einkauf.jpg">
+								<img
+									src="img/einkauf.jpg"
+									width="780"
+									height="1688"
+									loading="lazy"
+									alt="Einkaufsliste"
+								/><span>Einkauf</span>
+							</button>
+						</li>
+						<li>
+							<button type="button" data-full="img/einkauf-statistik.jpg">
+								<img
+									src="img/einkauf-statistik.jpg"
+									width="780"
+									height="1688"
+									loading="lazy"
+									alt="Einkaufsstatistik"
+								/><span>Einkaufsstatistik</span>
+							</button>
+						</li>
+						<li>
+							<button type="button" data-full="img/essen.jpg">
+								<img
+									src="img/essen.jpg"
+									width="780"
+									height="1688"
+									loading="lazy"
+									alt="Essensplan"
+								/><span>Essensplan</span>
+							</button>
+						</li>
+						<li>
+							<button type="button" data-full="img/rezept.jpg">
+								<img
+									src="img/rezept.jpg"
+									width="780"
+									height="1688"
+									loading="lazy"
+									alt="Rezept mit Bewertungen"
+								/><span>Rezept</span>
+							</button>
+						</li>
+						<li>
+							<button type="button" data-full="img/aufgaben.jpg">
+								<img
+									src="img/aufgaben.jpg"
+									width="780"
+									height="1688"
+									loading="lazy"
+									alt="Wochenaufgaben"
+								/><span>Wochenaufgaben</span>
+							</button>
+						</li>
+						<li>
+							<button type="button" data-full="img/statistik.jpg">
+								<img
+									src="img/statistik.jpg"
+									width="780"
+									height="1688"
+									loading="lazy"
+									alt="Familienwertung"
+								/><span>Wertung</span>
+							</button>
+						</li>
+						<li>
+							<button type="button" data-full="img/schule.jpg">
+								<img
+									src="img/schule.jpg"
+									width="780"
+									height="1688"
+									loading="lazy"
+									alt="Stundenplan"
+								/><span>Schule</span>
+							</button>
+						</li>
+						<li>
+							<button type="button" data-full="img/sparen.jpg">
+								<img
+									src="img/sparen.jpg"
+									width="780"
+									height="1688"
+									loading="lazy"
+									alt="Kindersparplan"
+								/><span>Sparen</span>
+							</button>
+						</li>
+						<li>
+							<button type="button" data-full="img/dunkel.jpg">
+								<img
+									src="img/dunkel.jpg"
+									width="780"
+									height="1688"
+									loading="lazy"
+									alt="Dunkelmodus"
+								/><span>Dunkelmodus</span>
+							</button>
+						</li>
+						<li class="wide">
+							<button type="button" data-full="img/kalender-plan.jpg">
+								<img
+									src="img/kalender-plan.jpg"
+									width="2160"
+									height="1350"
+									loading="lazy"
+									alt="Kalender als Plan am Computer"
+								/><span>Kalender – Plan</span>
+							</button>
+						</li>
+						<li class="wide">
+							<button type="button" data-full="img/essen-woche.jpg">
+								<img
+									src="img/essen-woche.jpg"
+									width="2160"
+									height="1350"
+									loading="lazy"
+									alt="Essensplan als Wochenraster"
+								/><span>Essensplan – Wochenraster</span>
+							</button>
+						</li>
+						<li class="wide">
+							<button type="button" data-full="img/familiengeraet.jpg">
+								<img
+									src="img/familiengeraet.jpg"
+									width="1770"
+									height="1230"
+									loading="lazy"
+									alt="Familiengerät"
+								/><span>Familiengerät</span>
+							</button>
+						</li>
+						<li class="wide">
+							<button type="button" data-full="img/finanzen.jpg">
+								<img
+									src="img/finanzen.jpg"
+									width="2160"
+									height="1350"
+									loading="lazy"
+									alt="Finanzen-Übersicht"
+								/><span>Finanzen</span>
+							</button>
+						</li>
+					</ul>
+				</div>
+			</section>
+
+			<!-- ============ Loslegen ============ -->
+			<section class="steps" id="start">
+				<div class="wrap">
+					<div class="section-head reveal">
+						<p class="eyebrow">Loslegen</p>
+						<h2>In drei Schritten zur eigenen Familien-App</h2>
+					</div>
+					<ol class="step-grid">
+						<li class="reveal">
+							<span class="step-no">1</span>
+							<h3>Raspberry Pi einrichten</h3>
+							<p>
+								Ein Raspberry Pi 5 mit Docker genügt. Die Anleitung führt Schritt für Schritt durch
+								Tailscale, HTTPS, Backups und den Google-Kalender.
+							</p>
+						</li>
+						<li class="reveal">
+							<span class="step-no">2</span>
+							<h3>Familie anlegen</h3>
+							<p>
+								Die erste Person wird Admin und legt alle anderen an – mit Name, Kürzel, Farbe und
+								PIN. Kinder bekommen eigene Logins.
+							</p>
+						</li>
+						<li class="reveal">
+							<span class="step-no">3</span>
+							<h3>Auf die Handys installieren</h3>
+							<p>
+								Im Browser öffnen, „Zum Home-Bildschirm“ – fertig. Ein altes Tablet wird zum
+								Familiengerät in der Küche.
+							</p>
+						</li>
+					</ol>
+					<p class="steps-note reveal">
+						Die ausführliche Anleitung steht in <code>docs/setup.md</code> im Repository, Updates
+						spielt <code>scripts/update.sh</code> ein.
+					</p>
+				</div>
+			</section>
+
+			<!-- ============ Fragen ============ -->
+			<section class="faq" id="fragen">
+				<div class="wrap faq-inner">
+					<div class="section-head reveal">
+						<p class="eyebrow">Häufige Fragen</p>
+						<h2>Gut zu wissen</h2>
+					</div>
+					<div class="faq-list reveal">
+						<details>
+							<summary>Was kostet der Familienplaner?</summary>
+							<p>
+								Nichts außer dem Raspberry Pi und ein paar Watt Strom. Es gibt kein Abo, keine
+								Werbung und keine Cloud-Gebühren.
+							</p>
+						</details>
+						<details>
+							<summary>Brauche ich ein Google-Konto?</summary>
+							<p>
+								Nur für den Kalender: Er gleicht sich mit einem bestehenden Google-Familienkalender
+								ab, damit auch Termine aus anderen Apps erscheinen. Alle anderen Bereiche laufen
+								komplett auf dem eigenen Pi.
+							</p>
+						</details>
+						<details>
+							<summary>Funktioniert das auf iPhone und Android?</summary>
+							<p>
+								Ja. Der Familienplaner ist eine Web-App (PWA), die sich auf beiden wie eine normale
+								App auf den Startbildschirm legen lässt – ohne App Store.
+							</p>
+						</details>
+						<details>
+							<summary>Was passiert im Supermarkt ohne Empfang?</summary>
+							<p>
+								Einkaufslisten öffnen, abhaken, ergänzen und den Einkauf abschließen geht auch
+								offline. Sobald das Handy wieder Netz hat, gleicht die App alles ab – auch wenn zwei
+								Personen gleichzeitig unterwegs waren.
+							</p>
+						</details>
+						<details>
+							<summary>Können die Kinder die Finanzen sehen?</summary>
+							<p>
+								Nein. Die Familienfinanzen sind nur für Eltern und zusätzlich mit der PIN
+								freigegeben. Den Kindersparplan sehen alle – ändern dürfen ihn nur die Eltern.
+							</p>
+						</details>
+						<details>
+							<summary>Ist die App im Internet erreichbar?</summary>
+							<p>
+								Nicht öffentlich. Sie ist nur im Heimnetz und unterwegs über ein privates Netz
+								(Tailscale oder WireGuard der FRITZ!Box) erreichbar, immer verschlüsselt per HTTPS.
+							</p>
+						</details>
+					</div>
+				</div>
+			</section>
+		</main>
+
+		<footer class="footer">
+			<div class="wrap footer-inner">
+				<a class="brand" href="#top">
+					<img src="img/icon.svg" alt="" width="32" height="32" />
+					<span>Familienplaner</span>
+				</a>
+				<p>
+					Gebaut mit SvelteKit, SQLite und viel Liebe für den Familienalltag. Alle Bilder zeigen
+					eine erfundene Demo-Familie.
+				</p>
+			</div>
+		</footer>
+
+		<dialog class="lightbox" aria-label="Bild vergrößert">
+			<button type="button" class="lightbox-close" aria-label="Schließen">×</button>
+			<button type="button" class="lightbox-nav lightbox-prev" aria-label="Vorheriges Bild">
+				‹
+			</button>
+			<img alt="" />
+			<button type="button" class="lightbox-nav lightbox-next" aria-label="Nächstes Bild">›</button>
+			<p class="lightbox-caption"></p>
+		</dialog>
+	</body>
+</html>

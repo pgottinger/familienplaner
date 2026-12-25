@@ -56,9 +56,10 @@ Hier steht alles, was über den Familienplaner aufgeschrieben ist, und für wen 
 **[Umsetzungsplan](umsetzungsplan.md)** – wie das Projekt geplant wurde und weitergeht: Funktionsumfang, Hosting-Optionen, Technologie-Entscheidungen, geplantes Datenmodell, Konzepte für E-Ink-Display und KI-Essensvorschläge, Phasen mit Abnahmekriterien, Arbeitsweise mit Claude Code, offene Entscheidungen.
 *Für:* Hintergrund und nächste Schritte. *Pflegen bei:* abgeschlossenen Phasen und neuen Entscheidungen. Wie die App tatsächlich gebaut ist, steht in der Architektur.
 
-### Bilder
+### Website und Bilder
 
-**[screenshots/](screenshots/)** – Bildschirmfotos für die README, aufgenommen mit einer erfundenen Demo-Familie.
+**[website/](../website/README.md)** – statische Werbeseite für die App mit Screenshots aller Bereiche; die README nutzt dieselben Bilder aus `website/img/`. Die Bilder entstehen automatisch mit einer Demo-Familie (`npm run website:screenshots`, Skripte in `scripts/demo/`).
+*Für:* alle, die die App vorstellen wollen. *Pflegen bei:* neuen Bereichen oder sichtbaren Änderungen (Screenshots neu aufnehmen, Texte anpassen).
 
 ## Lesepfade
 

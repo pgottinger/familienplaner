@@ -20,22 +20,37 @@ Die App läuft auf einem Raspberry Pi zu Hause, die Daten bleiben in Familienhan
 
 <table>
   <tr>
-    <td align="center"><img src="docs/screenshots/start.jpg" width="210" alt="Startseite „Mein Tag“ mit Terminen und Todos"><br><sub>Mein Tag</sub></td>
-    <td align="center"><img src="docs/screenshots/kalender-monat.jpg" width="210" alt="Kalender in der Monatsansicht"><br><sub>Kalender – Monat</sub></td>
-    <td align="center"><img src="docs/screenshots/einkauf.jpg" width="210" alt="Einkaufsliste mit Vorschlägen"><br><sub>Einkauf</sub></td>
-    <td align="center"><img src="docs/screenshots/todos.jpg" width="210" alt="Todos mit Zuständigen und Fälligkeiten"><br><sub>Todos</sub></td>
+    <td align="center"><img src="website/img/start.jpg" width="210" alt="Startseite „Mein Tag“ mit Terminen und Schule"><br><sub>Mein Tag</sub></td>
+    <td align="center"><img src="website/img/kalender-monat.jpg" width="210" alt="Kalender in der Monatsansicht"><br><sub>Kalender – Monat</sub></td>
+    <td align="center"><img src="website/img/einkauf.jpg" width="210" alt="Einkaufsliste mit Vorschlägen"><br><sub>Einkauf</sub></td>
+    <td align="center"><img src="website/img/todos.jpg" width="210" alt="Todos mit Zuständigen und Fälligkeiten"><br><sub>Todos</sub></td>
   </tr>
   <tr>
-    <td align="center"><img src="docs/screenshots/termin-neu.jpg" width="210" alt="Formular „Neuer Termin“"><br><sub>Termin anlegen</sub></td>
-    <td align="center"><img src="docs/screenshots/einkauf-statistik.jpg" width="210" alt="Einkaufsstatistik"><br><sub>Einkaufsstatistik</sub></td>
-    <td align="center"><img src="docs/screenshots/dunkel.jpg" width="210" alt="Kalender im Dunkelmodus"><br><sub>Dunkelmodus</sub></td>
-    <td align="center"><img src="docs/screenshots/querformat.jpg" width="210" alt="Kalender im Querformat auf dem Handy"><br><sub>Querformat</sub></td>
+    <td align="center"><img src="website/img/essen.jpg" width="210" alt="Essensplan der nächsten Tage"><br><sub>Essensplan</sub></td>
+    <td align="center"><img src="website/img/aufgaben.jpg" width="210" alt="Wochenaufgaben reihum"><br><sub>Wochenaufgaben</sub></td>
+    <td align="center"><img src="website/img/schule.jpg" width="210" alt="Stundenplan mit Fächern"><br><sub>Schule</sub></td>
+    <td align="center"><img src="website/img/sparen.jpg" width="210" alt="Kindersparplan mit Kontostand und Prognose"><br><sub>Sparen</sub></td>
+  </tr>
+  <tr>
+    <td align="center"><img src="website/img/termin-neu.jpg" width="210" alt="Formular „Neuer Termin“"><br><sub>Termin anlegen</sub></td>
+    <td align="center"><img src="website/img/einkauf-statistik.jpg" width="210" alt="Einkaufsstatistik"><br><sub>Einkaufsstatistik</sub></td>
+    <td align="center"><img src="website/img/statistik.jpg" width="210" alt="Familienwertung der Woche"><br><sub>Wertung</sub></td>
+    <td align="center"><img src="website/img/dunkel.jpg" width="210" alt="Kalender im Dunkelmodus"><br><sub>Dunkelmodus</sub></td>
   </tr>
 </table>
 
-<p align="center"><img src="docs/screenshots/kalender-plan.jpg" width="900" alt="Familienkalender als Plan mit einer Spalte pro Person"><br><sub>Der Familienkalender als Plan: eine Spalte pro Person, Termine für alle als durchgehendes Band, mehrtägige Termine als Balken</sub></p>
+<p align="center"><img src="website/img/kalender-plan.jpg" width="900" alt="Familienkalender als Plan mit einer Spalte pro Person"><br><sub>Der Familienkalender als Plan: eine Spalte pro Person, Termine für alle als durchgehendes Band, mehrtägige Termine als Balken</sub></p>
+
+<table>
+  <tr>
+    <td align="center"><img src="website/img/familiengeraet.jpg" width="560" alt="Familiengerät im Querformat mit Terminen, Schule, Aufgaben, Essen und Einkauf"><br><sub>Das Familiengerät in der Küche</sub></td>
+    <td align="center"><img src="website/img/querformat.jpg" width="300" alt="Kalender im Querformat auf dem Handy"><br><sub>Querformat auf dem Handy</sub></td>
+  </tr>
+</table>
 
 <sub>Alle Bilder zeigen eine erfundene Demo-Familie.</sub>
+
+Eine Werbeseite mit Screenshots aller Bereiche liegt in [`website/`](website/README.md) (`website/index.html` im Browser öffnen).
 
 ## Funktionen im Detail
 
@@ -100,11 +115,11 @@ Der bestehende Google-Familienkalender bleibt die gemeinsame Quelle – die App 
 
 ### Schule
 
-- **Stundenplan je Kind** mit Zeitraster, Fächern in zwölf gut lesbaren Farben, Betreuung und AGs. Bis 15 Uhr zeigt die App den heutigen Tag, danach schon den nächsten Schultag: wann das Kind aus ist und was es mitnehmen muss (aus den Fächern des Tages, ohne Dopplungen).
+- **Stundenplan je Kind** mit Zeitraster, Fächern in zwölf gut lesbaren Farben, Betreuung und AGs. Bis 15 Uhr zeigt die App den heutigen Tag, danach schon den nächsten Schultag: wann der Unterricht endet und was das Kind mitnehmen muss (aus den Fächern des Tages, ohne Dopplungen).
 - **Ferien und Feiertage** in Baden-Württemberg sind eingerechnet: An solchen Tagen steht der Hinweis statt Unterricht, ohne dass jemand etwas pflegen muss.
 - **Woche** als Tabelle Montag bis Freitag; eingetragen wird am Handy ein Wochentag auf einmal, ein Tipp auf ein Fach genügt.
-- **Startseite und Familiengerät:** Karte „Schule heute“ bzw. ab 15 Uhr „Schule morgen“ mit „aus um“ und Mitnehmen je Kind – stimmt auch offline.
-- **Änderungen für einen Tag:** Stunden fallen aus, früher Schluss, schulfrei oder nur ein Hinweis, dazu etwas zusätzlich zum Mitnehmen. „Aus um“ und Mitnehmen rechnen das sofort ein; eintragen geht auch am Familiengerät, Löschen mit „Rückgängig“.
+- **Startseite und Familiengerät:** Karte „Schule heute“ bzw. ab 15 Uhr „Schule morgen“ mit Schulschluss und Mitnehmen je Kind – stimmt auch offline.
+- **Änderungen für einen Tag:** Stunden fallen aus, früher Schluss, schulfrei oder nur ein Hinweis, dazu etwas zusätzlich zum Mitnehmen. Schulschluss und Mitnehmen berücksichtigen das sofort; eintragen geht auch am Familiengerät, Löschen mit „Rückgängig“.
 - **Halbjahr:** neuen Plan als Kopie anlegen, der alte gilt automatisch bis zum Vortag.
 - **Noten** als einfache Liste je Kind mit Datum, Fach, Note (auch „2-“ oder „2,5“) und Notiz – ohne Schnitt, sichtbar für die Familie. Pläne und Noten lassen sich auch am Familiengerät erfassen.
 
