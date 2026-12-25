@@ -33,7 +33,12 @@ import {
 	type CalendarConfig,
 	type ServiceAccountKey
 } from './settings.ts';
-import { findCachedEventId, loadPersonRefs, queryEvents, queryEventsForPerson } from './store.ts';
+import {
+	findCachedEventId,
+	loadCalendarPersons,
+	queryEvents,
+	queryEventsForPerson
+} from './store.ts';
 import { getSyncState, syncCalendar } from './sync.ts';
 import { buildInsertBody } from './write.ts';
 
@@ -269,7 +274,7 @@ export function createCalendarService(options: CalendarServiceOptions) {
 			const client = await writeClient();
 			if (!client) return NOT_CONFIGURED;
 			const db = await getDb();
-			const body = buildInsertBody(input, loadPersonRefs(db));
+			const body = buildInsertBody(input, loadCalendarPersons(db));
 			if (!body) return { ok: false, error: PERSONS_UNENCODABLE };
 			const created = await client.insertEvent(body);
 			await afterWrite();
@@ -292,7 +297,7 @@ export function createCalendarService(options: CalendarServiceOptions) {
 			const client = await writeClient();
 			if (!client) return NOT_CONFIGURED;
 			const db = await getDb();
-			const persons = loadPersonRefs(db);
+			const persons = loadCalendarPersons(db);
 			const { instance, target } = await resolveTarget(client, id, scope);
 			const isRecurring = Boolean(instance.recurringEventId || instance.recurrence?.length);
 			const master =
@@ -339,7 +344,7 @@ export function createCalendarService(options: CalendarServiceOptions) {
 			const client = await writeClient();
 			if (!client) return NOT_CONFIGURED;
 			const db = await getDb();
-			const persons = loadPersonRefs(db);
+			const persons = loadCalendarPersons(db);
 			const { target } = await resolveTarget(client, id, scope);
 			const withRecurrence = !target.recurringEventId;
 			if (withRecurrence && target.recurrence?.length && !toEditable(target, persons)?.recurrence) {

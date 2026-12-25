@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { activity, person, type Activity } from '../db/schema.ts';
-import { createTestDb } from '../auth/test-db.ts';
+import { createTestDb } from '../db/test-db.ts';
 import type { Db } from '../auth/db-type.ts';
 import { addItem as addTodo, createList as createTodoList, setDone } from '../todos/index.ts';
 import {
@@ -16,7 +16,9 @@ import {
 	setOccurrenceTaken
 } from '../chores/index.ts';
 import { createRecipe, setRating } from '../meals/recipes.ts';
-import { computeLeaderboard, leaderboard, POINTS, type PersonInfo } from './index.ts';
+import type { PersonRef } from '../auth/persons.ts';
+import { computeLeaderboard, leaderboard, POINTS } from './index.ts';
+import type { ActivityKind } from './log.ts';
 
 // Sonntag; die Woche beginnt am Montag, 7.12.
 const TODAY = '2026-12-13';
@@ -151,14 +153,14 @@ describe('Protokoll', () => {
 });
 
 describe('Wertung', () => {
-	const persons: PersonInfo[] = [
+	const persons: PersonRef[] = [
 		{ id: 'a', name: 'Anna', kuerzel: 'A', farbe: '#000' },
 		{ id: 'b', name: 'Ben', kuerzel: 'B', farbe: '#000' },
 		{ id: 'c', name: 'Clara', kuerzel: 'C', farbe: '#000' }
 	];
 	let n = 0;
 	const row = (
-		kind: string,
+		kind: ActivityKind,
 		personId: string | null,
 		at: string,
 		extra: Partial<Activity> = {}

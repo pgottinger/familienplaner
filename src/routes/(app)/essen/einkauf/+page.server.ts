@@ -10,8 +10,7 @@ import {
 	moveItemToList,
 	pickStartList
 } from '#lib/server/shopping/index.ts';
-import { daysBetween, isValidDate, todayInBerlin } from '#lib/server/todos/index.ts';
-import { addDays } from '#lib/meals/format.ts';
+import { addDays, daysBetween, isValidDate, todayInBerlin } from '#lib/dates.ts';
 import { lastListId } from '../../einkauf/shared.server.ts';
 import { requirePerson } from '../shared.server.ts';
 import type { Actions, PageServerLoad } from './$types';

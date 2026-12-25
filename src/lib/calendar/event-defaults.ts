@@ -2,36 +2,14 @@
  * Vorbelegung und Mitführen von Datum/Uhrzeit im Formular „Neuer Termin“.
  * Reine Funktionen (laufen auf Server und im Browser).
  */
+import { TIME_ZONE, addDays, daysBetween, isValidDate } from '../dates.ts';
 import type { NewCalendarEvent } from './types.ts';
 
-const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 const TIME_RE = /^([01]\d|2[0-3]):([0-5]\d)$/;
-
-function dateMs(date: string): number {
-	return Date.UTC(
-		Number(date.slice(0, 4)),
-		Number(date.slice(5, 7)) - 1,
-		Number(date.slice(8, 10))
-	);
-}
-
-/** Gültiges Datum "YYYY-MM-DD"? */
-export function isDate(value: string | null | undefined): value is string {
-	if (!value || !DATE_RE.test(value)) return false;
-	return new Date(dateMs(value)).toISOString().slice(0, 10) === value;
-}
 
 /** Gültige Uhrzeit "HH:MM"? */
 export function isTime(value: string | null | undefined): value is string {
 	return !!value && TIME_RE.test(value);
-}
-
-export function addDaysTo(date: string, days: number): string {
-	return new Date(dateMs(date) + days * 86_400_000).toISOString().slice(0, 10);
-}
-
-export function daysFrom(from: string, to: string): number {
-	return Math.round((dateMs(to) - dateMs(from)) / 86_400_000);
 }
 
 function minutes(time: string): number {
@@ -44,7 +22,7 @@ function formatMinutes(total: number): string {
 }
 
 const berlinHour = new Intl.DateTimeFormat('en-GB', {
-	timeZone: 'Europe/Berlin',
+	timeZone: TIME_ZONE,
 	hour: '2-digit',
 	hourCycle: 'h23'
 });
@@ -72,8 +50,8 @@ export function shiftEndTime(oldStart: string, oldEnd: string, newStart: string)
 
 /** Neues Enddatum, wenn sich das Startdatum ändert: Anzahl Tage bleibt erhalten. */
 export function shiftEndDate(oldStart: string, oldEnd: string, newStart: string): string {
-	if (!isDate(oldStart) || !isDate(oldEnd) || !isDate(newStart)) return oldEnd;
-	return addDaysTo(newStart, Math.max(0, daysFrom(oldStart, oldEnd)));
+	if (!isValidDate(oldStart) || !isValidDate(oldEnd) || !isValidDate(newStart)) return oldEnd;
+	return addDays(newStart, Math.max(0, daysBetween(oldStart, oldEnd)));
 }
 
 export type EventFormValues = Record<string, string | string[]>;
@@ -85,7 +63,7 @@ export function defaultEventValues(
 	personId: string | null,
 	now: Date
 ): EventFormValues {
-	const date = isDate(datum) ? datum : today;
+	const date = isValidDate(datum) ? datum : today;
 	const start = nextFullHour(now);
 	return {
 		title: '',

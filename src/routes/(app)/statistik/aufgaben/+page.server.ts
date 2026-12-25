@@ -1,5 +1,5 @@
 import { db } from '#lib/server/db/index.ts';
-import { todayInBerlin } from '#lib/server/todos/index.ts';
+import { todayInBerlin } from '#lib/dates.ts';
 import { choreStats } from '#lib/server/chores/stats.ts';
 import { parsePeriod, periodOptions } from '#lib/server/stats/common.ts';
 import type { PageServerLoad } from './$types';

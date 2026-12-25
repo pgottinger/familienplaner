@@ -5,8 +5,9 @@
 import { and, eq } from 'drizzle-orm';
 import { activity } from '../db/schema.ts';
 import type { Db } from '../auth/db-type.ts';
+import type { ACTIVITY_KINDS } from '../../score/points.ts';
 
-export type ActivityKind = 'chore' | 'todo' | 'shopping' | 'rating';
+export type ActivityKind = (typeof ACTIVITY_KINDS)[number];
 
 /** Todo erledigt (nur einmal je Todo, auch wenn mehrfach gemeldet). */
 export function logTodoDone(

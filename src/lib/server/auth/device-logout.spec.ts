@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { eq } from 'drizzle-orm';
 import { device, person } from '../db/schema.ts';
-import { createTestDb } from './test-db.ts';
+import { createTestDb } from '../db/test-db.ts';
 import type { Db } from './db-type.ts';
 import { createDevice } from './devices.ts';
 import { listDeviceAdmins, logoutDeviceWithAdminPin } from './device-logout.ts';

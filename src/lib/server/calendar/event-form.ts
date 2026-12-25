@@ -20,7 +20,7 @@ import type {
 	NewEventRecurrence,
 	RecurrenceFrequency
 } from '../../calendar/types.ts';
-import { isValidDate } from '../todos/dates.ts';
+import { isValidDate } from '../../dates.ts';
 
 export type EventFormValues = Record<string, string | string[]>;
 

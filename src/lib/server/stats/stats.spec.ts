@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { mealPlanEntry, person, todoItem } from '../db/schema.ts';
-import { createTestDb } from '../auth/test-db.ts';
+import { createTestDb } from '../db/test-db.ts';
 import type { Db } from '../auth/db-type.ts';
 import { addItem, clearDone, createList, setDone } from '../todos/index.ts';
 import { todoStats } from '../todos/stats.ts';

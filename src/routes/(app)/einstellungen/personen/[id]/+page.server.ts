@@ -17,7 +17,7 @@ import {
 	updatePerson,
 	updatePersonRights
 } from '#lib/server/auth/index.ts';
-import { requireAdmin } from '../../admin';
+import { requireAdmin } from '../../admin.ts';
 import type { Actions, PageServerLoad } from './$types';
 
 function getPerson(id: string) {

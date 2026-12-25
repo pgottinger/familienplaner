@@ -10,7 +10,7 @@ import { periodStart, rotationIndex, type Period } from '../../chores/periods.ts
 
 function rotationOf(c: Chore): Period | null {
 	return c.rotationUnit && c.rotationCount
-		? { unit: c.rotationUnit as Period['unit'], count: c.rotationCount }
+		? { unit: c.rotationUnit, count: c.rotationCount }
 		: null;
 }
 

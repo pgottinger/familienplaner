@@ -1,8 +1,8 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { eq } from 'drizzle-orm';
-import { device, person, session } from '../db/schema';
+import { device, person, session } from '../db/schema.ts';
 import { DEVICE_SESSION_IDLE_MS, DEVICE_SESSION_MAX_MS } from '../../device-session.ts';
-import { createDevice } from './devices';
+import { createDevice } from './devices.ts';
 import {
 	SESSION_DURATION_MS,
 	createSession,
@@ -10,9 +10,9 @@ import {
 	invalidatePersonSessions,
 	isSessionActivity,
 	validateSessionToken
-} from './session';
-import { createTestDb } from './test-db';
-import type { Db } from './db-type';
+} from './session.ts';
+import { createTestDb } from '../db/test-db.ts';
+import type { Db } from './db-type.ts';
 
 const DAY = 24 * 60 * 60 * 1000;
 

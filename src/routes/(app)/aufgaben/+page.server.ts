@@ -1,7 +1,6 @@
 import { db } from '#lib/server/db/index.ts';
 import { listWeek, reorderChore } from '#lib/server/chores/index.ts';
-import { todayInBerlin } from '#lib/server/todos/index.ts';
-import { addDays, mondayOf } from '#lib/chores/periods.ts';
+import { addDays, mondayOf, todayInBerlin } from '#lib/dates.ts';
 import { isoWeek } from '#lib/calendar/month-view.ts';
 import { choreDoneAction, choreTakeAction, notify, requirePerson } from './shared.server.ts';
 import type { Actions, PageServerLoad } from './$types';

@@ -7,7 +7,6 @@ import { and, asc, desc, eq, gte } from 'drizzle-orm';
 import { activity, person } from '../db/schema.ts';
 import type { Db } from '../auth/db-type.ts';
 import {
-	berlinDay,
 	bucketOf,
 	bucketStarts,
 	granularityFor,
@@ -17,6 +16,7 @@ import {
 	type Granularity,
 	type StatsPeriodKey
 } from '../stats/common.ts';
+import { berlinDay } from '../../dates.ts';
 
 // Auch im Browser gebraucht (Offline-Abschluss) – deshalb in src/lib/shopping/.
 export { MAX_AMOUNT_CENTS, parseAmount } from '../../shopping/amount.ts';
