@@ -12,7 +12,8 @@
 	import Avatar from './Avatar.svelte';
 	import DragHandle from './DragHandle.svelte';
 	import TodoPersonPicker from './TodoPersonPicker.svelte';
-	import { PERIOD_OPTIONS, approxDays, parsePeriod } from '#lib/chores/periods.ts';
+	import { rotationAllowed, rotationForFrequency, rotationOrder } from '#lib/chores/form.ts';
+	import { PERIOD_OPTIONS } from '#lib/chores/periods.ts';
 	import { CHORE_POINTS_MAX, CHORE_POINTS_MIN, POINTS } from '#lib/score/points.ts';
 	import { DRAGGING_CLASS, Sortable } from '#lib/sortable.svelte.ts';
 
@@ -48,22 +49,14 @@
 	let rotation = $state(values.rotation);
 	// Reihenfolge: gewählte Personen in ihrer Reihenfolge, dann die übrigen.
 	// svelte-ignore state_referenced_locally
-	let order = $state([
-		...values.rotationPersonIds
-			.map((id) => persons.find((p) => p.id === id))
-			.filter((p) => p !== undefined),
-		...persons.filter((p) => !values.rotationPersonIds.includes(p.id))
-	]);
+	let order = $state(rotationOrder(persons, values.rotationPersonIds));
 
 	let hydrated = $state(false);
 	onMount(() => (hydrated = true));
 
-	const freqDays = $derived(approxDays(parsePeriod(frequency) ?? { unit: 'day', count: 1 }));
-
 	function onFrequencyChange() {
 		// Wechsel darf nicht öfter sein als die Aufgabe; dann gleich setzen.
-		const r = parsePeriod(rotation);
-		if (!r || approxDays(r) < freqDays) rotation = frequency;
+		rotation = rotationForFrequency(frequency, rotation);
 	}
 
 	// Reihenfolge per Ziehen; gespeichert wird erst mit dem Formular.
@@ -236,10 +229,7 @@
 				<label for="chore-rotation" class="ui-label">Wechsel</label>
 				<select id="chore-rotation" name="rotation" bind:value={rotation} class="ui-input">
 					{#each PERIOD_OPTIONS as o (o.value)}
-						<option
-							value={o.value}
-							disabled={approxDays(parsePeriod(o.value) ?? { unit: 'day', count: 1 }) < freqDays}
-						>
+						<option value={o.value} disabled={!rotationAllowed(frequency, o.value)}>
 							{o.rotation}
 						</option>
 					{/each}

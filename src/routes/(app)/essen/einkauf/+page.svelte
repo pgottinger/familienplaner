@@ -12,6 +12,16 @@
 	import { shortDate, WEEKDAYS_SHORT } from '#lib/calendar/format.ts';
 	import { live } from '#lib/live.svelte.ts';
 	import { addDays } from '#lib/dates.ts';
+	import {
+		countPicked,
+		groupNeeds,
+		nextPicks,
+		nextTargets,
+		pickSummary,
+		preselected,
+		targetOf,
+		type SeenLists
+	} from '#lib/meals/shopping-picks.ts';
 	import type { PageProps } from './$types';
 
 	let { data, form }: PageProps = $props();
@@ -19,72 +29,40 @@
 
 	type Need = (typeof data.needs)[number];
 
-	/** Vorauswahl: nicht, was schon auf einer Liste steht oder meist im Vorrat ist (Salz, 1 EL Öl). */
-	const preselected = (n: Need) => !n.onList && !n.pantry;
-
-	// Haken je Zutat (mit JavaScript, für die Anzahl im Knopf).
-	// Nach Live-Updates bleiben die Haken erhalten; neue Zutaten und solche, die
-	// inzwischen auf einer Liste stehen (oder nicht mehr), bekommen die Vorauswahl.
+	// Haken je Zutat (mit JavaScript, für die Anzahl im Knopf) und Ziel-Liste je Zutat.
+	// Nach Live-Updates bleiben eigene Haken und Listen erhalten (#lib/meals/shopping-picks.ts).
 	let picked = $state<Record<string, boolean>>({});
-	let seen: Record<string, string | null> = {};
+	let seen: SeenLists = {};
 	$effect.pre(() => {
-		const previous = untrack(() => picked);
-		const next: Record<string, boolean> = {};
-		for (const n of data.needs) {
-			const known = n.key in seen && seen[n.key] === n.onList;
-			next[n.key] = known ? (previous[n.key] ?? preselected(n)) : preselected(n);
-		}
-		seen = Object.fromEntries(data.needs.map((n) => [n.key, n.onList]));
-		picked = next;
+		const next = nextPicks(
+			data.needs,
+			untrack(() => picked),
+			seen
+		);
+		seen = next.seen;
+		picked = next.picked;
 	});
 	let mounted = $state(false);
 	onMount(() => {
 		mounted = true;
 	});
-	const pickedCount = $derived(data.needs.filter((n) => !n.openItem && picked[n.key]).length);
+	const pickedCount = $derived(countPicked(data.needs, picked));
 
-	// Ziel-Liste je Zutat. Eigene Änderungen bleiben bei Live-Updates erhalten.
 	let chosen = $state<Record<string, string>>({});
 	$effect.pre(() => {
 		const previous = untrack(() => chosen);
-		chosen = Object.fromEntries(data.needs.map((n) => [n.key, previous[n.key] ?? n.listId]));
+		chosen = nextTargets(data.needs, previous);
 	});
-	const listOf = (n: Need) => chosen[n.key] ?? n.listId;
+	const listOf = (n: Need) => targetOf(n, chosen);
 	/** Noch auf keiner Liste – nur diese stehen zur Auswahl. */
 	const open = $derived(data.needs.filter((n) => !n.openItem));
 	/** Schon offen auf einer Liste – lassen sich noch verschieben. */
 	const listed = $derived(data.needs.filter((n) => n.openItem));
-	/** Geschäft noch unbekannt und nicht umgestellt: eigene Gruppe am Ende. */
-	const isUnknown = (n: Need) => !n.known && listOf(n) === n.listId;
 	const defaultListName = $derived(data.lists.find((l) => l.id === data.defaultListId)?.name ?? '');
 	/** Zutaten nach Ziel-Liste gruppiert (Reihenfolge der Listen), Unbekannte zuletzt. */
-	const groups = $derived(
-		[
-			...data.lists.map((list) => ({
-				key: list.id,
-				title: list.name,
-				hint: '',
-				needs: open.filter((n) => !isUnknown(n) && listOf(n) === list.id)
-			})),
-			{
-				key: 'neu',
-				title: 'Geschäft noch unbekannt',
-				hint: `Kommen auf „${defaultListName}“, wenn du nichts anderes wählst.`,
-				needs: open.filter(isUnknown)
-			}
-		].filter((g) => g.needs.length > 0)
-	);
+	const groups = $derived(groupNeeds(data.needs, data.lists, chosen, defaultListName));
 	/** „Aldi 9 · Rewe 2“ – was der Knopf einträgt. */
-	const summary = $derived(
-		data.lists
-			.map((list) => ({
-				name: list.name,
-				count: open.filter((n) => picked[n.key] && listOf(n) === list.id).length
-			}))
-			.filter((x) => x.count > 0)
-			.map((x) => `${x.name} ${x.count}`)
-			.join(' · ')
-	);
+	const summary = $derived(pickSummary(data.needs, data.lists, picked, chosen));
 
 	const weekday = (date: string) => WEEKDAYS_SHORT[new Date(`${date}T12:00:00Z`).getUTCDay()];
 	const rangeHref = (days: number) =>

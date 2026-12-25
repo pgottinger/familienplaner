@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { FAMILY_COLOR, colorsFor, eventBackground, stripe, tint } from './colors.ts';
+import { FAMILY_COLOR, colorsFor, eventBackground, eventColors, stripe, tint } from './colors.ts';
 
 describe('colors', () => {
 	it('tint und Hintergrund', () => {
@@ -24,5 +24,21 @@ describe('colors', () => {
 			{ id: 'b', name: 'B', kuerzel: 'B', farbe: '#b' }
 		];
 		expect(colorsFor(['b', 'x', 'a'], persons)).toEqual(['#a', '#b']);
+	});
+});
+
+describe('eventColors', () => {
+	const persons = [
+		{ id: 'a', name: 'Anna', kuerzel: 'A', farbe: '#111111' },
+		{ id: 'b', name: 'Ben', kuerzel: 'B', farbe: '#222222' }
+	];
+
+	it('nimmt die Farben der Personen in Spaltenreihenfolge', () => {
+		expect(eventColors(['b', 'a'], persons)).toEqual(['#111111', '#222222']);
+	});
+
+	it('nimmt ohne bekannte Person die Farbe der Familie', () => {
+		expect(eventColors([], persons)).toEqual([FAMILY_COLOR]);
+		expect(eventColors(['geloescht'], persons)).toEqual([FAMILY_COLOR]);
 	});
 });

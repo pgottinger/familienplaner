@@ -70,7 +70,8 @@ Die Masse der Tests liegt auf den Ebenen 2 und 3: Sie sind schnell (alle zusamme
 
 ### Ebene 2 – Unit-Tests reiner Funktionen
 
-- Funktionen ohne Datenbank und ohne Netz: `src/lib/dates.ts`, `src/lib/calendar`, `src/lib/chores/periods.ts`, `src/lib/meals/ingredients.ts`, `src/lib/school`, `src/lib/shopping/ops.ts`, die Regeln des Service Workers (`src/lib/shopping/sw-rules.ts`), Parser und Formatierer in `src/lib/server/*/`.
+- Funktionen ohne Datenbank und ohne Netz: `src/lib/dates.ts`, `src/lib/calendar`, `src/lib/chores`, `src/lib/meals`, `src/lib/score`, `src/lib/school`, `src/lib/finance`, `src/lib/shopping/ops.ts`, die Regeln des Service Workers (`src/lib/shopping/sw-rules.ts`), Parser und Formatierer in `src/lib/server/*/`.
+- Dazu die aus Komponenten ausgelagerte Logik (Issue #72): Links mit Query, Diagramm-Geometrie, Abhängigkeiten zwischen Formularfeldern, Auswahl- und Eingabezustände (siehe [Abschnitt 5](#5-regeln-für-tests), „Komponenten“).
 - Viele Fälle pro Funktion, gern tabellarisch mit `it.each`.
 - Hier gehören alle Randfälle von Datum und Zeit hin (siehe [Abschnitt 5](#5-regeln-für-tests)).
 
@@ -169,6 +170,13 @@ Diese Regeln gelten für jeden neuen und geänderten Test.
 - Fehlerfälle und Grenzen testen, nicht nur den Erfolgsfall: ungültige Eingaben, zu lange Texte, gelöschte Bezüge, doppeltes Senden.
 - **Fehlerbehebung = erst ein Test, der den Fehler zeigt**, dann die Korrektur. Der Test bleibt als Regressionstest.
 
+**Komponenten** (Issue #72)
+
+- Svelte-Komponenten und `+page.svelte` enthalten **nur Darstellung und Verdrahtung**: Props und Zustand, Aufrufe von Actions, Ereignisse, Klassen und Texte im Markup. Svelte-Komponenten haben keine eigenen Tests.
+- Alles, was sich ohne DOM rechnen lässt, gehört als reine Funktion nach `src/lib/<bereich>/` und bekommt dort Unit-Tests (Ebene 2): Berechnungen (Diagramm-Geometrie, Summen, Gruppierungen), Zustandsübergänge (Eingaben gegenüber Live-Daten, Auswahl, Haken), Abhängigkeiten zwischen Feldern, Formatierung von Texten und Datumsangaben, Links mit Query-Parametern.
+- Faustregel: Mehr als eine Handvoll Zeilen Logik im Skript-Block, eine Verzweigung über mehrere Fälle oder Logik, die schon einmal fehleranfällig war, wird ausgelagert. Bleiben dürfen kurze Ausdrücke, die nur Daten an das Markup reichen, und Code, der den DOM oder Browser-APIs braucht (Scrollen, Fokus, `afterNavigate`).
+- Gleiche Logik in mehreren Komponenten wird einmal ausgelagert statt kopiert (z. B. `eventColors`, `moveId`/`neighboursAt`). Datums-Hilfen nicht neu schreiben, sondern die vorhandenen importieren.
+
 **Geschwindigkeit**
 
 - Die ganze Suite soll unter 10 Sekunden bleiben. Kein `setTimeout` in Tests; Wartezeiten über übergebene Zeitpunkte lösen.
@@ -229,6 +237,7 @@ Eine Änderung ist fertig, wenn alle zutreffenden Punkte erfüllt sind. Diese Li
 **Code**
 
 - [ ] Fachlogik liegt in `src/lib/server/<bereich>/`, Routen bleiben dünn ([Architektur](architektur.md#3-bausteine)).
+- [ ] Komponenten enthalten nur Darstellung und Verdrahtung; Berechnungen, Zustandsübergänge und Formatierung liegen als getestete reine Funktionen in `src/lib/<bereich>/` ([Abschnitt 5](#5-regeln-für-tests)).
 - [ ] Schemaänderungen per `npm run db:generate`, Migration eingecheckt und mit bestehenden Daten verträglich.
 - [ ] Änderungen melden sich live (`publish` + `depends`/`live`).
 - [ ] Die [Sicherheitsregeln für neue Features](sicherheit.md#7-sicherheitsregeln-für-neue-features) sind erfüllt (Zugriff, Eingaben, Browser, Daten, Abhängigkeiten).
@@ -296,5 +305,5 @@ Eine Änderung ist fertig, wenn alle zutreffenden Punkte erfüllt sind. Diese Li
 | --- | --- | --- | --- |
 | Keine automatisierten End-to-End-Tests im Browser | Playwright brächte eine große Abhängigkeit und Browser-Downloads in die CI; Ebene 5 wird bisher per Skript erledigt | Wenn Oberflächenfehler zunehmen: Playwright für wenige Kernabläufe (Einkauf offline, Termin anlegen, Kiosk) | #70 |
 | Die IndexedDB-Zugriffe in `offline-db.ts` (Outbox in Einfügereihenfolge, `outboxSettle` in einer Transaktion, Snapshot nur bei neuerem Stand, Löschen beim Abmelden, Verbindung freigeben bei `versionchange`) und die Handler des Service Workers (Cache API, `respondWith`, Zeitlimit 4 s, Weiterleitung auf die zuletzt benutzte Liste, Background Sync) sind ohne Tests. Getestet sind seit #71 Abgleich, Zustand und Auslöser (nachgebildete Outbox, gefälschtes `fetch`), die reinen Teile von `offline-db.ts` und alle Entscheidungen des Service Workers (`sw-rules.ts`) | IndexedDB und Cache API gibt es in Node nicht; ein selbst geschriebener Ersatz würde das Falsche testen | `fake-indexeddb` als Dev-Abhängigkeit (Entscheidung im PR zu #71), Handler im Rahmen von Playwright | #71, #70 |
-| Svelte-Komponenten ohne Tests | Logik steckt bewusst in `.ts`-Dateien | Komponenten-Logik weiter in testbare Funktionen auslagern | #72 |
+| Svelte-Komponenten ohne Tests | Logik steckt bewusst in `.ts`-Dateien; die lohnendsten Stellen sind seit #72 ausgelagert (Kalender, Finanzdiagramme, Monatsstände, Zutaten-Auswahl, Aufgaben, Wertung) | übrige Kandidaten (Einkaufsliste mit Outbox, Anhänge, Finanzplan, Posten-Formular, Einkaufsstatistik, `BucketChart`, „Wer bist du?“ in `KioskShell`) nach der Regel in [Abschnitt 5](#5-regeln-für-tests) auslagern, wenn sie ohnehin geändert werden | #72 |
 | Mindestwerte gelten je Bereich nur zusammen: Vitest rechnet einen Glob-Mindestwert über alle Dateien, eine ungetestete Datei fällt neben gut getesteten nicht auf (so war es bei `calendar/index.ts` bis #109) | Einzeln liegen noch Dateien darunter, vor allem `attachments/service.ts` (0 %, Laufzeit-Hülle mit Aufräum-Timer und Sperre), `auth/devices.ts`, `meals/validate.ts`, `db/index.ts`, `db/schema.ts` und die Zweige mehrerer `stats.ts` | diese Dateien testen oder begründet ausnehmen, dann `perFile: true` für `src/lib/server/**` in `vite.config.ts` | – |

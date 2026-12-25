@@ -12,7 +12,7 @@
  *   ersten bis zur Inhaltszeile des letzten Tags.
  */
 import { holidaysInMonth } from './holidays.ts';
-import { schoolHolidayOn, type SchoolHoliday } from './school-holidays.ts';
+import { schoolHolidayOn, showsSchoolHolidayName, type SchoolHoliday } from './school-holidays.ts';
 import type { CalendarEvent } from './types.ts';
 
 /** Schlüssel der Spalte „Familie“ (Termine ohne Personen-Zuordnung). */
@@ -345,4 +345,59 @@ export function scrollAnchorIndex(planner: Planner, maxBack = 3): number {
 		if (bar.startIndex <= today && bar.endIndex >= today) anchor = Math.min(anchor, bar.startIndex);
 	}
 	return Math.max(anchor, today - maxBack);
+}
+
+/** Spur- und Zeilenvorlagen des CSS-Grids sowie die Spuren des Bands über alle Personen. */
+export interface PlannerTemplate {
+	/** `grid-template-columns`: Datum, je Spalte die Balkenspuren und die Inhaltsspur, ggf. Essen. */
+	columns: string;
+	/** `grid-template-rows`: leere Kopfzeile, dann je Tag Band- und Inhaltszeile. */
+	rows: string;
+	/** `grid-column` des Bands: von der ersten bis zur letzten Personenspalte. */
+	bandColumn: string;
+}
+
+export function plannerTemplate(planner: Planner, withMeals: boolean): PlannerTemplate {
+	const columns = [
+		'4rem',
+		...planner.columns.flatMap((c) => [
+			...Array.from({ length: c.laneCount }, () => '1.375rem'),
+			c.personId ? 'minmax(6.25rem, 1fr)' : 'minmax(5.75rem, 1fr)'
+		]),
+		...(withMeals ? ['minmax(6.25rem, 1fr)'] : [])
+	].join(' ');
+	const rows = [
+		// Zeile 1 ist die (ausgelagerte) Kopfzeile und bleibt im Körper leer.
+		'0',
+		// Tage mit Band brauchen keine Mindesthöhe in der Inhaltszeile.
+		...planner.bands.flatMap((b) => [
+			'auto',
+			b.length ? 'minmax(0.25rem, auto)' : 'minmax(2.5rem, auto)'
+		])
+	].join(' ');
+	const personColumns = planner.columns.filter((c) => c.personId);
+	const bandColumn = personColumns.length
+		? `${personColumns[0].firstTrack} / ${personColumns[personColumns.length - 1].contentTrack + 1}`
+		: '2 / 3';
+	return { columns, rows, bandColumn };
+}
+
+/**
+ * Tage der Listenansicht: nur mit Terminen, heute, Feiertage und Schulferien, deren Name an
+ * diesem Tag erscheint.
+ */
+export function listDays(
+	days: readonly PlannerDay[],
+	events: readonly CalendarEvent[]
+): { day: PlannerDay; events: CalendarEvent[] }[] {
+	const monthStart = days[0]?.date ?? '';
+	return days
+		.map((day) => ({ day, events: eventsOnDay(events, day.date) }))
+		.filter(
+			(r) =>
+				r.events.length > 0 ||
+				r.day.today ||
+				r.day.holiday ||
+				(r.day.schoolHoliday && showsSchoolHolidayName(r.day.date, r.day.schoolHoliday, monthStart))
+		);
 }

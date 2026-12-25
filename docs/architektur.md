@@ -131,12 +131,13 @@ Abhängigkeiten zeigen nur nach unten: Routen kennen Fachmodule, Fachmodule kenn
 | `src/routes/api/` | `events` (Server-Sent Events), `einkauf/sync` (Offline-Abgleich), `sitzung` (Touch der Sitzung am Familiengerät, #94), `finanzen/export` (Excel-Export, nur Eltern), `anhaenge/[id]` (Foto eines Anhangs, Issue #67) |
 | `src/routes/login`, `logout`, `einrichtung`, `geraet`, `healthz` | Anmeldung, Ersteinrichtung, Einstellungen des Familiengeräts und Abmelden mit Admin-PIN (`geraet/abmelden`), Healthcheck |
 | `src/lib/server/` | Fachlogik und Datenbank, nur auf dem Server |
-| `src/lib/components/` | gemeinsame Svelte-Komponenten (Listenzeilen, Formulare, Kalenderansichten, Kiosk) |
+| `src/lib/components/` | gemeinsame Svelte-Komponenten (Listenzeilen, Formulare, Kalenderansichten, Kiosk); nur Darstellung und Verdrahtung, Berechnungen liegen in den reinen Modulen darunter (Issue #72) |
 | `src/lib/help/` | Hilfethemen je Seite (`topics.ts`, `Help<Bereich>.svelte`) |
 | `src/lib/dates.ts` | Datums- und Zeitzonen-Hilfen für Client und Server (Issue #108): `TIME_ZONE`, `todayInBerlin`, `berlinDay`, `berlinDateTime`, `addDays`, `daysBetween`, `weekdayMon`, `mondayOf`, `isValidDate`; alle Bereiche nutzen nur diese |
-| `src/lib/calendar`, `chores`, `meals`, `score` | reine Funktionen für Client und Server (Raster, Zeiträume, Zutaten-Parser, Punkte) |
+| `src/lib/calendar`, `chores`, `meals`, `score` | reine Funktionen für Client und Server (Raster, Zeiträume, Zutaten-Parser, Punkte); dazu ausgelagerte Logik der Seiten (Issue #72): Kalender-Links (`calendar/links.ts`), Grid-Vorlagen und Listentage (`calendar/grid.ts`), Termin-Farben (`calendar/colors.ts`), Tage am Familiengerät (`calendar/upcoming.ts`), Aufgaben-Formular und -Links (`chores/form.ts`, `chores/links.ts`), Zutaten-Auswahl beim Einkaufen (`meals/shopping-picks.ts`), Wochenüberschriften im Essensplan (`meals/format.ts`), Texte der Familienwertung (`score/format.ts`) |
+| `src/lib/reorder.ts` | Reihenfolge ohne Ziehen (Pfeil-Knöpfe ohne JavaScript) und Nachbarn `beforeId`/`afterId` für `SortableList` und die Wochenaufgaben |
 | `src/lib/school` | reine Funktionen der Schule (Issue #66): Schultag aus Plan, Ferien, Feiertagen und Änderung (`day.ts`), Umschaltung heute/morgen um 15 Uhr (`focus.ts`), Uhrzeiten (`time.ts`), Fachfarben (`colors.ts`), Kürzel (`subjects.ts`), Noten (`grades.ts`) |
-| `src/lib/finance` | reine, deterministische Geldrechnung der Finanzen: Cent-Beträge und Rundung (`money.ts`), Monate (`months.ts`), Kaskade, Blöcke, Konten-Netto, Flüsse, Versionen (`plan.ts`), Liquiditätsverlauf (`liquidity.ts`), erfundene Beispieldaten (`fixture.ts`) |
+| `src/lib/finance` | reine, deterministische Geldrechnung der Finanzen: Cent-Beträge und Rundung (`money.ts`), Monate (`months.ts`), Kaskade, Blöcke, Konten-Netto, Flüsse, Versionen (`plan.ts`), Liquiditätsverlauf (`liquidity.ts`), Geometrie der Diagramme (`charts.ts`), Eingaben auf der Seite „Monatsstände“ (`balance-edits.ts`), erfundene Beispieldaten (`fixture.ts`) |
 | `src/lib/shopping/` | Offline-Einkauf im Browser und Service Worker: Operationen, IndexedDB, Outbox |
 | `src/service-worker/` | Caching und Background Sync |
 | `static/` | Manifest, Icons, Monatsbilder, `offline.html` |

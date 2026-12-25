@@ -6,6 +6,7 @@
 <script lang="ts">
 	import { formatEuro } from '#lib/finance/money.ts';
 	import { monthShort } from '#lib/finance/months.ts';
+	import { savingsChart } from '#lib/finance/charts.ts';
 
 	interface Props {
 		points: { month: string; ist: number | null; soll: number | null }[];
@@ -15,52 +16,11 @@
 
 	let { points, label }: Props = $props();
 
-	const W = 320;
-	const H = 160;
-	const PAD = { top: 10, right: 8, bottom: 22, left: 56 };
+	const FRAME = { width: 320, height: 160, pad: { top: 10, right: 8, bottom: 22, left: 56 } };
+	const { width: W, height: H, pad: PAD } = FRAME;
 
-	const values = $derived(
-		points.flatMap((p) => [p.ist, p.soll]).filter((v): v is number => v !== null)
-	);
-	// Bereich von kleinstem bis größtem Wert mit etwas Rand, nicht ab 0 (Review F-K4): Sonst
-	// liegen Ist und Soll bei großen Ständen als eine Linie oben am Rand.
-	const lo = $derived(values.length ? Math.min(...values) : 0);
-	const hi = $derived(values.length ? Math.max(...values) : 0);
-	const margin = $derived((hi - lo) * 0.08 || Math.max(Math.abs(hi) * 0.05, 100));
-	const top = $derived(hi + margin);
-	const bottom = $derived(lo - margin);
-	const span = $derived(top - bottom || 1);
-	const y = (cents: number) => PAD.top + ((top - cents) / span) * (H - PAD.top - PAD.bottom);
-	/** Beschriftung der y-Achse: größter und kleinster Wert. */
-	const yTicks = $derived(hi === lo ? [hi] : [hi, lo]);
-	const x = (i: number) =>
-		PAD.left +
-		(points.length <= 1
-			? (W - PAD.left - PAD.right) / 2
-			: (i / (points.length - 1)) * (W - PAD.left - PAD.right));
-
-	/** Pfad aus Teilstücken: jede Lücke beginnt ein neues Stück (`M`). */
-	function path(key: 'ist' | 'soll'): string {
-		let d = '';
-		let open = false;
-		points.forEach((p, i) => {
-			const v = p[key];
-			if (v === null) {
-				open = false;
-				return;
-			}
-			d += `${open ? 'L' : 'M'}${x(i).toFixed(1)},${y(v).toFixed(1)}`;
-			open = true;
-		});
-		return d;
-	}
-	const ticks = $derived(
-		points.length <= 1
-			? points.map((_, i) => i)
-			: [0, Math.floor((points.length - 1) / 2), points.length - 1].filter(
-					(v, i, a) => a.indexOf(v) === i
-				)
-	);
+	const chart = $derived(savingsChart(points, FRAME));
+	const { top, bottom, x, y, yTicks, ticks, path } = $derived(chart);
 </script>
 
 <svg viewBox="0 0 {W} {H}" class="h-auto w-full" role="img" aria-label={label}>

@@ -6,14 +6,13 @@
 	import { afterNavigate } from '$app/navigation';
 	import Avatar from '#lib/components/Avatar.svelte';
 	import {
-		FAMILY_COLOR,
-		colorsFor,
 		eventBackground,
+		eventColors,
 		stripe,
 		type CalendarPerson
 	} from '#lib/calendar/colors.ts';
 	import { chipTime, relativeDay, shortDate, untilLabel } from '#lib/calendar/format.ts';
-	import { eventsOnDay, isAllPersons, type PlannerDay } from '#lib/calendar/grid.ts';
+	import { isAllPersons, listDays, type PlannerDay } from '#lib/calendar/grid.ts';
 	import { schoolHolidayTitle, showsSchoolHolidayName } from '#lib/calendar/school-holidays.ts';
 	import type { CalendarEvent } from '#lib/calendar/types.ts';
 
@@ -29,18 +28,7 @@
 
 	const personIds = $derived(persons.map((p) => p.id));
 	const monthStart = $derived(days[0]?.date ?? '');
-	const rows = $derived(
-		days
-			.map((day) => ({ day, events: eventsOnDay(events, day.date) }))
-			.filter(
-				(r) =>
-					r.events.length > 0 ||
-					r.day.today ||
-					r.day.holiday ||
-					(r.day.schoolHoliday &&
-						showsSchoolHolidayName(r.day.date, r.day.schoolHoliday, monthStart))
-			)
-	);
+	const rows = $derived(listDays(days, events));
 
 	// Beim Öffnen des aktuellen Monats zum heutigen Tag springen – nach dem Seitenwechsel,
 	// weil SvelteKit dabei selbst nach oben scrollt (Issue #63). Nur einmal je Monat, damit
@@ -56,10 +44,7 @@
 		document.getElementById('heute')?.scrollIntoView({ block: 'start' });
 	});
 
-	function colorsOf(event: CalendarEvent): string[] {
-		const c = colorsFor(event.personIds, persons);
-		return c.length ? c : [FAMILY_COLOR];
-	}
+	const colorsOf = (event: CalendarEvent) => eventColors(event.personIds, persons);
 </script>
 
 <!-- eslint-disable svelte/no-navigation-without-resolve -- eventHref liefert bereits aufgelöste Links -->

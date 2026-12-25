@@ -75,3 +75,22 @@ export function noteLines(note: string | null): string[] {
 		)
 		.filter(Boolean);
 }
+
+/** Name für Screenreader: „Bad putzen, Mo 14.12.: erledigt von Anna“ bzw. „…: Anna, Ben“. */
+export function occurrenceDayLabel(
+	choreName: string,
+	occ: {
+		periodStart: string;
+		done: boolean;
+		doneBy: { name: string } | null;
+		assignees: readonly { name: string }[];
+	}
+): string {
+	const who = occ.done
+		? `erledigt${occ.doneBy ? ` von ${occ.doneBy.name}` : ''}`
+		: occ.assignees.length
+			? occ.assignees.map((p) => p.name).join(', ')
+			: 'offen';
+	const day = `${weekdayShort(occ.periodStart)} ${occ.periodStart.slice(8, 10)}.${occ.periodStart.slice(5, 7)}.`;
+	return `${choreName}, ${day}: ${who}`;
+}

@@ -15,7 +15,14 @@
 	import TodoCheck from '#lib/components/TodoCheck.svelte';
 	import { live } from '#lib/live.svelte.ts';
 	import { addDays } from '#lib/dates.ts';
-	import { occurrenceLabel, weekRangeLabel, weekdayShort } from '#lib/chores/format.ts';
+	import { actionUrl, weekQuery } from '#lib/chores/links.ts';
+	import {
+		occurrenceDayLabel,
+		occurrenceLabel,
+		weekRangeLabel,
+		weekdayShort
+	} from '#lib/chores/format.ts';
+	import { moveId, neighboursAt } from '#lib/reorder.ts';
 	import { reopenLock } from '#lib/score/undo.ts';
 	import type { PageProps } from './$types';
 
@@ -42,32 +49,19 @@
 	);
 
 	const base = resolve('/(app)/aufgaben');
-	function weekHref(monday: string, onlyMine: boolean): string {
-		const parts = [
-			monday !== data.currentMonday ? `woche=${monday}` : '',
-			onlyMine ? 'meine' : ''
-		].filter(Boolean);
-		return parts.length ? `${base}?${parts.join('&')}` : base;
-	}
+	const weekHref = (monday: string, onlyMine: boolean) =>
+		base + weekQuery(monday, data.currentMonday, onlyMine);
 	/** Action-URL, die Woche und Filter behält (auch ohne JavaScript). */
-	function act(name: 'done' | 'take' | 'reorder'): string {
-		const q = weekHref(data.monday, data.onlyMine).slice(base.length);
-		return q ? `${q}&/${name}` : `?/${name}`;
-	}
+	const act = (name: 'done' | 'take' | 'reorder') =>
+		actionUrl(weekQuery(data.monday, data.currentMonday, data.onlyMine), name);
 	const detailHref = (id: string) => resolve('/(app)/aufgaben/[id]', { id });
 	const names = (persons: { name: string }[]) => persons.map((p) => p.name).join(', ');
 	/** Von jemand anderem erledigt: nur diese Person und Eltern öffnen wieder (TM-06). */
 	const lockOf = (occ: ChoreView['occurrences'][number]) =>
 		occ.done ? reopenLock(occ.doneBy, data) : null;
 
-	function dayLabel(chore: ChoreView, occ: ChoreView['occurrences'][number]): string {
-		const who = occ.done
-			? `erledigt${occ.doneBy ? ` von ${occ.doneBy.name}` : ''}`
-			: occ.assignees.length
-				? names(occ.assignees)
-				: 'offen';
-		return `${chore.name}, ${weekdayShort(occ.periodStart)} ${occ.periodStart.slice(8, 10)}.${occ.periodStart.slice(5, 7)}.: ${who}`;
-	}
+	const dayLabel = (chore: ChoreView, occ: ChoreView['occurrences'][number]) =>
+		occurrenceDayLabel(chore.name, occ);
 
 	// Ziehen und Ablegen innerhalb einer Gruppe (gemeinsames Verhalten, #lib/sortable.svelte.ts).
 	type Unit = 'day' | 'week' | 'month';
@@ -81,12 +75,12 @@
 	let savedUnit: Unit | null = null;
 
 	function save(unit: Unit, id: string, order: string[]) {
-		const to = order.indexOf(id);
 		savedUnit = unit;
 		reorderId = id;
 		// Nachbarn aus der sichtbaren Liste; bei „Meine“ fehlen ggf. Aufgaben dazwischen.
-		reorderBefore = order[to + 1] ?? '';
-		reorderAfter = order[to - 1] ?? '';
+		const n = neighboursAt(order, order.indexOf(id));
+		reorderBefore = n.beforeId;
+		reorderAfter = n.afterId;
 		// Erst nach dem Aktualisieren der versteckten Felder abschicken.
 		void tick().then(() => reorderForm?.requestSubmit());
 	}
@@ -95,14 +89,6 @@
 		week: new Sortable({ onSave: (id, order) => save('week', id, order) }),
 		month: new Sortable({ onSave: (id, order) => save('month', id, order) })
 	};
-
-	/** `ids` mit dem Eintrag von Stelle `from` an Stelle `to` (für die ↑↓-Knöpfe ohne JavaScript). */
-	function moved(ids: string[], from: number, to: number): string[] {
-		const order = [...ids];
-		if (to < 0 || to >= order.length) return order;
-		order.splice(to, 0, ...order.splice(from, 1));
-		return order;
-	}
 
 	/** Aufgaben einer Gruppe in der (beim Ziehen lokal umgestellten) Reihenfolge. */
 	const shown = (unit: Unit, chores: ChoreView[]) => sorters[unit].order(chores, (c) => c.id);
@@ -123,11 +109,11 @@
 		{@const i = ids.indexOf(chore.id)}
 		<div class="flex w-8 shrink-0 flex-col justify-center pl-1">
 			{#each [{ to: i - 1, icon: 'chevronUp', label: 'nach oben' }, { to: i + 1, icon: 'chevronDown', label: 'nach unten' }] as const as m (m.icon)}
-				{@const order = moved(ids, i, m.to)}
+				{@const n = neighboursAt(moveId(ids, i, m.to), m.to)}
 				<form method="POST" action={act('reorder')}>
 					<input type="hidden" name="id" value={chore.id} />
-					<input type="hidden" name="beforeId" value={order[m.to + 1] ?? ''} />
-					<input type="hidden" name="afterId" value={order[m.to - 1] ?? ''} />
+					<input type="hidden" name="beforeId" value={n.beforeId} />
+					<input type="hidden" name="afterId" value={n.afterId} />
 					<button
 						type="submit"
 						disabled={m.to < 0 || m.to >= ids.length}

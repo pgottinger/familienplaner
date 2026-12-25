@@ -13,12 +13,12 @@
 	import SchoolCard from './school/SchoolCard.svelte';
 	import type { CardEntry } from '#lib/school/card.ts';
 	import { OFFLINE_OFF } from '#lib/connection.svelte.ts';
-	import { FAMILY_COLOR, colorsFor, stripe } from '#lib/calendar/colors.ts';
+	import { eventColors, stripe } from '#lib/calendar/colors.ts';
 	import { chipTime, relativeDay } from '#lib/calendar/format.ts';
 	import type { CalendarEvent } from '#lib/calendar/types.ts';
+	import { wallDays } from '#lib/calendar/upcoming.ts';
 	import { doneChores, doneDetail } from '#lib/chores/done.ts';
 	import { occurrenceLabel } from '#lib/chores/format.ts';
-	import { addDays } from '#lib/dates.ts';
 	import type { Period } from '#lib/chores/periods.ts';
 
 	type PersonRef = { id: string; name: string; kuerzel: string; farbe: string };
@@ -79,25 +79,13 @@
 	// Nur Einkaufslisten mit offenen Artikeln
 	const shoppingFilled = $derived(shopping.filter((l) => l.openCount > 0));
 
-	// Heute und morgen immer zeigen – auch ohne Termine (an der Wand klarer);
-	// die weiteren Tage nur, wenn etwas ansteht.
-	const calendarDays = $derived.by(() => {
-		if (!days) return null;
-		const tomorrow = addDays(today, 1);
-		const fixed = [today, tomorrow].map((date) => ({
-			date,
-			events: days.find((d) => d.date === date)?.events ?? []
-		}));
-		return [...fixed, ...days.filter((d) => d.date > tomorrow)];
-	});
+	// Heute und morgen immer zeigen, die weiteren Tage nur, wenn etwas ansteht.
+	const calendarDays = $derived(days ? wallDays(days, today) : null);
 
 	const openChores = $derived(chores.filter((c) => !c.occurrence.done));
 	const done = $derived(doneChores(chores));
 
-	function colorsOf(event: CalendarEvent): string[] {
-		const c = colorsFor(event.personIds, persons);
-		return c.length ? c : [FAMILY_COLOR];
-	}
+	const colorsOf = (event: CalendarEvent) => eventColors(event.personIds, persons);
 	const eventPersons = (event: CalendarEvent) =>
 		persons.filter((p) => event.personIds.includes(p.id));
 
