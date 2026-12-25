@@ -11,6 +11,7 @@ import {
 import { parseEventForm } from '#lib/server/calendar/event-form.ts';
 import { todayInBerlin } from '#lib/server/todos/index.ts';
 import { eventToFormValues, formValues } from '#lib/calendar/event-defaults.ts';
+import { webUrlOrNull } from '#lib/url.ts';
 import type { EditScope } from '#lib/calendar/types.ts';
 import { calendarUrl, loadPersons, parseView } from '../../../shared.server.ts';
 import type { Actions, PageServerLoad } from './$types';
@@ -41,7 +42,7 @@ export const load: PageServerLoad = async ({ params, url }) => {
 			scope,
 			confirmDelete,
 			loadError: result.error,
-			googleLink: cached?.htmlLink ?? null,
+			googleLink: webUrlOrNull(cached?.htmlLink),
 			editable: null
 		};
 	}
@@ -51,8 +52,13 @@ export const load: PageServerLoad = async ({ params, url }) => {
 		scope,
 		confirmDelete,
 		loadError: null,
-		googleLink: result.event.htmlLink,
-		editable: { ...result.event, values: eventToFormValues(result.event.event) }
+		googleLink: webUrlOrNull(result.event.htmlLink),
+		editable: {
+			...result.event,
+			// Live aus Google gelesen: nur http(s)-Links ausgeben (TM-07).
+			htmlLink: webUrlOrNull(result.event.htmlLink),
+			values: eventToFormValues(result.event.event)
+		}
 	};
 };
 

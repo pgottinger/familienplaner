@@ -10,6 +10,7 @@
 	import Icon from '#lib/components/Icon.svelte';
 	import { FAMILY_COLOR, colorsFor, stripe, type CalendarPerson } from '#lib/calendar/colors.ts';
 	import { whenLabel } from '#lib/calendar/format.ts';
+	import { isWebUrl } from '#lib/url.ts';
 	import type { CalendarEvent } from '#lib/calendar/types.ts';
 
 	interface Props {
@@ -154,7 +155,7 @@
 				</div>
 			{/if}
 
-			{#if event.htmlLink}
+			{#if event.htmlLink && isWebUrl(event.htmlLink)}
 				<a
 					href={event.htmlLink}
 					target="_blank"
