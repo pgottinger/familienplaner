@@ -1217,6 +1217,22 @@ try {
 			expect(res.status === 403, `Status ${res.status}`);
 		});
 	}
+	// Kiosk-Regel über die Route-ID, nicht den kodierten Pfad (TM-05, Issue #97).
+	for (const [label, path, expected] of [
+		['Todo abhaken', '/todos/[list]/[item]?/toggle', 409],
+		['kodierter Pfad', '/to%64os/[list]/[item]?/toggle', 409],
+		['kodierte Action', '/todos/[list]/[item]?/%74oggle', 409],
+		// Schrägstrich am Ende: SvelteKit leitet vor dem Hook um, die Action läuft nicht.
+		['Schrägstrich am Ende', '/todos/[list]/[item]/?/toggle', 308]
+	]) {
+		await check('Familiengerät', `ohne „Wer bist du?“: ${label} → ${expected}`, async () => {
+			expect(jar.has('device') && !jar.has('session'), 'nicht im Kioskmodus');
+			const [, , list, item] = todoPath.split('/');
+			const target = path.replace('[list]', list).replace('[item]', item);
+			const res = await request(target, { form: { id: item, done: 'true' } });
+			expect(res.status === expected, `Status ${res.status}`);
+		});
+	}
 	await check(
 		'Finanzen',
 		'Familiengerät mit „Wer bist du?“ = Elternteil: POST → 403 (nicht 409)',
