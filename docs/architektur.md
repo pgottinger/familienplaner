@@ -547,7 +547,7 @@ Ein Tablet in der Küche ist **ohne Person** angemeldet, über das Cookie `devic
 - Seitenaufrufe sehen eine Platzhalter-Person (nichts ist „meins“); die Startseite zeigt die Kiosk-Ansicht (`KioskHome`, `KioskShell`).
 - Bei Änderungen, bei denen die Person zählt (Liste `ACTOR_ACTIONS` in `src/lib/kiosk.ts`: Todo abhaken, Aufgabe erledigt/übernehmen, Einkauf abschließen, Bewerten), fragt die Oberfläche „Wer bist du?“ und setzt das kurzlebige Cookie `fp_actor` (15 s). Der Hook übernimmt diese Person **nur für genau diese schreibende Anfrage** und löscht das Cookie sofort. Alle anderen Änderungen laufen ohne Nachfrage und speichern über `actingPersonId(locals)` keine Person (Issue #65).
 - Die gewählte Person hat am Gerät nie Admin- oder Elternrechte (`actorPerson` setzt `isAdmin: false`, `role: 'child'`; TM-04/#96). Finanzen sind am Gerät immer gesperrt (403, auch mit Auswahl).
-- Schreiben ohne Auswahl ⇒ **409** nur bei den Actions aus `ACTOR_ACTIONS`; der Rest und der Offline-Einkaufsabgleich speichern ohne Person – außer „Einkauf abschließen“, das die gewählte Person in der Operation mitbringt (Abschnitt 8). Einstellungen, `/konto` sowie Stundenpläne bearbeiten und Noten (Issue #66) sind am Gerät gesperrt (**403**). Ein vorhandenes `session`-Cookie hat Vorrang vor `device`.
+- Schreiben ohne Auswahl ⇒ **409** nur bei den Actions aus `ACTOR_ACTIONS` (Schlüssel: Route-ID; der Hook prüft `event.route.id` und den Action-Namen, nicht den Pfad, #97); der Rest und der Offline-Einkaufsabgleich speichern ohne Person – außer „Einkauf abschließen“, das die gewählte Person in der Operation mitbringt (Abschnitt 8). Einstellungen, `/konto` sowie Stundenpläne bearbeiten und Noten (Issue #66) sind am Gerät gesperrt (**403**). Ein vorhandenes `session`-Cookie hat Vorrang vor `device`.
 
 ### Sicherheitsmaßnahmen im Überblick
 
@@ -639,7 +639,7 @@ Weitere, planerische Entscheidungen stehen im [Umsetzungsplan](umsetzungsplan.md
 6. **Oberfläche** nach den [UX-Richtlinien](ux-richtlinien.md) mit den gemeinsamen Bausteinen; Menüeintrag in `nav.ts`.
 7. **Hilfe**: Thema in `src/lib/help/topics.ts` und Text in `Help<Bereich>.svelte`.
 8. Wenn Erledigungen zählen sollen: in `activity` protokollieren (`server/score/log.ts`) und Punkte in `score/points.ts`.
-9. Am Familiengerät prüfen: Zählt bei einer Action die Person, in `ACTOR_ACTIONS` (`src/lib/kiosk.ts`) eintragen; sonst `actingPersonId(locals)` statt `locals.person.id` speichern.
+9. Am Familiengerät prüfen: Zählt bei einer Action die Person, mit Route-ID in `ACTOR_ACTIONS` (`src/lib/kiosk.ts`) eintragen; sonst `actingPersonId(locals)` statt `locals.person.id` speichern.
 
 ## 16. Grenzen und bekannte Kompromisse
 

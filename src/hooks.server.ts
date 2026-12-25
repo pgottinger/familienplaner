@@ -23,7 +23,7 @@ import {
 	validateSessionToken
 } from '#lib/server/auth/index.ts';
 import { themeColorMeta } from '#lib/theme.ts';
-import { needsActor } from '#lib/kiosk.ts';
+import { formActionName, routeNeedsActor } from '#lib/kiosk.ts';
 
 /**
  * Sicherheits-Header für jede Antwort der App (docs/sicherheit.md). Die Content Security
@@ -156,9 +156,10 @@ export const handle: Handle = async ({ event, resolve }) => {
 			event.locals.person = devicePlaceholder(deviceResult.device);
 			// Ohne Auswahl nur Änderungen, bei denen die Person nicht zählt (Issue #65,
 			// Liste in #lib/kiosk.ts); sie speichern ohne Person (`actingPersonId`).
-			// Der Einkaufs-Abgleich (Offline-Warteschlange) ebenso.
+			// Der Einkaufs-Abgleich (Offline-Warteschlange) ebenso. Entscheidung über die
+			// Route-ID, nicht den kodierten Pfad (`/to%64os/…`, TM-05, Issue #97).
 			const actorRequired =
-				(routeId.startsWith('/(app)') && needsActor(event.url)) ||
+				routeNeedsActor(event.route.id, formActionName(event.url)) ||
 				(routeId.startsWith('/api/') && routeId !== '/api/einkauf/sync');
 			if (isWrite && actorRequired) {
 				return plainResponse(409, 'Bitte zuerst auswählen, wer du bist.');
