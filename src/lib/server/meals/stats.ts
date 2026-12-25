@@ -4,8 +4,9 @@
  * Lieblingsgerichte lange nicht dran waren und wer wie bewertet.
  */
 import { asc, eq, lte } from 'drizzle-orm';
-import { mealPlanEntry, person, recipe, recipeRating, recipeTag, tag } from '../db/schema.ts';
+import { mealPlanEntry, recipe, recipeRating, recipeTag, tag } from '../db/schema.ts';
 import type { Db } from '../auth/db-type.ts';
+import { listPersonRefs, type PersonRef } from '../auth/persons.ts';
 import { RATINGS, type Rating } from '../../meals/ratings.ts';
 import {
 	dayNumber,
@@ -64,9 +65,9 @@ interface Input {
 	/** Alle Plan-Einträge bis heute (aufsteigend). */
 	plan: PlanRow[];
 	recipes: { id: string; title: string }[];
-	ratings: { recipeId: string; personId: string; rating: string }[];
+	ratings: { recipeId: string; personId: string; rating: Rating }[];
 	recipeTags: { recipeId: string; name: string }[];
-	persons: { id: string; name: string; farbe: string; kuerzel: string }[];
+	persons: PersonRef[];
 }
 
 /** Reine Auswertung (testbar ohne DB). */
@@ -153,7 +154,7 @@ export function computeMealStats(
 		.map((p) => {
 			const counts = Object.fromEntries(RATINGS.map((r) => [r, 0])) as Record<Rating, number>;
 			for (const r of input.ratings) {
-				if (r.personId === p.id && r.rating in counts) counts[r.rating as Rating]++;
+				if (r.personId === p.id && r.rating in counts) counts[r.rating]++;
 			}
 			return { ...p, counts, total: RATINGS.reduce((n, r) => n + counts[r], 0) };
 		})
@@ -216,11 +217,7 @@ export function mealStats(db: Db, period: StatsPeriodKey, today: string): MealSt
 				.from(recipeTag)
 				.innerJoin(tag, eq(tag.id, recipeTag.tagId))
 				.all(),
-			persons: db
-				.select({ id: person.id, name: person.name, farbe: person.farbe, kuerzel: person.kuerzel })
-				.from(person)
-				.orderBy(asc(person.createdAt))
-				.all()
+			persons: listPersonRefs(db)
 		},
 		periodDays(period),
 		today

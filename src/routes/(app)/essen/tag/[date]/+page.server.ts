@@ -13,7 +13,7 @@ import {
 	setEntry
 } from '#lib/server/meals/index.ts';
 import { formText } from '#lib/server/shopping/index.ts';
-import { isValidDate } from '#lib/server/todos/index.ts';
+import { isValidDate } from '#lib/dates.ts';
 import { notify, planChoices, planUrl, requirePerson } from '../../shared.server.ts';
 import type { Actions, PageServerLoad } from './$types';
 

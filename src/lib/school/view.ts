@@ -2,7 +2,7 @@
  * Anzeige des Stundenplans (Issue #66): Wochentage, Blättern und kurze Texte für die Seiten
  * unter /schule. Läuft auch im Browser.
  */
-import { addDays, mondayOf, weekdayMon } from '../chores/periods.ts';
+import { addDays, mondayOf, weekdayMon } from '../dates.ts';
 import {
 	CHANGE_KIND_LABELS,
 	planWeekday,

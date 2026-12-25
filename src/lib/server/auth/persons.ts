@@ -1,15 +1,15 @@
 import { and, asc, count, eq, ne, sql } from 'drizzle-orm';
-import { person } from '../db/schema';
-import type { Db } from './db-type';
-import { hashPin, isValidPin } from './pin';
-import { checkPersonPin } from './login';
-import { invalidatePersonSessions } from './session';
+import { person } from '../db/schema.ts';
+import type { Db } from './db-type.ts';
+import { hashPin, isValidPin } from './pin.ts';
+import { checkPersonPin } from './login.ts';
+import { invalidatePersonSessions } from './session.ts';
 import { isRole, toRole, type Role } from '../../roles.ts';
 import type { Theme } from '../../theme.ts';
 import { auditPersonDeleted, auditRights } from '../finance/audit.ts';
 import { publish } from '../events.ts';
 import { removePersonFromChores } from '../chores/remove-person.ts';
-import { todayInBerlin } from '../todos/dates.ts';
+import { todayInBerlin } from '../../dates.ts';
 
 /** Feste Palette gut unterscheidbarer Farben (weiße Schrift gut lesbar). */
 export const FARBEN = [
@@ -412,6 +412,23 @@ export function deletePersonError(db: Db, target: PersonRights): string | null {
 	if (target.role === 'parent' && countParents(db) <= 1)
 		return 'Die letzte Person mit der Rolle Eltern kann nicht gelöscht werden.';
 	return null;
+}
+
+/** Person zur Anzeige und Auswahl (Avatar, Name), ohne PIN- und Rechtedaten. */
+export interface PersonRef {
+	id: string;
+	name: string;
+	kuerzel: string;
+	farbe: string;
+}
+
+/** Alle Personen als `PersonRef`, Reihenfolge wie in den Einstellungen. */
+export function listPersonRefs(db: Db): PersonRef[] {
+	return db
+		.select({ id: person.id, name: person.name, kuerzel: person.kuerzel, farbe: person.farbe })
+		.from(person)
+		.orderBy(asc(person.createdAt), asc(person.name))
+		.all();
 }
 
 /** Öffentliche Personendaten (ohne PIN-Hash), sortiert nach Erstellung. */

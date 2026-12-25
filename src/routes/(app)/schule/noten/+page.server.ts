@@ -2,7 +2,7 @@ import { fail } from '@sveltejs/kit';
 import { db } from '#lib/server/db/index.ts';
 import { actingPersonId } from '#lib/server/auth/index.ts';
 import { formString } from '#lib/server/auth/persons.ts';
-import { todayInBerlin } from '#lib/server/todos/index.ts';
+import { todayInBerlin } from '#lib/dates.ts';
 import {
 	deleteGrade,
 	gradeSubjectChoices,

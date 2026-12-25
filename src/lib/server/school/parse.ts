@@ -7,7 +7,8 @@ import { formString } from '../auth/persons.ts';
 import { isSubjectColor } from '../../school/colors.ts';
 import { normalizeGrade } from '../../school/grades.ts';
 import { KUERZEL_MAX } from '../../school/subjects.ts';
-import { isDate, normalizeTime, toMinutes } from '../../school/time.ts';
+import { isValidDate } from '../../dates.ts';
+import { normalizeTime, toMinutes } from '../../school/time.ts';
 import { BLOCK_KINDS, CHANGE_KINDS, type BlockKind, type ChangeKind } from '../../school/day.ts';
 
 import {
@@ -91,7 +92,7 @@ export function parsePlanForm(form: FormData): {
 	};
 	const errors: Errors<'person' | 'validFrom' | 'copyFrom'> = {};
 	if (!isUuid(values.personId)) errors.person = 'Bitte ein Kind auswählen.';
-	if (!isDate(values.validFrom)) errors.validFrom = 'Bitte ein gültiges Datum eingeben.';
+	if (!isValidDate(values.validFrom)) errors.validFrom = 'Bitte ein gültiges Datum eingeben.';
 	if (values.copyFromId && !isUuid(values.copyFromId)) errors.copyFrom = 'Unbekannter Plan.';
 	return { values, errors };
 }
@@ -303,7 +304,7 @@ export function checkChange(values: ChangeFormValues): {
 } {
 	const errors: ChangeErrors = {};
 	if (!isUuid(values.personId)) errors.person = 'Bitte ein Kind auswählen.';
-	if (!isDate(values.date)) errors.date = 'Bitte ein gültiges Datum eingeben.';
+	if (!isValidDate(values.date)) errors.date = 'Bitte ein gültiges Datum eingeben.';
 	const kind = (CHANGE_KINDS as readonly string[]).includes(values.kind)
 		? (values.kind as ChangeKind)
 		: null;
@@ -390,7 +391,7 @@ export function checkGrade(values: GradeFormValues): {
 } {
 	const errors: GradeErrors = {};
 	if (!isUuid(values.personId)) errors.person = 'Bitte ein Kind auswählen.';
-	if (!isDate(values.date)) errors.date = 'Bitte ein gültiges Datum eingeben.';
+	if (!isValidDate(values.date)) errors.date = 'Bitte ein gültiges Datum eingeben.';
 	if (!values.subject) errors.subject = 'Bitte ein Fach eingeben.';
 	else checkLength(errors, 'subject', values.subject, GRADE_SUBJECT_MAX, 'Das Fach');
 	const grade = normalizeGrade(values.grade);

@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { eq, sql } from 'drizzle-orm';
 import { chore, person } from '../db/schema.ts';
-import { createTestDb } from '../auth/test-db.ts';
+import { createTestDb } from '../db/test-db.ts';
 import type { Db } from '../auth/db-type.ts';
 import { deletePerson } from '../auth/persons.ts';
 import { getChoreValues, newChoreValues, saveChore, type ChoreFormValues } from './index.ts';

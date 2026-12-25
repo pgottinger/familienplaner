@@ -1,6 +1,6 @@
 /** Gruppierung der eigenen Termine für die Startseite. */
 import { compareEvents } from './grid.ts';
-import { addDays } from './month-view.ts';
+import { addDays } from '../dates.ts';
 import type { CalendarEvent } from './types.ts';
 
 export interface UpcomingDay {

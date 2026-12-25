@@ -5,7 +5,7 @@
  */
 import { holidaysInYear } from '../calendar/holidays.ts';
 import { schoolHolidayOn } from '../calendar/school-holidays.ts';
-import { weekdayMon } from '../chores/periods.ts';
+import { weekdayMon } from '../dates.ts';
 import { toMinutes } from './time.ts';
 
 /** Wochentage des Plans: 1 = Montag … 5 = Freitag. */
@@ -13,12 +13,12 @@ export const WEEKDAYS = [1, 2, 3, 4, 5] as const;
 export const WEEKDAY_LABELS = ['Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag'];
 export const WEEKDAY_SHORT = ['Mo', 'Di', 'Mi', 'Do', 'Fr'];
 
-export type BlockKind = 'care' | 'club';
-export const BLOCK_KINDS: readonly BlockKind[] = ['care', 'club'];
+export const BLOCK_KINDS = ['care', 'club'] as const;
+export type BlockKind = (typeof BLOCK_KINDS)[number];
 export const BLOCK_KIND_LABELS: Record<BlockKind, string> = { care: 'Betreuung', club: 'AG' };
 
-export type ChangeKind = 'cancel' | 'end_early' | 'off' | 'info';
-export const CHANGE_KINDS: readonly ChangeKind[] = ['cancel', 'end_early', 'off', 'info'];
+export const CHANGE_KINDS = ['cancel', 'end_early', 'off', 'info'] as const;
+export type ChangeKind = (typeof CHANGE_KINDS)[number];
 export const CHANGE_KIND_LABELS: Record<ChangeKind, string> = {
 	cancel: 'Stunden fallen aus',
 	end_early: 'Schluss früher',

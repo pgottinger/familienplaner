@@ -12,7 +12,7 @@ import {
 	spendingStats,
 	STATS_PERIODS
 } from '#lib/server/shopping/index.ts';
-import { todayInBerlin } from '#lib/server/todos/index.ts';
+import { todayInBerlin } from '#lib/dates.ts';
 import { notify, requirePerson } from '../../einkauf/shared.server.ts';
 import type { Actions, PageServerLoad } from './$types';
 

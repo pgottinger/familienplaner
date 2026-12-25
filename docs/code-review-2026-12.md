@@ -74,21 +74,29 @@ Neue Issues: [#105](https://github.com/pgottinger/familienplaner/issues/105) Off
 
 ## 4. Verbesserungen
 
-### V-1 Datums- und Zeitzonen-Hilfen mehrfach → #108
+### V-1 Datums- und Zeitzonen-Hilfen mehrfach → #108 – behoben
 
 `addDays` gibt es viermal (`src/lib/chores/periods.ts:31`, `src/lib/calendar/month-view.ts:31`, `src/lib/server/calendar/time.ts:72`, `src/lib/calendar/event-defaults.ts:29`), den Berliner Kalendertag fünfmal (`server/todos/dates.ts:21`, `server/stats/common.ts:36`, `server/shopping/dates.ts:12`, `chores/done.ts:43`, `server/calendar/time.ts`), `TIME_ZONE` zweimal. Module holen sie quer aus fachfremden Bereichen (`server/meals/plan.ts:12` aus der Monatsansicht des Kalenders, `server/score/index.ts:10` aus der Einkaufsstatistik, rund 20 Routen `todayInBerlin` aus dem Todo-Modul). Vorschlag: ein Modul `src/lib/dates.ts`.
 
-### V-2 Personen-Referenzen mehrfach → #108
+- **Behoben in #108:** `src/lib/dates.ts` (rein, Client und Server) mit `TIME_ZONE`, `todayInBerlin`, `berlinDay`, `berlinDateTime`, `addDays`, `daysBetween`, `weekdayMon`, `mondayOf`, `isValidDate`; Tests in `dates.spec.ts` (aus `todos/dates.spec.ts`, `periods.spec.ts`, `calendar/time.spec.ts`, `school/time.spec.ts`, `shopping/stats.spec.ts`, `month-view.spec.ts`). Entfernt wurden auch die später hinzugekommenen Doppel in der Schule (`isDate`, `berlinParts` in `school/time.ts`), den Finanzen (`dateOfDate`, `berlinDate`) und `weekStart` der Statistik. `server/todos/dates.ts` enthält nur noch die Anzeige der Fälligkeiten, `server/shopping/dates.ts` nur `daysSince`; `server/calendar/time.ts` rechnet weiter Wandzeiten beliebiger Zeitzonen um (Google).
+
+### V-2 Personen-Referenzen mehrfach → #108 – behoben
 
 `PersonRef` in `server/todos/items.ts:22` und `server/calendar/assign.ts:13`, `PersonInfo` in `server/score/index.ts:50`; Abfragen `listPersonRefs`, `loadPersonRefs`, `listActorChoices` und dreimal `listPersons(db).map(({ id, name, kuerzel, farbe }) => …)` in Routen.
 
-### V-3 Routen-Hilfen mehrfach → #108
+- **Behoben in #108:** Typ `PersonRef` und Abfrage `listPersonRefs(db)` (Reihenfolge wie in den Einstellungen) nur noch in `server/auth/persons.ts`. Ersetzt sind `listActorChoices`, `listPersonInfo` der Wertung, die Personenabfragen der Statistiken (Einkauf, Todos, Aufgaben, Essen) und die `listPersons(db).map(…)` in Startseite, Kalender und Anmeldung; `SchoolChild` und `listDeviceAdmins` nutzen den Typ. Der Kalender braucht statt der Farbe die Google-E-Mail: `CalendarPerson` (abgeleitet von `PersonRef`) mit `loadCalendarPersons`.
+
+### V-3 Routen-Hilfen mehrfach → #108 – behoben
 
 `requirePerson` viermal mit verschiedenen Fehlertexten (`todos/`, `aufgaben/`, `essen/`, `einkauf/shared.server.ts`); `ensureDefaultList` mit gleichem Namen, aber anderem Rückgabewert in Todos (`boolean`) und Einkauf (`{ lists, created }`); `createTestDb()` liegt im Modul `auth`, wird aber überall genutzt.
 
-### V-4 Enum-Spalten untypisiert → #108
+- **Behoben in #108:** `requirePerson` nur noch in `server/auth/guards.ts` (einheitlich 401 „Bitte zuerst anmelden.“); die `shared.server.ts` von Todos, Aufgaben, Essen, Einkauf und Schule reichen sie weiter, `attachment-actions.server.ts` nutzt sie direkt. `ensureDefaultList` liefert auch in Todos `{ lists, created }`. `createTestDb()` liegt in `server/db/test-db.ts`. Relative Importe haben überall eine Dateiendung (auch `server/todos/`, Tests in `chores/` und zwei Routen der Personenverwaltung); CLAUDE.md nennt die Regel.
+
+### V-4 Enum-Spalten untypisiert → #108 – behoben
 
 `assign_mode`, `rotation_unit`, `status`, `kind`, `rating` sind im Schema `string` und werden beim Lesen gecastet (`chores/index.ts:137, 167, 432`, `shopping/sync.ts:236`, `score/index.ts:118, 191`, `meals/stats.ts:156`). `text(…, { enum: [...] })` in Drizzle typisiert ohne Migration.
+
+- **Behoben in #108:** Typisiert sind `chore.assign_mode`, `frequency_unit`, `rotation_unit`, `shopping_sync_op.status`, `activity.kind`, `recipe_rating.rating` und aus den neuen Bereichen `school_block.kind`, `school_day_change.kind`, `fin_plan_item.kind`, `fin_loan_special.kind` – mit den Konstanten der reinen Module (`ASSIGN_MODES`, `PERIOD_UNITS`, `ACTIVITY_KINDS`, `RATINGS`, `BLOCK_KINDS`, `CHANGE_KINDS`, `ITEM_KINDS`, `SPECIAL_KINDS`). `npm run db:generate` erzeugt keine Migration. Die Casts beim Lesen sind entfernt; die vorsichtigen Prüfungen beim Lesen (`kind in counts`, Rückfall auf „expense“/„once“) bleiben. Formularwerte werden weiter nach der Prüfung gecastet. Nicht typisiert sind Spalten, die beim Lesen ohnehin über eine Funktion laufen (`person.role` → `toRole`, `theme` → `toTheme`, `fin_account.kind`, `fin_plan.lock_mode`), und `source`-Spalten ohne Cast.
 
 ### V-5 Live-Topics doppelt gepflegt – behoben
 

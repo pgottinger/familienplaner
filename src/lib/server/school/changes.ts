@@ -15,7 +15,7 @@ export function toDayChange(row: SchoolDayChange): DayChange {
 	return {
 		id: row.id,
 		date: row.date,
-		kind: row.kind as DayChange['kind'],
+		kind: row.kind,
 		periods: row.periods ? row.periods.split(',').map(Number).filter(Number.isInteger) : [],
 		endTime: row.endTime,
 		reason: row.reason,

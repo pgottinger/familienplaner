@@ -8,11 +8,11 @@
 import { roundDiv } from './money.ts';
 import { addMonths, monthOfDate, monthStart } from './months.ts';
 
-export type ItemKind = 'income' | 'expense' | 'transfer';
+export const ITEM_KINDS = ['income', 'expense', 'transfer'] as const;
+export type ItemKind = (typeof ITEM_KINDS)[number];
 export type Stage = 'income' | 'running' | 'saving' | 'other';
 export type Basis = 'month' | 'year';
 
-export const ITEM_KINDS: readonly ItemKind[] = ['income', 'expense', 'transfer'];
 export const STAGES: readonly Stage[] = ['income', 'running', 'saving', 'other'];
 
 export const ITEM_KIND_LABELS: Record<ItemKind, string> = {

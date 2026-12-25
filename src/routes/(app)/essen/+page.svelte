@@ -15,7 +15,7 @@
 	import RatingList from '#lib/components/RatingList.svelte';
 	import Toast from '#lib/components/Toast.svelte';
 	import { dayMonth, WEEKDAYS_SHORT } from '#lib/calendar/format.ts';
-	import { weekdayMon } from '#lib/calendar/month-view.ts';
+	import { weekdayMon } from '#lib/dates.ts';
 	import { live } from '#lib/live.svelte.ts';
 	import { planWeekHeading } from '#lib/meals/format.ts';
 	import { fillConfirmText } from '#lib/meals/random.ts';

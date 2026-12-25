@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { person } from '../db/schema.ts';
-import { createTestDb } from '../auth/test-db.ts';
+import { createTestDb } from '../db/test-db.ts';
 import { addItem, createList, finishShopping, setChecked } from './index.ts';
 import {
 	amountInput,

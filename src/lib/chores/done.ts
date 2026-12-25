@@ -3,7 +3,7 @@
  * Abschnitt „Erledigt (n)“, aufgeklappt eine Liste mit Aufgabe, Bearbeiter und Zeitpunkt.
  * Läuft auch im Browser.
  */
-import { addDays } from './periods.ts';
+import { addDays, berlinDateTime } from '../dates.ts';
 import { shortDate } from './format.ts';
 
 export interface DoneChore<P> {
@@ -40,25 +40,9 @@ export function doneChores<P>(chores: ChoreWithOccurrence<P>[]): DoneChore<P>[] 
 		);
 }
 
-const berlin = new Intl.DateTimeFormat('en-CA', {
-	timeZone: 'Europe/Berlin',
-	year: 'numeric',
-	month: '2-digit',
-	day: '2-digit',
-	hour: '2-digit',
-	minute: '2-digit',
-	hourCycle: 'h23'
-});
-
-/** Zeitpunkt (ms) als Datum „2026-12-17“ und Uhrzeit „14:03“ in Europe/Berlin. */
-function berlinParts(ms: number): { date: string; time: string } {
-	const p = Object.fromEntries(berlin.formatToParts(new Date(ms)).map((x) => [x.type, x.value]));
-	return { date: `${p.year}-${p.month}-${p.day}`, time: `${p.hour}:${p.minute}` };
-}
-
 /** Wann erledigt? „heute, 14:03“, „gestern, 18:20“, sonst „Mo, 14.12.“. */
 export function doneWhen(ms: number, today: string): string {
-	const { date, time } = berlinParts(ms);
+	const { date, time } = berlinDateTime(new Date(ms));
 	if (date === today) return `heute, ${time}`;
 	if (date === addDays(today, -1)) return `gestern, ${time}`;
 	return shortDate(date);

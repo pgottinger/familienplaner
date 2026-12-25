@@ -1,6 +1,7 @@
 /** Anzeige von Plan-Tagen. Läuft auch im Browser. */
 import { relativeDay, shortDate } from '../calendar/format.ts';
-import { addDays, isoWeek, weekdayMon } from '../calendar/month-view.ts';
+import { isoWeek } from '../calendar/month-view.ts';
+import { weekdayMon } from '../dates.ts';
 
 /** „Heute, Mo, 14.12.“, „Morgen, Di, 15.12.“, sonst „Mi, 16.12.“. */
 export function planDayLabel(date: string, today: string): string {
@@ -28,5 +29,3 @@ export function planWeekHeading(
 	}
 	return `KW ${week}`;
 }
-
-export { addDays };

@@ -8,6 +8,7 @@
  *   Termine über Mitternacht zählen wie im Plan nur zum Starttag.
  * - Passt ein Tag nicht in `maxRows` Zeilen, zeigt die letzte Zeile „+N“.
  */
+import { addDays, weekdayMon } from '../dates.ts';
 import { compareEvents, isOvernight } from './grid.ts';
 import { holidaysInYear } from './holidays.ts';
 import { schoolHolidayOn, type SchoolHoliday } from './school-holidays.ts';
@@ -25,16 +26,6 @@ function toMs(date: string): number {
 
 function toDate(ms: number): string {
 	return new Date(ms).toISOString().slice(0, 10);
-}
-
-/** Datum um `days` Tage verschieben. */
-export function addDays(date: string, days: number): string {
-	return toDate(toMs(date) + days * DAY_MS);
-}
-
-/** Wochentag 0 = Montag … 6 = Sonntag. */
-export function weekdayMon(date: string): number {
-	return (new Date(toMs(date)).getUTCDay() + 6) % 7;
 }
 
 /** ISO-Kalenderwoche (Woche mit dem Donnerstag des Jahres). */

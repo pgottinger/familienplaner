@@ -1,5 +1,5 @@
 /** Texte der Statistikseite „Familienwertung“ (Issue #72): reine Funktionen. */
-import { addDays } from '../chores/periods.ts';
+import { addDays } from '../dates.ts';
 
 export type ScoreKind = 'chore' | 'todo' | 'shopping' | 'rating';
 

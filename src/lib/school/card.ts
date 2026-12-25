@@ -6,7 +6,7 @@
  */
 import type { SchoolDay } from './day.ts';
 import { focusDate, focusLabel } from './focus.ts';
-import { berlinParts } from './time.ts';
+import { berlinDay } from '../dates.ts';
 import { shortTime } from './view.ts';
 
 export interface CardChild {
@@ -47,7 +47,7 @@ export function schoolCard(
 		return day && day.status !== 'no_plan' ? [{ child: e.child, day }] : [];
 	});
 	if (rows.length === 0) return null;
-	return { date, title: `Schule ${focusLabel(date, berlinParts(now).date)}`, rows };
+	return { date, title: `Schule ${focusLabel(date, berlinDay(now))}`, rows };
 }
 
 /** Zweite Zeile je Kind: „Unterricht bis 11:30“, „Kernzeit bis 14:00“ ohne Doppeltes. */

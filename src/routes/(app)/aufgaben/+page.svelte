@@ -14,7 +14,7 @@
 	import Icon from '#lib/components/Icon.svelte';
 	import TodoCheck from '#lib/components/TodoCheck.svelte';
 	import { live } from '#lib/live.svelte.ts';
-	import { addDays } from '#lib/chores/periods.ts';
+	import { addDays } from '#lib/dates.ts';
 	import { actionUrl, weekQuery } from '#lib/chores/links.ts';
 	import {
 		occurrenceDayLabel,

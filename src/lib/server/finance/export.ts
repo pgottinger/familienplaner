@@ -5,7 +5,7 @@
  * kommen aus derselben Rechnung wie die Seiten (`view.ts`, `loan-view.ts`, T-197).
  */
 import type { Db } from '../auth/db-type.ts';
-import { berlinDateTime as berlinWall } from '../calendar/time.ts';
+import { TIME_ZONE, berlinDateTime as berlinWall, berlinDay } from '../../dates.ts';
 import { ACCOUNT_KIND_LABELS } from '../../finance/accounts.ts';
 import {
 	ITEM_KIND_LABELS,
@@ -47,10 +47,6 @@ function statusLabel(status: 'current' | 'future' | 'past', validFrom: string): 
 	return status === 'future' ? `ab ${monthShort(validFrom)}` : 'abgeschlossen';
 }
 
-function berlinDate(date: Date): string {
-	return new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Berlin' }).format(date);
-}
-
 /** Zeitpunkt als echtes Excel-Datum mit Uhrzeit (Ortszeit Berlin, Review F-K8). */
 function stamp(date: Date): Cell {
 	const wall = berlinWall(date);
@@ -59,7 +55,7 @@ function stamp(date: Date): Cell {
 
 function berlinDateTime(date: Date): string {
 	return new Intl.DateTimeFormat('de-DE', {
-		timeZone: 'Europe/Berlin',
+		timeZone: TIME_ZONE,
 		dateStyle: 'short',
 		timeStyle: 'short'
 	}).format(date);
@@ -117,7 +113,7 @@ function accountsSheet(data: ExportData): Sheet {
 				{ euro: a.startBalanceCents },
 				a.startFromBalance ? 'ja' : '',
 				{ euro: a.bufferCents },
-				a.archivedAt ? { date: berlinDate(a.archivedAt) } : null,
+				a.archivedAt ? { date: berlinDay(a.archivedAt) } : null,
 				a.description
 			])
 		]
@@ -984,7 +980,7 @@ export function exportFinance(
 		at: now
 	});
 	const data = writeXlsx(exportSheets(loadExportData(db, persons, now)));
-	return { filename: `Familienfinanzen-${berlinDate(now)}.xlsx`, data };
+	return { filename: `Familienfinanzen-${berlinDay(now)}.xlsx`, data };
 }
 
 /**

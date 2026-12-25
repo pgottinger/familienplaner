@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { noteLines, occurrenceDayLabel, occurrenceLabel, weekRangeLabel } from './format';
+import { noteLines, occurrenceDayLabel, occurrenceLabel, weekRangeLabel } from './format.ts';
 
 describe('Notiz als Aufzählung', () => {
 	it('macht aus jeder Zeile einen Punkt und entfernt eigene Aufzählungszeichen', () => {
