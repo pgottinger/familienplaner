@@ -11,13 +11,12 @@ import {
 } from '#lib/server/finance/index.ts';
 import { isUuid } from '#lib/server/finance/parse.ts';
 import { ACCOUNT_KIND_LABELS } from '#lib/finance/accounts.ts';
-import { isMonth, monthOfDate, monthShort } from '#lib/finance/months.ts';
+import { isMonth, monthOfDate } from '#lib/finance/months.ts';
 import {
-	formatMilliPct,
+	formatReturns,
 	RHYTHM_LABELS,
 	rhythmOf,
 	sectionAt,
-	sortSections,
 	targetAt,
 	type TargetPoint
 } from '#lib/finance/savings.ts';
@@ -28,19 +27,6 @@ function account(id: string) {
 	const a = isUuid(id) ? getAccount(db, id) : null;
 	if (!a) error(404, 'Konto nicht gefunden');
 	return a;
-}
-
-/** Angenommene Rendite des Sparplans als Text: „5 %“ oder „5 %, ab 07/2026 6 %“. */
-function returnsText(sections: { fromMonth: string; returnMilliPct: number }[]): string {
-	const parts: string[] = [];
-	let last: number | null = null;
-	for (const x of sortSections(sections)) {
-		if (x.returnMilliPct === last) continue;
-		const pct = formatMilliPct(x.returnMilliPct);
-		parts.push(last === null ? pct : `ab ${monthShort(x.fromMonth)} ${pct}`);
-		last = x.returnMilliPct;
-	}
-	return parts.join(', ');
 }
 
 /** Kontoseite (US-10, Bild 6): Beschreibung, Soll/Ist, Verlauf und Monatsliste. */
@@ -146,7 +132,7 @@ export const load: PageServerLoad = (event) => {
 		},
 		/** Renditen für die Legende und die Werte beim Antippen. */
 		returns: {
-			plan: s.sections.length ? returnsText(s.sections) : null,
+			plan: s.sections.length ? formatReturns(s.sections) : null,
 			historic: c.historic?.returnMilliPct ?? null
 		},
 		/** Werte am Ende des Diagramms je Linie. */

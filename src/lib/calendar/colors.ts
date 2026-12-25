@@ -46,3 +46,12 @@ export function colorsFor(
 	const set = new Set(personIds);
 	return persons.filter((p) => set.has(p.id)).map((p) => p.farbe);
 }
+
+/** Farben eines Termins: die der zugeordneten Personen, ohne Zuordnung die der Familie. */
+export function eventColors(
+	personIds: readonly string[],
+	persons: readonly CalendarPerson[]
+): string[] {
+	const colors = colorsFor(personIds, persons);
+	return colors.length ? colors : [FAMILY_COLOR];
+}

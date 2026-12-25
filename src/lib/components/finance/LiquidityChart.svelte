@@ -6,6 +6,7 @@
 <script lang="ts">
 	import { formatEuro } from '#lib/finance/money.ts';
 	import { dayLabel } from '#lib/finance/months.ts';
+	import { liquidityChart } from '#lib/finance/charts.ts';
 
 	interface Props {
 		start: string;
@@ -30,46 +31,14 @@
 		label
 	}: Props = $props();
 
-	const W = 320;
-	const H = 140;
-	const PAD = { top: 10, right: 8, bottom: 22, left: 8 };
+	const FRAME = { width: 320, height: 140, pad: { top: 10, right: 8, bottom: 22, left: 8 } };
+	const { width: W, height: H, pad: PAD } = FRAME;
 
-	/** Startstand, dann der Stand am Ende jedes Buchungstags. */
-	const series = $derived([
-		{ date: start, balance: startCents },
-		...days,
-		...(undated === null ? [] : [{ date: '', balance: undated }])
-	]);
-	const tick = (date: string) => (date ? dayLabel(date) : 'ohne Tag');
-	const values = $derived([...series.map((p) => p.balance), bufferCents, 0, startCents]);
-	const top = $derived(Math.max(...values));
-	const bottom = $derived(Math.min(...values));
-	const span = $derived(top - bottom || 1);
-	const y = (cents: number) => PAD.top + ((top - cents) / span) * (H - PAD.top - PAD.bottom);
-	const x = (i: number) =>
-		PAD.left + (series.length <= 1 ? 0 : (i / (series.length - 1)) * (W - PAD.left - PAD.right));
-	const path = $derived(
-		series
-			.map((p, i) => (i === 0 ? `M${x(0)},${y(p.balance)}` : `H${x(i)}V${y(p.balance)}`))
-			.join('') + `H${W - PAD.right}`
+	const chart = $derived(
+		liquidityChart({ start, startCents, bufferCents, days, min, minDate, undated }, FRAME)
 	);
-	/** Beschriftete Tage: ohne Überlappung (mindestens 34 Einheiten Abstand, zum rechtsbündigen letzten 52), der letzte immer. */
-	const labelled = $derived.by(() => {
-		const shown: number[] = [];
-		let last = -Infinity;
-		for (let i = series.length - 1; i >= 1; i--) {
-			if (i === series.length - 1 || last - x(i) >= (shown.length === 1 ? 52 : 34)) {
-				shown.push(i);
-				last = x(i);
-			}
-		}
-		return shown;
-	});
-	const minIndex = $derived.by(() => {
-		const i = series.findLastIndex((p) => p.date === minDate && p.balance === min);
-		// Tiefster Stand erst durch Posten ohne Tag: liegt am Zyklusende, also am letzten Punkt.
-		return i >= 0 ? i : series.findLastIndex((p) => p.balance === min);
-	});
+	const { series, bottom, x, y, path, labelled, minIndex } = $derived(chart);
+	const tick = (date: string) => (date ? dayLabel(date) : 'ohne Tag');
 </script>
 
 <svg

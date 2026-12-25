@@ -5,15 +5,19 @@
 -->
 <script lang="ts">
 	import {
-		FAMILY_COLOR,
-		colorsFor,
 		eventBackground,
+		eventColors,
 		stripe,
 		type CalendarPerson
 	} from '#lib/calendar/colors.ts';
 	import { shortHolidayName } from '#lib/calendar/holidays.ts';
 	import { schoolHolidayTitle, showsSchoolHolidayName } from '#lib/calendar/school-holidays.ts';
-	import { buildMonthView, type MonthBar, type MonthView } from '#lib/calendar/month-view.ts';
+	import {
+		barClipPath,
+		buildMonthView,
+		startTimeOn,
+		type MonthView
+	} from '#lib/calendar/month-view.ts';
 	import type { CalendarEvent } from '#lib/calendar/types.ts';
 
 	interface Props {
@@ -36,30 +40,7 @@
 
 	const WEEKDAYS = ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'];
 
-	function colorsOf(event: CalendarEvent): string[] {
-		const c = colorsFor(event.personIds, persons);
-		return c.length ? c : [FAMILY_COLOR];
-	}
-
-	/** Pfeilspitze an Kanten, an denen der Termin weitergeht. */
-	function arrowClip(bar: MonthBar): string | undefined {
-		if (!bar.continuesBefore && !bar.continuesAfter) return undefined;
-		const a = '5px';
-		const left = bar.continuesBefore ? [`${a} 0`, `0 50%`, `${a} 100%`] : ['0 0', '0 100%'];
-		const right = bar.continuesAfter
-			? [`calc(100% - ${a}) 100%`, `100% 50%`, `calc(100% - ${a}) 0`]
-			: ['100% 100%', '100% 0'];
-		// Reihenfolge: oben links → unten links → unten rechts → oben rechts.
-		const pts = bar.continuesBefore
-			? [left[0], left[1], left[2], ...right]
-			: [left[0], left[1], ...right];
-		return `polygon(${pts.join(', ')})`;
-	}
-
-	function time(event: CalendarEvent, date: string): string {
-		if (event.allDay || !event.startTime) return '';
-		return date === event.startDate ? event.startTime : '';
-	}
+	const colorsOf = (event: CalendarEvent) => eventColors(event.personIds, persons);
 
 	function dayTone(d: {
 		inMonth: boolean;
@@ -223,13 +204,13 @@
 						style:grid-column="{bar.start + 1} / span {bar.span}"
 						style:grid-row={bar.row + 2}
 						style:background={eventBackground(colors, 40)}
-						style:clip-path={arrowClip(bar)}
+						style:clip-path={barClipPath(bar)}
 						title={bar.event.title}
 					>
 						<span class="truncate">
-							{#if !isCompact && time(bar.event, week.days[bar.start].date)}
+							{#if !isCompact && startTimeOn(bar.event, week.days[bar.start].date)}
 								<span class="font-semibold tabular-nums">
-									{time(bar.event, week.days[bar.start].date)}
+									{startTimeOn(bar.event, week.days[bar.start].date)}
 								</span>
 							{/if}
 							{bar.event.title}
@@ -257,8 +238,8 @@
 						<span class="absolute inset-y-0 left-0 w-[3px]" style:background={stripe(colors)}
 						></span>
 						<span class="truncate">
-							{#if !isCompact && time(chip.event, d.date)}
-								<span class="font-semibold tabular-nums">{time(chip.event, d.date)}</span>
+							{#if !isCompact && startTimeOn(chip.event, d.date)}
+								<span class="font-semibold tabular-nums">{startTimeOn(chip.event, d.date)}</span>
 							{/if}
 							{chip.event.title}
 						</span>

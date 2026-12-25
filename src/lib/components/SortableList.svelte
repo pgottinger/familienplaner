@@ -10,6 +10,7 @@
 	import DragHandle from './DragHandle.svelte';
 	import Icon from './Icon.svelte';
 	import { DRAGGING_CLASS, Sortable } from '#lib/sortable.svelte.ts';
+	import { moveId, neighboursAt } from '#lib/reorder.ts';
 
 	interface Props {
 		items: T[];
@@ -30,23 +31,16 @@
 
 	const sorter = new Sortable({
 		onSave: (id, order) => {
-			const to = order.indexOf(id);
+			const n = neighboursAt(order, order.indexOf(id));
 			reorderId = id;
-			reorderBefore = order[to + 1] ?? '';
-			reorderAfter = order[to - 1] ?? '';
+			reorderBefore = n.beforeId;
+			reorderAfter = n.afterId;
 			void tick().then(() => reorderForm?.requestSubmit());
 		}
 	});
 
 	const list = $derived(sorter.order(items, (i) => i.id));
 	const ids = $derived(list.map((i) => i.id));
-
-	function moved(from: number, to: number): string[] {
-		const order = [...ids];
-		if (to < 0 || to >= order.length) return order;
-		order.splice(to, 0, ...order.splice(from, 1));
-		return order;
-	}
 </script>
 
 <form
@@ -77,11 +71,11 @@
 			{:else}
 				<div class="flex w-8 shrink-0 flex-col justify-center pl-1">
 					{#each [{ to: i - 1, icon: 'chevronUp', text: 'nach oben' }, { to: i + 1, icon: 'chevronDown', text: 'nach unten' }] as const as m (m.icon)}
-						{@const order = moved(i, m.to)}
+						{@const n = neighboursAt(moveId(ids, i, m.to), m.to)}
 						<form method="POST" {action}>
 							<input type="hidden" name="id" value={item.id} />
-							<input type="hidden" name="beforeId" value={order[m.to + 1] ?? ''} />
-							<input type="hidden" name="afterId" value={order[m.to - 1] ?? ''} />
+							<input type="hidden" name="beforeId" value={n.beforeId} />
+							<input type="hidden" name="afterId" value={n.afterId} />
 							<button
 								type="submit"
 								disabled={m.to < 0 || m.to >= ids.length}

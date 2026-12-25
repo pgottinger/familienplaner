@@ -8,7 +8,15 @@
  * am Monatsletzten (Stichtag wie bei den Ständen).
  */
 import { formatEuro, roundDiv } from './money.ts';
-import { addMonths, ALL_MONTHS, maskHas, monthRange, MONTH_NAMES, monthsOfMask } from './months.ts';
+import {
+	addMonths,
+	ALL_MONTHS,
+	maskHas,
+	monthRange,
+	MONTH_NAMES,
+	monthShort,
+	monthsOfMask
+} from './months.ts';
 
 /** Abschnitt eines Sparplans (gilt bis zum nächsten Abschnitt). */
 export interface SavingsSection {
@@ -336,6 +344,19 @@ export function formatMilliPct(milli: number): string {
 		.replace(/0+$/, '');
 	const sign = milli < 0 ? '−' : '';
 	return `${sign}${Math.floor(abs / 1000)}${frac ? `,${frac}` : ''} %`;
+}
+
+/** Angenommene Rendite der Abschnitte als Text: „5 %“ oder „5 %, ab 07/2027 6 %“. */
+export function formatReturns(sections: { fromMonth: string; returnMilliPct: number }[]): string {
+	const parts: string[] = [];
+	let last: number | null = null;
+	for (const x of sortSections(sections)) {
+		if (x.returnMilliPct === last) continue;
+		const pct = formatMilliPct(x.returnMilliPct);
+		parts.push(last === null ? pct : `ab ${monthShort(x.fromMonth)} ${pct}`);
+		last = x.returnMilliPct;
+	}
+	return parts.join(', ');
 }
 
 export interface BalanceEntry {

@@ -235,3 +235,23 @@ export function buildMonthView(
 	}
 	return { from, to, maxRows, weeks };
 }
+
+/** `clip-path` eines Balkens: Pfeilspitze an Kanten, an denen der Termin weitergeht. */
+export function barClipPath(
+	bar: Pick<MonthBar, 'continuesBefore' | 'continuesAfter'>
+): string | undefined {
+	if (!bar.continuesBefore && !bar.continuesAfter) return undefined;
+	const a = '5px';
+	const left = bar.continuesBefore ? [`${a} 0`, `0 50%`, `${a} 100%`] : ['0 0', '0 100%'];
+	const right = bar.continuesAfter
+		? [`calc(100% - ${a}) 100%`, `100% 50%`, `calc(100% - ${a}) 0`]
+		: ['100% 100%', '100% 0'];
+	// Reihenfolge: oben links → unten links → unten rechts → oben rechts.
+	return `polygon(${[...left, ...right].join(', ')})`;
+}
+
+/** Beginnzeit eines Termins, nur an seinem ersten Tag und nicht bei ganztägigen. */
+export function startTimeOn(event: CalendarEvent, date: string): string {
+	if (event.allDay || !event.startTime) return '';
+	return date === event.startDate ? event.startTime : '';
+}

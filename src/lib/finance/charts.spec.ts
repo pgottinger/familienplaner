@@ -1,0 +1,232 @@
+import { describe, expect, it } from 'vitest';
+import {
+	liquidityChart,
+	savingsChart,
+	savingsFrame,
+	type ChartFrame,
+	type LiquidityChartInput
+} from './charts.ts';
+
+// Einfache Zahlen: Innenfläche 100 × 100 ab (10, 10).
+const FRAME: ChartFrame = {
+	width: 120,
+	height: 120,
+	pad: { top: 10, right: 10, bottom: 10, left: 10 }
+};
+
+const input = (extra: Partial<LiquidityChartInput> = {}): LiquidityChartInput => ({
+	start: '2027-01-01',
+	startCents: 100_00,
+	bufferCents: 0,
+	days: [
+		{ date: '2027-01-05', balance: 50_00 },
+		{ date: '2027-01-15', balance: 0 }
+	],
+	min: 0,
+	minDate: '2027-01-15',
+	undated: null,
+	...extra
+});
+
+describe('liquidityChart', () => {
+	it('beginnt mit dem Startstand und hängt den Stand ohne Buchungstag als letzten Punkt an', () => {
+		const chart = liquidityChart(input({ undated: -20_00 }), FRAME);
+		expect(chart.series.map((p) => p.date)).toEqual(['2027-01-01', '2027-01-05', '2027-01-15', '']);
+		expect(chart.series.at(-1)?.balance).toBe(-20_00);
+	});
+
+	it('bildet den höchsten Stand oben und den tiefsten unten ab', () => {
+		const chart = liquidityChart(input(), FRAME);
+		expect(chart.y(100_00)).toBe(10);
+		expect(chart.y(0)).toBe(110);
+		expect(chart.y(50_00)).toBe(60);
+	});
+
+	it('nimmt Puffer und Nulllinie in den Bereich auf, auch wenn kein Stand sie erreicht', () => {
+		const chart = liquidityChart(
+			input({ startCents: 80_00, days: [{ date: '2027-01-05', balance: 60_00 }], min: 60_00 }),
+			{ ...FRAME }
+		);
+		expect(chart.bottom).toBe(0);
+		const high = liquidityChart(input({ bufferCents: 500_00 }), FRAME);
+		expect(high.top).toBe(500_00);
+	});
+
+	it('teilt bei überall gleichem Stand nicht durch null', () => {
+		const chart = liquidityChart(
+			input({ startCents: 0, days: [], min: 0, minDate: '2027-01-01' }),
+			FRAME
+		);
+		expect(chart.y(0)).toBe(10);
+		expect(chart.x(0)).toBe(10);
+	});
+
+	it('zeichnet eine Treppe bis zum rechten Rand', () => {
+		const chart = liquidityChart(input(), FRAME);
+		expect(chart.path).toBe('M10,10H60V60H110V110H110');
+	});
+
+	it('beschriftet den letzten Punkt immer und lässt zu dicht liegende weg', () => {
+		const days = Array.from({ length: 10 }, (_, i) => ({
+			date: `2027-01-${String(i + 2).padStart(2, '0')}`,
+			balance: 100_00 - i * 10_00
+		}));
+		const chart = liquidityChart(input({ days, min: 10_00, minDate: '2027-01-11' }), FRAME);
+		// Abstand je Punkt 10 Einheiten: zum letzten mindestens 52, danach mindestens 34.
+		expect(chart.labelled).toEqual([10, 4]);
+	});
+
+	it('beschriftet den Startpunkt nicht', () => {
+		const chart = liquidityChart(input({ days: [], min: 100_00, minDate: '2027-01-01' }), FRAME);
+		expect(chart.labelled).toEqual([]);
+	});
+
+	it('markiert den tiefsten Stand an seinem Tag, bei Gleichstand den späteren', () => {
+		const chart = liquidityChart(
+			input({
+				days: [
+					{ date: '2027-01-05', balance: 0 },
+					{ date: '2027-01-15', balance: 0 }
+				],
+				minDate: '2027-01-15'
+			}),
+			FRAME
+		);
+		expect(chart.minIndex).toBe(2);
+	});
+
+	it('markiert den tiefsten Stand am Zyklusende, wenn ihn erst die Posten ohne Tag erreichen', () => {
+		const chart = liquidityChart(
+			input({ undated: -30_00, min: -30_00, minDate: '2027-01-31' }),
+			FRAME
+		);
+		expect(chart.minIndex).toBe(3);
+	});
+
+	it('markiert nichts, wenn der tiefste Stand nicht in der Reihe liegt', () => {
+		expect(liquidityChart(input({ min: -1 }), FRAME).minIndex).toBe(-1);
+	});
+});
+
+describe('savingsChart', () => {
+	const points = [
+		{ month: '2026-11', ist: 1000_00, soll: 1000_00 },
+		{ month: '2026-12', ist: null, soll: 1100_00 },
+		{ month: '2027-01', ist: 1150_00, soll: 1200_00 },
+		{ month: '2027-02', ist: 1300_00, soll: null }
+	];
+
+	it('beginnt die y-Achse nicht bei 0, sondern knapp unter dem kleinsten Wert (Review F-K4)', () => {
+		const chart = savingsChart(points, FRAME);
+		// Spanne 300 €, Rand 8 % = 24 €.
+		expect(chart.bottom).toBe(976_00);
+		expect(chart.top).toBe(1324_00);
+		expect(chart.yTicks).toEqual([1300_00, 1000_00]);
+	});
+
+	it('gibt bei nur einem Wert einen Rand von 5 % und eine Beschriftung', () => {
+		const chart = savingsChart([{ month: '2027-01', ist: 1000_00, soll: null }], FRAME);
+		expect(chart.top - 1000_00).toBe(50_00);
+		expect(chart.yTicks).toEqual([1000_00]);
+		// Ein einzelner Monat steht in der Mitte.
+		expect(chart.x(0)).toBe(60);
+		expect(chart.ticks).toEqual([0]);
+	});
+
+	it('gibt bei Stand 0 mindestens einen Euro Rand', () => {
+		const chart = savingsChart([{ month: '2027-01', ist: 0, soll: 0 }], FRAME);
+		expect(chart.top).toBe(100);
+		expect(chart.bottom).toBe(-100);
+	});
+
+	it('kommt ohne Werte aus', () => {
+		const chart = savingsChart([], FRAME);
+		expect(chart.path('ist')).toBe('');
+		expect(chart.ticks).toEqual([]);
+	});
+
+	it('beginnt nach jeder Lücke ein neues Teilstück', () => {
+		const chart = savingsChart(points, FRAME);
+		expect(chart.path('ist').match(/[ML]/g)).toEqual(['M', 'M', 'L']);
+		expect(chart.path('soll').match(/[ML]/g)).toEqual(['M', 'L', 'L']);
+		expect(chart.path('ist').startsWith('M10.0,')).toBe(true);
+	});
+
+	it('beschriftet ersten, mittleren und letzten Monat ohne Doppelte', () => {
+		expect(savingsChart(points, FRAME).ticks).toEqual([0, 1, 3]);
+		expect(savingsChart(points.slice(0, 2), FRAME).ticks).toEqual([0, 1]);
+	});
+});
+
+describe('savingsChart mit Prognose, Fortschreibung und Ziel', () => {
+	const points = [
+		{ month: '2026-10', ist: 1000_00, soll: 1000_00, forecast: false, proj: null, hist: null },
+		{
+			month: '2026-11',
+			ist: 1100_00,
+			soll: 1150_00,
+			forecast: false,
+			proj: 1100_00,
+			hist: 1100_00
+		},
+		{ month: '2026-12', ist: null, soll: 1300_00, forecast: true, proj: 1250_00, hist: 1200_00 },
+		{ month: '2027-01', ist: null, soll: 1450_00, forecast: true, proj: 1400_00, hist: 1300_00 }
+	];
+
+	it('die Prognose setzt am letzten Verlaufsmonat an, die Fläche beginnt dazwischen', () => {
+		const chart = savingsChart(points, FRAME);
+		expect(chart.forecastFrom).toBe(2);
+		// x: 10, 43,3, 76,7, 110 → Mitte zwischen Index 1 und 2.
+		expect(chart.forecastX).toBeCloseTo(60);
+		expect(chart.path('soll', 'history').match(/[ML]/g)).toEqual(['M', 'L']);
+		expect(chart.path('soll', 'forecast').match(/[ML]/g)).toEqual(['M', 'L', 'L']);
+		expect(chart.path('proj').match(/[ML]/g)).toEqual(['M', 'L', 'L']);
+	});
+
+	it('Fortschreibungen und Zielbetrag gehören zum Wertebereich', () => {
+		const chart = savingsChart(points, FRAME, { month: '2027-01', cents: 2000_00 });
+		expect(chart.yTicks).toEqual([2000_00, 1000_00]);
+		expect(chart.targetIndex).toBe(3);
+		// Der Zielbetrag ist zugleich der größte Wert: keine zweite Beschriftung.
+		expect(chart.targetTick).toBe(false);
+		const mid = savingsChart(points, FRAME, { month: null, cents: 1200_00 });
+		expect(mid.targetTick).toBe(true);
+		expect(mid.targetIndex).toBe(-1);
+	});
+
+	it('Antippen wählt den nächsten Monat, begrenzt auf die Reihe', () => {
+		const chart = savingsChart(points, FRAME);
+		expect(chart.indexAt(10)).toBe(0);
+		expect(chart.indexAt(70)).toBe(2);
+		expect(chart.indexAt(500)).toBe(3);
+		expect(chart.indexAt(-50)).toBe(0);
+		expect(savingsChart([], FRAME).indexAt(50)).toBeNull();
+	});
+
+	it('breite Diagramme beschriften mehr Monate', () => {
+		const many = Array.from({ length: 121 }, (_, i) => ({
+			month: `m${i}`,
+			ist: null,
+			soll: i * 100
+		}));
+		const wide = savingsFrame(1000).frame;
+		expect(savingsChart(many, wide).ticks.length).toBeGreaterThan(3);
+		expect(savingsChart(many, savingsFrame(300).frame).ticks).toEqual([0, 60, 120]);
+	});
+});
+
+describe('savingsFrame', () => {
+	it('am Handy und vor dem Messen 320 × 180 mit Schrift 10', () => {
+		expect(savingsFrame(0)).toEqual({
+			frame: { width: 320, height: 180, pad: { top: 22, right: 8, bottom: 22, left: 56 } },
+			fs: 10
+		});
+		expect(savingsFrame(311).frame.width).toBe(320);
+	});
+
+	it('am Desktop echte Breite, Höhe bis 360 und Schrift 12', () => {
+		const { frame, fs } = savingsFrame(800);
+		expect([frame.width, frame.height, fs]).toEqual([800, 280, 12]);
+		expect(savingsFrame(2000).frame.height).toBe(360);
+	});
+});

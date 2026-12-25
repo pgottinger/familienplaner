@@ -8,6 +8,14 @@
 	import Icon from '#lib/components/Icon.svelte';
 	import StatsColumns from '#lib/components/StatsColumns.svelte';
 	import { live } from '#lib/live.svelte.ts';
+	import {
+		feedDetail,
+		kindCount,
+		standingBreakdown,
+		sundayOf,
+		weekRangeShort,
+		weeksWithPoints
+	} from '#lib/score/format.ts';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
@@ -15,21 +23,6 @@
 
 	const b = $derived(data.board);
 
-	type Kind = 'chore' | 'todo' | 'shopping' | 'rating';
-	const KIND_ORDER: Kind[] = ['chore', 'todo', 'shopping', 'rating'];
-	const NOUNS: Record<Kind, [string, string]> = {
-		chore: ['Aufgabe', 'Aufgaben'],
-		todo: ['Todo', 'Todos'],
-		shopping: ['Einkauf', 'Einkäufe'],
-		rating: ['Bewertung', 'Bewertungen']
-	};
-	const count = (n: number, kind: Kind) => `${n} ${NOUNS[kind][n === 1 ? 0 : 1]}`;
-
-	const dayMonth = new Intl.DateTimeFormat('de-DE', {
-		day: 'numeric',
-		month: 'numeric',
-		timeZone: 'UTC'
-	});
 	const longDay = new Intl.DateTimeFormat('de-DE', {
 		day: 'numeric',
 		month: 'long',
@@ -42,43 +35,14 @@
 		timeZone: 'Europe/Berlin'
 	});
 	const parse = (day: string) => new Date(`${day}T00:00:00Z`);
-	const sunday = (monday: string) => new Date(parse(monday).getTime() + 6 * 864e5);
-	const weekRange = (monday: string) =>
-		`${dayMonth.format(parse(monday))}–${dayMonth.format(sunday(monday))}`;
+	const sunday = (monday: string) => parse(sundayOf(monday));
 
 	const maxPoints = $derived(Math.max(1, ...b.current.standings.map((s) => s.points)));
 	const anyPoints = $derived(b.current.standings.some((s) => s.points > 0));
 	const isPrevWinner = (id: string) => b.previous.winners.some((p) => p.id === id);
 	/** Vergangene Wochen bis zur ältesten mit Punkten (davor gab es noch keine Daten). */
-	const pastWeeks = $derived.by(() => {
-		const last = b.history.findLastIndex((w) => w.winners.length > 0);
-		return b.history.slice(0, last + 1);
-	});
+	const pastWeeks = $derived(weeksWithPoints(b.history));
 	const pointsOfWinner = (w: (typeof b.history)[number]) => w.standings[0]?.points ?? 0;
-
-	/** „2 Aufgaben (1 übernommen) · 1 Einkauf“ – nur Bereiche mit Erledigungen. */
-	function breakdown(s: (typeof b.current.standings)[number]): string {
-		return KIND_ORDER.filter((k) => s.counts[k] > 0)
-			.map((k) =>
-				k === 'chore' && s.takenOver > 0
-					? `${count(s.counts[k], k)} (${s.takenOver} übernommen)`
-					: count(s.counts[k], k)
-			)
-			.join(' · ');
-	}
-
-	function feedDetail(f: (typeof b.feed)[number]): string {
-		switch (f.kind) {
-			case 'chore':
-				return f.takenOver ? 'Aufgabe, übernommen' : 'Aufgabe';
-			case 'todo':
-				return 'Todo';
-			case 'shopping':
-				return `Einkauf, ${f.count ?? 0} Artikel`;
-			case 'rating':
-				return 'Gericht bewertet';
-		}
-	}
 
 	const bar = 'rounded-r bg-teal-600';
 	const pct = (value: number, max: number) => `${Math.max(2, (value / max) * 100)}%`;
@@ -136,7 +100,7 @@
 								{/if}
 							</div>
 							<p class="mt-1 text-xs text-slate-500 dark:text-slate-400">
-								{breakdown(s) || 'noch nichts erledigt'}
+								{standingBreakdown(s) || 'noch nichts erledigt'}
 							</p>
 						</div>
 					</li>
@@ -197,7 +161,7 @@
 								</span>
 							</p>
 							<p class="mt-1 text-xs text-slate-500 dark:text-slate-400">
-								{count(t.count, t.kind)}
+								{kindCount(t.count, t.kind)}
 							</p>
 						</li>
 					{/each}
@@ -229,7 +193,7 @@
 					{#each pastWeeks as w (w.start)}
 						<li class="flex items-center gap-3 px-4 py-2.5">
 							<span class="w-24 shrink-0 text-sm text-slate-600 tabular-nums dark:text-slate-400">
-								{weekRange(w.start)}
+								{weekRangeShort(w.start)}
 							</span>
 							{#if w.winners.length > 0}
 								<span class="flex min-w-0 flex-1 items-center gap-2">

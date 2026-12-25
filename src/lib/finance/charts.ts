@@ -1,0 +1,248 @@
+/**
+ * Geometrie der Finanz-Diagramme (Liquiditätsverlauf und Ist/Soll der Sparkonten).
+ * Reine Funktionen: Die Komponenten zeichnen nur noch, was hier berechnet wird (Issue #72).
+ */
+
+/** Zeichenfläche in SVG-Einheiten mit Innenabstand für Achsenbeschriftungen. */
+export interface ChartFrame {
+	width: number;
+	height: number;
+	pad: { top: number; right: number; bottom: number; left: number };
+}
+
+/** Senkrechte Abbildung Cent → y innerhalb des Rahmens (oben = `top`, unten = `bottom`). */
+function scaleY(frame: ChartFrame, top: number, bottom: number): (cents: number) => number {
+	const span = top - bottom || 1;
+	const inner = frame.height - frame.pad.top - frame.pad.bottom;
+	return (cents) => frame.pad.top + ((top - cents) / span) * inner;
+}
+
+// --- Liquiditätsverlauf -------------------------------------------------------
+
+export interface LiquidityChartInput {
+	/** Erster Tag des Zyklus ("YYYY-MM-DD"). */
+	start: string;
+	startCents: number;
+	bufferCents: number;
+	/** Stand am Ende jedes Buchungstags. */
+	days: { date: string; balance: number }[];
+	/** Tiefster Stand und sein Tag. */
+	min: number;
+	minDate: string;
+	/** Stand nach den Posten ohne Buchungstag (letzter Punkt „ohne Tag“), sonst null. */
+	undated: number | null;
+}
+
+export interface LiquidityChart {
+	/** Startstand, dann die Buchungstage, zuletzt ggf. „ohne Tag“ (`date` leer). */
+	series: { date: string; balance: number }[];
+	top: number;
+	bottom: number;
+	x: (index: number) => number;
+	y: (cents: number) => number;
+	/** Treppenlinie: Der Stand gilt bis zum nächsten Buchungstag, dann bis zum rechten Rand. */
+	path: string;
+	/** Indizes der beschrifteten Punkte (ohne Überlappung, der letzte immer). */
+	labelled: number[];
+	/** Index des tiefsten Stands (-1, wenn er nicht in der Reihe liegt). */
+	minIndex: number;
+}
+
+/** Mindestabstand zweier Beschriftungen; zum rechtsbündigen letzten mehr Platz. */
+const LABEL_GAP = 34;
+const LABEL_GAP_LAST = 52;
+
+export function liquidityChart(input: LiquidityChartInput, frame: ChartFrame): LiquidityChart {
+	const series = [
+		{ date: input.start, balance: input.startCents },
+		...input.days,
+		...(input.undated === null ? [] : [{ date: '', balance: input.undated }])
+	];
+	// Puffer, Nulllinie und Startstand liegen immer im sichtbaren Bereich.
+	const values = [...series.map((p) => p.balance), input.bufferCents, 0, input.startCents];
+	const top = Math.max(...values);
+	const bottom = Math.min(...values);
+	const y = scaleY(frame, top, bottom);
+	const { pad, width } = frame;
+	const x = (i: number) =>
+		pad.left +
+		(series.length <= 1 ? 0 : (i / (series.length - 1)) * (width - pad.left - pad.right));
+
+	const path =
+		series
+			.map((p, i) => (i === 0 ? `M${x(0)},${y(p.balance)}` : `H${x(i)}V${y(p.balance)}`))
+			.join('') + `H${width - pad.right}`;
+
+	// Von rechts nach links: der letzte Punkt immer, davor nur, was genug Abstand hat.
+	const labelled: number[] = [];
+	let last = -Infinity;
+	for (let i = series.length - 1; i >= 1; i--) {
+		const gap = labelled.length === 1 ? LABEL_GAP_LAST : LABEL_GAP;
+		if (i === series.length - 1 || last - x(i) >= gap) {
+			labelled.push(i);
+			last = x(i);
+		}
+	}
+
+	let minIndex = series.findLastIndex((p) => p.date === input.minDate && p.balance === input.min);
+	// Tiefster Stand erst durch Posten ohne Tag: liegt am Zyklusende, also am letzten Punkt.
+	if (minIndex < 0) minIndex = series.findLastIndex((p) => p.balance === input.min);
+
+	return { series, top, bottom, x, y, path, labelled, minIndex };
+}
+
+// --- Ist und Soll eines Sparkontos -------------------------------------------
+
+export interface SavingsPoint {
+	month: string;
+	ist: number | null;
+	soll: number | null;
+	/** Monat nach dem Verlauf (Prognose, nur Soll aus dem Sparplan). */
+	forecast?: boolean;
+	/** Fortschreibung vom Stand mit der angenommenen bzw. der bisherigen Rendite. */
+	proj?: number | null;
+	hist?: number | null;
+}
+
+export type SavingsKey = 'ist' | 'soll' | 'proj' | 'hist';
+
+/** Ziel des Sparplans: Monat (Punkt auf dem Soll) und/oder Betrag (waagrechte Linie). */
+export interface SavingsTarget {
+	month: string | null;
+	cents: number | null;
+}
+
+/**
+ * Zeichenfläche für die gemessene Breite in Pixeln: am Handy (und vor dem Messen) 320
+ * Einheiten, sonst die echte Breite, damit die Schrift nicht mitwächst. Höhe 35 % der Breite
+ * (180 bis 360), Schrift am Desktop 12 statt 10, Ränder mit der Schrift skaliert.
+ */
+export function savingsFrame(measured: number): { frame: ChartFrame; fs: number } {
+	const width = measured > 320 ? Math.round(measured) : 320;
+	const height = Math.round(Math.min(360, Math.max(180, width * 0.35)));
+	const fs = width > 500 ? 12 : 10;
+	return {
+		frame: { width, height, pad: { top: 2.2 * fs, right: 8, bottom: 2.2 * fs, left: 5.6 * fs } },
+		fs
+	};
+}
+
+export interface SavingsChart {
+	top: number;
+	bottom: number;
+	/** Kleinster Wert (für Beschriftungen unten in der Fläche). */
+	lo: number;
+	x: (index: number) => number;
+	y: (cents: number) => number;
+	/** Beschriftung der y-Achse: größter und kleinster Wert (einer, wenn gleich). */
+	yTicks: number[];
+	/** Indizes der beschrifteten Monate: etwa alle 110 Einheiten, mindestens erster, mittlerer, letzter. */
+	ticks: number[];
+	/**
+	 * Linie aus Teilstücken: Jede Lücke (`null`) beginnt ein neues Stück (`M`). `part` wählt den
+	 * Verlauf, die Prognose (setzt am letzten Verlaufsmonat an, kein Spalt) oder alles.
+	 */
+	path: (key: SavingsKey, part?: 'history' | 'forecast' | 'all') => string;
+	/** Erster Monat der Prognose (Index), sonst -1. */
+	forecastFrom: number;
+	/** Linker Rand der Prognosefläche (Mitte zwischen Verlauf und Prognose), sonst null. */
+	forecastX: number | null;
+	/** Monat des Ziels in der Reihe, sonst -1. */
+	targetIndex: number;
+	/** Zielbetrag an der y-Achse beschriften (nur mit genug Abstand zu den anderen Beträgen). */
+	targetTick: boolean;
+	/** Monat zur x-Position (Antippen), auf die Reihe begrenzt; null ohne Punkte. */
+	indexAt: (svgX: number) => number | null;
+}
+
+/** Abstand der Monatsbeschriftungen in Einheiten. */
+const TICK_GAP = 110;
+
+export function savingsChart(
+	points: SavingsPoint[],
+	frame: ChartFrame,
+	target: SavingsTarget | null = null
+): SavingsChart {
+	const values = [
+		...points
+			.flatMap((p) => [p.ist, p.soll, p.proj ?? null, p.hist ?? null])
+			.filter((v): v is number => v !== null),
+		...(target?.cents != null ? [target.cents] : [])
+	];
+	// Bereich von kleinstem bis größtem Wert mit etwas Rand, nicht ab 0 (Review F-K4): Sonst
+	// liegen Ist und Soll bei großen Ständen als eine Linie oben am Rand.
+	const lo = values.length ? Math.min(...values) : 0;
+	const hi = values.length ? Math.max(...values) : 0;
+	const margin = (hi - lo) * 0.08 || Math.max(Math.abs(hi) * 0.05, 100);
+	const top = hi + margin;
+	const bottom = lo - margin;
+	const y = scaleY(frame, top, bottom);
+	const { pad, width } = frame;
+	const inner = width - pad.left - pad.right;
+	const x = (i: number) =>
+		pad.left + (points.length <= 1 ? inner / 2 : (i / (points.length - 1)) * inner);
+
+	const forecastFrom = points.findIndex((p) => p.forecast);
+	const forecastX =
+		forecastFrom < 0
+			? null
+			: forecastFrom === 0
+				? pad.left
+				: (x(forecastFrom - 1) + x(forecastFrom)) / 2;
+
+	function path(key: SavingsKey, part: 'history' | 'forecast' | 'all' = 'all'): string {
+		let d = '';
+		let open = false;
+		points.forEach((p, i) => {
+			const inPart =
+				part === 'all' ||
+				(part === 'history'
+					? !p.forecast
+					: !!p.forecast || (forecastFrom > 0 && i === forecastFrom - 1));
+			const v = inPart ? (p[key] ?? null) : null;
+			if (v === null) {
+				open = false;
+				return;
+			}
+			d += `${open ? 'L' : 'M'}${x(i).toFixed(1)},${y(v).toFixed(1)}`;
+			open = true;
+		});
+		return d;
+	}
+
+	let ticks: number[];
+	if (points.length <= 1) ticks = points.map((_, i) => i);
+	else {
+		const count = Math.max(3, Math.min(10, Math.floor(inner / TICK_GAP) + 1));
+		ticks = Array.from({ length: count }, (_, j) =>
+			Math.floor((j * (points.length - 1)) / (count - 1))
+		).filter((v, i, a) => a.indexOf(v) === i);
+	}
+
+	const yTicks = hi === lo ? [hi] : [hi, lo];
+	const targetIndex = target?.month ? points.findIndex((p) => p.month === target.month) : -1;
+	const targetTick =
+		target?.cents != null && yTicks.every((v) => Math.abs(y(v) - y(target.cents!)) > 12);
+
+	const indexAt = (svgX: number) => {
+		if (points.length === 0) return null;
+		const t = points.length <= 1 ? 0 : (svgX - pad.left) / inner;
+		return Math.max(0, Math.min(points.length - 1, Math.round(t * (points.length - 1))));
+	};
+
+	return {
+		top,
+		bottom,
+		lo,
+		x,
+		y,
+		yTicks,
+		ticks,
+		path,
+		forecastFrom,
+		forecastX,
+		targetIndex,
+		targetTick,
+		indexAt
+	};
+}

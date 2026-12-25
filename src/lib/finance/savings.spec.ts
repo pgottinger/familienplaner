@@ -7,6 +7,7 @@ import {
 	CHART_FORECAST_YEARS,
 	forecastEnd,
 	formatMilliPct,
+	formatReturns,
 	formatTenthsPct,
 	history,
 	historicReturn,
@@ -434,5 +435,18 @@ describe('Fortschreibung vom Stand und bisherige Rendite', () => {
 		// Verdreifacht in vier Monaten: weit über ± 50 % p. a.
 		const wild = [...one, { month: '2026-05', balanceCents: 3_000_000, contributionCents: null }];
 		expect(historicReturn(wild, [])).toBeNull();
+	});
+});
+
+describe('Rendite der Abschnitte als Text', () => {
+	it('gleiche Renditen einmal, Wechsel mit Monat', () => {
+		expect(formatReturns([section({ returnMilliPct: 5000 })])).toBe('5 %');
+		expect(
+			formatReturns([
+				section({ fromMonth: '2027-07', returnMilliPct: 6000 }),
+				section({ returnMilliPct: 5000 }),
+				section({ fromMonth: '2026-01', returnMilliPct: 5000 })
+			])
+		).toBe('5 %, ab 07/2027 6 %');
 	});
 });

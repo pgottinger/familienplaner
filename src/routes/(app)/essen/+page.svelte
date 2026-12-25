@@ -15,9 +15,9 @@
 	import RatingList from '#lib/components/RatingList.svelte';
 	import Toast from '#lib/components/Toast.svelte';
 	import { dayMonth, WEEKDAYS_SHORT } from '#lib/calendar/format.ts';
-	import { isoWeek } from '#lib/calendar/month-view.ts';
 	import { weekdayMon } from '#lib/dates.ts';
 	import { live } from '#lib/live.svelte.ts';
+	import { planWeekHeading } from '#lib/meals/format.ts';
 	import { fillConfirmText } from '#lib/meals/random.ts';
 	import { DRAGGING_CLASS, Sortable } from '#lib/sortable.svelte.ts';
 	import type { PageProps } from './$types';
@@ -67,16 +67,7 @@
 	const recipeHref = (id: string) => resolve('/(app)/essen/rezepte/[id]', { id });
 
 	/** Abschnittsüberschrift vor dem ersten Tag und vor jedem Montag. */
-	function weekHeading(day: Day, index: number): string | null {
-		if (index > 0 && weekdayMon(day.date) !== 0) return null;
-		const week = isoWeek(day.date);
-		const thisWeek = isoWeek(data.today);
-		if (week === thisWeek) return 'Diese Woche';
-		if (index > 0 && days[index - 1] && isoWeek(days[index - 1].date) === thisWeek) {
-			return 'Nächste Woche';
-		}
-		return `KW ${week}`;
-	}
+	const dates = $derived(days.map((d) => d.date));
 
 	const weekday = (date: string) => WEEKDAYS_SHORT[new Date(`${date}T12:00:00Z`).getUTCDay()];
 	const isWeekend = (date: string) => weekdayMon(date) >= 5;
@@ -255,7 +246,7 @@
 
 	<ol class="space-y-1.5 xl:hidden" aria-label="Essensplan der nächsten 14 Tage">
 		{#each days as day, i (day.date)}
-			{@const heading = weekHeading(day, i)}
+			{@const heading = planWeekHeading(dates, i, data.today)}
 			{@const today = day.date === data.today}
 			{@const dragging = sorter.isDragging(day.origin!)}
 			{#if heading}

@@ -10,6 +10,7 @@
 <script lang="ts">
 	import { formatEuro } from '#lib/finance/money.ts';
 	import { monthShort } from '#lib/finance/months.ts';
+	import { savingsChart, savingsFrame, type SavingsKey } from '#lib/finance/charts.ts';
 
 	interface Props {
 		/**
@@ -39,113 +40,42 @@
 		label
 	}: Props = $props();
 
-	type Key = 'ist' | 'soll' | 'proj' | 'hist';
-
-	// Breite in echten Pixeln (Schrift bleibt bei großen Displays gleich groß); vor dem Messen
-	// und am Handy 320 Einheiten. Die Höhe wächst mit, bis 360.
+	// Breite in echten Pixeln; Geometrie und Maße rechnet finance/charts.ts.
 	let measured = $state(0);
-	const W = $derived(measured > 320 ? Math.round(measured) : 320);
-	const H = $derived(Math.round(Math.min(360, Math.max(180, W * 0.35))));
-	/** Schriftgröße in Einheiten: am Desktop etwas größer, passend zum übrigen Text. */
-	const fs = $derived(W > 500 ? 12 : 10);
-	/** Ränder für Beschriftungen, mit der Schrift skaliert (links die Beträge der y-Achse). */
-	const PAD = $derived({ top: 2.2 * fs, right: 8, bottom: 2.2 * fs, left: 5.6 * fs });
+	const { frame, fs } = $derived(savingsFrame(measured));
+	const W = $derived(frame.width);
+	const H = $derived(frame.height);
+	const PAD = $derived(frame.pad);
 	/** Maße des Kastens beim Antippen, mit der Schrift skaliert. */
 	const TIP_W = $derived(17 * fs);
 	const ROW = $derived(1.3 * fs);
 
-	const values = $derived([
-		...points
-			.flatMap((p) => [p.ist, p.soll, p.proj, p.hist])
-			.filter((v): v is number => v !== null),
-		...(target?.cents != null ? [target.cents] : [])
-	]);
-	// Bereich von kleinstem bis größtem Wert mit etwas Rand, nicht ab 0 (Review F-K4): Sonst
-	// liegen Ist und Soll bei großen Ständen als eine Linie oben am Rand.
-	const lo = $derived(values.length ? Math.min(...values) : 0);
-	const hi = $derived(values.length ? Math.max(...values) : 0);
-	const margin = $derived((hi - lo) * 0.08 || Math.max(Math.abs(hi) * 0.05, 100));
-	const top = $derived(hi + margin);
-	const bottom = $derived(lo - margin);
-	const span = $derived(top - bottom || 1);
-	const y = (cents: number) => PAD.top + ((top - cents) / span) * (H - PAD.top - PAD.bottom);
-	/** Beschriftung der y-Achse: größter und kleinster Wert. */
-	const yTicks = $derived(hi === lo ? [hi] : [hi, lo]);
-	const x = (i: number) =>
-		PAD.left +
-		(points.length <= 1
-			? (W - PAD.left - PAD.right) / 2
-			: (i / (points.length - 1)) * (W - PAD.left - PAD.right));
-
-	/** Erster Monat der Prognose (Index), sonst -1. */
-	const forecastFrom = $derived(points.findIndex((p) => p.forecast));
-	/** Linker Rand der Prognosefläche: Mitte zwischen letztem Verlaufs- und erstem Prognosemonat. */
-	const forecastX = $derived(
-		forecastFrom < 0
-			? null
-			: forecastFrom === 0
-				? PAD.left
-				: (x(forecastFrom - 1) + x(forecastFrom)) / 2
-	);
-	const targetIndex = $derived(
-		target?.month ? points.findIndex((p) => p.month === target.month) : -1
-	);
+	const chart = $derived(savingsChart(points, frame, target));
+	const { lo, top, bottom, x, y, yTicks, ticks, path, forecastFrom, forecastX, targetIndex } =
+		$derived(chart);
 	const targetPoint = $derived(targetIndex >= 0 ? points[targetIndex] : null);
 
-	/**
-	 * Pfad aus Teilstücken: jede Lücke beginnt ein neues Stück (`M`). `part` wählt beim Soll den
-	 * Verlauf oder die Prognose; die Prognose setzt am letzten Verlaufsmonat an (kein Spalt).
-	 */
-	function path(key: Key, part: 'history' | 'forecast' | 'all' = 'history'): string {
-		let d = '';
-		let open = false;
-		points.forEach((p, i) => {
-			const inPart =
-				part === 'all' ||
-				(part === 'history'
-					? !p.forecast
-					: p.forecast || (forecastFrom > 0 && i === forecastFrom - 1));
-			const v = inPart ? p[key] : null;
-			if (v === null) {
-				open = false;
-				return;
-			}
-			d += `${open ? 'L' : 'M'}${x(i).toFixed(1)},${y(v).toFixed(1)}`;
-			open = true;
-		});
-		return d;
-	}
 	// Werte eines Monats beim Antippen oder Zeigen (Fadenkreuz mit Kasten).
 	let active = $state<number | null>(null);
 	function pick(e: PointerEvent & { currentTarget: SVGRectElement }) {
-		const svg = e.currentTarget.ownerSVGElement;
-		if (!svg || points.length === 0) return;
-		const box = svg.getBoundingClientRect();
-		const sx = ((e.clientX - box.left) / box.width) * W;
-		const t = points.length <= 1 ? 0 : (sx - PAD.left) / (W - PAD.left - PAD.right);
-		active = Math.max(0, Math.min(points.length - 1, Math.round(t * (points.length - 1))));
+		const box = e.currentTarget.ownerSVGElement?.getBoundingClientRect();
+		if (box) active = chart.indexAt(((e.clientX - box.left) / box.width) * W);
 	}
-	const rows = $derived.by(() => {
-		if (active === null) return [];
-		const p = points[active];
-		const all: { key: Key; name: string; v: number | null; cls: string }[] = [
-			{ key: 'ist', name: 'Ist', v: p.ist, cls: 'stroke-teal-700 dark:stroke-teal-400' },
-			{ key: 'soll', name: names.soll, v: p.soll, cls: 'stroke-slate-700 dark:stroke-slate-200' },
-			{ key: 'proj', name: names.proj, v: p.proj, cls: 'stroke-teal-600' },
-			{ key: 'hist', name: names.hist, v: p.hist, cls: 'stroke-orange-700 dark:stroke-orange-600' }
-		];
-		return all.filter((r) => r.v !== null);
-	});
-
-	/** Monatsbeschriftungen: etwa alle 110 Pixel, mindestens Anfang, Mitte und Ende. */
-	const ticks = $derived.by(() => {
-		if (points.length <= 1) return points.map((_, i) => i);
-		const count = Math.max(3, Math.min(10, Math.floor((W - PAD.left - PAD.right) / 110) + 1));
-		const out = Array.from({ length: count }, (_, j) =>
-			Math.round((j * (points.length - 1)) / (count - 1))
-		);
-		return out.filter((v, i, a) => a.indexOf(v) === i);
-	});
+	const LINES: { key: SavingsKey; cls: string }[] = [
+		{ key: 'ist', cls: 'stroke-teal-700 dark:stroke-teal-400' },
+		{ key: 'soll', cls: 'stroke-slate-700 dark:stroke-slate-200' },
+		{ key: 'proj', cls: 'stroke-teal-600' },
+		{ key: 'hist', cls: 'stroke-orange-700 dark:stroke-orange-600' }
+	];
+	const rows = $derived(
+		active === null
+			? []
+			: LINES.map((l) => ({
+					...l,
+					name: l.key === 'ist' ? 'Ist' : names[l.key],
+					v: points[active!][l.key] ?? null
+				})).filter((r) => r.v !== null)
+	);
 </script>
 
 <div bind:clientWidth={measured}>
@@ -203,7 +133,7 @@
 			/>
 		{/if}
 		<path
-			d={path('ist')}
+			d={path('ist', 'history')}
 			fill="none"
 			class="stroke-teal-700 dark:stroke-teal-400"
 			stroke-width="2.5"
@@ -217,7 +147,7 @@
 		{/each}
 		<!-- Soll über dem Ist, damit es sichtbar bleibt, wo es darunter oder genau darauf liegt. -->
 		<path
-			d={path('soll')}
+			d={path('soll', 'history')}
 			fill="none"
 			class="stroke-slate-700 dark:stroke-slate-200"
 			stroke-width="1.5"
@@ -247,7 +177,7 @@
 			stroke-dasharray="6 3"
 		/>
 		{#if target?.cents != null}
-			{#if yTicks.every((v) => Math.abs(y(v) - y(target.cents!)) > 12)}
+			{#if chart.targetTick}
 				<text
 					x={PAD.left - 4}
 					y={y(target.cents) + 3}
