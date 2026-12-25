@@ -437,7 +437,7 @@ flowchart LR
 
 **Auslöser** für den Abgleich (`offline.svelte.ts`): nach jeder neuen Operation, bei `online`, bei Rückkehr in die App, beim Laden, alle 30 s solange etwas wartet, und per Background Sync, wo der Browser es kann.
 
-**Service Worker** (`src/service-worker/index.ts`, Strategie im Dateikopf):
+**Service Worker** (`src/service-worker/index.ts`, Strategie im Dateikopf; welche Anfrage wie behandelt wird, was in den Seiten-Cache darf und wann Background Sync wiederholt, steht als reine Funktionen getestet in `src/lib/shopping/sw-rules.ts`):
 
 | Anfrage | Strategie |
 | --- | --- |

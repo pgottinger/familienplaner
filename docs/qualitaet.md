@@ -70,7 +70,7 @@ Die Masse der Tests liegt auf den Ebenen 2 und 3: Sie sind schnell (alle zusamme
 
 ### Ebene 2 – Unit-Tests reiner Funktionen
 
-- Funktionen ohne Datenbank und ohne Netz: `src/lib/dates.ts`, `src/lib/calendar`, `src/lib/chores`, `src/lib/meals`, `src/lib/score`, `src/lib/school`, `src/lib/finance`, `src/lib/shopping/ops.ts`, Parser und Formatierer in `src/lib/server/*/`.
+- Funktionen ohne Datenbank und ohne Netz: `src/lib/dates.ts`, `src/lib/calendar`, `src/lib/chores`, `src/lib/meals`, `src/lib/score`, `src/lib/school`, `src/lib/finance`, `src/lib/shopping/ops.ts`, die Regeln des Service Workers (`src/lib/shopping/sw-rules.ts`), Parser und Formatierer in `src/lib/server/*/`.
 - Dazu die aus Komponenten ausgelagerte Logik (Issue #72): Links mit Query, Diagramm-Geometrie, Abhängigkeiten zwischen Formularfeldern, Auswahl- und Eingabezustände (siehe [Abschnitt 5](#5-regeln-für-tests), „Komponenten“).
 - Viele Fälle pro Funktion, gern tabellarisch mit `it.each`.
 - Hier gehören alle Randfälle von Datum und Zeit hin (siehe [Abschnitt 5](#5-regeln-für-tests)).
@@ -126,7 +126,7 @@ Der CI-Job „Docker-Image“ baut das Image für `linux/arm64` und `linux/amd64
 | Todos | Fälligkeiten | `todos.spec.ts` | Liste anlegen + Live, Detailseiten | – |
 | Anhänge (Issue #67) | Löschfristen (Schaltjahr, Jahreswechsel, Berliner Tag), Dateityp | `attachments.spec.ts` (Upload-Prüfung, Grenzen, Rückgängig, Todo löschen und zurückholen, Aufräumjob mit verwaisten Dateien, fehlenden und verschobenen Terminen) | Upload und Auslieferung mit Headern, untergeschobene Datei, über 5 MB, 401/404, Admin-Seite 403, Familiengerät | Verkleinern, Fortschritt, Vollbild, Wischen |
 | Einkauf, Stammartikel, Kaufhistorie | Mengen-Parser | `shopping.spec.ts`, `stats.spec.ts`, `spending.spec.ts` | Seiten, Detailseiten, Familiengerät ohne Auswahl | Ziehen, Toasts |
-| Offline-Abgleich | `ops.spec.ts` | `sync.spec.ts` (Idempotenz, Konflikte) | Endpunkt-Schutz, Familiengerät ohne Auswahl | Offline/Online-Wechsel |
+| Offline-Abgleich | `ops.spec.ts`; Gerät mit nachgebildeter Outbox und gefälschtem `fetch`: Reihenfolge, Stapel, Löschen erst nach Antwort, Netzfehler, Zeitlimit, 401, ein Lauf gleichzeitig (`sync-core.spec.ts`), Zustand, Auslöser und Abmelden (`offline-state.spec.ts`), reine Teile der IndexedDB-Hülle (`offline-db.spec.ts`), Service-Worker-Regeln (`sw-rules.spec.ts`) | `sync.spec.ts` (Idempotenz, Konflikte) | Endpunkt-Schutz, Familiengerät ohne Auswahl, `/service-worker.js` | Offline/Online-Wechsel |
 | Kalender | Raster, Monatsansicht, Feiertage, Schulferien, Zeitzonen | Abgleich, Zuordnung, Schreiben, Formular, Steuerung mit gefälschtem Google-Client (`calendar/index.spec.ts`: Sperre, Zeitlimit, Einstellungen, Serie oder Instanz, Fehlertexte) | Seite ohne Google | Ansichten, Querformat |
 | Essensplan, Rezepte | Zutaten-Parser | `meals.spec.ts` | Seiten, Detailseiten, Familiengerät ohne Auswahl | Ziehen im Plan |
 | Wochenaufgaben | Zeiträume, Rotation | `chores.spec.ts` | Seiten, Detailseiten | – |
@@ -190,8 +190,9 @@ Diese Regeln gelten für jeden neuen und geänderten Test.
 | Fachlogik `src/lib/server/**` | 85 % | 75 % | 80 % |
 | Reine Logik `src/lib/{calendar,chores,meals,score,school}/**` | 90 % | 80 % | – |
 | Geldrechnung `src/lib/finance/**` (Issue #114) | 95 % | 90 % | – |
+| Offline-Einkauf `src/lib/shopping/**` (Issue #71) | 75 % | 80 % | – |
 
-Routen, Hooks und Browser-Code (`src/routes`, `src/lib/shopping/offline*.ts`, Service Worker) haben keinen Mindestwert; sie prüfen Smoke-Test und Oberflächenprüfung.
+Routen, Hooks und der Service Worker selbst (`src/routes`, `src/service-worker`) haben keinen Mindestwert; sie prüfen Smoke-Test und Oberflächenprüfung. Der Service Worker enthält nur die Anbindung an Browser-APIs, seine Entscheidungen liegen getestet in `src/lib/shopping/sw-rules.ts`.
 
 Abdeckung ist ein Hinweis auf Lücken, kein Ziel an sich. Neue Fachlogik bringt ihre Tests mit; die Mindestwerte werden angehoben, wenn die Abdeckung dauerhaft deutlich darüber liegt, und nie gesenkt, um eine Änderung durchzubringen.
 
@@ -303,6 +304,6 @@ Eine Änderung ist fertig, wenn alle zutreffenden Punkte erfüllt sind. Diese Li
 | Lücke | Warum noch offen | Möglicher Schritt | Issue |
 | --- | --- | --- | --- |
 | Keine automatisierten End-to-End-Tests im Browser | Playwright brächte eine große Abhängigkeit und Browser-Downloads in die CI; Ebene 5 wird bisher per Skript erledigt | Wenn Oberflächenfehler zunehmen: Playwright für wenige Kernabläufe (Einkauf offline, Termin anlegen, Kiosk) | #70 |
-| Offline-Client (`offline.svelte.ts`, IndexedDB-Hülle `offline-db.ts`) und Service Worker ohne automatische Tests; `sync-core.ts` ist seit #105 mit nachgebildeter Outbox getestet | brauchen Browser-APIs | mit `fake-indexeddb` oder im Rahmen von Playwright | #71 |
+| Die IndexedDB-Zugriffe in `offline-db.ts` (Outbox in Einfügereihenfolge, `outboxSettle` in einer Transaktion, Snapshot nur bei neuerem Stand, Löschen beim Abmelden, Verbindung freigeben bei `versionchange`) und die Handler des Service Workers (Cache API, `respondWith`, Zeitlimit 4 s, Weiterleitung auf die zuletzt benutzte Liste, Background Sync) sind ohne Tests. Getestet sind seit #71 Abgleich, Zustand und Auslöser (nachgebildete Outbox, gefälschtes `fetch`), die reinen Teile von `offline-db.ts` und alle Entscheidungen des Service Workers (`sw-rules.ts`) | IndexedDB und Cache API gibt es in Node nicht; ein selbst geschriebener Ersatz würde das Falsche testen | `fake-indexeddb` als Dev-Abhängigkeit (Entscheidung im PR zu #71), Handler im Rahmen von Playwright | #71, #70 |
 | Svelte-Komponenten ohne Tests | Logik steckt bewusst in `.ts`-Dateien; die lohnendsten Stellen sind seit #72 ausgelagert (Kalender, Finanzdiagramme, Monatsstände, Zutaten-Auswahl, Aufgaben, Wertung) | übrige Kandidaten (Einkaufsliste mit Outbox, Anhänge, Finanzplan, Posten-Formular, Einkaufsstatistik, `BucketChart`, „Wer bist du?“ in `KioskShell`) nach der Regel in [Abschnitt 5](#5-regeln-für-tests) auslagern, wenn sie ohnehin geändert werden | #72 |
 | Mindestwerte gelten je Bereich nur zusammen: Vitest rechnet einen Glob-Mindestwert über alle Dateien, eine ungetestete Datei fällt neben gut getesteten nicht auf (so war es bei `calendar/index.ts` bis #109) | Einzeln liegen noch Dateien darunter, vor allem `attachments/service.ts` (0 %, Laufzeit-Hülle mit Aufräum-Timer und Sperre), `auth/devices.ts`, `meals/validate.ts`, `db/index.ts`, `db/schema.ts` und die Zweige mehrerer `stats.ts` | diese Dateien testen oder begründet ausnehmen, dann `perFile: true` für `src/lib/server/**` in `vite.config.ts` | – |
