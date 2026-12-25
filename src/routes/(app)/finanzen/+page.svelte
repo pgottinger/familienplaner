@@ -271,9 +271,10 @@
 							<span class="min-w-0 flex-1">
 								<span class="block font-medium">{p.name}</span>
 								<span class="block text-sm text-slate-600 dark:text-slate-400">
-									{p.model ?? 'ohne Fördermodell'} · {p.balance
-										? `Stand ${monthShort(p.balance.month)}`
-										: 'noch kein Stand'}
+									{p.model ?? 'ohne Fördermodell'} ·
+									<span class="whitespace-nowrap">
+										{p.balance ? `Stand ${monthShort(p.balance.month)}` : 'noch kein Stand'}
+									</span>
 								</span>
 							</span>
 							{#if p.balance}
