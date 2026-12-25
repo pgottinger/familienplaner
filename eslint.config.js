@@ -38,7 +38,8 @@ export default defineConfig(
 	},
 	{
 		// Node-Skripte (Smoke-Test, CI-Bericht) liegen außerhalb des TypeScript-Projekts.
-		files: ['scripts/**/*.mjs'],
+		// Website (Issue #164): schlichtes Browser-JavaScript ohne Build.
+		files: ['scripts/**/*.mjs', 'website/**/*.js'],
 		extends: [ts.configs.disableTypeChecked]
 	},
 	{

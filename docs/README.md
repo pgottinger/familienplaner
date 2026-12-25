@@ -60,6 +60,11 @@ Hier steht alles, was über den Familienplaner aufgeschrieben ist, und für wen 
 
 **[screenshots/](screenshots/)** – Bildschirmfotos für die README, aufgenommen mit einer erfundenen Demo-Familie.
 
+### Website
+
+**[website/](../website/README.md)** – statische Werbeseite für die App mit Screenshots aller Bereiche. Die Bilder entstehen automatisch mit einer Demo-Familie (`npm run website:screenshots`, Skripte in `scripts/demo/`).
+*Für:* alle, die die App vorstellen wollen. *Pflegen bei:* neuen Bereichen oder sichtbaren Änderungen (Screenshots neu aufnehmen, Texte anpassen).
+
 ## Lesepfade
 
 **Neu im Projekt:** [README](../README.md) → [Architektur](architektur.md) (Abschnitte 1–4) → [CLAUDE.md](../CLAUDE.md) → [Qualität und Tests](qualitaet.md#8-definition-of-done) (Definition of Done).
