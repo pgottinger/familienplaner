@@ -171,8 +171,14 @@ fi
 backup_db() {
 	BACKUP="$BACKUP_DIR/familienplaner-$(date +%Y%m%d-%H%M%S)-$(git rev-parse --short "$OLD").db"
 	log "Datenbank sichern nach $BACKUP"
+	# Sicherungen enthalten PIN-Hashes und den Google-Schlüssel: nur für den Nutzer lesbar
+	# (Bedrohungsmodell TM-08). umask nur hier, nicht für das ganze Skript – sonst würden
+	# auch Dateien aus `git merge` 600 und landen so im Image, wo der Nutzer node sie nicht
+	# lesen kann.
 	mkdir -p "$BACKUP_DIR" || return 1
-	sqlite3 "$DB" ".backup '$BACKUP'" || return 1
+	chmod 700 "$BACKUP_DIR" || return 1
+	(umask 077 && sqlite3 "$DB" ".backup '$BACKUP'") || return 1
+	chmod 600 "$BACKUP_DIR"/familienplaner-*.db || return 1
 	# Sicherung als einzelne Datei (ohne -wal/-shm) und auf Fehler prüfen.
 	sqlite3 "$BACKUP" 'pragma journal_mode = delete' >/dev/null || return 1
 	[ "$(sqlite3 "$BACKUP" 'pragma integrity_check')" = "ok" ] || return 1

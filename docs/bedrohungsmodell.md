@@ -159,7 +159,7 @@ Neuer Akteur für diese Grenze: ein neugieriges Kind **mit eigener Anmeldung** (
 | I | URL raten, `__data.json`, Actions, Export | ✅ drei Schichten (Hook, Layout, jede Route) mit `finance-guard.spec.ts` und Smoke-Test |
 | I | Live-Ereignisse | ✅ `finance` nur an Eltern (`PARENT_ONLY_TOPICS`), Ereignis ohne Daten |
 | I | Browser-Cache, Service Worker, Logs | ✅ `no-store`, Finanzseiten nie im Cache (Test), keine Werte in Logs (Test) |
-| I | Datenbank-Kopien und lokale Sicherungen | ⚠️ **TM-08** (#100) – jetzt mit Finanzdaten, Priorität höher |
+| I | Datenbank-Kopien und lokale Sicherungen | ✅ `backups/` nur für den Nutzer (700/600), Doku korrigiert (**TM-08**, #100); ➖ die Kopien selbst bleiben unverschlüsselt |
 | D | Viele Posten oder Versionen | ✅ Obergrenzen im Fachmodul (auch Kredite, Fördermodelle, Fassungen, Kinder je Vertrag) |
 | T | Manipulierte Parameter eines Fördermodells (JSON) | ✅ strenge Prüfung beim Speichern und Lesen (`parseSubsidyParams`); ungültige Werte rechnen nicht |
 | I | Geburtsdaten (Altersvorsorge, Stufe 4) | ✅ nur am Vertrag im Finanzbereich, nicht an `person`; nicht im Protokoll, nicht in Logs |
@@ -192,7 +192,7 @@ Neuer Akteur für diese Grenze: ein neugieriges Kind **mit eigener Anmeldung** (
 | --- | --- | --- |
 | T | Code im Container verändern | ✅ `read_only`, Code root-eigen, Nutzer `node`, `cap_drop: ALL`, `no-new-privileges` |
 | I | Google-Schlüssel aus dem Container | ✅ nur lesend gemountet, nicht im Image (`.dockerignore`); lesbar für den App-Prozess (nötig) |
-| I | PINs aus einer Kopie der Datenbank | ⚠️ **TM-08** |
+| I | PINs aus einer Kopie der Datenbank | ➖ kurze PINs aus einer Kopie in Minuten herauszufinden – Hinweis gegen Wiederverwendung an der PIN-Eingabe und in der Hilfe (**TM-08**, #100); Pepper offen |
 | T | Fehlerhafte Migration | ✅ Backup vor Update, automatisches Zurückrollen (`update.sh`) |
 | D | Speicher voll durch Foto-Uploads (Anhänge, Issue #67) | ✅ nur angemeldet; 5 MB je Datei (`BODY_SIZE_LIMIT` 6 MB), 10 je Ziel, 2 GB insgesamt; Löschfristen und täglicher Aufräumjob; `status.sh` warnt ab 1 GB |
 | T/E | Untergeschobene Datei (HTML, SVG mit Skript) als „Foto“; Pfad aus der Anfrage | ✅ Typ an den ersten Bytes, nur JPEG/PNG/WebP; Auslieferung mit gespeichertem Typ, `nosniff` und CSP `sandbox`; Dateiname nur aus der UUID der Datenbank |
@@ -213,7 +213,7 @@ Neuer Akteur für diese Grenze: ein neugieriges Kind **mit eigener Anmeldung** (
 | STRIDE | Bedrohung | Bewertung |
 | --- | --- | --- |
 | E | Vom Nutzer änderbares Skript läuft als root | ⚠️ **TM-09** (`lan-cert.sh` per root-Crontab) |
-| I | Unverschlüsselte Datenbank-Kopien | ⚠️ **TM-08** (`backups/`) |
+| I | Unverschlüsselte Datenbank-Kopien | ✅ `backups/` mit 700, Sicherungen mit 600 (`update.sh`), `backup.sh` mit `umask 077` (**TM-08**, #100) |
 | I | Geheimnisse im Container oder Image | ✅ `backup.env`, `.restic-password` bewusst außerhalb von `.env`; `.dockerignore` |
 | T/D | Kompromittierter Pi löscht auch die Backups | ➖ Issue #73 (zweite Kopie außer Haus) |
 | E | Docker-Gruppe = root | ✅ Nutzer nicht in `docker`, Skripte brechen mit sudo ab (`update.sh`, `backup.sh`) |
@@ -240,7 +240,7 @@ Neuer Akteur für diese Grenze: ein neugieriges Kind **mit eigener Anmeldung** (
 | TM-05 (#97) | Kiosk-Regel prüft den rohen statt den dekodierten Pfad | T | niedrig | `src/lib/kiosk.ts:62-64`, `src/hooks.server.ts:106` | Entscheidung über `event.route.id` statt `url.pathname`; Test mit kodiertem Pfad |
 | TM-06 (#98) | Wertung: fremde Erledigungen spurlos zurücknehmbar, Zeitpunkte rückdatierbar | T, R | niedrig | `src/lib/server/chores/index.ts:591-594, 622-626`, `src/lib/server/todos/items.ts:193-194`, `src/lib/server/shopping/sync.ts:114, 167` | Rücknahme protokollieren oder einschränken; Untergrenze für `at` |
 | TM-07 (#99) | Google-Link (`htmlLink`) ohne Protokollprüfung – **behoben in #99** | T, I | niedrig | `src/lib/server/calendar/sync.ts:104`, `src/lib/components/CalendarEventDetails.svelte:150`, `src/routes/(app)/kalender/termin/[id]/bearbeiten/+page.svelte:99` | Beim Abgleich mit `isWebUrl` prüfen (Regel aus sicherheit.md) |
-| TM-08 (#100) | PIN-Hashes in Datenbank-Kopien in Minuten knackbar; lokale Sicherungen offen lesbar | I | niedrig | `src/lib/server/auth/pin.ts:4, 11`, `scripts/update.sh:121-126`, `docs/sicherheit.md` Abschnitt 2 | Doku korrigieren, `backups/` nur für den Nutzer, optional Pepper aus `.env` |
+| TM-08 (#100) | PIN-Hashes in Datenbank-Kopien in Minuten knackbar; lokale Sicherungen offen lesbar – **behoben in #100** (ohne Pepper) | I | niedrig | `src/lib/server/auth/pin.ts:4, 11`, `scripts/update.sh:121-126`, `docs/sicherheit.md` Abschnitt 2 | Doku korrigieren, `backups/` nur für den Nutzer, optional Pepper aus `.env` |
 | TM-09 (#101) | `lan-cert.sh` per root-Crontab führt vom Nutzer änderbaren Code als root aus | E | niedrig | `docs/setup.md:299`, `scripts/lan-cert.sh:18-21, 25-27` | Keine Repo-Skripte als root; sudoers-Regel nur für genau `tailscale cert` oder root-eigenes Skript |
 | TM-10 (#102) | Heimnetz-Zugang macht Login und Personenliste für jedes WLAN-Gerät erreichbar | S, I | niedrig | `docker-compose.yml:55`, `docs/setup.md:245, 308`, `src/routes/login/+page.server.ts:21-26` | Nur mit getrenntem Gäste-/IoT-WLAN nutzen; erst nach TM-01; ggf. Caddy auf bekannte Adressen begrenzen |
 | TM-11 (#103) | Jeder am Familiengerät kann das Gerät abmelden (= löschen) | D | niedrig | `src/routes/logout/+page.server.ts:26-30`, `src/lib/components/KioskShell.svelte:197-209` | Gerät nur mit Admin-PIN abmelden |
@@ -351,6 +351,8 @@ Der Vorfall-Ablauf „Handy verloren“ ([sicherheit.md, Abschnitt 8](sicherheit
 **Schweregrad niedrig:** Wahrscheinlichkeit niedrig, Auswirkung mittel (PIN-Wiederverwendung außerhalb der App).
 
 **Empfehlung:** Doku korrigieren (PIN-Hashes schützen kurze PINs nicht) und in der Hilfe raten, keine anderswo genutzte PIN zu wählen; `backups/` mit `chmod 700` anlegen (`umask 077` in `update.sh`); optional ein geheimer Pepper aus `.env` (HMAC vor scrypt), dann reicht die Datenbank allein nicht; seit #57 steckt in jeder Datenbank-Kopie auch der Google-Schlüssel; Testkopien nach Gebrauch löschen (steht schon in sicherheit.md, Abschnitt 5).
+
+**Behoben in #100 (ohne Pepper):** Das Sicherheitskonzept sagt jetzt, dass PIN-Hashes kurze PINs nicht schützen und jede Datenbank-Kopie den Google-Schlüssel (`app_setting`) enthält. An der PIN-Eingabe (Mein Konto, Person anlegen/bearbeiten, Einrichtung) steht „keine anderswo genutzte PIN (Handy, Bankkarte)“, die Hilfe zu Mein Konto und Personen erklärt den Grund. `update.sh` legt `backups/` mit 700 an und setzt alle Sicherungen auf 600 (auch ältere); die `umask 077` gilt dort nur für die Sicherung, weil Dateien aus `git merge` sonst 600 würden und im Image für den Nutzer `node` unlesbar wären. `backup.sh` läuft ganz mit `umask 077`. Der optionale Pepper (HMAC mit einem Geheimnis aus `.env` vor scrypt) ist **nicht** umgesetzt: Er bräuchte eine Umstellung aller bestehenden Hashes (beim nächsten Login oder per PIN-Reset) und ginge mit `.env` im restic-Backup ohnehin zusammen mit der Datenbank verloren – offen als Entscheidung. Der Befund bleibt zur Nachvollziehbarkeit stehen.
 
 ### TM-09 `lan-cert.sh` per root-Crontab führt vom Nutzer änderbaren Code als root aus (niedrig) – #101
 
