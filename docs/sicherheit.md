@@ -197,7 +197,7 @@ Die Schritte stehen in der [Einrichtung](setup.md); hier die Grundsätze.
 ### GitHub Actions
 
 - Fremde Actions sind auf einen **Commit-SHA festgelegt** (Version als Kommentar); Dependabot aktualisiert beides.
-- Das `GITHUB_TOKEN` hat nur Leserechte (`permissions: contents: read`), Workflows dürfen keine PRs freigeben.
+- Das `GITHUB_TOKEN` hat nur Leserechte (`permissions: contents: read`), Workflows dürfen keine PRs freigeben. Einzige Ausnahme: der Veröffentlichungs-Job in `pages.yml` bekommt `pages: write` und `id-token: write` (nur dieser Job, nur auf `main`).
 - Keine Repository-Secrets; die CI braucht keine. Kein `pull_request_target`, keine Ausführung von Code aus Forks.
 
 ### Geheimnisse
@@ -220,20 +220,21 @@ Die Schritte stehen in der [Einrichtung](setup.md); hier die Grundsätze.
 
 ## 6. GitHub-Repository
 
-Geprüft am 14.12.2026 über die GitHub-API (privates Repository, kostenloser Plan).
+Geprüft am 14.12.2026 über die GitHub-API (privates Repository, kostenloser Plan); Sichtbarkeit, Rulesets, Pages und Secret Scanning nachgeprüft am 25.12.2026 (öffentliches Repository).
 
 | Einstellung | Ist | Bewertung | Empfehlung |
 | --- | --- | --- | --- |
-| Sichtbarkeit | privat | ✅ | so lassen |
+| Sichtbarkeit | öffentlich (seit 25.12.2026, für die Website auf GitHub Pages) | ✅ | Code und Doku enthalten keine Geheimnisse und keine echten Familiendaten (Geheimnissuche in der CI, Screenshots nur mit der Demo-Familie); die App selbst bleibt nur im Heimnetz und über Tailscale erreichbar |
 | Mitwirkende | nur der Eigentümer (Admin) | ✅ | – |
 | Deploy-Key | ein Schlüssel für den Pi, **nur lesend** | ✅ | bei Wechsel des Pi entfernen |
-| Webhooks, Secrets, Environments, Self-hosted Runner | keine | ✅ | – |
+| Webhooks, Secrets, Self-hosted Runner | keine | ✅ | – |
+| GitHub Pages | Quelle „GitHub Actions“, Workflow `pages.yml` veröffentlicht nur `website/`; Environment `github-pages` nimmt nur Deployments von `main` an | ✅ | – |
 | Dependabot-Alerts und Sicherheitsupdates | aktiv | ✅ | – |
 | Workflow-Rechte (`GITHUB_TOKEN`) | nur lesen, darf keine PRs freigeben | ✅ | – |
-| Branch-Schutz / Rulesets für `main` | im kostenlosen Plan für private Repositories nicht verfügbar | ⚠️ | Ausgleich: Merge nur per PR mit grüner CI (Arbeitsablauf). Mit GitHub Pro: Ruleset „PR erforderlich, CI grün, kein Force-Push, kein Löschen“ |
-| Secret Scanning, Push Protection, Code Scanning | für private Repositories im kostenlosen Plan nicht verfügbar | ⚠️ | Ausgleich: Geheimnissuche und `npm audit` in der CI |
+| Branch-Schutz / Rulesets für `main` | Ruleset „main“: PR erforderlich, kein Force-Push, kein Löschen; grüne CI ist noch keine Pflicht | ⚠️ | im Ruleset die Prüfung „Lint, Typen, Tests, Build“ als erforderlich eintragen |
+| Secret Scanning, Push Protection, Code Scanning | aus; für öffentliche Repositories kostenlos verfügbar | ⚠️ | Secret Scanning und Push Protection einschalten; bis dahin Geheimnissuche und `npm audit` in der CI |
 | Erlaubte Actions | nur GitHub-eigene und `docker/*`, Commit-SHA erzwungen (seit 14.12.2026) | ✅ | neue Anbieter nur nach Prüfung in die Liste aufnehmen |
-| Forks erlauben | an; bei privaten Repositories eines persönlichen Kontos nicht abschaltbar | ✅ | forken können ohnehin nur Mitwirkende, also nur der Eigentümer |
+| Forks erlauben | an; bei persönlichen Konten nicht abschaltbar | ✅ | Workflows aus Forks laufen ohne Secrets und ohne Schreibrechte (kein `pull_request_target`) |
 | Branches nach dem Merge löschen | an (seit 14.12.2026) | ✅ | – |
 | Zwei-Faktor-Anmeldung des Kontos | aktiv (vom Eigentümer bestätigt, 14.12.2026) | ✅ | am besten mit Passkey |
 | Token der `gh`-CLI auf dem Mac | Scopes `repo`, `admin:public_key`, `gist`, `read:org` | ✅ (zweckmäßig) | Token nur auf dem verschlüsselten Mac; bei Verlust widerrufen |

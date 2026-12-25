@@ -50,7 +50,7 @@ Die App läuft auf einem Raspberry Pi zu Hause, die Daten bleiben in Familienhan
 
 <sub>Alle Bilder zeigen eine erfundene Demo-Familie.</sub>
 
-Eine Werbeseite mit Screenshots aller Bereiche liegt in [`website/`](website/README.md) (`website/index.html` im Browser öffnen).
+**Website:** https://pgottinger.github.io/familienplaner/ – mit Screenshots aller Bereiche (Quelle in [`website/`](website/README.md)).
 
 ## Funktionen im Detail
 
