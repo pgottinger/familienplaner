@@ -6,6 +6,7 @@ import {
 	getItem,
 	listLoans,
 	loadPlanView,
+	reorderItem,
 	restoreDeletedItem
 } from '#lib/server/finance/index.ts';
 import { isUuid } from '#lib/server/finance/parse.ts';
@@ -109,6 +110,8 @@ export const load: PageServerLoad = (event) => {
 				rows: b.rows.map((r) => ({
 					id: r.item.id,
 					name: r.item.name,
+					// Name für den Griff beim Sortieren („… verschieben“).
+					label: r.item.name,
 					kind: r.item.kind,
 					active: r.active,
 					yearCents: r.yearCents,
@@ -167,6 +170,21 @@ export const actions: Actions = {
 		if (!result.ok) return fail(409, { itemError: result.error });
 		// Ergebnis steht an Ort und Stelle (Posten fällt aus dem Hinweis), daher keine Leiste.
 		if (result.changed) notifyFinance();
+	},
+
+	/** Posten innerhalb seiner Kategorie verschieben (Ziehen bzw. ↑↓ ohne JavaScript). */
+	reorderItem: async (event) => {
+		const actor = requireFinance(event);
+		const form = await event.request.formData();
+		const id = formId(form, 'id');
+		const beforeId = formId(form, 'beforeId');
+		const afterId = formId(form, 'afterId');
+		if (!id || ![id, beforeId, afterId].every((x) => !x || isUuid(x))) {
+			return fail(400, { itemError: 'Posten nicht gefunden.' });
+		}
+		const result = reorderItem(db, id, beforeId, afterId, actor);
+		if (!result.ok) return fail(409, { itemError: result.error });
+		notifyFinance();
 	},
 
 	/** „Rückgängig“: Posten mit allen Feldern an alter Position wiederherstellen. */

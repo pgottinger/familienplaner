@@ -34,6 +34,7 @@ import {
 import { LOAN_PARTS, type LoanPart } from '../../finance/loan.ts';
 import { writeAudit, type Actor } from './audit.ts';
 import { accountNames, currentMainIds, setVersionMains, versionMainIds } from './main-accounts.ts';
+import { reorderPositions } from './order.ts';
 import { LIMITS, parseItemForm, type ItemFields, type ItemValues } from './parse.ts';
 
 export interface Version extends PlanVersion {
@@ -680,6 +681,57 @@ export function extendItem(
 			at: now
 		});
 		return { ok: true, id, name: old.name, changed: true, validTo };
+	});
+}
+
+/**
+ * Posten innerhalb seiner Kategorie verschieben (Ziehen wie überall: einfügen, nicht
+ * tauschen). `beforeId`/`afterId` müssen Posten derselben Version und Kategorie sein, sonst
+ * wird abgelehnt. Gerechnet wird über alle Posten der Version, damit die Reihenfolge der
+ * übrigen Kategorien (und der Stufen der Kaskade) unverändert bleibt.
+ */
+export function reorderItem(
+	db: Db,
+	id: string,
+	beforeId: string | null,
+	afterId: string | null,
+	actor: Actor,
+	now = new Date()
+): ItemResult {
+	return db.transaction((tx) => {
+		const item = tx.select().from(finPlanItem).where(eq(finPlanItem.id, id)).get();
+		if (!item) return { ok: false, error: 'Posten nicht gefunden.' };
+		if (versionLocked(tx, item.planId, now)) return { ok: false, error: LOCKED_ERROR };
+		const rows = tx
+			.select({
+				id: finPlanItem.id,
+				position: finPlanItem.position,
+				categoryId: finPlanItem.categoryId
+			})
+			.from(finPlanItem)
+			.where(eq(finPlanItem.planId, item.planId))
+			.all();
+		const sameCategory = (other: string | null) =>
+			!other || rows.some((r) => r.id === other && r.categoryId === item.categoryId);
+		if (!sameCategory(beforeId) || !sameCategory(afterId)) {
+			return { ok: false, error: 'Posten lassen sich nur innerhalb ihrer Kategorie verschieben.' };
+		}
+		const updates = reorderPositions(rows, id, beforeId, afterId);
+		if (!updates) return { ok: false, error: 'Posten nicht gefunden.' };
+		for (const u of updates) {
+			tx.update(finPlanItem).set({ position: u.position }).where(eq(finPlanItem.id, u.id)).run();
+		}
+		if (updates.length) {
+			writeAudit(tx, {
+				actor,
+				action: 'reorder',
+				entity: 'item',
+				entityId: id,
+				label: `Posten „${item.name}“ verschoben`,
+				at: now
+			});
+		}
+		return { ok: true, id };
 	});
 }
 

@@ -18,9 +18,11 @@
 		action: string;
 		row: Snippet<[T]>;
 		label: string;
+		/** Klassen der Liste; Standard `ui-list` (eigene Karte). */
+		class?: string;
 	}
 
-	let { items, action, row, label }: Props = $props();
+	let { items, action, row, label, class: className = 'ui-list' }: Props = $props();
 
 	let mounted = $state(false);
 	onMount(() => (mounted = true));
@@ -59,7 +61,7 @@
 	<input type="hidden" name="afterId" value={reorderAfter} />
 </form>
 
-<ul class="ui-list" aria-label={label}>
+<ul class={className} aria-label={label}>
 	{#each list as item, i (item.id)}
 		<li
 			{...sorter.item(item.id)}

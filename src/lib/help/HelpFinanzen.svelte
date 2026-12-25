@@ -121,6 +121,12 @@
 			Version an.
 		</li>
 		<li>
+			<strong>Reihenfolge:</strong> Am Griff links ziehen verschiebt einen Posten innerhalb seiner Kategorie
+			(in der Kaskade im aufgeklappten Block, in der Tabelle in der Zeile). Mit der Tastatur am Griff
+			Pfeil hoch/runter. In eine andere Kategorie wechselt er nur über das Formular. Gesperrte Versionen
+			lassen sich nicht umsortieren.
+		</li>
+		<li>
 			<strong>Nach dem Kopieren:</strong> Posten, deren Gültigkeit vor der Version endet (z. B. „bis
 			12/2026“ in der Version ab 01/2027), stehen oben in einem gelben Hinweis.
 			<strong>Übernehmen</strong> (dort und hinter dem Posten) verlängert ihn bis zum Ende der
