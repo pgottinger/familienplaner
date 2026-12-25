@@ -46,7 +46,7 @@
 			/>
 		</div>
 	</div>
-	<p class="mt-1 ui-hint">4–8 Ziffern</p>
+	<p class="mt-1 ui-hint">4–8 Ziffern, keine anderswo genutzte PIN (Handy, Bankkarte)</p>
 	{#if errors.pin}<p class="mt-1 ui-field-error">{errors.pin}</p>{/if}
 	{#if errors.pinRepeat}<p class="mt-1 ui-field-error">{errors.pinRepeat}</p>{/if}
 </div>

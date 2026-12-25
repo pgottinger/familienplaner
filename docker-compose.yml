@@ -54,6 +54,8 @@ services:
       - '${LAN_IP:-127.0.0.1}:443:443'
     environment:
       ORIGIN: ${ORIGIN:-}
+      # Nur diese Geräte dürfen zugreifen (docs/setup.md 5a.6); Standard: alle.
+      LAN_ALLOWED_IPS: '${LAN_ALLOWED_IPS:-0.0.0.0/0 ::/0}'
     # Härtung: nur das Recht, Port 443 zu öffnen; keine Rechteausweitung.
     cap_drop:
       - ALL

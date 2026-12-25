@@ -78,7 +78,7 @@ flowchart LR
 | --- | --- | --- |
 | Browser/PWA | eingehend, HTTPS | Seiten, Form Actions, Server-Sent Events, Offline-Abgleich |
 | Tailscale (`tailscale serve`) | eingehend | TLS-Endpunkt im Tailnet, leitet auf `127.0.0.1:3000` |
-| Caddy (Profil `lan`) | eingehend | gleicher Name und gleiches Zertifikat im Heimnetz (Pi-hole löst auf) |
+| Caddy (Profil `lan`) | eingehend | gleicher Name und gleiches Zertifikat im Heimnetz (Pi-hole löst auf); optional nur bekannte Geräte (`LAN_ALLOWED_IPS`) |
 | Google Calendar API | ausgehend | Termine lesen (inkrementell) und schreiben |
 | restic | außerhalb der App | tägliche Sicherung der SQLite-Datei (siehe [setup.md](setup.md#72-tägliches-backup-mit-restic)) |
 
@@ -382,7 +382,7 @@ flowchart LR
     write -- "danach sofort abgleichen<br/>+ publish('calendar')" --> sync
 ```
 
-- **Zugang:** Service-Account; Kalender-ID und Schlüssel tragen Admins unter Einstellungen → Google Kalender ein (`settings.ts` prüft die JSON-Datei und speichert nur `client_email`, `private_key`, `token_uri` in `app_setting`; die Seite sieht nur die E-Mail). `index.ts` liest die Zugangsdaten einmal und verwirft sie samt Client beim Speichern, ein Neustart ist nicht nötig. `google.ts` signiert das JWT selbst mit `node:crypto` und spricht REST per `fetch` (kein `googleapis`-Paket). Ohne Zugangsdaten ist der Kalender „nicht eingerichtet“ – der Timer läuft, tut aber nichts. „Entfernen“ löscht Zugangsdaten, Cache und Abgleich-Stand.
+- **Zugang:** Service-Account; Kalender-ID und Schlüssel tragen Admins unter Einstellungen → Google Kalender ein (`settings.ts` prüft die JSON-Datei und speichert nur `client_email`, `private_key`, `token_uri` in `app_setting`; die Seite sieht nur die E-Mail). `index.ts` liest die Zugangsdaten einmal und verwirft sie samt Client beim Speichern, ein Neustart ist nicht nötig. Die Steuerung steckt in `createCalendarService({ db, createClient, now })` (Zustand gekapselt, testbar mit `createTestDb()` und gefälschtem Client); `index.ts` exportiert eine Instanz, die die echte Datenbank erst beim ersten Zugriff lädt. `google.ts` signiert das JWT selbst mit `node:crypto` und spricht REST per `fetch` (kein `googleapis`-Paket). Ohne Zugangsdaten ist der Kalender „nicht eingerichtet“ – der Timer läuft, tut aber nichts. „Entfernen“ löscht Zugangsdaten, Cache und Abgleich-Stand.
 - **Abgleich** (`sync.ts`, Begründung im Dateikopf): inkrementell mit `syncToken`; einmal täglich Voll-Abgleich ab heute − 92 Tage ohne `timeMax`, gespeichert wird bis heute + 550 Tage. `410 Gone` ⇒ Token verwerfen, voll abgleichen. Ohne Änderungen wird nichts geschrieben. Fehler landen deutsch in `calendar_sync_state.last_error`, der Abgleich wirft nie.
 - **Nebenläufigkeit:** Eine Promise-Sperre (`running`) sorgt dafür, dass nie zwei Abgleiche gleichzeitig laufen. Der Scheduler-Timer hängt an `globalThis`, damit HMR im Dev-Server keinen zweiten startet.
 - **Seitenaufrufe** warten höchstens kurz auf einen fälligen Abgleich (`syncIfStale(maxAge, timeout)`, z. B. 1,5 s auf der Startseite).

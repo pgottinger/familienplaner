@@ -53,7 +53,7 @@ Auf demselben Pi laufen weitere Dienste (Pi-hole, Home Assistant, evcc, Portaine
 | `data/` | SQLite-Datenbank (`familienplaner.db`, dazu `-wal`/`-shm`), enthält auch Kalender-ID und Schlüssel des Google-Dienstkontos | ja (konsistente Kopie) |
 | `data/host-status.json` | letztes Ergebnis von `scripts/status.sh` für die Statusseite der App (Issue #125) | nein (entsteht beim nächsten Lauf neu) |
 | `.env` | Konfiguration | ja |
-| `backups/` | Sicherungen vor Updates (die letzten 10); `backups/restic/` kurz während des Backups | nein (lokal, für schnelles Zurückrollen) |
+| `backups/` | Sicherungen vor Updates (die letzten 10); `backups/restic/` kurz während des Backups. Nur für den Nutzer lesbar (Ordner `700`, Dateien `600`): enthält PIN-Hashes und den Google-Schlüssel | nein (lokal, für schnelles Zurückrollen) |
 | `logs/` | Logs von Backup, Status und Zertifikat (`backup.log`, `status.log`, `lan-cert.log`) | nein |
 | `backup.env`, `.restic-password` | Ziel und Passwort des restic-Backups (Rechte `600`, nicht im Container) | `backup.env` ja; das Passwort nur im Passwort-Manager |
 | `caddy/certs/` | Zertifikat für den Heimnetz-Zugang | nein (wird neu geholt) |
