@@ -260,8 +260,15 @@ export function loadPensionView(db: Db, accountId: string, now = new Date()): Pe
 	return loadPensionViews(db, now).find((v) => v.account.id === accountId) ?? null;
 }
 
-/** Für die Übersicht (Bild 1): erwartete Zulage im laufenden Jahr, fehlende Gutschriften. */
-export function pensionOverview(views: PensionView[], now = new Date()) {
+/**
+ * Für die Übersicht (Bild 1): letzter Kontostand des Depots (`latest`: Konto → neuester
+ * Stand) und vergangene Jahre ohne eingetragene Gutschrift.
+ */
+export function pensionOverview(
+	views: PensionView[],
+	now = new Date(),
+	latest: ReadonlyMap<string, { month: string; balanceCents: number } | null> = new Map()
+) {
 	const thisYear = calendarYear(now);
 	return views
 		.filter((v) => !v.account.archivedAt)
@@ -274,6 +281,8 @@ export function pensionOverview(views: PensionView[], now = new Date()) {
 				year: v.currentYear,
 				expectedCents: current?.expectedCents ?? null,
 				state: current?.stateCents !== null && current?.stateCents !== undefined,
+				/** Neuester Monatsstand des Depots, null ohne Stand. */
+				balance: latest.get(v.account.id) ?? null,
 				/** Vergangene Jahre mit erwarteter Zulage, aber ohne eingetragene Gutschrift. */
 				open: v.years
 					.filter(

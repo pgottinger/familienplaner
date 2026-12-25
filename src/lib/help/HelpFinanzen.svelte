@@ -24,9 +24,9 @@
 			den Kredit mit Tilgungsplan. Kredite zählen nicht zum Vermögen.
 		</li>
 		<li>
-			<strong>Altersvorsorge:</strong> je Vertrag die erwartete Zulage (bzw. bei der Frühstart-Rente die
-			staatliche Einzahlung) im laufenden Beitragsjahr. Eine gelbe Zeile erinnert, wenn für ein vergangenes
-			Jahr die erhaltene Zulage noch fehlt.
+			<strong>Altersvorsorge:</strong> je Vertrag der letzte Kontostand des Depots; ein Tipp öffnet das
+			Konto mit Verlauf und Prognose. Die erwarteten Zulagen stehen dort unter „Altersvorsorge“. Eine
+			gelbe Zeile erinnert, wenn für ein vergangenes Jahr die erhaltene Zulage noch fehlt.
 		</li>
 		<li>
 			<strong>Nur für Eltern:</strong> Kinder sehen weder den Menüpunkt noch die Seiten. Am Familiengerät

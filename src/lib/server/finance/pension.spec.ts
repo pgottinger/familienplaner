@@ -637,21 +637,25 @@ describe('Sicht je Vertrag (Bild 8, US-17, US-18)', () => {
 		expect(loadPensionView(db, acc, NOW)!.years[0].subsidy?.starterCents).toBe(20_000);
 	});
 
-	it('Übersicht: erwartete Zulage im laufenden Jahr, vergangene Jahre ohne Gutschrift', () => {
+	it('Übersicht: letzter Kontostand des Depots, vergangene Jahre ohne Gutschrift', () => {
 		const id = template('avd');
 		const acc = account();
 		savePension(db, acc, contract(id, { fromYear: 2027 }), null, anna, NOW);
 		savePensionYear(db, acc, 2027, yearFields({ ownContributionCents: 180_000 }), null, anna, NOW);
 		const at2029 = new Date('2029-03-01T10:00:00Z');
-		const overview = pensionOverview(loadPensionViews(db, at2029), at2029);
+		const latest = new Map([[acc, { month: '2029-02', balanceCents: 4321_00 }]]);
+		const overview = pensionOverview(loadPensionViews(db, at2029), at2029, latest);
 		expect(overview).toEqual([
 			expect.objectContaining({
 				name: 'Altersvorsorgedepot Anna',
 				model: 'Altersvorsorgedepot',
 				year: 2029,
+				balance: { month: '2029-02', balanceCents: 4321_00 },
 				open: [2027]
 			})
 		]);
+		// Ohne Stand kein Betrag.
+		expect(pensionOverview(loadPensionViews(db, at2029), at2029)[0].balance).toBeNull();
 		// Archivierte Konten fehlen in der Übersicht.
 		db.update(finAccount).set({ archivedAt: NOW }).where(eq(finAccount.id, acc)).run();
 		expect(pensionOverview(loadPensionViews(db, at2029), at2029)).toEqual([]);
