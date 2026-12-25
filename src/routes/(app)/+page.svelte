@@ -16,9 +16,10 @@
 	import TodoCheck from '#lib/components/TodoCheck.svelte';
 	import TodoItemRow from '#lib/components/TodoItemRow.svelte';
 	import { occurrenceLabel } from '#lib/chores/format.ts';
-	import { FAMILY_COLOR, colorsFor, stripe } from '#lib/calendar/colors.ts';
+	import { eventColors, stripe } from '#lib/calendar/colors.ts';
 	import { chipTime, relativeDay, untilLabel } from '#lib/calendar/format.ts';
 	import type { CalendarEvent } from '#lib/calendar/types.ts';
+	import { calendarQuery } from '#lib/calendar/links.ts';
 	import { groupUpcoming } from '#lib/calendar/upcoming.ts';
 	import type { PageProps } from './$types';
 
@@ -57,10 +58,8 @@
 		data.calendar ? groupUpcoming(data.calendar.mine, data.calendar.family, data.today) : []
 	);
 
-	function colorsOf(event: CalendarEvent): string[] {
-		const c = colorsFor(event.personIds, data.calendar?.persons ?? []);
-		return c.length ? c : [FAMILY_COLOR];
-	}
+	const colorsOf = (event: CalendarEvent) =>
+		eventColors(event.personIds, data.calendar?.persons ?? []);
 
 	/** „mit Ben, Clara“ bei gemeinsamen Terminen. */
 	function withOthers(event: CalendarEvent): string {
@@ -72,9 +71,8 @@
 
 	/** Detailansicht im Kalender (Monat des angezeigten Tags). */
 	function eventHref(event: CalendarEvent, date: string): string {
-		const month = date.slice(0, 7);
-		const query = month === data.today.slice(0, 7) ? '' : `monat=${month}&`;
-		return `${resolve('/(app)/kalender')}?${query}termin=${encodeURIComponent(event.id)}`;
+		const state = { month: date.slice(0, 7), currentMonth: data.today.slice(0, 7), view: 'raster' };
+		return resolve('/(app)/kalender') + calendarQuery(state, { termin: event.id });
 	}
 
 	const dateLabel = $derived(

@@ -10,12 +10,20 @@
 	import { live } from '#lib/live.svelte.ts';
 	import { euroInput, formatEuro } from '#lib/finance/money.ts';
 	import { monthLabel } from '#lib/finance/months.ts';
+	import {
+		applyBalanceEdit,
+		balanceChangedMeanwhile,
+		balanceCleared,
+		savedBalancesMessage,
+		shownBalance,
+		type BalanceEdit,
+		type BalanceField
+	} from '#lib/finance/balance-edits.ts';
 	import type { PageProps } from './$types';
 
 	let { data, form }: PageProps = $props();
 	live('finance');
 
-	type Field = 'balance' | 'contribution' | 'comment';
 	type Row = (typeof data.rows)[number];
 	type Values = Row['values'];
 
@@ -28,7 +36,7 @@
 	 * Sie gehen vor die Werte vom Server: Eine Live-Meldung ersetzt nichts, was schon getippt
 	 * ist; die Zeile sagt dann, dass sich der Stand inzwischen geändert hat.
 	 */
-	let edits = $state<Record<string, Partial<Record<Field, string>> & { loaded: string }>>({});
+	let edits = $state<Record<string, BalanceEdit>>({});
 	let editsMonth = $state('');
 	$effect(() => {
 		if (editsMonth !== data.month) {
@@ -48,33 +56,13 @@
 	);
 
 	/** Angezeigte Werte und `loaded` aus derselben Quelle: Eingabe, sonst Formular, sonst Server. */
-	function shown(r: Row): Values {
-		const k = kept?.get(r.id);
-		const e = edits[r.id];
-		const from = k ?? r.values;
-		return {
-			...from,
-			balance: e?.balance ?? from.balance,
-			contribution: e?.contribution ?? from.contribution,
-			comment: e?.comment ?? from.comment,
-			loaded: e?.loaded ?? from.loaded
-		};
+	const shown = (r: Row): Values => shownBalance(r.values, kept?.get(r.id), edits[r.id]);
+
+	function edit(r: Row, field: BalanceField, value: string) {
+		edits[r.id] = applyBalanceEdit(edits[r.id], shown(r), field, value);
 	}
 
-	function edit(r: Row, field: Field, value: string) {
-		const current = shown(r);
-		edits[r.id] = { ...(edits[r.id] ?? { loaded: current.loaded }), [field]: value };
-	}
-
-	const toast = $derived(
-		form && 'saved' in form
-			? form.saved === 0
-				? 'Nichts geändert'
-				: form.saved === 1
-					? '1 Stand gespeichert'
-					: `${form.saved} Stände gespeichert`
-			: null
-	);
+	const toast = $derived(form && 'saved' in form ? savedBalancesMessage(form.saved ?? 0) : null);
 	const day = (d: Date) =>
 		new Intl.DateTimeFormat('de-DE', { timeZone: 'Europe/Berlin', dateStyle: 'short' }).format(d);
 </script>
@@ -140,8 +128,12 @@
 				<ul class="ui-list">
 					{#each data.rows as r (r.id)}
 						{@const v = shown(r)}
-						{@const changed = !!(edits[r.id] || kept?.has(r.id)) && v.loaded !== r.values.loaded}
-						{@const cleared = !!v.loaded && v.balance.trim() === ''}
+						{@const changed = balanceChangedMeanwhile(
+							v,
+							r.values,
+							!!(edits[r.id] || kept?.has(r.id))
+						)}
+						{@const cleared = balanceCleared(v)}
 						<li class="space-y-2 px-4 py-3">
 							<input type="hidden" name="account" value={r.id} />
 							<input type="hidden" name="loaded" value={v.loaded} />

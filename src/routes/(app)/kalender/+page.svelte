@@ -18,6 +18,14 @@
 	import Toast from '#lib/components/Toast.svelte';
 	import { formatTimestamp, monthLabel } from '#lib/calendar/format.ts';
 	import { buildPlanner, shiftMonth } from '#lib/calendar/grid.ts';
+	import {
+		actionSuffix,
+		calendarNotice,
+		calendarQuery,
+		editEventQuery,
+		newEventQuery,
+		type CalendarQuery
+	} from '#lib/calendar/links.ts';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
@@ -34,54 +42,27 @@
 		)
 	);
 
-	type Query = { monat?: string; ansicht?: string; termin?: string; anhang?: string };
-	function href(q: Query, hash = ''): string {
-		const params: string[] = [];
-		const monat = q.monat ?? data.month;
-		if (monat !== currentMonth) params.push(`monat=${monat}`);
-		const ansicht = q.ansicht ?? data.view;
-		if (ansicht !== 'raster') params.push(`ansicht=${ansicht}`);
-		if (q.termin) params.push(`termin=${encodeURIComponent(q.termin)}`);
-		if (q.anhang) params.push(`anhang=${encodeURIComponent(q.anhang)}`);
-		const query = params.join('&');
-		return resolve('/(app)/kalender') + (query ? `?${query}` : '') + hash;
+	const base = resolve('/(app)/kalender');
+	const linkState = $derived({ month: data.month, currentMonth, view: data.view });
+	function href(q: CalendarQuery, hash = ''): string {
+		return base + calendarQuery(linkState, q) + hash;
 	}
 	const eventHref = (id: string) => href({ termin: id });
 	const mealHref = (date: string) => resolve('/(app)/essen/tag/[date]', { date });
 
 	/** „Neuer Termin“, optional mit Tag und Person; die Ansicht kommt mit zurück. */
-	function newHref(date?: string, personId?: string | null): string {
-		const params: string[] = [];
-		if (date) params.push(`datum=${date}`);
-		if (personId) params.push(`person=${encodeURIComponent(personId)}`);
-		if (data.view !== 'raster') params.push(`ansicht=${data.view}`);
-		return resolve('/(app)/kalender/neu') + (params.length ? `?${params.join('&')}` : '');
-	}
+	const newHref = (date?: string, personId?: string | null) =>
+		resolve('/(app)/kalender/neu') + newEventQuery(data.view, date, personId);
 	// „Neuer Termin“ in der Listenansicht: im aktuellen Monat heute, sonst der Monatserste.
 	const newEventHref = $derived(
 		newHref(data.month === currentMonth ? undefined : `${data.month}-01`)
 	);
-	const notice = $derived(
-		page.url.searchParams.has('angelegt')
-			? 'Termin angelegt.'
-			: page.url.searchParams.has('geaendert')
-				? 'Termin geändert.'
-				: page.url.searchParams.has('geloescht')
-					? 'Termin gelöscht.'
-					: null
-	);
+	const notice = $derived(calendarNotice(page.url.searchParams));
 
 	/** Bearbeiten (Einzeltermin oder ganze Serie) und Löschen; die Ansicht kommt mit zurück. */
-	function editHref(id: string, series: boolean, remove = false): string {
-		const params: string[] = [];
-		if (series) params.push('serie=1');
-		if (data.view !== 'raster') params.push(`ansicht=${data.view}`);
-		if (remove) params.push('loeschen=1');
-		return (
-			resolve('/(app)/kalender/termin/[id]/bearbeiten', { id }) +
-			(params.length ? `?${params.join('&')}` : '')
-		);
-	}
+	const editHref = (id: string, series: boolean, remove = false) =>
+		resolve('/(app)/kalender/termin/[id]/bearbeiten', { id }) +
+		editEventQuery(data.view, series, remove);
 	const editLink = (id: string, series: boolean) => editHref(id, series);
 	const deleteHref = (id: string) => editHref(id, false, true);
 	// Tagesübersicht: Listenansicht des Monats mit Sprung zum Tag.
@@ -89,9 +70,7 @@
 		href({ monat: date.slice(0, 7), ansicht: 'liste' }, `#tag-${date}`);
 
 	// „Jetzt abgleichen“: Monat und Ansicht bleiben erhalten (auch ohne JavaScript).
-	const refreshAction = $derived(
-		'?/refresh' + href({}).slice(resolve('/(app)/kalender').length).replace(/^\?/, '&')
-	);
+	const refreshAction = $derived('?/refresh' + actionSuffix(calendarQuery(linkState)));
 	let refreshing = $state(false);
 
 	const selectedId = $derived(page.url.searchParams.get('termin'));
@@ -101,8 +80,7 @@
 
 	// Fotos des geöffneten Termins (Issue #67): Actions und Vollbild behalten Monat, Ansicht
 	// und Termin in der URL (auch ohne JavaScript).
-	const attachmentQuery = (termin: string) =>
-		href({ termin }).slice(resolve('/(app)/kalender').length).replace(/^\?/, '&');
+	const attachmentQuery = (termin: string) => actionSuffix(calendarQuery(linkState, { termin }));
 	const attachmentViewer = (termin: string) => (anhang: string | null) =>
 		href({ termin, anhang: anhang ?? undefined });
 

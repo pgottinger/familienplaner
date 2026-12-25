@@ -1,10 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import {
 	addDays,
+	barClipPath,
 	buildMonthView,
 	isBarEvent,
 	isoWeek,
 	monthViewRange,
+	startTimeOn,
 	weekdayMon
 } from './month-view.ts';
 import type { CalendarEvent } from './types.ts';
@@ -189,5 +191,42 @@ describe('buildMonthView', () => {
 			expect.objectContaining({ start: 2, span: 1, continuesBefore: true, continuesAfter: false })
 		]);
 		expect(w.more).toEqual([{ day: 1, date: '2026-12-15', count: 3 }]);
+	});
+});
+
+describe('barClipPath', () => {
+	it('schneidet einen Balken, der im Bild beginnt und endet, nicht zu', () => {
+		expect(barClipPath({ continuesBefore: false, continuesAfter: false })).toBeUndefined();
+	});
+
+	it('setzt Pfeilspitzen an die Kanten, an denen der Termin weitergeht', () => {
+		expect(barClipPath({ continuesBefore: true, continuesAfter: false })).toBe(
+			'polygon(5px 0, 0 50%, 5px 100%, 100% 100%, 100% 0)'
+		);
+		expect(barClipPath({ continuesBefore: false, continuesAfter: true })).toBe(
+			'polygon(0 0, 0 100%, calc(100% - 5px) 100%, 100% 50%, calc(100% - 5px) 0)'
+		);
+		expect(barClipPath({ continuesBefore: true, continuesAfter: true })).toBe(
+			'polygon(5px 0, 0 50%, 5px 100%, calc(100% - 5px) 100%, 100% 50%, calc(100% - 5px) 0)'
+		);
+	});
+});
+
+describe('startTimeOn', () => {
+	const party = ev({
+		startDate: '2026-12-31',
+		endDate: '2027-01-01',
+		startTime: '20:00',
+		endTime: '02:00',
+		allDay: false
+	});
+
+	it('zeigt die Beginnzeit nur am ersten Tag', () => {
+		expect(startTimeOn(party, '2026-12-31')).toBe('20:00');
+		expect(startTimeOn(party, '2027-01-01')).toBe('');
+	});
+
+	it('zeigt bei ganztägigen Terminen keine Zeit', () => {
+		expect(startTimeOn(ev({ startDate: '2026-12-31', allDay: true }), '2026-12-31')).toBe('');
 	});
 });

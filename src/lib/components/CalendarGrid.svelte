@@ -12,14 +12,20 @@
 	import Icon from '#lib/components/Icon.svelte';
 	import {
 		FAMILY_COLOR,
-		colorsFor,
 		eventBackground,
+		eventColors,
 		stripe,
 		tint,
 		type CalendarPerson
 	} from '#lib/calendar/colors.ts';
 	import { chipTime, WEEKDAYS_SHORT } from '#lib/calendar/format.ts';
-	import { bandRow, contentRow, scrollAnchorIndex, type Planner } from '#lib/calendar/grid.ts';
+	import {
+		bandRow,
+		contentRow,
+		plannerTemplate,
+		scrollAnchorIndex,
+		type Planner
+	} from '#lib/calendar/grid.ts';
 	import { shortHolidayName } from '#lib/calendar/holidays.ts';
 	import { schoolHolidayTitle, showsSchoolHolidayName } from '#lib/calendar/school-holidays.ts';
 	import type { CalendarEvent } from '#lib/calendar/types.ts';
@@ -45,41 +51,14 @@
 
 	const personById = $derived(new Map(persons.map((p) => [p.id, p])));
 
-	// Spurbreiten: Datum, je Spalte n Balkenspuren + Inhaltsspur.
-	const templateColumns = $derived(
-		[
-			'4rem',
-			...planner.columns.flatMap((c) => [
-				...Array.from({ length: c.laneCount }, () => '1.375rem'),
-				c.personId ? 'minmax(6.25rem, 1fr)' : 'minmax(5.75rem, 1fr)'
-			]),
-			...(meals ? ['minmax(6.25rem, 1fr)'] : [])
-		].join(' ')
-	);
-	const templateRows = $derived(
-		[
-			// Zeile 1 ist die (ausgelagerte) Kopfzeile und bleibt im Körper leer.
-			'0',
-			// Tage mit Band brauchen keine Mindesthöhe in der Inhaltszeile.
-			...planner.bands.flatMap((b) => [
-				'auto',
-				b.length ? 'minmax(0.25rem, auto)' : 'minmax(2.5rem, auto)'
-			])
-		].join(' ')
-	);
-
-	const personColumns = $derived(planner.columns.filter((c) => c.personId));
-	const bandColumn = $derived(
-		personColumns.length
-			? `${personColumns[0].firstTrack} / ${personColumns[personColumns.length - 1].contentTrack + 1}`
-			: '2 / 3'
-	);
+	// Spurbreiten, Zeilen und Band-Spuren des CSS-Grids (#lib/calendar/grid.ts).
+	const template = $derived(plannerTemplate(planner, !!meals));
+	const templateColumns = $derived(template.columns);
+	const templateRows = $derived(template.rows);
+	const bandColumn = $derived(template.bandColumn);
 	const allColors = $derived(persons.map((p) => p.farbe));
 
-	function colorsOf(event: CalendarEvent): string[] {
-		const c = colorsFor(event.personIds, persons);
-		return c.length ? c : [FAMILY_COLOR];
-	}
+	const colorsOf = (event: CalendarEvent) => eventColors(event.personIds, persons);
 
 	function dayTone(i: number): string {
 		const d = planner.days[i];

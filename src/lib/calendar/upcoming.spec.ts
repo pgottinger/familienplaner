@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { groupUpcoming } from './upcoming.ts';
+import { groupUpcoming, wallDays } from './upcoming.ts';
 import type { CalendarEvent } from './types.ts';
 
 function ev(id: string, startDate: string, endDate = startDate, startTime?: string): CalendarEvent {
@@ -37,5 +37,30 @@ describe('groupUpcoming', () => {
 
 	it('leer bleibt leer', () => {
 		expect(groupUpcoming([], [], '2026-12-11')).toEqual([]);
+	});
+});
+
+describe('wallDays', () => {
+	const party = ev('party', '2026-12-31', '2027-01-01', '20:00');
+
+	it('zeigt heute und morgen auch ohne Termine', () => {
+		expect(wallDays([], '2026-12-30')).toEqual([
+			{ date: '2026-12-30', events: [] },
+			{ date: '2026-12-31', events: [] }
+		]);
+	});
+
+	it('übernimmt die Termine von heute und morgen und hängt spätere Tage an', () => {
+		const days = [
+			{ date: '2026-12-31', events: [party] },
+			{ date: '2027-01-02', events: [party] }
+		];
+		// Jahreswechsel: morgen ist der 1. Januar.
+		const result = wallDays(days, '2026-12-31');
+		expect(result.map((d) => [d.date, d.events.length])).toEqual([
+			['2026-12-31', 1],
+			['2027-01-01', 0],
+			['2027-01-02', 1]
+		]);
 	});
 });

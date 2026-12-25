@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { noteLines, occurrenceLabel, weekRangeLabel } from './format';
+import { noteLines, occurrenceDayLabel, occurrenceLabel, weekRangeLabel } from './format';
 
 describe('Notiz als Aufzählung', () => {
 	it('macht aus jeder Zeile einen Punkt und entfernt eigene Aufzählungszeichen', () => {
@@ -33,5 +33,29 @@ describe('Beschriftungen', () => {
 	it('Wochenbereich', () => {
 		expect(weekRangeLabel('2026-12-07', '2026-12-13')).toBe('7.–13. Dezember');
 		expect(weekRangeLabel('2026-12-28', '2027-01-03')).toBe('28. Dez. – 3. Jan.');
+	});
+});
+
+describe('occurrenceDayLabel', () => {
+	const base = { periodStart: '2026-12-28', done: false, doneBy: null, assignees: [] };
+
+	it('nennt Aufgabe, Tag und wer erledigt hat', () => {
+		expect(
+			occurrenceDayLabel('Bad putzen', { ...base, done: true, doneBy: { name: 'Anna' } })
+		).toBe('Bad putzen, Mo 28.12.: erledigt von Anna');
+	});
+
+	it('sagt nur „erledigt“, wenn die Person fehlt', () => {
+		expect(occurrenceDayLabel('Bad putzen', { ...base, done: true })).toBe(
+			'Bad putzen, Mo 28.12.: erledigt'
+		);
+	});
+
+	it('nennt bei offenen Aufgaben die Zuständigen, sonst „offen“', () => {
+		const assignees = [{ name: 'Anna' }, { name: 'Ben' }];
+		expect(occurrenceDayLabel('Müll', { ...base, periodStart: '2027-01-03', assignees })).toBe(
+			'Müll, So 03.01.: Anna, Ben'
+		);
+		expect(occurrenceDayLabel('Müll', base)).toBe('Müll, Mo 28.12.: offen');
 	});
 });

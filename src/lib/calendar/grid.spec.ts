@@ -9,9 +9,11 @@ import {
 	eventsOnDay,
 	isAllPersons,
 	isOvernight,
+	listDays,
 	monthDays,
 	monthRange,
 	parseMonth,
+	plannerTemplate,
 	scrollAnchorIndex,
 	shiftMonth,
 	slotKey
@@ -348,5 +350,61 @@ describe('Gleiche Uhrzeit auf gleicher Höhe (Issue #8)', () => {
 		expect(p.cellRows.b[i]).toEqual([1]);
 		expect(p.slotCounts[i]).toBe(2);
 		expect(p.slotCounts[13]).toBe(0);
+	});
+});
+
+describe('plannerTemplate', () => {
+	it('gibt jeder Spalte ihre Balkenspuren und eine Inhaltsspur, die Familie etwas schmaler', () => {
+		const urlaub = ev({ startDate: '2026-12-01', endDate: '2026-12-03', personIds: ['a'] });
+		const t = plannerTemplate(buildPlanner('2026-12', '2026-12-11', ['a'], [urlaub]), false);
+		expect(t.columns).toBe('4rem 1.375rem minmax(6.25rem, 1fr) minmax(5.75rem, 1fr)');
+	});
+
+	it('hängt mit Essen eine weitere Spalte an', () => {
+		const t = plannerTemplate(buildPlanner('2026-12', '2026-12-11', ['a'], []), true);
+		expect(t.columns).toBe('4rem minmax(6.25rem, 1fr) minmax(5.75rem, 1fr) minmax(6.25rem, 1fr)');
+	});
+
+	it('lässt Tage mit Band ohne Mindesthöhe in der Inhaltszeile', () => {
+		const alle = ev({ startDate: '2026-12-02', personIds: P, allDay: true });
+		const t = plannerTemplate(buildPlanner('2026-12', '2026-12-11', P, [alle]), false);
+		expect(t.rows.startsWith('0 auto minmax(2.5rem, auto) auto minmax(0.25rem, auto) ')).toBe(true);
+	});
+
+	it('spannt das Band von der ersten bis zur letzten Personenspalte', () => {
+		const p = buildPlanner('2026-12', '2026-12-11', P, []);
+		expect(plannerTemplate(p, false).bandColumn).toBe('2 / 5');
+	});
+
+	it('legt das Band ohne Personen in die erste Spalte nach dem Datum', () => {
+		const p = buildPlanner('2026-12', '2026-12-11', [], []);
+		expect(plannerTemplate(p, false).bandColumn).toBe('2 / 3');
+	});
+});
+
+describe('listDays', () => {
+	it('zeigt Tage mit Terminen, heute, Feiertage und den Beginn der Schulferien', () => {
+		const days = monthDays('2026-10', '2026-10-14');
+		const rows = listDays(days, [ev({ startDate: '2026-10-20' })]);
+		// 3.10. Tag der Deutschen Einheit, Herbstferien ab 26.10. (danach ohne Namen).
+		expect(rows.map((r) => r.day.date)).toEqual([
+			'2026-10-03',
+			'2026-10-14',
+			'2026-10-20',
+			'2026-10-26'
+		]);
+		expect(rows[2].events).toHaveLength(1);
+	});
+
+	it('zeigt laufende Schulferien am ersten Tag des Monats', () => {
+		const rows = listDays(monthDays('2027-01', '2026-12-20'), []);
+		// Weihnachtsferien seit 23.12.2026; 1.1. Neujahr, 6.1. Heilige Drei Könige.
+		expect(rows.map((r) => r.day.date)).toEqual(['2027-01-01', '2027-01-06']);
+		const september = listDays(monthDays('2026-09', '2026-12-20'), []);
+		expect(september.map((r) => r.day.date)).toEqual(['2026-09-01']);
+	});
+
+	it('kommt ohne Tage aus', () => {
+		expect(listDays([], [])).toEqual([]);
 	});
 });
