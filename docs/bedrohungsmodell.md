@@ -105,6 +105,7 @@ Schutzbedarf und Begründung stehen im [Sicherheitskonzept, Abschnitt 1](sicherh
 - **Zugangsdaten** (PINs, Sitzungs- und Geräte-Tokens) und **Admin-Rechte** – wer Admin ist, kann Personen anlegen, PINs zurücksetzen und Familiengeräte einrichten.
 - **Termine** (Vertraulichkeit hoch: wann ist das Haus leer) und der **Google-Schlüssel** (darf Termine schreiben).
 - **PINs als Geheimnis außerhalb der App:** Familienmitglieder nutzen erfahrungsgemäß dieselbe PIN auch für Handy oder Karte. Eine erratene oder geknackte PIN schadet also auch außerhalb der App.
+- **Stundenpläne und Noten der Kinder** (Issue #66, Vertraulichkeit hoch): Der Plan verrät, wann ein minderjähriges Kind wo und allein unterwegs ist. Gespeichert werden weder Schule noch Lehrkräfte noch Räume.
 - **Wertung und Statistik** sind kein Sicherheitswert, aber in der Familie emotional wichtig (Gamification); Manipulation sorgt für Streit.
 
 ## 5. Angreifermodell
@@ -172,7 +173,7 @@ Neuer Akteur für diese Grenze: ein neugieriges Kind **mit eigener Anmeldung** (
 | S | Am Gerät als jemand anderes handeln („Wer bist du?“ ohne PIN) | ➖ bewusste Entscheidung (#12, #65) |
 | S/E | Persönliche Anmeldung eines Elternteils bleibt am Gerät aktiv | ✅ **TM-02** behoben in #94: 15 min ohne Aktivität, höchstens 1 h, Hinweis in der Kopfzeile |
 | E | Gewählte Person ist Admin → Admin-Rechte am Gerät | ✅ `actorPerson` liefert immer `isAdmin: false` und Rolle Kind (TM-04, behoben in #96); dazu Sperre von `einstellungen` und `finanzen` am Gerät (403) |
-| T | Änderungen, bei denen die Person zählt, ohne Auswahl | ✅ 409 in `hooks.server.ts`; ⚠️ **TM-05** Prüfung am rohen Pfad |
+| T | Änderungen, bei denen die Person zählt, ohne Auswahl | ✅ 409 in `hooks.server.ts`, Entscheidung über Route-ID und Action (TM-05, behoben in #97, mit Smoke-Test für kodierte Pfade) |
 | I | Einstellungen am Gerät lesen | ✅ Layout leitet um, Schreiben 403 |
 | D | Gerät durch „Gerät abmelden“ entfernen | ✅ nur mit PIN einer Admin-Person, Fehlversuche zählen zur Sperre (TM-11, behoben in #103) |
 | S | Geräte-Token stehlen | ✅ nur Hash gespeichert, `httpOnly`; Admin kann Geräte entfernen |
@@ -237,7 +238,7 @@ Neuer Akteur für diese Grenze: ein neugieriges Kind **mit eigener Anmeldung** (
 | TM-02 (#94) | Persönliche Anmeldung am Familiengerät bleibt 30 Tage aktiv – **behoben in #94** | S, E | **mittel** | `src/hooks.server.ts:75`, `src/routes/login/+page.server.ts:17-18, 52-53`, `src/lib/server/auth/session.ts:10`, `src/lib/components/KioskShell.svelte:190-196` | Sitzungen am Familiengerät kurz und ohne Verlängerung, automatisch zurück in den Kioskmodus |
 | TM-03 (#95) | Admin-Aktionen ohne erneute PIN; übernommene Sitzung kann sich festsetzen | E, S | **mittel** | `src/routes/(app)/einstellungen/geraete/+page.server.ts:27-36`, `.../personen/[id]/+page.server.ts:67-80`, `.../personen/neu/+page.server.ts:14-27`, `docs/sicherheit.md` Abschnitt 8 | PIN der handelnden Admin-Person für kritische Aktionen; Vorfall-Ablauf ergänzen |
 | TM-04 (#96) | „Wer bist du?“ übernimmt das Admin-Flag der gewählten Person – **behoben in #96** | E | niedrig | `src/lib/server/auth/devices.ts:113-116`, `src/hooks.server.ts:85, 96-98` | `actorPerson` liefert immer `isAdmin: false`; Test |
-| TM-05 (#97) | Kiosk-Regel prüft den rohen statt den dekodierten Pfad | T | niedrig | `src/lib/kiosk.ts:62-64`, `src/hooks.server.ts:106` | Entscheidung über `event.route.id` statt `url.pathname`; Test mit kodiertem Pfad |
+| TM-05 (#97) | Kiosk-Regel prüft den rohen statt den dekodierten Pfad – **behoben in #97** | T | niedrig | `src/lib/kiosk.ts:62-64`, `src/hooks.server.ts:106` | Entscheidung über `event.route.id` statt `url.pathname`; Test mit kodiertem Pfad |
 | TM-06 (#98) | Wertung: fremde Erledigungen spurlos zurücknehmbar, Zeitpunkte rückdatierbar – **behoben in #98** | T, R | niedrig | `src/lib/server/chores/index.ts:591-594, 622-626`, `src/lib/server/todos/items.ts:193-194`, `src/lib/server/shopping/sync.ts:114, 167` | Rücknahme protokollieren oder einschränken; Untergrenze für `at` |
 | TM-07 (#99) | Google-Link (`htmlLink`) ohne Protokollprüfung – **behoben in #99** | T, I | niedrig | `src/lib/server/calendar/sync.ts:104`, `src/lib/components/CalendarEventDetails.svelte:150`, `src/routes/(app)/kalender/termin/[id]/bearbeiten/+page.svelte:99` | Beim Abgleich mit `isWebUrl` prüfen (Regel aus sicherheit.md) |
 | TM-08 (#100) | PIN-Hashes in Datenbank-Kopien in Minuten knackbar; lokale Sicherungen offen lesbar – **behoben in #100** (ohne Pepper) | I | niedrig | `src/lib/server/auth/pin.ts:4, 11`, `scripts/update.sh:121-126`, `docs/sicherheit.md` Abschnitt 2 | Doku korrigieren, `backups/` nur für den Nutzer, optional Pepper aus `.env` |
@@ -317,6 +318,8 @@ Der Vorfall-Ablauf „Handy verloren“ ([sicherheit.md, Abschnitt 8](sicherheit
 **Schweregrad niedrig:** Wahrscheinlichkeit niedrig (braucht Handarbeit am Familiengerät), Auswirkung niedrig (fail-safe durch Fremdschlüssel).
 
 **Empfehlung:** Die Entscheidung auf `event.route.id` plus Action-Namen stützen (statt auf den URL-Pfad), die Liste in `kiosk.ts` entsprechend auf Route-IDs umstellen; Test mit kodiertem Pfad und mit Schrägstrich am Ende.
+
+**Behoben in #97:** `ACTOR_ACTIONS` in `src/lib/kiosk.ts` ist nach Route-IDs geordnet (`/(app)/todos/[id]` → `toggle` …); der Hook entscheidet mit `routeNeedsActor(event.route.id, formActionName(event.url))`, also über die Route, die SvelteKit aus dem dekodierten Pfad gewählt hat. Den Action-Namen liest SvelteKit selbst aus `url.searchParams` (dekodiert), der Hook ebenso. `needsActor(url)` gibt es nur noch für `KioskShell` (Nachfrage vor dem Absenden); es bildet die Route-IDs auf den dekodierten Pfad ab. Beim Umbau wurden alle bisherigen Muster mit den Routen abgeglichen (auch Schule und Finanzen): Die neun Route-IDs decken genau die Routen ab, die die bisherigen Muster mit diesen Actions trafen. Tests in `kiosk.spec.ts`: alle bisherigen Fälle über Route-ID und URL, kodierter Pfad, kodierte Action, Schrägstrich am Ende; jede gelistete Route und Action existiert, und jede Route unter `(app)` mit einer Action dieser Namen steht in der Liste. Smoke-Test „Familiengerät“: `/to%64os/<liste>/<eintrag>?/toggle` und `?/%74oggle` ohne Auswahl → 409, mit Schrägstrich am Ende → 308 (SvelteKit leitet vor dem Hook um, die Action läuft nicht). Der Befund bleibt zur Nachvollziehbarkeit stehen.
 
 ### TM-06 Wertung: fremde Erledigungen spurlos zurücknehmbar, Zeitpunkte rückdatierbar (niedrig) – #98
 
@@ -439,7 +442,7 @@ Diese Punkte sind bekannt und bewusst so entschieden (oder schon als Issue erfas
 | Am Familiengerät kann jeder für jede Person handeln | Entscheidung #12/#65; Gerät steht in privaten Räumen | sicherheit.md, Abschnitt 3 |
 | Innerhalb der Familie keine privaten Daten (alle sehen und ändern alles, auch Google-Termine; Kinder sehen Ausgaben und Google-Adressen) | Familien-App; gelöschte Termine liegen 30 Tage im Google-Papierkorb | sicherheit.md, Abschnitt 3 |
 | Kurze PINs, Sperre (und seit #93 das globale Limit) missbrauchbar zum Aussperren | Issue #58; nach TM-01 neu bewertet (im Mittel ~10 Tage je 4-stelliger PIN) | sicherheit.md, Abschnitt 9 |
-| Offline-Daten (Startseite, Einkauf) unverschlüsselt; bleiben auf einem verlorenen Handy auch nach PIN-Reset im Cache | Gerätesperre; geringer Umfang | sicherheit.md, Abschnitt 9 |
+| Offline-Daten (Startseite samt Schule der nächsten drei Schultage, Einkauf) unverschlüsselt; bleiben auf einem verlorenen Handy auch nach PIN-Reset im Cache | Gerätesperre; geringer Umfang | sicherheit.md, Abschnitt 9 |
 | Viele SSE-Verbindungen eines angemeldeten Geräts belasten den Pi | nur nach Anmeldung, Familie | – |
 | `style-src 'unsafe-inline'` | nötig für Svelte, Skripte bleiben streng | sicherheit.md, Abschnitt 9 |
 | Kein Branch-Schutz, `update.sh` baut ungeprüft, was auf `main` liegt | ein Entwickler, 2FA mit Passkey, PR + grüne CI als Ablauf | sicherheit.md, Abschnitt 6 |
@@ -448,6 +451,8 @@ Diese Punkte sind bekannt und bewusst so entschieden (oder schon als Issue erfas
 | Portainer und Home Assistant auf demselben Pi (Portainer = Vollzugriff auf Docker) | nur für Eltern per Zugriffsregeln, eigene starke Passwörter | setup.md 2.4, sicherheit.md, Abschnitt 4 |
 | Tailscale ist der Vertrauensanker des Netzzugangs | 2FA aller Konten; Device Approval/Tailnet Lock, falls verfügbar | setup.md 2.3–2.5 |
 | Smoke-Test prüft das Familiengerät noch nicht | geplant | Issue #69 |
+| Familiengerät zeigt Stundenpläne und Noten der Kinder; jeder davor kann sie ansehen und ändern, ohne „Wer bist du?“ | Entscheidung 25.12.2026 (ersetzt E-5 aus #66); Gerät steht in privaten Räumen; Änderungen sieht die Familie sofort | sicherheit.md, Abschnitt 3 |
+| Ein Kind trägt „schulfrei“ oder einen früheren Schluss ein | sichtbar für die ganze Familie, `created_by` zeigt, wer es war (am Gerät leer) | Issue #66 |
 | Jede angemeldete Person (auch am Familiengerät ohne Auswahl) darf jedes Foto löschen | Entscheidung #67; Löschen mit „Rückgängig“, gelöschte Fotos bleiben bis zum Aufräumen noch eine Stunde | sicherheit.md, Abschnitt 3 |
 
 ## 10. Das Modell aktuell halten

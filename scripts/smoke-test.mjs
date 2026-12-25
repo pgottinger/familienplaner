@@ -1243,6 +1243,10 @@ try {
 			expect((await (await request(day)).text()).includes('fällt aus'), 'nicht wiederhergestellt');
 		}
 	);
+	await check('Schule', 'Startseite zeigt die Karte „Schule“ mit dem Kind', async () => {
+		const html = await (await request('/')).text();
+		expect(html.includes(`schule?kind=${childId}&amp;tag=`), 'Karte oder Link zum Kind fehlt');
+	});
 	await check('Schule', 'Note eintragen erscheint in der Liste', async () => {
 		const res = await request(`/schule/noten?/add&kind=${childId}`, {
 			form: { person: childId, date: '2026-12-17', subject: 'mathe', grade: '2 -', note: '' }
@@ -1302,6 +1306,10 @@ try {
 		expect(xlsx.status === 403, `Export: Status ${xlsx.status}`);
 	});
 	// Schule am Familiengerät (Entscheidung 25.12.2026): alles erlaubt, auch Pläne und Noten.
+	await check('Schule', 'Familiengerät: Startseite zeigt die Karte „Schule“', async () => {
+		const html = await (await request('/')).text();
+		expect(html.includes(`schule?kind=${benId}&amp;tag=`), 'Karte fehlt am Gerät');
+	});
 	await check('Schule', 'Familiengerät: Stundenplan mit Tab „Noten“ und „Bearbeiten“', async () => {
 		expect(jar.has('device') && !jar.has('session'), 'nicht im Kioskmodus');
 		const res = await request(`/schule?kind=${benId}`);
@@ -1343,6 +1351,22 @@ try {
 		const location = res.headers.get('location') ?? '';
 		expect(res.status === 303 && location.includes(benId), `${res.status} → ${location}`);
 	});
+	// Kiosk-Regel über die Route-ID, nicht den kodierten Pfad (TM-05, Issue #97).
+	for (const [label, path, expected] of [
+		['Todo abhaken', '/todos/[list]/[item]?/toggle', 409],
+		['kodierter Pfad', '/to%64os/[list]/[item]?/toggle', 409],
+		['kodierte Action', '/todos/[list]/[item]?/%74oggle', 409],
+		// Schrägstrich am Ende: SvelteKit leitet vor dem Hook um, die Action läuft nicht.
+		['Schrägstrich am Ende', '/todos/[list]/[item]/?/toggle', 308]
+	]) {
+		await check('Familiengerät', `ohne „Wer bist du?“: ${label} → ${expected}`, async () => {
+			expect(jar.has('device') && !jar.has('session'), 'nicht im Kioskmodus');
+			const [, , list, item] = todoPath.split('/');
+			const target = path.replace('[list]', list).replace('[item]', item);
+			const res = await request(target, { form: { id: item, done: 'true' } });
+			expect(res.status === expected, `Status ${res.status}`);
+		});
+	}
 	await check(
 		'Finanzen',
 		'Familiengerät mit „Wer bist du?“ = Elternteil: POST → 403 (nicht 409)',

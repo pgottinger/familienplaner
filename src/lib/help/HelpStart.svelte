@@ -7,7 +7,12 @@
 {#if key === 'kiosk'}
 	<p>
 		Dieses Tablet ist ein <strong>Familiengerät</strong>: Niemand ist angemeldet, alle sehen auf
-		einen Blick, was heute ansteht – Termine, Aufgaben, Todos, Essen und Einkauf.
+		einen Blick, was heute ansteht – Termine, Schule, Aufgaben, Todos, Essen und Einkauf.
+	</p>
+	<p>
+		<strong>Schule heute</strong> zeigt für jedes Kind mit Stundenplan, wann es aus ist und was es
+		mitnehmen muss. Ab 15 Uhr steht dort schon der nächste Schultag (<strong>Schule morgen</strong>,
+		freitags der Montag). Ein Tipp auf ein Kind öffnet seinen Stundenplan.
 	</p>
 	<h3>Abhaken und Übernehmen</h3>
 	<ul>
@@ -58,6 +63,12 @@
 	<h3>Abschnitte</h3>
 	<ul>
 		<li><strong>Meine Termine</strong> – deine Termine und die der ganzen Familie.</li>
+		<li>
+			<strong>Schule heute</strong> – für jedes Kind mit Stundenplan, wann es aus ist, was sich
+			geändert hat und was es mitnehmen muss. Ab 15 Uhr zeigt die Karte schon den nächsten Schultag
+			(<strong>Schule morgen</strong>, freitags den Montag). Bist du selbst ein Kind, siehst du nur
+			deinen Tag mit deinen Fächern. Die Karte stimmt auch ohne Verbindung.
+		</li>
 		<li><strong>Meine Todos</strong> – was dir zugewiesen und bald fällig ist.</li>
 		<li>
 			<strong>Meine Aufgaben</strong> – Wochenaufgaben, bei denen du gerade dran bist. Mit dem Kreis hakst

@@ -36,18 +36,25 @@ export function takeActorCookie(): string | null {
  * speichert das Gerät ohne Person („angelegt von“ bleibt leer), ebenso den Offline-
  * Einkaufsabgleich (auch Abhaken).
  *
- * Gilt im Browser (`KioskShell` fragt nur hier) und auf dem Server (`hooks.server.ts`
- * lehnt diese Änderungen ohne Auswahl mit 409 ab). Schlüssel: Pfad der Seite, Werte:
- * Namen der Form Actions.
+ * Schlüssel: Route-ID (`event.route.id`), Werte: Namen der Form Actions. Der Server
+ * (`hooks.server.ts`) entscheidet über die Route-ID, die SvelteKit aus dem dekodierten
+ * Pfad bestimmt, und lehnt diese Änderungen ohne Auswahl mit 409 ab – kodierte Pfade
+ * (`/to%64os/…`) oder ein Schrägstrich am Ende ändern daran nichts (TM-05, Issue #97).
+ * Im Browser fragt `KioskShell` vor dem Absenden (`needsActor`, nur Bedienung).
+ * Nur einfache Parameter (`[id]`) – optionale oder Rest-Parameter kann `needsActor`
+ * nicht abbilden (Test in kiosk.spec.ts).
  */
-const ACTOR_ACTIONS: readonly (readonly [RegExp, readonly string[]])[] = [
-	[/^\/$/, ['toggle', 'choreDone']],
-	[/^\/todos(\/[^/]+){0,2}$/, ['toggle']],
-	[/^\/aufgaben(\/[^/]+)?$/, ['done', 'take']],
-	[/^\/einkauf\/[^/]+$/, ['finish']],
-	[/^\/essen$/, ['rate']],
-	[/^\/essen\/rezepte\/[^/]+$/, ['rate']]
-];
+const ACTOR_ACTIONS: Readonly<Record<string, readonly string[]>> = {
+	'/(app)': ['toggle', 'choreDone'],
+	'/(app)/todos': ['toggle'],
+	'/(app)/todos/[id]': ['toggle'],
+	'/(app)/todos/[id]/[itemId]': ['toggle'],
+	'/(app)/aufgaben': ['done', 'take'],
+	'/(app)/aufgaben/[id]': ['done', 'take'],
+	'/(app)/einkauf/[id]': ['finish'],
+	'/(app)/essen': ['rate'],
+	'/(app)/essen/rezepte/[id]': ['rate']
+};
 
 /** Name der Form Action aus der URL (`?/toggle` → "toggle", ohne → "default"). */
 export function formActionName(url: URL): string {
@@ -57,12 +64,45 @@ export function formActionName(url: URL): string {
 	return 'default';
 }
 
-/** Braucht diese Änderung am Familiengerät die Auswahl „Wer bist du?“? */
-export function needsActor(url: URL): boolean {
-	const path = url.pathname.length > 1 ? url.pathname.replace(/\/$/, '') : url.pathname;
-	const action = formActionName(url);
-	return ACTOR_ACTIONS.some(([re, actions]) => re.test(path) && actions.includes(action));
+/**
+ * Braucht diese Action am Familiengerät die Auswahl „Wer bist du?“? Für den Server:
+ * `routeId` ist `event.route.id` (null, wenn keine Route passt).
+ */
+export function routeNeedsActor(routeId: string | null, action: string): boolean {
+	if (routeId === null || !Object.hasOwn(ACTOR_ACTIONS, routeId)) return false;
+	return ACTOR_ACTIONS[routeId].includes(action);
 }
 
-/** Für Tests: alle Paare aus Pfadmuster und Action. */
-export const ACTOR_ACTION_LIST = ACTOR_ACTIONS;
+/** Pfad (ohne Gruppen) einer Route-ID als Muster: `/(app)/todos/[id]` → `/todos/<eins>`. */
+function routePattern(routeId: string): RegExp {
+	const parts = routeId
+		.split('/')
+		.filter((p) => p !== '' && !/^\(.+\)$/.test(p))
+		.map((p) => (/^\[[a-zA-Z]+\]$/.test(p) ? '[^/]+' : p.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')));
+	return new RegExp(`^/${parts.join('/')}$`);
+}
+
+const ACTOR_PATTERNS = Object.entries(ACTOR_ACTIONS).map(
+	([routeId, actions]) => [routePattern(routeId), actions] as const
+);
+
+/**
+ * Für den Browser (`KioskShell`): Braucht das Absenden an diese URL die Auswahl? Bildet
+ * die Route-IDs auf den dekodierten Pfad ab (ohne Schrägstrich am Ende). Nur Bedienung –
+ * maßgeblich ist `routeNeedsActor` im Hook.
+ */
+export function needsActor(url: URL): boolean {
+	let path: string;
+	try {
+		path = decodeURIComponent(url.pathname);
+	} catch {
+		return false;
+	}
+	if (path.length > 1) path = path.replace(/\/+$/, '');
+	const action = formActionName(url);
+	return ACTOR_PATTERNS.some(([re, actions]) => re.test(path) && actions.includes(action));
+}
+
+/** Für Tests: alle Route-IDs mit ihren Actions. */
+export const ACTOR_ACTION_LIST: readonly (readonly [string, readonly string[]])[] =
+	Object.entries(ACTOR_ACTIONS);
