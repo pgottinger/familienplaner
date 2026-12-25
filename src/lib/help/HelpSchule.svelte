@@ -28,8 +28,13 @@
 		</li>
 		<li>Betreuung und AGs stehen schraffiert unter den Stunden.</li>
 		<li>
+			<strong>＋ Änderung</strong> trägt für einen Tag ein, dass Stunden ausfallen, früher Schluss ist,
+			die Schule zu ist oder etwas mit muss. Die Änderung steht gelb über den Stunden; ausgefallene Stunden
+			sind durchgestrichen. Ein Tipp auf die Änderung öffnet sie.
+		</li>
+		<li>
 			<strong>Woche</strong> zeigt Montag bis Freitag als Tabelle; der heutige Tag ist umrandet. Ein Tipp
-			auf einen Tag oder eine Stunde öffnet den Tag.
+			auf einen Tag oder eine Stunde öffnet den Tag. Darunter stehen die Änderungen der Woche.
 		</li>
 		<li>
 			<strong>Bearbeiten</strong> führt zu den Plänen aller Kinder. Dort legst du auch den ersten Plan
@@ -37,8 +42,8 @@
 		</li>
 	</ul>
 	<p>
-		Am Familiengerät lässt sich der Stundenplan nur ansehen; Pläne und Noten bearbeitest du am
-		eigenen Gerät.
+		Am Familiengerät geht alles wie am eigenen Gerät: Stundenplan ansehen, Änderungen eintragen,
+		Pläne bearbeiten und Noten erfassen. Dort fragt die App nicht, wer du bist.
 	</p>
 {:else if key === 'plaene'}
 	<p>Alle Kinder mit ihren Stundenplänen. Ein Plan gilt ab einem Tag bis zum nächsten Plan.</p>
@@ -136,10 +141,41 @@
 			<strong>Rückgängig</strong>.
 		</li>
 	</ul>
+{:else if key === 'aenderung'}
+	<p>
+		Eine Änderung gilt für ein Kind an einem Tag. <strong>Aus um</strong> und
+		<strong>Mitnehmen</strong> rechnen sie sofort ein.
+	</p>
+	<ul>
+		<li>
+			<strong>Stunden fallen aus</strong>: die Stunden antippen, die nicht stattfinden. Ihr
+			Mitnehmen entfällt.
+		</li>
+		<li>
+			<strong>Schluss früher</strong>: Stunden nach dieser Uhrzeit fallen aus. Betreuung und AGs
+			bleiben.
+		</li>
+		<li><strong>Schulfrei</strong>: kein Unterricht und keine Betreuung, mit Grund.</li>
+		<li>
+			<strong>Nur Hinweis</strong>: der Unterricht bleibt, es gibt nur etwas mitzunehmen oder eine
+			Notiz.
+		</li>
+		<li>
+			<strong>Zusätzlich mitnehmen</strong> kommt zum Mitnehmen der Fächer dazu, z. B. „Schere, Kleber“.
+		</li>
+		<li>
+			Je Kind und Tag gibt es eine Änderung. Trägst du für einen Tag eine neue ein, ersetzt sie die
+			alte.
+		</li>
+		<li>
+			<strong>Änderung löschen</strong> entfernt sie sofort; im Stundenplan erscheint
+			<strong>Rückgängig</strong>.
+		</li>
+	</ul>
 {:else if key === 'noten'}
 	<p>
 		Die Noten eines Kindes als einfache Liste, die neueste oben. Es gibt keine Gewichtung und keinen
-		Schnitt. Die ganze Familie sieht die Noten, das Familiengerät nicht.
+		Schnitt. Die ganze Familie sieht die Noten, auch am Familiengerät.
 	</p>
 	<ul>
 		<li>Oben wählst du das Kind.</li>

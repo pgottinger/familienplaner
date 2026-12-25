@@ -111,6 +111,12 @@ export const HELP_TOPICS: Record<string, HelpTopic> = {
 		key: 'betreuung',
 		title: 'Betreuung oder AG bearbeiten'
 	},
+	'/(app)/schule/aenderung/neu': { area: 'schule', key: 'aenderung', title: 'Neue Änderung' },
+	'/(app)/schule/aenderung/[id]': {
+		area: 'schule',
+		key: 'aenderung',
+		title: 'Änderung bearbeiten'
+	},
 	'/(app)/schule/noten': { area: 'schule', key: 'noten', title: 'Noten' },
 	'/(app)/schule/noten/[id]': { area: 'schule', key: 'note', title: 'Note bearbeiten' },
 
