@@ -106,6 +106,8 @@ Neue Issues: [#105](https://github.com/pgottinger/familienplaner/issues/105) Off
 
 `scripts/update.sh:120-135` sichert die Datenbank, bevor mehrere Minuten gebaut wird (Zeile 172); die App nimmt währenddessen Änderungen an, die ein Zurückrollen (`rollback`, Zeile 151) verwirft. Sicherung direkt vor dem Neustart verkleinert das Fenster. In `docs/betrieb.md` Abschnitt 4 ist das jetzt erwähnt.
 
+- **Behoben in #110:** `update.sh` baut zuerst, hält dann die App an und sichert direkt vor dem Neustart; Zurückrollen mit falschem `docker`/`sudo` geprüft (Änderungen aus der Build-Zeit bleiben erhalten). Reihenfolge und verbleibendes Verlustfenster in `docs/betrieb.md` Abschnitt 4.
+
 ## 5. Direkt behoben
 
 Alle in diesem PR, ohne Verhaltensänderung außer K-1 und W-5:

@@ -594,7 +594,7 @@ flowchart TB
 - **Image** (`Dockerfile`): mehrstufig auf `node:24-slim` (glibc, damit die vorgebauten `better-sqlite3`-Binaries passen). `npm ci --ignore-scripts`, Build, nur Produktions-Abhängigkeiten im Laufzeit-Image. Migrationen liegen in `/app/drizzle`.
 - **Konfiguration** über `.env`: `ORIGIN` (öffentliche Adresse, wichtig für die CSRF-Prüfung), optional `APP_PORT`, `COMPOSE_PROFILES=lan` und `LAN_IP`; `DATABASE_URL` setzt das Dockerfile. Der Google Kalender wird in der App eingerichtet (`app_setting`), nicht in `.env`.
 - **Healthcheck:** `/healthz` führt `select 1` aus; Docker prüft alle 30 s.
-- **Updates:** `scripts/update.sh` (Sicherung, Build mit aktuellem Basis-Image, Healthcheck, automatisches Zurückrollen); Migrationen laufen beim Start. Status: `scripts/status.sh`; dasselbe für Admins in der App unter Einstellungen → Status (`src/lib/server/status/`), die Punkte vom Pi liest sie aus `data/host-status.json`, das `status.sh` bei jedem Lauf schreibt. Logs sind auf 3 × 10 MB begrenzt (SD-Karte). Betrieb im Alltag: [Betriebskonzept](betrieb.md).
+- **Updates:** `scripts/update.sh` (Build mit aktuellem Basis-Image, Sicherung bei angehaltener App, Healthcheck, automatisches Zurückrollen); Migrationen laufen beim Start. Status: `scripts/status.sh`; dasselbe für Admins in der App unter Einstellungen → Status (`src/lib/server/status/`), die Punkte vom Pi liest sie aus `data/host-status.json`, das `status.sh` bei jedem Lauf schreibt. Logs sind auf 3 × 10 MB begrenzt (SD-Karte). Betrieb im Alltag: [Betriebskonzept](betrieb.md).
 - **Backup:** konsistente Kopie per `sqlite3 .backup`, dann restic auf das NAS – Details in [setup.md](setup.md#7-backups-und-sd-karten-schutz).
 
 ## 13. Build, Tests und CI
