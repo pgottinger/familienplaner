@@ -47,6 +47,12 @@
 			<strong>Gerät abmelden</strong>.
 		</li>
 		<li>
+			<strong>Gerät abmelden</strong> geht nur mit der PIN von Eltern mit Admin-Recht: Person antippen,
+			PIN eingeben. Falsche PINs zählen wie bei der Anmeldung – nach 5 Fehlversuchen ist die Person 15
+			Minuten gesperrt. Danach ist das Tablet kein Familiengerät mehr und zeigt die Anmeldung; neu einrichten
+			lässt es sich unter Einstellungen → Familiengeräte.
+		</li>
+		<li>
 			Wer sich persönlich anmeldet, wird nach 15 Minuten ohne Bedienung automatisch abgemeldet,
 			spätestens nach einer Stunde. Danach zeigt das Gerät wieder die Familienansicht.
 		</li>

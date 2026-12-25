@@ -27,7 +27,7 @@ Dazu kommen **zwei mittlere Befunde** rund um Admin-Rechte: Eine persönliche An
 | --- | --- | --- |
 | hoch | 1 | TM-01 (behoben in #93) |
 | mittel | 2 | TM-02 (behoben in #94), TM-03 (behoben in #95) |
-| niedrig | 8 | TM-04 bis TM-11 (TM-07 behoben in #99) |
+| niedrig | 8 | TM-04 bis TM-11 (TM-04 behoben in #96, TM-05 in #97, TM-06 in #98, TM-07 in #99, TM-08 in #100, TM-10 in #102, TM-11 in #103) |
 
 Empfohlene Reihenfolge: TM-01 sofort (kleine Änderung in `checkPersonPin`, dazu Issue #58; erledigt), dann TM-02 und TM-03, danach die niedrigen nach Gelegenheit.
 
@@ -175,7 +175,7 @@ Neuer Akteur für diese Grenze: ein neugieriges Kind **mit eigener Anmeldung** (
 | E | Gewählte Person ist Admin → Admin-Rechte am Gerät | ✅ `actorPerson` liefert immer `isAdmin: false` und Rolle Kind (TM-04, behoben in #96); dazu Sperre von `einstellungen` und `finanzen` am Gerät (403) |
 | T | Änderungen, bei denen die Person zählt, ohne Auswahl | ✅ 409 in `hooks.server.ts`, Entscheidung über Route-ID und Action (TM-05, behoben in #97, mit Smoke-Test für kodierte Pfade) |
 | I | Einstellungen am Gerät lesen | ✅ Layout leitet um, Schreiben 403 |
-| D | Gerät durch „Gerät abmelden“ entfernen | ⚠️ **TM-11** |
+| D | Gerät durch „Gerät abmelden“ entfernen | ✅ nur mit PIN einer Admin-Person, Fehlversuche zählen zur Sperre (TM-11, behoben in #103) |
 | S | Geräte-Token stehlen | ✅ nur Hash gespeichert, `httpOnly`; Admin kann Geräte entfernen |
 
 ### TB3 Netz (Tailnet, Heimnetz)
@@ -244,7 +244,7 @@ Neuer Akteur für diese Grenze: ein neugieriges Kind **mit eigener Anmeldung** (
 | TM-08 (#100) | PIN-Hashes in Datenbank-Kopien in Minuten knackbar; lokale Sicherungen offen lesbar – **behoben in #100** (ohne Pepper) | I | niedrig | `src/lib/server/auth/pin.ts:4, 11`, `scripts/update.sh:121-126`, `docs/sicherheit.md` Abschnitt 2 | Doku korrigieren, `backups/` nur für den Nutzer, optional Pepper aus `.env` |
 | TM-09 (#101) | `lan-cert.sh` per root-Crontab führt vom Nutzer änderbaren Code als root aus | E | niedrig | `docs/setup.md:299`, `scripts/lan-cert.sh:18-21, 25-27` | Keine Repo-Skripte als root; sudoers-Regel nur für genau `tailscale cert` oder root-eigenes Skript |
 | TM-10 (#102) | Heimnetz-Zugang macht Login und Personenliste für jedes WLAN-Gerät erreichbar – **behoben in #102** | S, I | niedrig | `docker-compose.yml:55`, `docs/setup.md:245, 308`, `src/routes/login/+page.server.ts:21-26` | Nur mit getrenntem Gäste-/IoT-WLAN nutzen; erst nach TM-01; ggf. Caddy auf bekannte Adressen begrenzen |
-| TM-11 (#103) | Jeder am Familiengerät kann das Gerät abmelden (= löschen) | D | niedrig | `src/routes/logout/+page.server.ts:26-30`, `src/lib/components/KioskShell.svelte:197-209` | Gerät nur mit Admin-PIN abmelden |
+| TM-11 (#103) | Jeder am Familiengerät kann das Gerät abmelden (= löschen) – **behoben in #103** | D | niedrig | `src/routes/logout/+page.server.ts:26-30`, `src/lib/components/KioskShell.svelte:197-209` | Gerät nur mit Admin-PIN abmelden |
 
 ### TM-01 PIN-Sperre lässt sich mit gleichzeitigen Anfragen umgehen (hoch) – #93
 
@@ -395,6 +395,8 @@ Der Vorfall-Ablauf „Handy verloren“ ([sicherheit.md, Abschnitt 8](sicherheit
 **Schweregrad niedrig:** Wahrscheinlichkeit mittel, Auswirkung niedrig (nur Verfügbarkeit, schnell behoben).
 
 **Empfehlung:** Abmelden des Familiengeräts nur nach Eingabe einer Admin-PIN (gleiche Sperrlogik), oder den Punkt hinter „Persönlich anmelden“ (Admin) verschieben.
+
+**Behoben in #103:** „Gerät abmelden“ im Gerätemenü führt auf die Seite `/geraet/abmelden` (außerhalb von `(app)`, nur im Kioskmodus): Eltern mit Admin-Recht wählen sich aus und geben ihre PIN ein (ohne JavaScript bedienbar). `logoutDeviceWithAdminPin` (`src/lib/server/auth/device-logout.ts`) weist Personen ohne Admin-Recht ab, **bevor** eine PIN geprüft wird (so lassen sich hier keine Kinder-PINs ausprobieren), und prüft die PIN mit `checkPersonPin` – gleiche Sperre und gleiches globales Limit wie die Anmeldung, Fehlversuche zählen mit. `/logout` entfernt das Gerät gar nicht mehr (auch nicht mit `scope=device`). Modultests in `device-logout.spec.ts` (falsche PIN, Kind-PIN, Eltern ohne Admin-Recht, gesperrte Person, Erfolg löscht nur dieses Gerät), Smoke-Test „Familiengerät“ (`scope=device` wirkungslos, ohne gültige Admin-PIN 400, mit Admin-PIN 303 und Geräte-Cookie gelöscht). Der Befund bleibt zur Nachvollziehbarkeit stehen.
 
 ## 8. Issue-Vorschläge
 

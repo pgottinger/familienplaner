@@ -417,7 +417,7 @@ Im Gerätemenü (Tablet-Symbol unten rechts) lässt sich die **Darstellung** des
 
 Einstellungen sind auf dem Gerät gesperrt. Dafür im Gerätemenü **Persönlich anmelden**. Zurück in den Kioskmodus geht es durch normales **Abmelden** (das Tablet bleibt eingerichtet) oder auf der Login-Seite über **Zurück zum Familiengerät**. Die persönliche Anmeldung am Tablet endet außerdem von selbst: nach 15 Minuten ohne Bedienung, spätestens nach 1 Stunde (Issue #94). Solange sie läuft, steht unter der Kopfzeile „Am Familiengerät persönlich angemeldet als …“ mit **Abmelden**.
 
-**Gerät abmelden** im Gerätemenü oder **Einstellungen → Familiengeräte → Entfernen** (von jedem Gerät aus) entfernt das Tablet als Familiengerät. Um es wieder in den Kioskmodus zu bringen, dort als Admin anmelden und Schritt 2 wiederholen.
+**Gerät abmelden** im Gerätemenü (mit der PIN von Eltern mit Admin-Recht) oder **Einstellungen → Familiengeräte → Entfernen** (von jedem Gerät aus) entfernt das Tablet als Familiengerät. Um es wieder in den Kioskmodus zu bringen, dort als Admin anmelden und Schritt 2 wiederholen.
 
 ## 7. Backups und SD-Karten-Schutz
 
