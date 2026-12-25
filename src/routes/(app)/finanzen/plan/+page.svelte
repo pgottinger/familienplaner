@@ -9,6 +9,8 @@
 	import { SvelteURLSearchParams } from 'svelte/reactivity';
 	import { resolve } from '$app/paths';
 	import Icon from '#lib/components/Icon.svelte';
+	import SortableList from '#lib/components/SortableList.svelte';
+	import SortableTableRows from '#lib/components/SortableTableRows.svelte';
 	import Toast from '#lib/components/Toast.svelte';
 	import FinanzTabs from '#lib/components/finance/FinanzTabs.svelte';
 	import LiquidityChart from '#lib/components/finance/LiquidityChart.svelte';
@@ -37,6 +39,12 @@
 		const h = href(data.ansicht);
 		return `${h}${h.includes('?') ? '&' : '?'}/${name}`;
 	}
+	/** Zeilen der Tabelle (Posten): blass, wenn im gezeigten Monat nicht gültig. */
+	const HEAD_CLASS = 'sticky left-0 bg-white px-3 py-1.5 text-left font-normal dark:bg-slate-900';
+	const rowClass = (r: { active: boolean }) => [
+		'border-b border-slate-100 hover:bg-slate-50 dark:border-slate-800 dark:hover:bg-slate-800/50',
+		!r.active && 'opacity-60'
+	];
 	const itemHref = (id: string) => resolve('/(app)/finanzen/plan/posten/[id]', { id });
 	const newItemHref = $derived(
 		data.plan
@@ -471,40 +479,53 @@
 										class="size-4 text-slate-400 transition-transform group-open:rotate-90"
 									/>
 								</summary>
-								<ul class="border-t border-slate-200 dark:border-slate-800">
-									{#each b.rows as r (r.id)}
-										{@const own = Object.entries(r.monthly)}
-										<li class="flex items-center">
-											<a
-												href={itemHref(r.id)}
-												class={[
-													'flex min-h-12 min-w-0 flex-1 items-center gap-3 py-2 pr-4 pl-6 hover:bg-slate-50 dark:hover:bg-slate-800/50',
-													!r.active && 'opacity-60'
-												]}
-											>
-												<span class="min-w-0 flex-1">
-													<span class="block">{r.name}</span>
-													<span class="block text-sm text-slate-600 dark:text-slate-400">
-														{own
-															.map(
-																([id, cents]) =>
-																	`${p.columns.find((x) => x.id === id)?.name ?? ''} ${formatEuro(cents, { symbol: false })}`
-															)
-															.join(' · ')}
-														{r.yearCents !== null ? ` · ${amount(r.yearCents)} im Jahr` : ''}
-														{r.bookingDay ? ` · am ${r.bookingDay}.` : ''}
-														{!r.active ? ' · nicht gültig' : ''}
-														{r.endUncertain ? ' · Ende unsicher' : ''}
-														{r.loan ? ` · Kredit ${r.loan.name}` : ''}
-													</span>
+								{#snippet blockRow(r: (typeof b.rows)[number])}
+									{@const own = Object.entries(r.monthly)}
+									<div class="flex items-center">
+										<a
+											href={itemHref(r.id)}
+											class={[
+												'flex min-h-12 min-w-0 flex-1 items-center gap-3 py-2 pr-4 hover:bg-slate-50 dark:hover:bg-slate-800/50',
+												// Mit Griff davor weniger Einzug.
+												p.version.locked ? 'pl-6' : 'pl-1',
+												!r.active && 'opacity-60'
+											]}
+										>
+											<span class="min-w-0 flex-1">
+												<span class="block">{r.name}</span>
+												<span class="block text-sm text-slate-600 dark:text-slate-400">
+													{own
+														.map(
+															([id, cents]) =>
+																`${p.columns.find((x) => x.id === id)?.name ?? ''} ${formatEuro(cents, { symbol: false })}`
+														)
+														.join(' · ')}
+													{r.yearCents !== null ? ` · ${amount(r.yearCents)} im Jahr` : ''}
+													{r.bookingDay ? ` · am ${r.bookingDay}.` : ''}
+													{!r.active ? ' · nicht gültig' : ''}
+													{r.endUncertain ? ' · Ende unsicher' : ''}
+													{r.loan ? ` · Kredit ${r.loan.name}` : ''}
 												</span>
-											</a>
-											{#if r.ended}
-												<span class="pr-2">{@render extendButton(r, p.version.extendTo)}</span>
-											{/if}
-										</li>
-									{/each}
-								</ul>
+											</span>
+										</a>
+										{#if r.ended}
+											<span class="pr-2">{@render extendButton(r, p.version.extendTo)}</span>
+										{/if}
+									</div>
+								{/snippet}
+								{#if p.version.locked}
+									<ul class="border-t border-slate-200 dark:border-slate-800">
+										{#each b.rows as r (r.id)}<li>{@render blockRow(r)}</li>{/each}
+									</ul>
+								{:else}
+									<SortableList
+										items={b.rows}
+										action={actionHref('reorderItem')}
+										row={blockRow}
+										label="Posten in {b.name}"
+										class="border-t border-slate-200 dark:border-slate-800"
+									/>
+								{/if}
 							</details>
 						{/each}
 					</div>
@@ -517,6 +538,46 @@
 			{@const cols = p.columns}
 			{@const cell = (cents: number | undefined) => (cents ? amount(cents) : '–')}
 			{@const extraCols = multi ? 1 : 0}
+			{#snippet rowHead(r: (typeof p.blocks)[number]['rows'][number])}
+				<a href={itemHref(r.id)} class="hover:underline">{r.name}</a>
+				{#if r.loan}<a
+						href={resolve('/(app)/finanzen/kredite/[id]', { id: r.loan.id })}
+						class="ml-1 ui-link"
+						aria-label="Kredit {r.loan.name}"
+						title="Kredit {r.loan.name}"
+					>
+						↗
+					</a>{/if}
+				{#if r.endUncertain}<span
+						class="ml-1 rounded bg-amber-100 px-1 text-xs text-amber-800 dark:bg-amber-950 dark:text-amber-300"
+					>
+						Ende unsicher
+					</span>{/if}
+				{#if !r.active}<span class="ml-1 text-xs text-slate-500"> nicht gültig </span>{/if}
+				{#if r.ended}<span class="ml-1 inline-block">
+						{@render extendButton(r, p.version.extendTo)}
+					</span>{/if}
+			{/snippet}
+			{#snippet rowCells(r: (typeof p.blocks)[number]['rows'][number])}
+				<td class="px-3 py-1.5 text-right">
+					{r.yearCents !== null ? amount(r.yearCents) : ''}
+				</td>
+				{#if multi}
+					{@render jointCell(joint(r.monthly))}
+				{/if}
+				{#each cols as a (a.id)}
+					{@const v = r.monthly[a.id] ?? 0}
+					<td
+						class={[
+							'px-3 py-1.5 text-right',
+							v < 0 && 'text-red-700 dark:text-red-400',
+							!v && 'text-slate-400'
+						]}
+					>
+						{cell(v)}
+					</td>
+				{/each}
+			{/snippet}
 			<div
 				class={[
 					'hidden overflow-x-auto rounded-2xl border border-slate-200 bg-white shadow-sm md:block dark:border-slate-800 dark:bg-slate-900'
@@ -714,58 +775,25 @@
 									{/each}
 								{/if}
 							</tr>
-							{#each shut ? [] : b.rows as r (r.id)}
-								<tr
-									class={[
-										'border-b border-slate-100 hover:bg-slate-50 dark:border-slate-800 dark:hover:bg-slate-800/50',
-										!r.active && 'opacity-60'
-									]}
-								>
-									<th
-										scope="row"
-										class="sticky left-0 bg-white px-3 py-1.5 text-left font-normal dark:bg-slate-900"
-									>
-										<a href={itemHref(r.id)} class="hover:underline">{r.name}</a>
-										{#if r.loan}<a
-												href={resolve('/(app)/finanzen/kredite/[id]', { id: r.loan.id })}
-												class="ml-1 ui-link"
-												aria-label="Kredit {r.loan.name}"
-												title="Kredit {r.loan.name}"
-											>
-												↗
-											</a>{/if}
-										{#if r.endUncertain}<span
-												class="ml-1 rounded bg-amber-100 px-1 text-xs text-amber-800 dark:bg-amber-950 dark:text-amber-300"
-											>
-												Ende unsicher
-											</span>{/if}
-										{#if !r.active}<span class="ml-1 text-xs text-slate-500">
-												nicht gültig
-											</span>{/if}
-										{#if r.ended}<span class="ml-1 inline-block">
-												{@render extendButton(r, p.version.extendTo)}
-											</span>{/if}
-									</th>
-									<td class="px-3 py-1.5 text-right">
-										{r.yearCents !== null ? amount(r.yearCents) : ''}
-									</td>
-									{#if multi}
-										{@render jointCell(joint(r.monthly))}
-									{/if}
-									{#each cols as a (a.id)}
-										{@const v = r.monthly[a.id] ?? 0}
-										<td
-											class={[
-												'px-3 py-1.5 text-right',
-												v < 0 && 'text-red-700 dark:text-red-400',
-												!v && 'text-slate-400'
-											]}
-										>
-											{cell(v)}
-										</td>
-									{/each}
-								</tr>
-							{/each}
+							{#if shut}
+								<!-- eingeklappt: keine Zeilen -->
+							{:else if p.version.locked}
+								{#each b.rows as r (r.id)}
+									<tr class={rowClass(r)}>
+										<th scope="row" class={HEAD_CLASS}>{@render rowHead(r)}</th>
+										{@render rowCells(r)}
+									</tr>
+								{/each}
+							{:else}
+								<SortableTableRows
+									items={b.rows}
+									action={actionHref('reorderItem')}
+									head={rowHead}
+									cells={rowCells}
+									{rowClass}
+									headClass={HEAD_CLASS.replace('py-1.5', 'py-0')}
+								/>
+							{/if}
 						{/each}
 					</tbody>
 				</table>

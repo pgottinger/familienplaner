@@ -826,6 +826,7 @@ try {
 		['POST', '/finanzen/freigabe'],
 		['POST', '/finanzen/plan?/deleteItem'],
 		['POST', '/finanzen/plan?/extendItem'],
+		['POST', '/finanzen/plan?/reorderItem'],
 		['POST', '/finanzen/konten/neu?/save'],
 		['POST', '/finanzen/konten/staende'],
 		['GET', '/finanzen/konten/staende/__data.json'],
