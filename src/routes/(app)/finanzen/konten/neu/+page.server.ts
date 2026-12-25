@@ -21,7 +21,10 @@ export const load: PageServerLoad = (event) => {
 			startBalance: '',
 			// Startstand des Verlaufs aus dem letzten Monatsstand, solange es einen gibt (US-22).
 			startFromBalance: true,
-			buffer: ''
+			buffer: '',
+			taxAllowance: '',
+			partialExemption: '3000',
+			churchTax: '0'
 		}
 	};
 };

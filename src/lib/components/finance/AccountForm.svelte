@@ -2,6 +2,7 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
 	import { ACCOUNT_KIND_LABELS, ACCOUNT_KINDS } from '#lib/finance/accounts.ts';
+	import { CHURCH_TAX_RATES, PARTIAL_EXEMPTIONS } from '#lib/finance/savings.ts';
 
 	interface Props {
 		values: {
@@ -16,6 +17,9 @@
 			startBalance: string;
 			startFromBalance: boolean;
 			buffer: string;
+			taxAllowance: string;
+			partialExemption: string;
+			churchTax: string;
 		};
 		errors?: Record<string, string>;
 		persons: { id: string; name: string }[];
@@ -24,6 +28,9 @@
 
 	let { values, errors = {}, persons, submitLabel }: Props = $props();
 	const err = (key: string) => (errors[key] ? `acc-${key}-error` : undefined);
+	// Steuerfelder nur bei der Art Depot (ohne JavaScript nach der gespeicherten Art).
+	// svelte-ignore state_referenced_locally
+	let kind = $state(values.kind);
 
 	// Markieren als Hauptkonto schaltet den Verlauf ein (E-21) – außer, man hat den Haken
 	// „Liquiditätsverlauf“ selbst gesetzt oder entfernt (dann gilt er, `liquidityChosen`).
@@ -66,7 +73,13 @@
 		<div class="grid grid-cols-2 gap-3">
 			<div>
 				<label for="acc-kind" class="ui-label">Art</label>
-				<select id="acc-kind" name="kind" class="ui-input" aria-describedby={err('kind')}>
+				<select
+					id="acc-kind"
+					name="kind"
+					class="ui-input"
+					aria-describedby={err('kind')}
+					bind:value={kind}
+				>
 					{#each ACCOUNT_KINDS as k (k)}
 						<option value={k} selected={values.kind === k}>{ACCOUNT_KIND_LABELS[k]}</option>
 					{/each}
@@ -197,6 +210,59 @@
 			</div>
 		</div>
 	</div>
+	{#if kind === 'depot'}
+		<div class="space-y-4 ui-card">
+			<h3 class="font-medium">Steuern</h3>
+			<div>
+				<label for="acc-allowance" class="ui-label">Freistellungsauftrag je Jahr</label>
+				<input
+					id="acc-allowance"
+					name="taxAllowance"
+					value={values.taxAllowance}
+					inputmode="decimal"
+					autocomplete="off"
+					placeholder="0"
+					class="ui-input text-right tabular-nums"
+					aria-describedby={err('taxAllowance')}
+				/>
+				{@render fieldError('taxAllowance')}
+			</div>
+			<div class="space-y-4">
+				<div>
+					<label for="acc-exemption" class="ui-label">Teilfreistellung</label>
+					<select
+						id="acc-exemption"
+						name="partialExemption"
+						class="ui-input"
+						aria-describedby={err('partialExemption')}
+					>
+						{#each PARTIAL_EXEMPTIONS as o (o.bp)}
+							<option value={String(o.bp)} selected={values.partialExemption === String(o.bp)}>
+								{o.label}
+							</option>
+						{/each}
+					</select>
+					{@render fieldError('partialExemption')}
+				</div>
+				<div>
+					<label for="acc-church" class="ui-label">Kirchensteuer</label>
+					<select
+						id="acc-church"
+						name="churchTax"
+						class="ui-input"
+						aria-describedby={err('churchTax')}
+					>
+						{#each CHURCH_TAX_RATES as o (o.bp)}
+							<option value={String(o.bp)} selected={values.churchTax === String(o.bp)}>
+								{o.label}
+							</option>
+						{/each}
+					</select>
+					{@render fieldError('churchTax')}
+				</div>
+			</div>
+		</div>
+	{/if}
 	{#if errors.form}<p role="alert" class="ui-alert-error">{errors.form}</p>{/if}
 	<button type="submit" class="ui-btn-primary w-full">{submitLabel}</button>
 </form>

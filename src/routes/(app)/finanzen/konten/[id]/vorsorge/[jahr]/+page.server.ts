@@ -41,7 +41,8 @@ export const load: PageServerLoad = (event) => {
 		account: { id: a.id, name: a.name },
 		year,
 		exists: !!e,
-		planned: y && y.ownSource === 'plan' ? y.ownCents : null,
+		planned: y && y.ownSource !== 'manual' ? y.ownCents : null,
+		plannedSource: y?.ownSource === 'savings' ? 'Sparplan' : 'Plan',
 		expectedCents: y?.expectedCents ?? null,
 		/** Mindesteigenbeitrag aus dem Einkommen (Riester alt): Feld „laut Anbieter“ zeigen. */
 		askMinOwn:

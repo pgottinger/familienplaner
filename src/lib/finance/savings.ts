@@ -32,7 +32,68 @@ export interface TargetPoint {
 	rate: number;
 	/** Zins bzw. Wertänderung des Monats laut Annahme. */
 	interest: number;
+	/** Weitere Einzahlung im Monat (Zulage der Altersvorsorge), 0 ohne. */
+	extra: number;
+	/** Im Dezember abgezogene Steuer auf den Ertrag des Jahres (nur mit Steuern), sonst 0. */
+	tax: number;
 }
+
+/**
+ * Steuern auf den Ertrag eines Depots (Abgeltungsteuer, vereinfacht): je Kalenderjahr der
+ * Ertrag laut Annahme, davon steuerpflichtig der Teil ohne Teilfreistellung, abzüglich
+ * Freistellungsauftrag; Verluste eines Jahres werden nicht vorgetragen.
+ */
+export interface TaxSettings {
+	/** Freistellungsauftrag je Jahr in Cent. */
+	allowanceCents: number;
+	/** Teilfreistellung in Hundertstel Prozent (Aktienfonds 30 % = 3000). */
+	partialExemptionBp: number;
+	/** Kirchensteuersatz in Hundertstel Prozent (0, 800 oder 900). */
+	churchTaxBp: number;
+}
+
+/** Teilfreistellungen nach InvStG zur Auswahl (Hundertstel Prozent). */
+export const PARTIAL_EXEMPTIONS: { bp: number; label: string }[] = [
+	{ bp: 3000, label: 'Aktienfonds/-ETF (30 %)' },
+	{ bp: 1500, label: 'Mischfonds (15 %)' },
+	{ bp: 6000, label: 'Immobilienfonds (60 %)' },
+	{ bp: 8000, label: 'Auslands-Immobilienfonds (80 %)' },
+	{ bp: 0, label: 'keine (0 %)' }
+];
+
+export const CHURCH_TAX_RATES: { bp: number; label: string }[] = [
+	{ bp: 0, label: 'keine' },
+	{ bp: 800, label: '8 % (Bayern, Baden-Württemberg)' },
+	{ bp: 900, label: '9 % (übrige Länder)' }
+];
+
+/**
+ * Abgeltungsteuer auf einen steuerpflichtigen Ertrag: Kapitalertragsteuer 25 %, mit
+ * Kirchensteuer ermäßigt (Ertrag ÷ (4 + Satz), § 32d EStG), dazu Soli 5,5 % und
+ * Kirchensteuer davon; jeder Teil kaufmännisch auf Cent. Ohne Kirchensteuer 26,375 %.
+ */
+export function capitalGainsTax(taxableCents: number, churchTaxBp: number): number {
+	if (taxableCents <= 0) return 0;
+	const kapESt = roundDiv(BigInt(taxableCents) * 10_000n, 40_000 + churchTaxBp);
+	const soli = roundDiv(kapESt * 55, 1000);
+	const church = roundDiv(kapESt * churchTaxBp, 10_000);
+	return kapESt + soli + church;
+}
+
+/** Steuer auf den Jahresertrag nach Teilfreistellung und Freistellungsauftrag. */
+export function yearlyTax(gainCents: number, settings: TaxSettings): number {
+	if (gainCents <= 0) return 0;
+	const liable = gainCents - roundDiv(gainCents * settings.partialExemptionBp, 10_000);
+	return capitalGainsTax(liable - settings.allowanceCents, settings.churchTaxBp);
+}
+
+/**
+ * Weitere Einzahlungen je Monat (`YYYY-MM` → Cent) außerhalb der Rate, z. B. die Zulage der
+ * Altersvorsorge. Sie gehen wie die Rate am Monatsanfang ein und werden mitverzinst.
+ */
+export type ExtraInflows = ReadonlyMap<string, number>;
+
+const NO_EXTRAS: ExtraInflows = new Map();
 
 export const RHYTHMS = ['monthly', 'quarterly', 'halfyearly', 'yearly'] as const;
 export type Rhythm = (typeof RHYTHMS)[number];
@@ -97,27 +158,138 @@ export const SOLL_LIMIT_CENTS = 1_000_000_000_000;
 
 const clampSoll = (cents: number) => Math.max(-SOLL_LIMIT_CENTS, Math.min(SOLL_LIMIT_CENTS, cents));
 
-export function targetCurve(sections: SavingsSection[], to: string): TargetPoint[] {
+export function targetCurve(
+	sections: SavingsSection[],
+	to: string,
+	extras: ExtraInflows = NO_EXTRAS,
+	tax: TaxSettings | null = null
+): TargetPoint[] {
 	const sorted = sortSections(sections);
 	if (!sorted.length || to < sorted[0].fromMonth) return [];
+	return runCurve(sorted, monthRange(sorted[0].fromMonth, to), 0, true, extras, tax, null);
+}
+
+/**
+ * Fortschreibung vom eingetragenen Stand (Ist) aus: ab dem Monat nach `from.month` mit den
+ * Raten und Zulagen des Sparplans bis `to`, verzinst mit der Rendite der Abschnitte oder –
+ * mit `returnMilliPct` – mit einer festen Rendite (z. B. der bisherigen). Startstände späterer
+ * Abschnitte zählen nicht (der Stand ist bekannt). Leer ohne Sparplan oder ohne Monate.
+ */
+export function projectCurve(
+	sections: SavingsSection[],
+	from: { month: string; cents: number },
+	to: string,
+	extras: ExtraInflows = NO_EXTRAS,
+	tax: TaxSettings | null = null,
+	returnMilliPct: number | null = null
+): TargetPoint[] {
+	const sorted = sortSections(sections);
+	const first = addMonths(from.month, 1);
+	if (!sorted.length || to < first) return [];
+	return runCurve(sorted, monthRange(first, to), from.cents, false, extras, tax, returnMilliPct);
+}
+
+/** Gemeinsame Monatsrechnung von Soll und Fortschreibung (Konvention T-2, Steuer im Dezember). */
+function runCurve(
+	sorted: SavingsSection[],
+	months: string[],
+	start: number,
+	useStarts: boolean,
+	extras: ExtraInflows,
+	tax: TaxSettings | null,
+	returnOverride: number | null
+): TargetPoint[] {
 	const out: TargetPoint[] = [];
-	let prev = 0;
+	let prev = clampSoll(start);
 	let i = -1;
-	for (const month of monthRange(sorted[0].fromMonth, to)) {
+	/** Ertrag des laufenden Kalenderjahres (für die Steuer im Dezember). */
+	let yearGain = 0;
+	for (const month of months) {
 		while (i + 1 < sorted.length && sorted[i + 1].fromMonth <= month) {
 			i++;
-			if (sorted[i].fromMonth === month && sorted[i].startCents !== null) {
+			if (useStarts && sorted[i].fromMonth === month && sorted[i].startCents !== null) {
 				prev = clampSoll(sorted[i].startCents!);
 			}
 		}
-		const s = sorted[i];
-		const rate = maskHas(s.rateMonths, monthIndex(month)) ? s.rateCents : 0;
-		const base = clampSoll(prev + rate);
-		const interest = roundDiv(BigInt(base) * BigInt(s.returnMilliPct), 1_200_000n);
+		const s = i >= 0 ? sorted[i] : null;
+		const rate = s && maskHas(s.rateMonths, monthIndex(month)) ? s.rateCents : 0;
+		const extra = extras.get(month) ?? 0;
+		const base = clampSoll(prev + rate + extra);
+		const yearly = returnOverride ?? s?.returnMilliPct ?? 0;
+		const interest = roundDiv(BigInt(base) * BigInt(yearly), 1_200_000n);
 		prev = clampSoll(base + interest);
-		out.push({ month, cents: prev, rate, interest });
+		yearGain += interest;
+		let paid = 0;
+		if (month.endsWith('-12')) {
+			paid = tax ? yearlyTax(yearGain, tax) : 0;
+			prev = clampSoll(prev - paid);
+			yearGain = 0;
+		}
+		out.push({ month, cents: prev, rate, interest, extra, tax: paid });
 	}
 	return out;
+}
+
+/** Grenze der bisherigen Rendite (± 50 % p. a.); darüber ist die Rechnung nicht sinnvoll. */
+export const HISTORIC_RETURN_LIMIT = 50_000;
+
+/**
+ * Bisherige Rendite p. a. (Tausendstel Prozent) vom ersten bis zum letzten Stand, nach
+ * derselben Konvention wie das Soll (Einzahlung am Monatsanfang, Monatszins = Rendite ÷ 12):
+ * die Rendite, mit der der erste Stand samt Einzahlungen genau den letzten ergibt
+ * (geldgewichtet). Einzahlung eines Monats: „davon eingezahlt“, sonst Rate und Zulage laut
+ * Sparplan. Auf 0,1 % gerundet. Null bei weniger als drei Monaten Abstand oder ohne Lösung
+ * innerhalb ± 50 %.
+ */
+export function historicReturn(
+	balances: { month: string; balanceCents: number; contributionCents: number | null }[],
+	sections: SavingsSection[],
+	extras: ExtraInflows = NO_EXTRAS
+): number | null {
+	const sorted = [...balances].sort((a, b) => a.month.localeCompare(b.month));
+	const first = sorted[0];
+	const last = sorted.at(-1);
+	if (!first || !last || monthRange(first.month, last.month).length < 4) return null;
+	const byMonth = new Map(sorted.map((b) => [b.month, b]));
+	const months = monthRange(addMonths(first.month, 1), last.month);
+	const planned = plannedRates(sections, months).perMonth;
+	const flows = months.map(
+		(m, k) => byMonth.get(m)?.contributionCents ?? planned[k] + (extras.get(m) ?? 0)
+	);
+	const end = (yearly: number) => {
+		const monthly = yearly / 12;
+		let v = first.balanceCents;
+		for (const f of flows) v = (v + f) * (1 + monthly);
+		return v;
+	};
+	const target = last.balanceCents;
+	let lo = -HISTORIC_RETURN_LIMIT / 100_000;
+	let hi = HISTORIC_RETURN_LIMIT / 100_000;
+	const sign = (r: number) => Math.sign(end(r) - target);
+	if (sign(lo) === sign(hi) && sign(lo) !== 0) return null;
+	for (let k = 0; k < 60; k++) {
+		const mid = (lo + hi) / 2;
+		if (sign(mid) === sign(lo)) lo = mid;
+		else hi = mid;
+	}
+	// Auf 0,1 % gerundet: eine Schätzung, keine Genauigkeit auf drei Stellen.
+	const milli = Math.round(((lo + hi) / 2) * 1000) * 100;
+	return milli === 0 ? 0 : milli;
+}
+
+/**
+ * Raten laut Sparplan je Monat (ohne Startstand und Zins), z. B. als Eigenbeitrag der
+ * Altersvorsorge; 0 vor dem ersten Abschnitt.
+ */
+export function plannedRates(
+	sections: SavingsSection[],
+	months: string[]
+): { totalCents: number; perMonth: number[] } {
+	const perMonth = months.map((month) => {
+		const s = sectionAt(sections, month);
+		return s && maskHas(s.rateMonths, monthIndex(month)) ? s.rateCents : 0;
+	});
+	return { totalCents: perMonth.reduce((sum, c) => sum + c, 0), perMonth };
 }
 
 /** Soll im Monat, sonst null (vor dem Sparplan). */
@@ -236,34 +408,73 @@ export function historyRange(
 /** Ohne Zielmonat rechnet die Prognose so weit voraus (Review F-K6). */
 export const FORECAST_YEARS = 50;
 
+/** Ohne Zielmonat zeigt das Diagramm die Prognose so weit voraus. */
+export const CHART_FORECAST_YEARS = 10;
+
 export interface TargetStatus {
-	targetCents: number;
+	/** Zielbetrag; null = nur Zielmonat (dann zählt das Soll im Zielmonat). */
+	targetCents: number | null;
 	targetMonth: string | null;
 	/**
-	 * Erster Monat, in dem das Soll das Ziel erreicht: mit Zielmonat bis dahin (bzw. bis
-	 * `horizon`), ohne Zielmonat als Prognose bis 50 Jahre nach `horizon`; sonst null.
+	 * Erster Monat, in dem das Soll den Zielbetrag erreicht: mit Zielmonat bis dahin (bzw. bis
+	 * `horizon`), ohne Zielmonat als Prognose bis 50 Jahre nach `horizon`; sonst null (auch
+	 * ohne Zielbetrag).
 	 */
 	reachedIn: string | null;
 	/** Soll im Zielmonat (null ohne Zielmonat). */
 	sollAtTarget: number | null;
 }
 
+/** Abschnitt, der zuletzt ein Ziel (Betrag oder Monat) hat. */
+function lastTarget(sections: SavingsSection[]): SavingsSection | null {
+	return (
+		sortSections(sections)
+			.filter((s) => s.targetCents !== null || s.targetMonth !== null)
+			.at(-1) ?? null
+	);
+}
+
 /** Ziel des Abschnitts, der zuletzt eins hat (US-11), gegen die Soll-Kurve. */
-export function targetStatus(sections: SavingsSection[], horizon: string): TargetStatus | null {
-	const withTarget = sortSections(sections).filter((s) => s.targetCents !== null);
-	const last = withTarget.at(-1);
+export function targetStatus(
+	sections: SavingsSection[],
+	horizon: string,
+	extras: ExtraInflows = NO_EXTRAS,
+	tax: TaxSettings | null = null
+): TargetStatus | null {
+	const last = lastTarget(sections);
 	if (!last) return null;
 	const until = last.targetMonth
 		? last.targetMonth > horizon
 			? last.targetMonth
 			: horizon
 		: addMonths(horizon, FORECAST_YEARS * 12);
-	const curve = targetCurve(sections, until);
-	const reached = curve.find((p) => p.cents >= last.targetCents!)?.month ?? null;
+	const curve = targetCurve(sections, until, extras, tax);
+	const goal = last.targetCents;
+	const reached = goal === null ? null : (curve.find((p) => p.cents >= goal)?.month ?? null);
 	return {
-		targetCents: last.targetCents!,
+		targetCents: goal,
 		targetMonth: last.targetMonth,
 		reachedIn: reached,
 		sollAtTarget: last.targetMonth ? targetAt(curve, last.targetMonth) : null
 	};
+}
+
+/**
+ * Letzter Monat der Prognose im Diagramm (nach `lastMonth`, dem Ende des Verlaufs): der
+ * Zielmonat, sonst der Monat, in dem das Soll den Zielbetrag erreicht (mindestens ein Jahr
+ * nach `lastMonth`); ohne Ziel oder mit einem schon vergangenen {@link CHART_FORECAST_YEARS}
+ * Jahre voraus.
+ * Null ohne Sparplan.
+ */
+export function forecastEnd(
+	sections: SavingsSection[],
+	lastMonth: string,
+	target: TargetStatus | null
+): string | null {
+	if (!sections.length) return null;
+	const goal = target?.targetMonth ?? target?.reachedIn ?? null;
+	// Liegt das Ziel schon hinter dem Verlauf, zählt es für die Prognose nicht.
+	if (!goal || goal <= lastMonth) return addMonths(lastMonth, CHART_FORECAST_YEARS * 12);
+	const minimum = addMonths(lastMonth, 12);
+	return goal > minimum ? goal : minimum;
 }

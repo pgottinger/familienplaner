@@ -6,7 +6,13 @@
  */
 import { parseEuro } from '../../finance/money.ts';
 import { isMonth, maskOf, ALL_MONTHS } from '../../finance/months.ts';
-import { RHYTHMS, rhythmMask, type Rhythm } from '../../finance/savings.ts';
+import {
+	CHURCH_TAX_RATES,
+	PARTIAL_EXEMPTIONS,
+	RHYTHMS,
+	rhythmMask,
+	type Rhythm
+} from '../../finance/savings.ts';
 import {
 	ITEM_KINDS,
 	STAGES,
@@ -108,6 +114,9 @@ export interface AccountValues {
 	startBalance: string;
 	startFromBalance: boolean;
 	buffer: string;
+	taxAllowance: string;
+	partialExemption: string;
+	churchTax: string;
 }
 
 export interface AccountFields {
@@ -122,6 +131,17 @@ export interface AccountFields {
 	startBalanceCents: number;
 	startFromBalance: boolean;
 	bufferCents: number;
+	/** Steuern (nur Depot); fehlt das Feld, bleibt der bisherige Wert (Tests, Beispieldaten). */
+	taxAllowanceCents?: number;
+	partialExemptionBp?: number;
+	churchTaxBp?: number;
+}
+
+/** Auswahl aus festen Werten: leer = nicht gesendet (null), unbekannt = false. */
+function choice(value: string, options: { bp: number }[]): number | null | false {
+	if (!value) return null;
+	const n = Number(value);
+	return options.some((o) => o.bp === n) ? n : false;
 }
 
 /** Konto-Formular (US-3); `personIds` = erlaubte Inhaber. */
@@ -140,7 +160,10 @@ export function parseAccountForm(
 		cycleStartDay: text(form, 'cycleStartDay'),
 		startBalance: text(form, 'startBalance'),
 		startFromBalance: form.get('startFromBalance') === 'on',
-		buffer: text(form, 'buffer')
+		buffer: text(form, 'buffer'),
+		taxAllowance: text(form, 'taxAllowance'),
+		partialExemption: text(form, 'partialExemption'),
+		churchTax: text(form, 'churchTax')
 	};
 	const errors: FieldErrors = {};
 	checkText(errors, 'name', values.name, LIMITS.accountName, true);
@@ -159,6 +182,16 @@ export function parseAccountForm(
 	const buffer = values.buffer ? parseEuro(values.buffer) : { ok: true as const, cents: 0 };
 	if (!buffer.ok) errors.buffer = buffer.error;
 	else if (buffer.cents < 0) errors.buffer = 'Der Puffer kann nicht negativ sein.';
+	// Steuern: Felder gibt es nur bei der Art Depot; fehlen sie, bleibt der bisherige Wert.
+	const allowance = values.taxAllowance ? parseEuro(values.taxAllowance) : null;
+	if (allowance && !allowance.ok) errors.taxAllowance = allowance.error;
+	else if (allowance && allowance.cents < 0) {
+		errors.taxAllowance = 'Der Freistellungsauftrag kann nicht negativ sein.';
+	}
+	const exemption = choice(values.partialExemption, PARTIAL_EXEMPTIONS);
+	if (exemption === false) errors.partialExemption = 'Bitte eine Teilfreistellung wählen.';
+	const church = choice(values.churchTax, CHURCH_TAX_RATES);
+	if (church === false) errors.churchTax = 'Bitte einen Kirchensteuersatz wählen.';
 	if (Object.keys(errors).length > 0 || !start.ok || !buffer.ok) {
 		return { values, fields: null, errors };
 	}
@@ -176,7 +209,12 @@ export function parseAccountForm(
 			cycleStartDay,
 			startBalanceCents: start.cents,
 			startFromBalance: values.startFromBalance,
-			bufferCents: buffer.cents
+			bufferCents: buffer.cents,
+			...(form.has('taxAllowance') && {
+				taxAllowanceCents: allowance?.ok ? allowance.cents : 0
+			}),
+			...(typeof exemption === 'number' && { partialExemptionBp: exemption }),
+			...(typeof church === 'number' && { churchTaxBp: church })
 		}
 	};
 }
@@ -592,7 +630,6 @@ export function parseSectionForm(form: FormData): {
 	}
 	if (values.targetMonth) {
 		if (!isMonth(values.targetMonth)) errors.targetMonth = 'Bitte einen Monat wählen.';
-		else if (!values.target) errors.target = 'Zum Zielmonat bitte einen Betrag angeben.';
 		else if (isMonth(values.fromMonth) && values.targetMonth < values.fromMonth) {
 			errors.targetMonth = 'Der Zielmonat liegt vor dem Beginn.';
 		}

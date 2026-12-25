@@ -233,6 +233,29 @@
 			die Linie dort eine Lücke – ein fehlender Stand zählt nie als 0.
 		</li>
 		<li>
+			Mit Sparplan geht das Diagramm als <strong>Prognose</strong> (grau hinterlegt) in die Zukunft weiter:
+			bis zum Zielmonat, ohne Zielmonat bis das Soll den Zielbetrag erreicht, sonst zehn Jahre voraus.
+			Der Kreis markiert das Ziel mit Monat und dem Soll laut angenommener Rendite; ein Zielbetrag steht
+			als gepunktete Linie darin. Das Diagramm erscheint schon direkt nach dem Anlegen des Sparplans,
+			auch ohne Stand.
+		</li>
+		<li>
+			Über dem Diagramm stehen <strong>Soll und Ist des laufenden Monats</strong>. Tippt ins
+			Diagramm, um die Werte eines Monats zu sehen.
+		</li>
+		<li>
+			Vom letzten Stand aus führen zwei <strong>Fortschreibungen</strong> bis zum Ende: teal mit der
+			angenommenen Rendite des Sparplans, orange mit der <strong>bisherigen Rendite</strong> seit dem
+			ersten Stand. Beide rechnen mit den Raten (und Zulagen) des Sparplans weiter. Die Legende nennt
+			die Renditen und die Werte am Ende.
+		</li>
+		<li>
+			Die bisherige Rendite ergibt sich aus erstem und letztem Stand und den Einzahlungen dazwischen
+			(„davon eingezahlt“, sonst die Rate laut Sparplan), auf 0,1 % gerundet. Tragt Entnahmen als
+			negatives „davon eingezahlt“ ein, sonst zählen sie als Verlust. Sie braucht mindestens drei
+			Monate Abstand zwischen erstem und letztem Stand.
+		</li>
+		<li>
 			Die Monatsliste zeigt je Monat Stand, Veränderung zum Vormonat und Kommentar. Ist „davon
 			eingezahlt“ eingetragen, steht die <strong>Wertänderung</strong> daneben (Veränderung ohne Einzahlung,
 			z. B. Kursgewinn oder Zinsen). Ein Tipp öffnet den Monat zum Ändern oder Löschen, auch einen Monat
@@ -240,6 +263,22 @@
 		</li>
 		<li>
 			Unter <strong>Bearbeiten</strong> stehen Name, Beschreibung, Hauptkonto und Liquiditätsverlauf.
+		</li>
+		<li>
+			Bei der Art <strong>Depot</strong> (ETF) tragt ihr unter Bearbeiten den
+			<strong>Freistellungsauftrag</strong> je Jahr, die Teilfreistellung (Aktien-ETF 30 %) und die
+			Kirchensteuer ein. Über dem Diagramm schaltet ihr dann zwischen <strong>ohne Steuern</strong>
+			und
+			<strong>mit Steuern</strong> um.
+		</li>
+		<li>
+			<strong>Mit Steuern</strong> rechnet die App je Kalenderjahr den Ertrag laut angenommener Rendite,
+			nimmt davon die Teilfreistellung weg, zieht den Freistellungsauftrag ab und den Rest mit Abgeltungsteuer
+			und Soli (26,375 %, mit Kirchensteuer etwas mehr) im Dezember vom Soll ab. Das ist vorsichtig gerechnet:
+			Bei thesaurierenden ETFs fällt die Steuer in Wirklichkeit großteils erst beim Verkauf an (jährlich
+			nur die Vorabpauschale). Verluste werden nicht vorgetragen. Der Schalter ändert nur Soll, Prognose
+			und Ziel im Diagramm; Stand, Abweichung und Monatsliste bleiben ohne Steuern. Altersvorsorge wird
+			in der Ansparphase nie versteuert.
 		</li>
 		<li>
 			Konten der Art <strong>Altersvorsorge</strong> haben zusätzlich die Zeile „Altersvorsorge“ mit Vertrag,
@@ -293,9 +332,14 @@
 			ist möglich.
 		</li>
 		<li>
-			<strong>Ziel:</strong> Betrag und optional ein Monat. Die Kontoseite zeigt, wann das Soll das Ziel
-			erreicht bzw. wie viel im Zielmonat noch fehlt. Ohne Monat rechnet sie bis zu 50 Jahre voraus („voraussichtlich
-			01/2028“).
+			Bei einem Konto mit <strong>Altersvorsorge</strong> kommen die Zulagen ins Soll, jeweils im April
+			des Folgejahres (siehe Hilfe zur Altersvorsorge).
+		</li>
+		<li>
+			<strong>Ziel:</strong> ein Zielmonat, ein Zielbetrag oder beides. Mit Zielmonat allein zeigen Kontoseite
+			und Diagramm, wie viel laut Soll bis dahin zusammenkommt. Mit Betrag zeigt die Kontoseite, wann
+			das Soll ihn erreicht bzw. wie viel im Zielmonat noch fehlt; ohne Monat rechnet sie bis zu 50 Jahre
+			voraus („voraussichtlich 01/2028“).
 		</li>
 		<li>Löschen geht sofort; auf der Sparplan-Seite lässt es sich 8 Sekunden rückgängig machen.</li>
 	</ul>
@@ -308,12 +352,18 @@
 		</li>
 		<li>
 			Der Eigenbeitrag kommt aus dem <strong>Plan</strong>: alle Eingänge auf dieses Konto in den
-			zwölf Monaten des Jahres, nach der Version, die im Monat gilt. Weicht er ab (Sonderzahlung,
-			Pause), tragt ihn im Jahr von Hand ein.
+			zwölf Monaten des Jahres, nach der Version, die im Monat gilt. Gibt es im Plan keine Eingänge,
+			zählen die Raten aus dem <strong>Sparplan</strong> des Depots. Weicht er ab (Sonderzahlung, Pause),
+			tragt ihn im Jahr von Hand ein.
 		</li>
 		<li>
 			Die Zulage wird meist im Folgejahr gutgeschrieben („Zulage erwartet 2028“). Dann den Betrag
 			laut Kontoauszug oder Anbieter als „erhalten“ eintragen.
+		</li>
+		<li>
+			Das <strong>Soll</strong> des Depots (Kontoseite, Diagramm, Prognose) enthält die Zulage jedes Beitragsjahres
+			im April des Folgejahres: die erhaltene, sonst die erwartete. Danach wird sie mit der angenommenen
+			Rendite mitverzinst.
 		</li>
 		<li>
 			Gelbe Hinweise: Mindesteigenbeitrag nicht erreicht, Eigenbeitrag über dem förderfähigen Betrag
