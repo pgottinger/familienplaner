@@ -78,7 +78,7 @@ flowchart LR
 | --- | --- | --- |
 | Browser/PWA | eingehend, HTTPS | Seiten, Form Actions, Server-Sent Events, Offline-Abgleich |
 | Tailscale (`tailscale serve`) | eingehend | TLS-Endpunkt im Tailnet, leitet auf `127.0.0.1:3000` |
-| Caddy (Profil `lan`) | eingehend | gleicher Name und gleiches Zertifikat im Heimnetz (Pi-hole löst auf) |
+| Caddy (Profil `lan`) | eingehend | gleicher Name und gleiches Zertifikat im Heimnetz (Pi-hole löst auf); optional nur bekannte Geräte (`LAN_ALLOWED_IPS`) |
 | Google Calendar API | ausgehend | Termine lesen (inkrementell) und schreiben |
 | restic | außerhalb der App | tägliche Sicherung der SQLite-Datei (siehe [setup.md](setup.md#72-tägliches-backup-mit-restic)) |
 

@@ -138,7 +138,7 @@ Legende: ✅ wirksam umgesetzt · ⚠️ Befund (siehe Abschnitt 7) · ➖ akzep
 | T | SQL-Injection | ✅ ausschließlich Drizzle bzw. `sql`-Template |
 | R | Abstreiten, wer etwas abgehakt/zurückgenommen hat | ⚠️ **TM-06** |
 | I | XSS über Inhalte (Rezepte, Google-Termine) | ✅ kein `{@html}`, CSP mit Nonce; Rezept- und Google-Links mit `isWebUrl` (`src/lib/url.ts`; TM-07, behoben in #99) |
-| I | Personenliste auf der Login-Seite ohne Anmeldung | ➖ im Tailnet gewollt; im Heimnetz ⚠️ **TM-10** |
+| I | Personenliste auf der Login-Seite ohne Anmeldung | ➖ im Tailnet gewollt; im Heimnetz nur mit getrenntem Gäste-/IoT-WLAN, optional nur bekannte Geräte (**TM-10**, #102) |
 | I | Persönliche Seiten im HTTP-Cache | ✅ `cache-control: private, no-store`, `Clear-Site-Data` beim Abmelden |
 | D | Große Anfragen | ✅ Body-Limit 512 KB, höchstens 500 Sync-Operationen |
 | D | Viele SSE-Verbindungen eines angemeldeten Geräts | ➖ (nur angemeldet, Familie) |
@@ -184,7 +184,7 @@ Neuer Akteur für diese Grenze: ein neugieriges Kind **mit eigener Anmeldung** (
 | S | Fremdes Gerät im Tailnet | ✅ Zugriffsregeln (Kinder nur `tcp:443`), 2FA der Konten, Geräteliste prüfen; Device Approval/Tailnet Lock optional ([setup.md 2.5](setup.md#25-zusätzliche-absicherung-falls-im-plan-enthalten)) |
 | I | Mitlesen | ✅ HTTPS bis zum Pi, HSTS; App nur an `127.0.0.1` |
 | I/E | Öffentliche Freigabe per Funnel | ✅ ausdrücklich verboten, `tailscale serve status` prüfen |
-| S/I | Jedes WLAN-Gerät erreicht die App (Caddy) | ⚠️ **TM-10** |
+| S/I | Jedes WLAN-Gerät erreicht die App (Caddy) | ✅ Voraussetzung getrenntes Gäste-/IoT-WLAN, optional `LAN_ALLOWED_IPS` (**TM-10**, #102) |
 
 ### TB4 App ↔ Datenbank und Dateisystem
 
@@ -242,7 +242,7 @@ Neuer Akteur für diese Grenze: ein neugieriges Kind **mit eigener Anmeldung** (
 | TM-07 (#99) | Google-Link (`htmlLink`) ohne Protokollprüfung – **behoben in #99** | T, I | niedrig | `src/lib/server/calendar/sync.ts:104`, `src/lib/components/CalendarEventDetails.svelte:150`, `src/routes/(app)/kalender/termin/[id]/bearbeiten/+page.svelte:99` | Beim Abgleich mit `isWebUrl` prüfen (Regel aus sicherheit.md) |
 | TM-08 (#100) | PIN-Hashes in Datenbank-Kopien in Minuten knackbar; lokale Sicherungen offen lesbar | I | niedrig | `src/lib/server/auth/pin.ts:4, 11`, `scripts/update.sh:121-126`, `docs/sicherheit.md` Abschnitt 2 | Doku korrigieren, `backups/` nur für den Nutzer, optional Pepper aus `.env` |
 | TM-09 (#101) | `lan-cert.sh` per root-Crontab führt vom Nutzer änderbaren Code als root aus | E | niedrig | `docs/setup.md:299`, `scripts/lan-cert.sh:18-21, 25-27` | Keine Repo-Skripte als root; sudoers-Regel nur für genau `tailscale cert` oder root-eigenes Skript |
-| TM-10 (#102) | Heimnetz-Zugang macht Login und Personenliste für jedes WLAN-Gerät erreichbar | S, I | niedrig | `docker-compose.yml:55`, `docs/setup.md:245, 308`, `src/routes/login/+page.server.ts:21-26` | Nur mit getrenntem Gäste-/IoT-WLAN nutzen; erst nach TM-01; ggf. Caddy auf bekannte Adressen begrenzen |
+| TM-10 (#102) | Heimnetz-Zugang macht Login und Personenliste für jedes WLAN-Gerät erreichbar – **behoben in #102** | S, I | niedrig | `docker-compose.yml:55`, `docs/setup.md:245, 308`, `src/routes/login/+page.server.ts:21-26` | Nur mit getrenntem Gäste-/IoT-WLAN nutzen; erst nach TM-01; ggf. Caddy auf bekannte Adressen begrenzen |
 | TM-11 (#103) | Jeder am Familiengerät kann das Gerät abmelden (= löschen) | D | niedrig | `src/routes/logout/+page.server.ts:26-30`, `src/lib/components/KioskShell.svelte:197-209` | Gerät nur mit Admin-PIN abmelden |
 
 ### TM-01 PIN-Sperre lässt sich mit gleichzeitigen Anfragen umgehen (hoch) – #93
@@ -371,6 +371,8 @@ Der Vorfall-Ablauf „Handy verloren“ ([sicherheit.md, Abschnitt 8](sicherheit
 **Schweregrad niedrig:** Wahrscheinlichkeit niedrig (optional, nur zu Hause), Auswirkung mittel – nach Behebung von TM-01 nur noch niedrig.
 
 **Empfehlung:** In `setup.md` 5a festhalten: Heimnetz-Zugang nur mit getrenntem Gäste- und IoT-WLAN; TM-01 vorher beheben; optional in Caddy per `remote_ip` auf bekannte Geräte (feste DHCP-Adressen) begrenzen. Zu prüfen: ob das Profil `lan` auf dem Pi aktiv ist.
+
+**Behoben in #102:** `setup.md` 5a nennt das getrennte Gäste-/IoT-WLAN und die Behebung von TM-01 (#93) als Voraussetzungen. Neu ist 5a.6: `caddy/Caddyfile` lässt mit `LAN_ALLOWED_IPS` in `.env` nur bekannte Adressen durch (Matcher `remote_ip`, andere bekommen 403 ohne Anmeldeseite und Namen); ohne die Variable sind wie bisher alle erlaubt. Das ist ein zusätzlicher Riegel, keine Anmeldung – Adressen lassen sich im Heimnetz übernehmen. Ob das Profil `lan` auf dem Pi aktiv ist, bleibt dort zu prüfen (`grep COMPOSE_PROFILES .env`, `sudo docker compose ps`). Der Befund bleibt zur Nachvollziehbarkeit stehen.
 
 ### TM-11 Jeder am Familiengerät kann das Gerät abmelden (niedrig) – #103
 

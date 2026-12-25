@@ -8,6 +8,10 @@
 
 {$ORIGIN} {
 	tls /certs/site.crt /certs/site.key
+	# Optional nur bekannte Geräte (LAN_ALLOWED_IPS in .env, docs/setup.md 5a.6).
+	# Standard: alle Adressen. Leerzeichen trennen mehrere Adressen oder Bereiche.
+	@unknown not remote_ip {$LAN_ALLOWED_IPS:0.0.0.0/0 ::/0}
+	respond @unknown "Kein Zugriff von diesem Gerät." 403
 	encode zstd gzip
 	reverse_proxy familienplaner:3000 {
 		# Server-Sent Events (Live-Abgleich) sofort durchreichen.

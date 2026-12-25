@@ -159,7 +159,7 @@ Die CSP steht in `vite.config.ts` (`csp`), die übrigen Header in `src/hooks.ser
 
 Die Schritte stehen in der [Einrichtung](setup.md); hier die Grundsätze.
 
-- **Netz:** Tailscale mit Zugriffsregeln (Kinder nur `tcp:443` auf den Pi), nie `tailscale funnel`, der Pi ist weder Subnet Router noch Exit Node. Heimnetz-Zugang (Caddy) nur optional. Details: [Einrichtung – Sicherheit](setup.md#sicherheit).
+- **Netz:** Tailscale mit Zugriffsregeln (Kinder nur `tcp:443` auf den Pi), nie `tailscale funnel`, der Pi ist weder Subnet Router noch Exit Node. Heimnetz-Zugang (Caddy) nur optional und nur mit getrenntem Gäste-/IoT-WLAN (TM-10); auf Wunsch nur für bekannte Geräte (`LAN_ALLOWED_IPS`, [Einrichtung 5a.6](setup.md#5a6-optional-nur-bekannte-geräte-zulassen)). Details: [Einrichtung – Sicherheit](setup.md#sicherheit).
 - **Container** (`docker-compose.yml`):
   - App: läuft als Nutzer `node`, **Dateisystem schreibgeschützt** (schreibbar nur `/data` und `/tmp`), **keine Linux-Capabilities**, `no-new-privileges`, Code im Image root-eigen.
   - Caddy: nur die Capability für Port 443, `no-new-privileges`, Zertifikat nur lesend.
