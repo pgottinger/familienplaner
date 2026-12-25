@@ -26,23 +26,61 @@ function holders() {
 	return [...listAccounts(db), ...childrenWithoutAccount(db)];
 }
 
-/** Sparplan eines Kindes (nur Eltern): Versionen ab Monat, neue Version, Konto löschen. */
+/**
+ * Kind, dessen Sparplan gespeichert wird: mit Konto aus `?kind=`, ohne Konto aus dem Feld
+ * „Kind“ des Formulars (Anlegen), nur Kinder ohne Konto.
+ */
+function holderForSave(url: URL, form: FormData) {
+	const account = listAccounts(db).find((h) => h.id === url.searchParams.get('kind'));
+	if (account) return account;
+	const wanted = formString(form, 'person') || url.searchParams.get('kind');
+	return childrenWithoutAccount(db).find((c) => c.id === wanted) ?? null;
+}
+
+/**
+ * Sparplan eines Kindes (nur Eltern): Versionen ab Monat, neue Version, Konto löschen.
+ * Ohne Konto (ohne `?kind=` oder mit einem Kind ohne Konto) wird ein Sparkonto angelegt;
+ * das Kind wählt man dann im Formular, `?kind=` belegt die Auswahl nur vor.
+ */
 export const load: PageServerLoad = ({ locals, url, depends }) => {
 	requireEditor(locals);
 	depends('live:savings');
-	const holder = holderFromQuery(holders(), url);
-	const account = accountOf(db, holder.id);
-	const rules = account ? listRules(db, account.id) : [];
 	const today = todayInBerlin();
+	const wanted = url.searchParams.get('kind');
+	const holder = listAccounts(db).find((h) => h.id === wanted);
+	if (!holder) {
+		const choices = childrenWithoutAccount(db);
+		if (!choices.length) redirect(303, '/sparen');
+		return {
+			holder: null,
+			choices: choices.map((c) => ({ id: c.id, name: c.name })),
+			hasAccount: false,
+			rules: [],
+			entries: [],
+			today,
+			values: {
+				person:
+					choices.length === 1 ? choices[0].id : (choices.find((c) => c.id === wanted)?.id ?? ''),
+				fromMonth: suggestedMonth(false, today),
+				rate: euroInput(500),
+				interest: formatPercent(300).replace(' %', ''),
+				interval: 'quarterly'
+			}
+		};
+	}
+	const account = accountOf(db, holder.id)!;
+	const rules = listRules(db, account.id);
 	const current = ruleFor(rules, today.slice(0, 7)) ?? rules[0];
 	return {
 		holder: { id: holder.id, name: holder.name },
-		hasAccount: !!account,
+		choices: [],
+		hasAccount: true,
 		rules,
-		entries: account ? listEntries(db, account.id) : [],
+		entries: listEntries(db, account.id),
 		today,
 		values: {
-			fromMonth: suggestedMonth(!!account, today),
+			person: holder.id,
+			fromMonth: suggestedMonth(true, today),
 			rate: euroInput(current?.rateCents ?? 500),
 			interest: formatPercent(current?.interestBp ?? 300).replace(' %', ''),
 			interval: current?.interval ?? 'quarterly'
@@ -53,9 +91,14 @@ export const load: PageServerLoad = ({ locals, url, depends }) => {
 export const actions: Actions = {
 	save: async ({ request, locals, url }) => {
 		const me = requireEditor(locals);
-		const holder = holderFromQuery(holders(), url);
-		const { values, data, errors } = parseRuleForm(await request.formData());
-		if (!data) return fail(400, { values, errors, error: null });
+		const form = await request.formData();
+		const holder = holderForSave(url, form);
+		const parsed = parseRuleForm(form);
+		const values = { ...parsed.values, person: formString(form, 'person') };
+		const errors: typeof parsed.errors & { person?: string } = parsed.errors;
+		if (!holder) errors.person = 'Bitte ein Kind wählen.';
+		if (!holder || !parsed.data) return fail(400, { values, errors, error: null });
+		const data = parsed.data;
 		const result = saveRule(db, holder.id, data);
 		if (!result.ok) return fail(400, { values, errors, error: result.error });
 		notify(me);

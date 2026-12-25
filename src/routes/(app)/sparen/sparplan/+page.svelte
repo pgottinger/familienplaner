@@ -1,6 +1,7 @@
 <!--
 	Sparplan eines Kindes (Issue #157, nur Eltern): Versionen ab Monat wie bei den Sparkonten
-	der Finanzen, darunter eine neue Version mit Vorschau. Ohne Konto legt „Anlegen“ es an.
+	der Finanzen, darunter eine neue Version mit Vorschau. Ohne Konto legt „Anlegen“ es an;
+	das Kind wählt man dann im Formular (nur Kinder ohne Sparkonto).
 -->
 <script lang="ts">
 	import { enhance } from '$app/forms';
@@ -22,11 +23,13 @@
 	let { data, form }: PageProps = $props();
 
 	const initial = $derived(form?.values ?? data.values);
+	let person = $state('');
 	let fromMonth = $state('');
 	let rate = $state('');
 	let interest = $state('');
 	let interval = $state<InterestInterval>('quarterly');
 	$effect.pre(() => {
+		person = 'person' in initial ? initial.person : '';
 		fromMonth = initial.fromMonth;
 		rate = initial.rate;
 		interest = initial.interest;
@@ -34,13 +37,14 @@
 	});
 
 	const back = $derived(
-		data.hasAccount
-			? `${resolve('/(app)/sparen')}?kind=${data.holder.id}`
-			: resolve('/(app)/sparen')
+		data.holder ? `${resolve('/(app)/sparen')}?kind=${data.holder.id}` : resolve('/(app)/sparen')
 	);
-	const errors: Partial<Record<'fromMonth' | 'rate' | 'interest' | 'interval', string>> = $derived(
-		(form && 'errors' in form ? form.errors : undefined) ?? {}
+	/** Name des Kindes für die Vorschau: fest oder aus der Auswahl. */
+	const holderName = $derived(
+		data.holder?.name ?? data.choices.find((c) => c.id === person)?.name ?? null
 	);
+	const errors: Partial<Record<'person' | 'fromMonth' | 'rate' | 'interest' | 'interval', string>> =
+		$derived((form && 'errors' in form ? form.errors : undefined) ?? {});
 	const parsedRate = $derived(parseEuro(rate));
 	const parsedInterest = $derived(parsePercent(interest));
 	const bp = $derived(parsedInterest.ok ? parsedInterest.bp : null);
@@ -73,7 +77,7 @@
 	<div>
 		<BackLink href={back}>Sparen</BackLink>
 		<h2 class="mt-1 text-2xl font-bold">
-			{data.hasAccount ? `Sparplan von ${data.holder.name}` : `Sparkonto für ${data.holder.name}`}
+			{data.holder ? `Sparplan von ${data.holder.name}` : 'Neues Sparkonto'}
 		</h2>
 	</div>
 
@@ -81,7 +85,7 @@
 		<p role="alert" class="ui-alert-error">{form.ruleError}</p>
 	{/if}
 
-	{#if data.rules.length}
+	{#if data.holder && data.rules.length}
 		<section class="space-y-2">
 			<h3 class="ui-section-title">Bisher</h3>
 			<ul class="ui-list">
@@ -111,7 +115,7 @@
 						{#if data.rules.length > 1}
 							<form
 								method="POST"
-								action="?kind={data.holder.id}&/deleteRule"
+								action="?kind={data.holder?.id}&/deleteRule"
 								use:enhance={({ cancel }) => {
 									if (!confirm(`Version ab ${monthShort(r.fromMonth)} löschen?`)) cancel();
 								}}
@@ -137,7 +141,26 @@
 			{form.error}
 		</p>{/if}
 
-	<form method="POST" action="?kind={data.holder.id}&/save" use:enhance class="space-y-4 ui-card">
+	<form
+		method="POST"
+		action={data.holder ? `?kind=${data.holder.id}&/save` : '?/save'}
+		use:enhance
+		class="space-y-4 ui-card"
+	>
+		{#if !data.holder}
+			<label class="block">
+				<span class="ui-label">Kind</span>
+				<select name="person" class="ui-input" bind:value={person} required>
+					{#if data.choices.length > 1}
+						<option value="" disabled>Bitte wählen</option>
+					{/if}
+					{#each data.choices as c (c.id)}
+						<option value={c.id}>{c.name}</option>
+					{/each}
+				</select>
+				{#if errors.person}<span class="mt-1 block ui-field-error">{errors.person}</span>{/if}
+			</label>
+		{/if}
 		<h3 class="text-lg font-semibold">{data.hasAccount ? 'Änderung' : 'Sparplan'}</h3>
 		<label class="block">
 			<span class="ui-label">{data.hasAccount ? 'Gilt ab' : 'Beginn'}</span>
@@ -211,7 +234,7 @@
 
 		{#if preview && parsedRate.ok}
 			<p class="rounded-lg bg-slate-50 p-3 text-sm dark:bg-slate-950">
-				Mit {formatEuro(parsedRate.cents)} im Monat hat {data.holder.name} im {monthLabel(
+				Mit {formatEuro(parsedRate.cents)} im Monat hat {holderName ?? 'das Kind'} im {monthLabel(
 					preview.month
 				)}
 				etwa
@@ -226,13 +249,13 @@
 		</button>
 	</form>
 
-	{#if data.hasAccount}
+	{#if data.holder}
 		<form
 			method="POST"
 			action="?kind={data.holder.id}&/deleteAccount"
 			class="space-y-2 pt-4"
 			use:enhance={({ cancel }) => {
-				if (!confirm(`Sparkonto von ${data.holder.name} mit allen Buchungen löschen?`)) cancel();
+				if (!confirm(`Sparkonto von ${data.holder?.name} mit allen Buchungen löschen?`)) cancel();
 			}}
 		>
 			<button type="submit" class="ui-btn-danger w-full">Sparkonto löschen</button>

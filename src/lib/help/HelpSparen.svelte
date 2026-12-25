@@ -36,9 +36,9 @@
 			<strong>＋ Buchung</strong> trägt eine Einzahlung, eine Entnahme oder einen ausgesetzten Monat ein.
 		</li>
 		<li>
-			<strong>Sparplan</strong> ändert Sparrate, Zinssatz und Zinsrhythmus.
+			<strong>Bearbeiten</strong> ändert den Sparplan: Sparrate, Zinssatz und Zinsrhythmus.
 			<strong>Sparkonto anlegen</strong>
-			erscheint, solange ein Kind noch keins hat.
+			erscheint, solange ein Kind noch keins hat; dort wählst du das Kind aus.
 		</li>
 		<li>
 			Der Mülleimer neben einer Buchung löscht sie sofort; mit <strong>Rückgängig</strong> holst du sie
@@ -88,8 +88,9 @@
 		</li>
 		<li>Die Zeile unter dem Formular zeigt, wie viel in zwei Jahren auf dem Konto wäre.</li>
 		<li>
-			<strong>Sparkonto löschen</strong> entfernt den Sparplan und alle Buchungen. Hat ein Kind noch
-			kein Konto, legt <strong>Anlegen</strong> es mit dem ersten Sparplan an.
+			<strong>Sparkonto löschen</strong> entfernt den Sparplan und alle Buchungen. Beim Anlegen
+			eines neuen Sparkontos wählst du zuerst das <strong>Kind</strong> (nur Kinder ohne Konto);
+			<strong>Anlegen</strong> legt es mit dem ersten Sparplan an.
 		</li>
 	</ul>
 {/if}

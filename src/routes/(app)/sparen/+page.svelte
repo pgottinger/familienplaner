@@ -84,9 +84,7 @@
 			<p class="font-medium">Noch kein Sparkonto.</p>
 			{#if data.missing.length}
 				<p>
-					<a href="{resolve('/(app)/sparen/sparplan')}?kind={data.missing[0].id}" class="ui-link">
-						Sparkonto anlegen
-					</a>
+					<a href={resolve('/(app)/sparen/sparplan')} class="ui-link">Sparkonto anlegen</a>
 				</p>
 			{:else if data.editor}
 				<p class="ui-hint">Sparkonten gibt es für Personen mit der Rolle „Kind“.</p>
@@ -106,9 +104,9 @@
 			{#if data.editor}
 				<a
 					href="{resolve('/(app)/sparen/sparplan')}?kind={holder.id}"
-					class="flex min-h-9 shrink-0 items-center text-sm ui-link"
+					class="ui-btn-secondary shrink-0 px-3 py-2 text-sm"
 				>
-					Sparplan
+					<Icon name="pencil" class="size-4" /> Bearbeiten
 				</a>
 			{/if}
 		</div>
@@ -116,12 +114,7 @@
 		{#if data.editor}
 			<div class="flex items-center justify-end gap-4">
 				{#if data.missing.length}
-					<a
-						href="{resolve('/(app)/sparen/sparplan')}?kind={data.missing[0].id}"
-						class="text-sm ui-link"
-					>
-						Sparkonto anlegen
-					</a>
+					<a href={resolve('/(app)/sparen/sparplan')} class="text-sm ui-link">Sparkonto anlegen</a>
 				{/if}
 				<a
 					href="{resolve('/(app)/sparen/buchung')}?kind={holder.id}"
