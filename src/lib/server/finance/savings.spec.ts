@@ -45,6 +45,7 @@ import {
 } from './savings-plans.ts';
 import {
 	lastClosedMonth,
+	accountWithdrawal,
 	loadAccountSavings,
 	loadSavings,
 	savingsOverview,
@@ -888,5 +889,53 @@ describe('Steuern am Depot (Freistellungsauftrag, Ansicht „mit Steuern“)', (
 		expect(paid).toBeGreaterThan(0);
 		// Ohne „mit Steuern“ wird nichts abgezogen.
 		expect([...plain.curve, ...plain.forecast].every((p) => p.tax === 0)).toBe(true);
+	});
+
+	it('Entnahmeplan nur für aktive Depots mit Sparplan, ab dem Monat nach dem Zielmonat (Issue #156)', () => {
+		const a = account('ETF');
+		const depot = {
+			...accountFields('ETF', { kind: 'depot', isMain: true }),
+			taxAllowanceCents: 100_000
+		};
+		updateAccount(db, a, depot, anna, NOW);
+		expect(accountWithdrawal(loadAccountSavings(db, getAccount(db, a)!, NOW))).toBeUndefined();
+		createSection(db, a, sectionFields({ targetMonth: '2035-12' }), anna, NOW);
+		const s = loadAccountSavings(db, getAccount(db, a)!, NOW);
+		// Ohne Stand gibt es nur die Prognose (Soll) – auch wenn „ab Stand“ gewünscht ist.
+		const view = accountWithdrawal(s)!;
+		expect(view.basis).toBe('soll');
+		expect(view.options.map((o) => [o.basis, o.available])).toEqual([
+			['stand', false],
+			['bisher', false],
+			['soll', true]
+		]);
+		const plan = view.plan!;
+		expect(plan.start).toEqual({ month: '2036-01', reason: 'targetMonth' });
+		// Kapital = Soll nach Steuern im Zielmonat (darunter ohne Steuern), ganz versteuert.
+		const taxed = loadAccountSavings(db, getAccount(db, a)!, NOW, true);
+		expect(plan.capitalCents).toBe(taxed.target!.sollAtTarget);
+		expect(plan.capitalCents).toBeLessThan(s.target!.sollAtTarget!);
+		expect(plan.basisCents).toBe(plan.capitalCents);
+		expect(plan.variants.map((v) => v.years)).toEqual([null, 15, 20, 25, 30]);
+		expect(plan.variants.every((v) => v.netAverageCents! < v.grossCents!)).toBe(true);
+
+		// Mit Stand ist „ab Stand“ der Standard; die bisherige Rendite braucht drei Monate Abstand.
+		saveBalances(db, '2026-08', [row(a, 2_050_000)], anna, NOW);
+		saveBalances(db, '2026-11', [row(a, 2_200_000)], anna, NOW);
+		const withStand = loadAccountSavings(db, getAccount(db, a)!, NOW);
+		const standView = accountWithdrawal(withStand)!;
+		expect(standView.basis).toBe('stand');
+		expect(standView.options.every((o) => o.available)).toBe(true);
+		expect(standView.plan!.capitalCents).not.toBe(plan.capitalCents);
+		const historic = accountWithdrawal(withStand, 'bisher')!;
+		expect(historic.basis).toBe('bisher');
+		expect(historic.plan!.returnMilliPct).toBe(historic.options[1].returnMilliPct);
+		expect(accountWithdrawal(withStand, 'soll')!.plan!.capitalCents).toBe(plan.capitalCents);
+
+		const savings = getAccount(db, account('Tagesgeld'))!;
+		expect(accountWithdrawal({ ...s, account: savings })).toBeUndefined();
+		expect(accountWithdrawal({ ...s, account: { ...s.account, archivedAt: NOW } })).toBeUndefined();
+		// Ohne Ende der Sparphase: vorgesehen, aber nicht berechenbar.
+		expect(accountWithdrawal({ ...s, target: null })).toMatchObject({ hasEnd: false, plan: null });
 	});
 });
