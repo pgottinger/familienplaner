@@ -20,7 +20,7 @@ Der Code ist in gutem Zustand: Typprüfung, Lint und 516 Tests laufen fehlerfrei
 
 | Priorität | Befunde | davon direkt behoben | Issues |
 | --- | --- | --- | --- |
-| Kritisch | 1 | 1 | – (Smoke-Test-Fall in #69 ergänzt) |
+| Kritisch | 1 | 1 | – (Smoke-Test-Fall in #69) |
 | Wichtig | 5 | 2 | #105, #107, #109 |
 | Verbesserung | 8 | 4 | #108, #110 |
 
@@ -32,7 +32,7 @@ Neue Issues: [#105](https://github.com/pgottinger/familienplaner/issues/105) Off
 
 - **Wo:** `src/routes/(app)/einkauf/[id]/+page.server.ts:102` (vorher): `addSuggestion(db, list.id, …, me.id)`.
 - **Was:** Am Familiengerät ohne „Wer bist du?“ ist `locals.person` ein Platzhalter mit der **Geräte-ID** (`devicePlaceholder`, `src/lib/server/auth/devices.ts:123`). Die Action `suggest` steht nicht in `ACTOR_ACTIONS` und ist dort ohne Auswahl erlaubt; sie schrieb die Geräte-ID in `shopping_item.added_by` (Fremdschlüssel auf `person`, `foreign_keys = ON`) → `FOREIGN KEY constraint failed`, die Seite zeigt einen Fehler. Alle anderen Actions nutzen dafür `actingPersonId(locals)`. Betroffen ist der Weg über die Form Action: ohne JavaScript oder wenn IndexedDB nicht nutzbar ist (mit JavaScript läuft „Vorschlag übernehmen“ über die Offline-Warteschlange, die ohne Person speichert).
-- **Behoben:** `actingPersonId(locals)`; Regressionstest in `src/lib/server/shopping/shopping.spec.ts` („übernimmt einen Vorschlag am Familiengerät ohne Person …“) belegt den Fremdschlüsselfehler und den richtigen Aufruf. Ein Test auf Routenebene gehört in den Smoke-Test für das Familiengerät – als Fall in #69 ergänzt.
+- **Behoben:** `actingPersonId(locals)`; Regressionstest in `src/lib/server/shopping/shopping.spec.ts` („übernimmt einen Vorschlag am Familiengerät ohne Person …“) belegt den Fremdschlüsselfehler und den richtigen Aufruf. Ein Test auf Routenebene gehört in den Smoke-Test für das Familiengerät – umgesetzt in #69: Gruppe „Familiengerät“ ruft `suggest` und die übrigen ohne Auswahl erlaubten Actions am Gerät auf und erwartet Erfolg statt 500.
 - **Geprüft:** Alle übrigen Actions, die am Gerät ohne Auswahl laufen, speichern über `actingPersonId` oder gar keine Person.
 
 ## 3. Wichtig
