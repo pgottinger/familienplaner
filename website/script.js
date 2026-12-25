@@ -40,28 +40,55 @@ document.addEventListener('DOMContentLoaded', () => {
 		for (const img of [...row.children]) row.append(img.cloneNode(true));
 	}
 
-	// Galerie mit Vollbild
+	// Vollbild für alle Screenshots: Galerie und Bilder in den Geräterahmen.
+	// Geblättert wird innerhalb der Gruppe, aus der das Bild geöffnet wurde.
 	const dialog = document.querySelector('.lightbox');
 	const big = dialog?.querySelector('img');
 	const caption = dialog?.querySelector('.lightbox-caption');
-	const items = [...document.querySelectorAll('.gallery-grid button')];
+	const gallery = [...document.querySelectorAll('.gallery-grid button')].map((button) => ({
+		trigger: button,
+		src: button.dataset.full,
+		alt: button.querySelector('img').alt,
+		caption: button.querySelector('span').textContent
+	}));
+	const framed = [
+		...document.querySelectorAll('main .phone img, main .browser img, main .tablet img')
+	].map((img) => {
+		img.tabIndex = 0;
+		img.setAttribute('role', 'button');
+		img.classList.add('zoomable');
+		img.title = 'Vergrößern';
+		return { trigger: img, src: img.getAttribute('src'), alt: img.alt, caption: img.alt };
+	});
+	let items = gallery;
 	let current = 0;
 
 	function show(index) {
 		current = (index + items.length) % items.length;
 		const item = items[current];
-		big.src = item.dataset.full;
-		big.alt = item.querySelector('img').alt;
-		caption.textContent = item.querySelector('span').textContent;
+		big.src = item.src;
+		big.alt = item.alt;
+		caption.textContent = item.caption;
 	}
 
 	if (dialog && typeof dialog.showModal === 'function') {
-		items.forEach((item, index) =>
-			item.addEventListener('click', () => {
-				show(index);
-				dialog.showModal();
-			})
-		);
+		for (const group of [gallery, framed]) {
+			group.forEach((item, index) => {
+				const open = () => {
+					items = group;
+					show(index);
+					dialog.showModal();
+				};
+				item.trigger.addEventListener('click', open);
+				item.trigger.addEventListener('keydown', (event) => {
+					if (event.target !== item.trigger) return;
+					if (event.key === 'Enter' || event.key === ' ') {
+						event.preventDefault();
+						open();
+					}
+				});
+			});
+		}
 		dialog.querySelector('.lightbox-close').addEventListener('click', () => dialog.close());
 		dialog.querySelector('.lightbox-prev').addEventListener('click', () => show(current - 1));
 		dialog.querySelector('.lightbox-next').addEventListener('click', () => show(current + 1));

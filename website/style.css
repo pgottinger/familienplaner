@@ -937,6 +937,21 @@ section {
 	font-size: 0.97rem;
 }
 
+/* ---------- Vergrößern ---------- */
+.zoomable {
+	cursor: zoom-in;
+	transition: filter 0.15s;
+}
+
+.zoomable:hover {
+	filter: brightness(1.03) contrast(1.02);
+}
+
+.zoomable:focus-visible {
+	outline: 3px solid var(--teal-500);
+	outline-offset: 3px;
+}
+
 /* ---------- Galerie ---------- */
 .gallery {
 	background: var(--slate-50);
