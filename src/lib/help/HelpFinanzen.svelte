@@ -274,9 +274,8 @@
 		<li>
 			Bei der Art <strong>Depot</strong> (ETF) tragt ihr unter Bearbeiten den
 			<strong>Freistellungsauftrag</strong> je Jahr, die Teilfreistellung (Aktien-ETF 30 %) und die
-			Kirchensteuer ein. Über dem Diagramm schaltet ihr dann zwischen <strong>ohne Steuern</strong>
-			und
-			<strong>mit Steuern</strong> um.
+			Kirchensteuer ein. Über dem Diagramm schaltet ihr dann zwischen <strong>mit Steuern</strong>
+			(Standard) und <strong>ohne Steuern</strong> um.
 		</li>
 		<li>
 			<strong>Mit Steuern</strong> rechnet die App je Kalenderjahr den Ertrag laut angenommener Rendite,
@@ -286,6 +285,36 @@
 			nur die Vorabpauschale). Verluste werden nicht vorgetragen. Der Schalter ändert nur Soll, Prognose
 			und Ziel im Diagramm; Stand, Abweichung und Monatsliste bleiben ohne Steuern. Altersvorsorge wird
 			in der Ansparphase nie versteuert.
+		</li>
+		<li>
+			Depots mit Sparplan haben unter dem Diagramm einen <strong>Entnahmeplan</strong>: Wie viel
+			lässt sich nach der Sparphase jeden Monat entnehmen? <strong>Ohne Verzehr</strong> bleibt das
+			Kapital erhalten (nur der Ertrag wird ausgezahlt), <strong>mit Verzehr</strong> ist es nach 15,
+			20, 25 oder 30 Jahren aufgebraucht. Das Diagramm zeigt das Kapital je Variante, die Tabelle die
+			monatliche Entnahme.
+		</li>
+		<li>
+			Die Entnahme beginnt, wenn die Sparphase endet: mit einem letzten Abschnitt des Sparplans
+			<strong>ohne Rate</strong>, sonst im Monat nach dem <strong>Zielmonat</strong>, sonst nachdem
+			das Soll den <strong>Zielbetrag</strong> erreicht. Hat der Sparplan nichts davon, steht dort
+			ein Hinweis. Entnommen wird am Monatsanfang; die Sparphase rechnet der Plan immer
+			<strong>mit Steuern</strong>.
+		</li>
+		<li>
+			Über dem Entnahmeplan wählt ihr, von welchem Kapital er ausgeht: <strong>ab Stand</strong>
+			(Standard) schreibt den neuesten Stand mit der angenommenen Rendite des Sparplans bis zum Ende der
+			Sparphase fort, <strong>ab Stand, bisher</strong> mit der bisherigen Rendite (die dann auch in
+			der Entnahme gilt), <strong>Prognose (Soll)</strong> nimmt das Soll laut Sparplan. Ohne Stand gibt
+			es nur die Prognose.
+		</li>
+		<li>
+			<strong>Brutto</strong> ist die Entnahme vor Steuern, gleich hoch in jedem Monat.
+			<strong>Netto</strong> zieht davon bei jeder Entnahme die Abgeltungsteuer auf ihren
+			Gewinnanteil ab (der Teil des Depots über dem <strong>Einstand</strong>: eingezahltes Geld und
+			schon versteuerte Erträge), nach Teilfreistellung und erst, wenn der Freistellungsauftrag des
+			Jahres verbraucht ist – im Januar ist er wieder voll. Weil der Gewinnanteil mit den Jahren
+			wächst, sinkt netto mit der Zeit; die Tabelle zeigt den
+			<strong>Durchschnitt</strong> über die Laufzeit und darunter das erste Jahr.
 		</li>
 		<li>
 			Konten der Art <strong>Altersvorsorge</strong> haben zusätzlich die Zeile „Altersvorsorge“ mit Vertrag,
