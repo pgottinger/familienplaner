@@ -63,7 +63,7 @@ export function chooseChild(
 	return self ?? remembered ?? children[0] ?? null;
 }
 
-/** Tagesansicht eines Kindes, z. B. nach dem Speichern einer Änderung. */
+/** Woche eines Kindes mit diesem Tag, z. B. nach dem Speichern einer Änderung. */
 export function dayHref(personId: string, date: string): string {
 	return `/schule?kind=${personId}&tag=${date}`;
 }

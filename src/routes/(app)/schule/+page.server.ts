@@ -17,7 +17,10 @@ import { schoolWeek } from '#lib/school/view.ts';
 import { chooseChild, notify, requirePerson } from './shared.server.ts';
 import type { Actions, PageServerLoad } from './$types';
 
-/** Stundenplan eines Kindes: ein Tag (Standard) oder die Woche (`?ansicht=woche`). */
+/**
+ * Stundenplan eines Kindes als Woche Mo–Fr: die Woche mit dem gemeinten Tag (`focusDate`)
+ * oder die Woche, in der `?tag=` liegt (Links von der Startseite und nach einer Änderung).
+ */
 export const load: PageServerLoad = ({ locals, url, cookies, depends }) => {
 	depends('live:school');
 	requirePerson(locals);
@@ -27,8 +30,7 @@ export const load: PageServerLoad = ({ locals, url, cookies, depends }) => {
 	const focus = focusDate(new Date());
 	const requested = url.searchParams.get('tag');
 	const date = requested && isDate(requested) ? requested : focus;
-	const week = url.searchParams.get('ansicht') === 'woche';
-	const dates = week ? schoolWeek(date) : [date];
+	const dates = schoolWeek(date);
 	return {
 		children,
 		// Gibt es überhaupt Kinder? Sonst erklärt der leere Zustand die Rolle „Kind“.
@@ -37,7 +39,7 @@ export const load: PageServerLoad = ({ locals, url, cookies, depends }) => {
 		today,
 		focus,
 		date,
-		week,
+		thisWeek: dates[0] === schoolWeek(focus)[0],
 		days: child ? daysFor(db, child.id, dates) : [],
 		// Zeilen der Wochenansicht: Zeitraster des am Tag gültigen Plans.
 		periods: child ? (planFor(db, child.id, date)?.periods ?? []) : []
