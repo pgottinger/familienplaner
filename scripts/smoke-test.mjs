@@ -534,6 +534,22 @@ try {
 			expect(res.headers.get(name) === value, `${name}: ${res.headers.get(name)}`);
 		}
 	});
+	// Wertung (TM-06, #98): ein vom Admin erledigtes Todo, das das Kind nicht wieder öffnen darf.
+	let doneTodoPath = '';
+	await check('Wertung', 'Admin hakt ein Todo ab', async () => {
+		const listId = todoPath.split('/')[2];
+		expect(listId, 'keine Todo-Liste');
+		const add = await request(`/todos/${listId}?/add`, {
+			form: { title: 'Altpapier' },
+			headers: { accept: 'application/json', 'x-sveltekit-action': 'true' }
+		});
+		const itemId = firstId(await add.text(), '"');
+		expect(itemId, 'ID des neuen Todos fehlt in der Antwort');
+		doneTodoPath = `/todos/${listId}/${itemId}`;
+		const res = await request(`${doneTodoPath}?/toggle`, { form: { id: itemId, done: '1' } });
+		expect(res.status === 200, `Abhaken: Status ${res.status}`);
+		expect((await (await request(doneTodoPath)).text()).includes('Erledigt'), 'nicht erledigt');
+	});
 	let childId = '';
 	await check('Sicherheit', 'Admin legt eine Person ohne Admin-Rechte an', async () => {
 		const res = await request('/einstellungen/personen/neu', {
@@ -547,6 +563,16 @@ try {
 		expect(childId, 'neue Person fehlt auf der Login-Seite');
 		const login = await request('/login', { form: { personId: childId, pin: '5678' } });
 		expect(login.status === 303 && jar.has('session'), `Login: Status ${login.status}`);
+	});
+	await check('Wertung', 'Kind öffnet ein fremdes erledigtes Todo nicht wieder → 403', async () => {
+		const itemId = doneTodoPath.split('/')[3];
+		expect(itemId, 'kein erledigtes Todo');
+		const res = await request(`${doneTodoPath}?/toggle`, { form: { id: itemId, done: '0' } });
+		const html = await res.text();
+		expect(res.status === 403, `Status ${res.status}`);
+		expect(html.includes('Wieder öffnen können nur diese Person und Eltern'), 'Meldung fehlt');
+		const page = await (await request(doneTodoPath)).text();
+		expect(page.includes('wieder öffnen können nur'), 'Knopf nicht gesperrt');
 	});
 	await check('Sicherheit', 'Ohne Admin-Rechte: eigenes Konto erreichbar', async () => {
 		const res = await request('/konto');
@@ -783,6 +809,14 @@ try {
 		const res = await request('/finanzen');
 		expect(res.status === 200, `Status ${res.status}`);
 		expect((res.headers.get('cache-control') ?? '').includes('no-store'), 'ohne no-store');
+	});
+	await check('Wertung', 'Eltern öffnen ein fremdes erledigtes Todo wieder', async () => {
+		const itemId = doneTodoPath.split('/')[3];
+		expect(itemId, 'kein erledigtes Todo');
+		const res = await request(`${doneTodoPath}?/toggle`, { form: { id: itemId, done: '0' } });
+		expect(res.status === 200, `Status ${res.status}`);
+		const page = await (await request(doneTodoPath)).text();
+		expect(page.includes('Antippen zum Abhaken'), 'Todo noch erledigt');
 	});
 	await check(
 		'Finanzen',

@@ -28,6 +28,10 @@
 			Erledigte Aufgaben stehen zugeklappt unter <strong>Erledigt</strong>. Ein Tipp darauf zeigt,
 			wer welche Aufgabe wann erledigt hat.
 		</li>
+		<li>
+			Wieder öffnen kann am Familiengerät nur, wer es selbst erledigt hat. Eltern können fremde
+			Erledigungen zurücknehmen, wenn sie persönlich angemeldet sind.
+		</li>
 	</ul>
 	<h3>Menü</h3>
 	<ul>

@@ -12,11 +12,13 @@
 	<ul>
 		<li>
 			<strong>Heute</strong> bzw. <strong>Aktuell</strong>: Mit <strong>Erledigt</strong> hakst du
-			das laufende Mal ab, <strong>Wieder öffnen</strong> nimmt den Haken zurück.
+			das laufende Mal ab, <strong>Wieder öffnen</strong> nimmt den Haken zurück. Hat es jemand anderes
+			erledigt, können das nur diese Person und Eltern – der Knopf fehlt dann.
 		</li>
 		<li>
 			<strong>Übernehmen</strong> – du machst es diesmal statt der eingeteilten Person (dafür gibt
-			es Bonuspunkte). <strong>Abgeben</strong> macht das wieder rückgängig.
+			es Bonuspunkte). <strong>Abgeben</strong> macht das wieder rückgängig; abgeben können nur, wer übernommen
+			hat, und Eltern.
 		</li>
 		<li>
 			<strong>Wer macht es?</strong> zeigt die Einteilung; bei „Reihum“ die Reihenfolge und wer jetzt
@@ -88,6 +90,11 @@
 			Mit <Icon name="userPlus" class="inline size-4" /> <strong>übernimmst</strong> du eine Aufgabe
 			von jemand anderem (gibt Bonuspunkte), mit <Icon name="userMinus" class="inline size-4" />
 			gibst du sie wieder ab. Bei „offenen“ Aufgaben ist niemand eingeteilt – wer Zeit hat, übernimmt.
+		</li>
+		<li>
+			Noch einmal antippen öffnet ein erledigtes Mal wieder. Hat es jemand anderes erledigt, geht
+			das nur für diese Person und Eltern (der Kreis ist dann blass), damit niemand fremde Punkte
+			wegnehmen kann.
 		</li>
 		<li>Den Namen antippen öffnet die Aufgabe mit Notiz und Einteilung.</li>
 	</ul>

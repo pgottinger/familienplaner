@@ -11,6 +11,7 @@
 	import Icon from '#lib/components/Icon.svelte';
 	import { live } from '#lib/live.svelte.ts';
 	import { noteLines, occurrenceLabel } from '#lib/chores/format.ts';
+	import { reopenLock } from '#lib/score/undo.ts';
 	import type { PageProps } from './$types';
 
 	let { data, form }: PageProps = $props();
@@ -21,6 +22,8 @@
 
 	const c = $derived(data.chore);
 	const now = $derived(c.occurrences[0]);
+	/** Von jemand anderem erledigt: nur diese Person und Eltern öffnen wieder (TM-06). */
+	const nowLocked = $derived(now.done && reopenLock(now.doneBy, data) !== null);
 	const next = $derived(c.occurrences.slice(1));
 	const notes = $derived(noteLines(c.note));
 	/** Laut Reihe jetzt dran (auch wenn jemand anderes übernommen hat). */
@@ -114,21 +117,23 @@
 		</div>
 		<div class="text-slate-700 dark:text-slate-300">{@render who(now)}</div>
 		<div class="flex flex-wrap gap-2">
-			<form method="POST" action="?/done" use:enhance class="flex-1">
-				<input type="hidden" name="chore" value={c.id} />
-				<input type="hidden" name="start" value={now.periodStart} />
-				<input type="hidden" name="done" value={now.done ? '0' : '1'} />
-				<button
-					type="submit"
-					class={[now.done ? 'ui-btn-secondary' : 'ui-btn-primary', 'w-full whitespace-nowrap']}
-				>
-					{#if now.done}
-						Wieder öffnen
-					{:else}
-						<Icon name="check" class="size-5" strokeWidth={2.5} /> Erledigt
-					{/if}
-				</button>
-			</form>
+			{#if !nowLocked}
+				<form method="POST" action="?/done" use:enhance class="flex-1">
+					<input type="hidden" name="chore" value={c.id} />
+					<input type="hidden" name="start" value={now.periodStart} />
+					<input type="hidden" name="done" value={now.done ? '0' : '1'} />
+					<button
+						type="submit"
+						class={[now.done ? 'ui-btn-secondary' : 'ui-btn-primary', 'w-full whitespace-nowrap']}
+					>
+						{#if now.done}
+							Wieder öffnen
+						{:else}
+							<Icon name="check" class="size-5" strokeWidth={2.5} /> Erledigt
+						{/if}
+					</button>
+				</form>
+			{/if}
 			{#if !now.done && (!now.mine || now.taken)}
 				<form method="POST" action="?/take" use:enhance class="flex-1">
 					<input type="hidden" name="chore" value={c.id} />

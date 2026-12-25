@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { chore, person } from '../db/schema.ts';
+import { activity, chore, choreOccurrence, person } from '../db/schema.ts';
 import { createTestDb } from '../auth/test-db.ts';
 import type { Db } from '../auth/db-type.ts';
 import {
@@ -216,12 +216,12 @@ describe('Wochenaufgaben', () => {
 			const id = saveChore(db, null, values({ mode: 'open', frequency: 'month:1' }), TODAY);
 			expect(myChores(db, TODAY, anna)).toEqual({ mine: [], unassigned: 1 });
 
-			expect(setOccurrenceTaken(db, id, '2026-12-01', anna)).toBe(true);
+			expect(setOccurrenceTaken(db, id, '2026-12-01', true, anna)).toBe('ok');
 			const mine = myChores(db, TODAY, anna);
 			expect(mine.unassigned).toBe(0);
 			expect(mine.mine.map((c) => c.name)).toEqual(['Müll']);
 
-			setOccurrenceTaken(db, id, '2026-12-01', null);
+			setOccurrenceTaken(db, id, '2026-12-01', false, anna);
 			expect(myChores(db, TODAY, anna).unassigned).toBe(1);
 		});
 
@@ -252,7 +252,7 @@ describe('Wochenaufgaben', () => {
 				values({ rotationPersonIds: [anna, ben], currentId: anna }),
 				TODAY
 			);
-			setOccurrenceTaken(db, id, MONDAY, ben);
+			setOccurrenceTaken(db, id, MONDAY, true, ben);
 			expect(listCurrent(db, TODAY, ben)[0].occurrences[0]).toMatchObject({
 				taken: true,
 				mine: true
@@ -266,15 +266,15 @@ describe('Wochenaufgaben', () => {
 		it('merkt sich, wer abgehakt hat, und überschreibt das nicht', () => {
 			const id = saveChore(db, null, values({ mode: 'open' }), TODAY);
 			const first = new Date('2026-12-15T09:30:00Z');
-			expect(setOccurrenceDone(db, id, MONDAY, true, ben, first)).toBe(true);
-			expect(setOccurrenceDone(db, id, MONDAY, true, anna)).toBe(true);
+			expect(setOccurrenceDone(db, id, MONDAY, true, ben, first)).toBe('ok');
+			expect(setOccurrenceDone(db, id, MONDAY, true, anna)).toBe('ok');
 			const occ = listCurrent(db, TODAY, anna)[0].occurrences[0];
 			expect(occ.done).toBe(true);
 			expect(occ.doneBy?.name).toBe('Ben');
 			expect(occ.doneAt).toBe(first.getTime());
 			expect(myChores(db, TODAY, anna).unassigned).toBe(0);
 
-			setOccurrenceDone(db, id, MONDAY, false, anna);
+			setOccurrenceDone(db, id, MONDAY, false, ben);
 			expect(listCurrent(db, TODAY, anna)[0].occurrences[0]).toMatchObject({
 				done: false,
 				doneBy: null,
@@ -284,9 +284,55 @@ describe('Wochenaufgaben', () => {
 
 		it('lehnt Daten ab, an denen kein Zeitraum beginnt', () => {
 			const id = saveChore(db, null, values({ mode: 'open' }), TODAY);
-			expect(setOccurrenceDone(db, id, '2026-12-08', true, anna)).toBe(false);
-			expect(setOccurrenceDone(db, id, 'kaputt', true, anna)).toBe(false);
-			expect(setOccurrenceDone(db, 'gibt-es-nicht', MONDAY, true, anna)).toBe(false);
+			expect(setOccurrenceDone(db, id, '2026-12-08', true, anna)).toBe('not-found');
+			expect(setOccurrenceDone(db, id, 'kaputt', true, anna)).toBe('not-found');
+			expect(setOccurrenceDone(db, 'gibt-es-nicht', MONDAY, true, anna)).toBe('not-found');
+		});
+
+		it('ein Kind kann eine von jemand anderem erledigte Aufgabe nicht wieder öffnen (TM-06)', () => {
+			const id = saveChore(db, null, values({ mode: 'open' }), TODAY);
+			setOccurrenceDone(db, id, MONDAY, true, ben, new Date('2026-12-08T10:00:00Z'));
+			expect(setOccurrenceDone(db, id, MONDAY, false, { id: anna, role: 'child' })).toBe(
+				'forbidden'
+			);
+			expect(listCurrent(db, TODAY, anna)[0].occurrences[0]).toMatchObject({
+				done: true,
+				doneBy: { id: ben }
+			});
+			expect(db.select().from(activity).all()).toHaveLength(1);
+		});
+
+		it('die Person selbst und Eltern können eine erledigte Aufgabe wieder öffnen (TM-06)', () => {
+			const id = saveChore(db, null, values({ mode: 'open', frequency: 'day:1' }), TODAY);
+			setOccurrenceDone(db, id, '2026-12-12', true, ben);
+			setOccurrenceDone(db, id, TODAY, true, ben);
+			expect(setOccurrenceDone(db, id, '2026-12-12', false, { id: ben, role: 'child' })).toBe('ok');
+			expect(setOccurrenceDone(db, id, TODAY, false, { id: anna, role: 'parent' })).toBe('ok');
+			expect(db.select().from(activity).all()).toHaveLength(0);
+		});
+
+		it('ohne Person erledigte Aufgaben darf jeder wieder öffnen (TM-06)', () => {
+			const id = saveChore(db, null, values({ mode: 'open' }), TODAY);
+			setOccurrenceDone(db, id, MONDAY, true, ben);
+			db.update(choreOccurrence).set({ doneBy: null }).run();
+			expect(setOccurrenceDone(db, id, MONDAY, false, anna)).toBe('ok');
+			expect(listCurrent(db, TODAY, anna)[0].occurrences[0].done).toBe(false);
+		});
+
+		it('eine Übernahme kann nur abgeben, wer übernommen hat, oder ein Elternteil (TM-06)', () => {
+			const id = saveChore(db, null, values({ mode: 'open' }), TODAY);
+			setOccurrenceTaken(db, id, MONDAY, true, ben);
+			expect(setOccurrenceTaken(db, id, MONDAY, false, { id: anna, role: 'child' })).toBe(
+				'forbidden'
+			);
+			expect(listCurrent(db, TODAY, ben)[0].occurrences[0]).toMatchObject({ taken: true });
+			expect(setOccurrenceTaken(db, id, MONDAY, false, { id: clara, role: 'parent' })).toBe('ok');
+			expect(listCurrent(db, TODAY, ben)[0].occurrences[0].taken).toBe(false);
+
+			setOccurrenceTaken(db, id, MONDAY, true, ben);
+			expect(setOccurrenceTaken(db, id, MONDAY, false, ben)).toBe('ok');
+			// Nichts übernommen: Abgeben ändert nichts und ist erlaubt.
+			expect(setOccurrenceTaken(db, id, MONDAY, false, anna)).toBe('ok');
 		});
 
 		it('eigene erledigte Aufgaben verschwinden von der Startseite', () => {
@@ -304,7 +350,7 @@ describe('Wochenaufgaben', () => {
 			values({ rotationPersonIds: [anna, ben, clara], currentId: ben }),
 			TODAY
 		);
-		setOccurrenceTaken(db, id, '2026-12-21', anna);
+		setOccurrenceTaken(db, id, '2026-12-21', true, anna);
 		const detail = getChoreDetail(db, id, TODAY, anna, 4)!;
 		expect(detail.occurrences.map((o) => [o.periodStart, o.assignees[0].name, o.taken])).toEqual([
 			['2026-12-07', 'Ben', false],
