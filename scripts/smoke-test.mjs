@@ -283,6 +283,10 @@ try {
 		expect(res.status === 303 && location.startsWith('/login'), `${res.status} → ${location}`);
 		const post = await request('/schule/neu', { auth: false, form: { person: 'x' } });
 		expect(post.status === 401, `POST: Status ${post.status}`);
+		const change = await request('/schule/aenderung/neu', { auth: false, form: { person: 'x' } });
+		expect(change.status === 401, `Änderung: Status ${change.status}`);
+		const del = await request('/schule?/deleteChange', { auth: false, form: { id: 'x' } });
+		expect(del.status === 401, `Löschen: Status ${del.status}`);
 	});
 	await check('Zugriff', 'Form Action ohne Anmeldung: 401', async () => {
 		const res = await request('/todos?/createList', { auth: false, form: { name: 'x' } });
@@ -1180,6 +1184,31 @@ try {
 		});
 		expect(foreign.status === 400, `fremdes Fach: Status ${foreign.status}`);
 	});
+	await check(
+		'Schule',
+		'Änderung anlegen, löschen und mit „Rückgängig“ wiederherstellen',
+		async () => {
+			// Mo 11.01.2027: erster Schultag nach den Weihnachtsferien, 1. Stunde Mathe.
+			const day = `/schule?kind=${childId}&tag=2027-01-11`;
+			const res = await request('/schule/aenderung/neu', {
+				form: { person: childId, date: '2027-01-11', kind: 'cancel', periods: '1', note: 'Krank' }
+			});
+			const location = res.headers.get('location') ?? '';
+			expect(res.status === 303 && location === day, `${res.status} → ${location}`);
+			const html = await (await request(day)).text();
+			const changeId = firstId(html, 'schule/aenderung/');
+			expect(changeId && html.includes('fällt aus'), 'Änderung fehlt in der Tagesansicht');
+			const del = await request(`${day}&/deleteChange`, { form: { id: changeId } });
+			const deleted = await del.text();
+			expect(del.status === 200 && deleted.includes('Rückgängig'), `Löschen: Status ${del.status}`);
+			expect(!deleted.includes('fällt aus'), 'Stunde nach dem Löschen noch ausgefallen');
+			const restore = await request(`${day}&/restoreChange`, {
+				form: { person: childId, date: '2027-01-11', kind: 'cancel', periods: '1', note: 'Krank' }
+			});
+			expect(restore.status === 200, `Rückgängig: Status ${restore.status}`);
+			expect((await (await request(day)).text()).includes('fällt aus'), 'nicht wiederhergestellt');
+		}
+	);
 	await check('Schule', 'Note eintragen erscheint in der Liste', async () => {
 		const res = await request(`/schule/noten?/add&kind=${childId}`, {
 			form: { person: childId, date: '2026-12-17', subject: 'mathe', grade: '2 -', note: '' }
@@ -1187,6 +1216,23 @@ try {
 		expect(res.status === 200, `Status ${res.status}`);
 		const html = await (await request(`/schule/noten?kind=${childId}`)).text();
 		expect(html.includes('Mathe') && html.includes('2-'), 'Note fehlt oder nicht angeglichen');
+	});
+	// Zweites Kind mit Plan: bleibt Kind, damit das Familiengerät unten wirklich speichern kann.
+	let benId = '';
+	let benPlanPath = '';
+	await check('Schule', 'Zweites Kind mit eigenem Plan', async () => {
+		const person = await request('/einstellungen/personen/neu', {
+			form: { name: 'Ben', kuerzel: 'BE', farbe: '#16a34a', pin: '4321', pinRepeat: '4321' }
+		});
+		expect(person.status === 303, `Person: Status ${person.status}`);
+		const form = await (await request('/schule/neu')).text();
+		benId = /value="([0-9a-f-]{36})"[^>]*>Ben</.exec(form)?.[1] ?? '';
+		expect(benId, 'Ben fehlt in der Auswahl');
+		const res = await request('/schule/neu', {
+			form: { person: benId, validFrom: '2026-09-14', copyFrom: '' }
+		});
+		benPlanPath = res.headers.get('location') ?? '';
+		expect(res.status === 303 && benPlanPath.startsWith('/schule/plan/'), `Plan: ${res.status}`);
 	});
 	await check(
 		'Finanzen',
@@ -1221,35 +1267,48 @@ try {
 		const xlsx = await request('/api/finanzen/export');
 		expect(xlsx.status === 403, `Export: Status ${xlsx.status}`);
 	});
-	await check('Schule', 'Familiengerät: Stundenplan ansehen, ohne „Bearbeiten“', async () => {
+	// Schule am Familiengerät (Entscheidung 25.12.2026): alles erlaubt, auch Pläne und Noten.
+	await check('Schule', 'Familiengerät: Stundenplan mit Tab „Noten“ und „Bearbeiten“', async () => {
 		expect(jar.has('device') && !jar.has('session'), 'nicht im Kioskmodus');
-		const res = await request('/schule');
+		const res = await request(`/schule?kind=${benId}`);
 		expect(res.status === 200, `Status ${res.status}`);
 		const html = await res.text();
-		expect(
-			!html.includes('schule/plaene') && !html.includes('schule/noten'),
-			'Bearbeiten sichtbar'
-		);
+		expect(html.includes('schule/noten') && html.includes('schule/plaene'), 'Links fehlen');
 	});
-	for (const [method, path] of [
-		['GET', '/schule/plaene'],
-		['GET', '/schule/noten'],
-		['GET', '/schule/neu'],
-		['POST', '/schule/neu'],
-		['POST', '/schule/noten?/add'],
-		['POST', '/schule/plan/[planId]?/lesson'],
-		['POST', '/schule/plan/[planId]?/delete']
+	for (const path of [
+		'/schule/plaene',
+		'/schule/noten',
+		'/schule/neu',
+		'[plan]',
+		'[plan]/faecher'
 	]) {
-		await check('Schule', `Familiengerät: ${method} ${path} → 403 (E-5)`, async () => {
-			const target = path.replace('/schule/plan/[planId]', schoolPlanPath);
-			expect(schoolPlanPath, 'kein Plan angelegt');
-			const res =
-				method === 'POST'
-					? await request(target, { form: { person: childId, weekday: '1', period: '1' } })
-					: await request(target);
-			expect(res.status === 403, `Status ${res.status}`);
+		await check('Schule', `Familiengerät: GET ${path} → 200`, async () => {
+			expect(benPlanPath, 'kein Plan angelegt');
+			const res = await request(path.replace('[plan]', benPlanPath));
+			expect(res.status === 200, `Status ${res.status}`);
 		});
 	}
+	await check('Schule', 'Familiengerät: Fach anlegen ohne „Wer bist du?“', async () => {
+		const res = await request(`${benPlanPath}/faecher?/add`, { form: { name: 'Kunst' } });
+		expect(res.status === 200, `Status ${res.status}`);
+		const list = await (await request(`${benPlanPath}/faecher`)).text();
+		expect(list.includes('Kunst'), 'Fach fehlt in der Liste');
+	});
+	await check('Schule', 'Familiengerät: Note eintragen erscheint in der Liste', async () => {
+		const res = await request(`/schule/noten?/add&kind=${benId}`, {
+			form: { person: benId, date: '2026-12-17', subject: 'Kunst', grade: '1' }
+		});
+		expect(res.status === 200, `Status ${res.status}`);
+		const list = await (await request(`/schule/noten?kind=${benId}`)).text();
+		expect(list.includes('Kunst'), 'Note fehlt in der Liste');
+	});
+	await check('Schule', 'Familiengerät: Änderung eintragen ohne „Wer bist du?“', async () => {
+		const res = await request('/schule/aenderung/neu', {
+			form: { person: benId, date: '2027-01-12', kind: 'info', bring: 'Schere' }
+		});
+		const location = res.headers.get('location') ?? '';
+		expect(res.status === 303 && location.includes(benId), `${res.status} → ${location}`);
+	});
 	await check(
 		'Finanzen',
 		'Familiengerät mit „Wer bist du?“ = Elternteil: POST → 403 (nicht 409)',

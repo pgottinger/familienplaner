@@ -1,9 +1,15 @@
 import { and, asc, count, eq, ne, sql } from 'drizzle-orm';
 import { person } from '../db/schema';
 import type { Db } from './db-type';
-import { isValidPin } from './pin';
+import { hashPin, isValidPin } from './pin';
+import { checkPersonPin } from './login';
+import { invalidatePersonSessions } from './session';
 import { isRole, toRole, type Role } from '../../roles.ts';
+import type { Theme } from '../../theme.ts';
 import { auditPersonDeleted, auditRights } from '../finance/audit.ts';
+import { publish } from '../events.ts';
+import { removePersonFromChores } from '../chores/remove-person.ts';
+import { todayInBerlin } from '../todos/dates.ts';
 
 /** Feste Palette gut unterscheidbarer Farben (weiße Schrift gut lesbar). */
 export const FARBEN = [
@@ -179,7 +185,7 @@ export function updatePerson(
 	rights: PersonRights,
 	now = new Date()
 ): string | null {
-	return db.transaction((tx) => {
+	const result = db.transaction((tx) => {
 		const row = tx
 			.select({ role: person.role, isAdmin: person.isAdmin })
 			.from(person)
@@ -198,6 +204,8 @@ export function updatePerson(
 		auditRights(tx, actor, { id: targetId, name: values.name }, current, rights, now);
 		return null;
 	});
+	if (result === null) publishPersonsChanged(actor.id);
+	return result;
 }
 
 /** Legt eine Person an und protokolliert Rolle und Admin-Recht; gibt die ID zurück. */
@@ -209,7 +217,7 @@ export function createPerson(
 	pinHash: string,
 	now = new Date()
 ): string {
-	return db.transaction((tx) => {
+	const id = db.transaction((tx) => {
 		const { id } = tx
 			.insert(person)
 			.values({ ...values, ...rights, pinHash })
@@ -218,11 +226,30 @@ export function createPerson(
 		auditRights(tx, actor, { id, name: values.name }, null, rights, now);
 		return id;
 	});
+	publishPersonsChanged(actor.id);
+	return id;
+}
+
+/**
+ * Legt bei der Einrichtung die erste Person an (Admin, Rolle Eltern). Prüft in derselben
+ * Transaktion, dass es noch keine Person gibt (gegen doppeltes Absenden); gibt sonst null
+ * zurück.
+ */
+export function createFirstPerson(db: Db, values: PersonFields, pinHash: string): string | null {
+	return db.transaction((tx) => {
+		if (countPersons(tx) > 0) return null;
+		return tx
+			.insert(person)
+			.values({ ...values, pinHash, isAdmin: true, role: 'parent' })
+			.returning({ id: person.id })
+			.get().id;
+	});
 }
 
 /**
  * Löscht eine Person (nicht sich selbst, nicht den letzten Admin, nicht die letzte Person
- * mit Rolle Eltern); das Löschen eines Elternteils kommt ins Protokoll. Gibt die
+ * mit Rolle Eltern); das Löschen eines Elternteils kommt ins Protokoll. Die Wochenaufgaben
+ * behalten ihre Einteilung (`removePersonFromChores`), alles in einer Transaktion. Gibt die
  * Fehlermeldung zurück oder null.
  */
 export function deletePerson(
@@ -232,7 +259,7 @@ export function deletePerson(
 	now = new Date()
 ): string | null {
 	if (targetId === actor.id) return 'Du kannst dich nicht selbst löschen.';
-	return db.transaction((tx) => {
+	const result = db.transaction((tx) => {
 		const row = tx
 			.select({ name: person.name, role: person.role, isAdmin: person.isAdmin })
 			.from(person)
@@ -242,10 +269,94 @@ export function deletePerson(
 		const target = { id: targetId, name: row.name, role: toRole(row.role), isAdmin: row.isAdmin };
 		const error = deletePersonError(tx, target);
 		if (error) return error;
+		// Einteilung der Wochenaufgaben beibehalten (#107), dann löschen.
+		removePersonFromChores(tx, targetId, todayInBerlin(now));
 		tx.delete(person).where(eq(person.id, targetId)).run();
 		auditPersonDeleted(tx, actor, target, now);
 		return null;
 	});
+	if (result === null) publishPersonsChanged(actor.id);
+	return result;
+}
+
+/**
+ * Meldet eine Personenänderung live (Topic `persons`). Namen, Kürzel und Farben stehen auf
+ * fast jeder Seite; `live()` lädt deshalb bei diesem Topic alle Daten der Seite neu.
+ */
+export function publishPersonsChanged(actorId?: string): void {
+	publish({ topic: 'persons', personId: actorId });
+}
+
+/**
+ * Setzt die PIN einer anderen Person neu (Admin, Einstellungen → Personen): hebt eine
+ * Sperre auf und beendet die Sitzungen der Person (außer `exceptSessionId`, der eigenen
+ * aktuellen Sitzung). Gibt false zurück, wenn es die Person nicht gibt.
+ */
+export async function resetPin(
+	db: Db,
+	targetId: string,
+	newPin: string,
+	exceptSessionId?: string
+): Promise<boolean> {
+	const pinHash = await hashPin(newPin);
+	const changed = db
+		.update(person)
+		.set({ pinHash, failedAttempts: 0, lockedUntil: null })
+		.where(eq(person.id, targetId))
+		.run().changes;
+	if (changed === 0) return false;
+	invalidatePersonSessions(db, targetId, exceptSessionId);
+	return true;
+}
+
+export type ChangePinResult = { ok: true } | { ok: false; status: 400 | 429; message: string };
+
+/**
+ * Ändert die eigene PIN: Die alte PIN wird wie bei der Anmeldung geprüft (Fehlversuche
+ * zählen zur Sperre). Danach werden die anderen Sitzungen der Person beendet, die
+ * aktuelle (`exceptSessionId`) bleibt.
+ */
+export async function changePin(
+	db: Db,
+	personId: string,
+	oldPin: string,
+	newPin: string,
+	exceptSessionId?: string,
+	now = new Date()
+): Promise<ChangePinResult> {
+	const check = await checkPersonPin(db, personId, oldPin, now);
+	if (!check.ok) {
+		return {
+			ok: false,
+			status: check.reason === 'locked' ? 429 : 400,
+			message: check.message.replace('Falsche PIN', 'Aktuelle PIN falsch')
+		};
+	}
+	const pinHash = await hashPin(newPin);
+	db.update(person).set({ pinHash }).where(eq(person.id, personId)).run();
+	invalidatePersonSessions(db, personId, exceptSessionId);
+	return { ok: true };
+}
+
+/** Speichert die Darstellung (System/Hell/Dunkel) einer Person. */
+export function setPersonTheme(db: Db, personId: string, theme: Theme): void {
+	db.update(person).set({ theme }).where(eq(person.id, personId)).run();
+}
+
+/** Eine Person für die Personenverwaltung (ohne PIN-Hash) oder null. */
+export function findPerson(db: Db, id: string, now = new Date()) {
+	const p = db.select().from(person).where(eq(person.id, id)).get();
+	if (!p) return null;
+	return {
+		id: p.id,
+		name: p.name,
+		kuerzel: p.kuerzel,
+		farbe: p.farbe,
+		googleEmail: p.googleEmail,
+		isAdmin: p.isAdmin,
+		role: toRole(p.role),
+		locked: !!p.lockedUntil && p.lockedUntil.getTime() > now.getTime()
+	};
 }
 
 /** Darf diese Person gelöscht werden? Gibt die Fehlermeldung zurück oder null. */
