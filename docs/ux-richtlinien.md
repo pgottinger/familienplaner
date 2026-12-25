@@ -137,7 +137,7 @@ Erledigte Einträge stehen **unter** den offenen in einem aufklappbaren Abschnit
 - **Fachfarben** nur aus der festen Palette (12 Töne, hell und dunkel mit Kontrast ≥ 4,5:1), nie freie Farbwerte; die Bedeutung steht immer auch im Text (Kürzel bzw. Name).
 - **Raster tageweise bearbeiten:** Auf der Plan-Seite bearbeitet man **einen Wochentag auf einmal** (Chips Mo–Fr), weil ein 5×8-Raster mit Auswahlfeldern am Handy zu eng ist. Ein Tipp auf eine Stunde klappt die Fächer als Chips auf, ein Tipp auf ein Fach speichert sofort; **frei** leert die Stunde. Ohne JavaScript ist jede Stunde ein Auswahlfeld mit „Speichern“.
 - Pläne sind „etwas mit Inhalt“: Löschen mit Rückfrage. Fächer mit Stunden ebenso. Einträge für Betreuung/AGs und Noten werden sofort gelöscht, mit **Rückgängig** auf der Liste.
-- **Noten:** Formular über der Liste (Fach mit Vorschlägen, Note, Datum, Notiz), Liste nach Datum, die neueste oben; keine Gewichtung, kein Schnitt.
+- **Noten:** Formular über der Liste (Fach zum Antippen als Chips mit Kürzel in der Fachfarbe aus dem gültigen Plan, ohne Plan als Textfeld; Note, Datum, Notiz), Liste nach Datum, die neueste oben; keine Gewichtung, kein Schnitt.
 
 ## Hilfe
 

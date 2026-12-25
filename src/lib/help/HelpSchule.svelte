@@ -180,8 +180,9 @@
 	<ul>
 		<li>Oben wählst du das Kind.</li>
 		<li>
-			<strong>Fach</strong>: Die Vorschläge kommen aus den Stundenplänen und den schon eingetragenen
-			Noten. „mathe“ wird an ein bekanntes „Mathe“ angeglichen.
+			<strong>Fach</strong>: Tippe das Fach an. Zur Auswahl stehen die Fächer aus dem Stundenplan
+			des Kindes, mit Kürzel und Farbe. Hat das Kind noch keinen Plan mit Fächern, gibst du das Fach
+			als Text ein.
 		</li>
 		<li>
 			<strong>Note</strong>: 1 bis 6, auch mit Tendenz (<em>2+</em>, <em>2-</em>) oder mit Komma (<em>
@@ -192,7 +193,10 @@
 	</ul>
 {:else if key === 'note'}
 	<ul>
-		<li>Datum, Fach, Note und Notiz lassen sich ändern.</li>
+		<li>
+			Datum, Fach, Note und Notiz lassen sich ändern. Zur Auswahl stehen die Fächer des Plans, der
+			am Tag der Note galt; ein Fach, das dort nicht mehr vorkommt, erscheint grau.
+		</li>
 		<li>
 			<strong>Note löschen</strong> entfernt sie sofort; in der Liste erscheint
 			<strong>Rückgängig</strong>.

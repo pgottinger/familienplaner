@@ -204,3 +204,36 @@ export function overview(db: Db, today: string, n = 3): ChildDays[] {
 		];
 	});
 }
+
+export interface SubjectChoice {
+	name: string;
+	kuerzel: string;
+	/** Schlüssel der Fachfarbe; „slate“ (grau) für ein Fach, das im Plan nicht mehr steht. */
+	farbe: string;
+}
+
+/**
+ * Fächer zur Auswahl beim Eintragen einer Note: die des heute gültigen Plans, sonst des
+ * zuletzt angelegten (z. B. Plan ab dem nächsten Halbjahr). `keep` ist das Fach einer
+ * vorhandenen Note; steht es nicht im Plan, kommt es grau dazu, damit es wählbar bleibt.
+ */
+export function gradeSubjectChoices(
+	db: Db,
+	personId: string,
+	today: string,
+	keep: string | null = null
+): SubjectChoice[] {
+	const plans = loadPlans(db, [personId]);
+	const plan = planOn(plans, today) ?? plans.at(-1) ?? null;
+	const choices = (plan?.subjects ?? []).map(({ name, kuerzel, farbe }) => ({
+		name,
+		kuerzel,
+		farbe
+	}));
+	const lower = (n: string) => n.toLocaleLowerCase('de');
+	if (keep && !choices.some((c) => lower(c.name) === lower(keep))) {
+		choices.push({ name: keep, kuerzel: keep.slice(0, 2), farbe: 'slate' });
+		choices.sort((a, b) => new Intl.Collator('de').compare(a.name, b.name));
+	}
+	return choices;
+}
