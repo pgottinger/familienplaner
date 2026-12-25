@@ -49,10 +49,11 @@ Neue Issues: [#105](https://github.com/pgottinger/familienplaner/issues/105) Off
 - **Löschen einer Person verschiebt die Rotation:** `chore_person` fällt per Kaskade weg, `rotationIndex` rechnet mit der kleineren Zahl weiter (`src/lib/server/chores/index.ts:152-156`) – bei allen Reihum-Aufgaben ist ab sofort jemand anderes dran; eine Reihum-Aufgabe kann mit einer Person übrig bleiben.
 - Nach Ändern oder Löschen einer Person gibt es kein `publish(...)`; andere Geräte zeigen alte Namen und Farben bis zum Neuladen.
 
-### W-3 `calendar/index.ts` ohne Tests → #109
+### W-3 `calendar/index.ts` ohne Tests → #109 – behoben
 
 - 0 % Abdeckung für 365 Zeilen mit Abgleich-Sperre, Zeitlimit, Speichern/Entfernen der Zugangsdaten und Serien-Logik beim Bearbeiten und Löschen. Ursache: `await import('../db/index.ts')` (Zeilen 55, 135, 157, 210, 276, 323) öffnet die echte Datenbank, Zustand liegt auf Modulebene (Zeilen 44–47).
 - Der Mindestwert für `src/lib/server/**` fällt nicht auf, weil Vitest Glob-Mindestwerte über alle Dateien zusammen rechnet (`vite.config.ts:60`); ein zusätzlicher Mindestwert je Datei würde solche Lücken zeigen.
+- **Behoben in #109:** `createCalendarService({ db, createClient, now })` kapselt Zugangsdaten, Client und Promise-Sperre; `index.ts` exportiert eine Instanz mit der echten Datenbank (weiterhin erst beim ersten Zugriff geladen), die Routen sind unverändert. `calendar/index.spec.ts` prüft mit `createTestDb()` und einem gefälschten Google-Client parallele Abgleiche, Zeitlimit, `syncIfStale` (auch Fehlversuche), Speichern und Entfernen der Zugangsdaten, Serie oder Instanz, nicht unterstützte Wiederholungen, 404/410 beim Löschen und Fehlertexte – 97 % Zeilen. Mindestwerte je Datei (`perFile`) sind noch nicht eingeschaltet, weil weitere Dateien einzeln darunter liegen; als Lücke in [`qualitaet.md` Abschnitt 11](qualitaet.md#11-bekannte-lücken-und-nächste-schritte) vermerkt.
 
 ### W-4 Doku weicht vom Code ab – behoben
 
