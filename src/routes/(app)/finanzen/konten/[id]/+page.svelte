@@ -6,6 +6,7 @@
 	import Icon from '#lib/components/Icon.svelte';
 	import Toast from '#lib/components/Toast.svelte';
 	import SavingsChart from '#lib/components/finance/SavingsChart.svelte';
+	import WithdrawalChart from '#lib/components/finance/WithdrawalChart.svelte';
 	import { live } from '#lib/live.svelte.ts';
 	import { formatEuro } from '#lib/finance/money.ts';
 	import { monthLabel, monthShort } from '#lib/finance/months.ts';
@@ -71,6 +72,71 @@
 	const endMonth = $derived(data.ends.month ? monthShort(data.ends.month) : '');
 	// Geschütztes Leerzeichen: „€“ bricht nicht allein in die nächste Zeile.
 	const euro = (c: number) => formatEuro(c, { whole: true }).replace(' €', '\u00a0€');
+	// Entnahmeplan (Issue #156): je Variante eigene Farbe und Strichart, wie in der Legende.
+	const WITHDRAWAL_STYLES = [
+		{
+			cls: 'stroke-teal-700 dark:stroke-teal-400',
+			text: 'text-teal-700 dark:text-teal-400',
+			dash: '',
+			mark: '━'
+		},
+		{
+			cls: 'stroke-orange-700 dark:stroke-orange-500',
+			text: 'text-orange-700 dark:text-orange-500',
+			dash: '8 3',
+			mark: '╍'
+		},
+		{
+			cls: 'stroke-sky-700 dark:stroke-sky-400',
+			text: 'text-sky-700 dark:text-sky-400',
+			dash: '4 3',
+			mark: '╌'
+		},
+		{
+			cls: 'stroke-violet-700 dark:stroke-violet-400',
+			text: 'text-violet-700 dark:text-violet-400',
+			dash: '2 3',
+			mark: '┅'
+		},
+		{
+			cls: 'stroke-slate-600 dark:stroke-slate-300',
+			text: 'text-slate-600 dark:text-slate-300',
+			dash: '8 3 2 3',
+			mark: '┉'
+		}
+	];
+	const variantName = (years: number | null) =>
+		years === null ? 'ohne Verzehr' : `${years} Jahre`;
+	const withdrawalRows = $derived(
+		data.withdrawal
+			? data.withdrawal.variants.map((v, k) => ({
+					...v,
+					...WITHDRAWAL_STYLES[k],
+					name: variantName(v.years)
+				}))
+			: []
+	);
+	const withdrawalLines = $derived(
+		withdrawalRows
+			.filter((r) => r.curve.length)
+			.map((r) => ({ name: r.name, values: r.curve, cls: r.cls, dash: r.dash }))
+	);
+	const withdrawalLabel = $derived(
+		data.withdrawal
+			? `Entnahmeplan ${data.account.name}: Kapital ${formatEuro(data.withdrawal.capitalCents, { whole: true })} ab ${monthShort(data.withdrawal.start.month)}, ` +
+					withdrawalRows
+						.map(
+							(r) =>
+								`${r.name} ${r.grossCents === null ? 'nicht möglich' : `${formatEuro(r.grossCents, { whole: true })} im Monat`}`
+						)
+						.join(', ')
+			: ''
+	);
+	const START_REASONS = {
+		planEnd: 'mit dem letzten Abschnitt des Sparplans ohne Rate',
+		targetMonth: 'nach dem Zielmonat des Sparplans',
+		targetReached: 'nachdem das Soll den Zielbetrag erreicht'
+	} as const;
 	const tone = (cents: number) => (cents < 0 ? 'text-red-700 dark:text-red-400' : '');
 </script>
 
@@ -108,135 +174,223 @@
 	<div
 		class="space-y-4 lg:grid lg:grid-cols-[minmax(0,1fr)_380px] lg:items-start lg:gap-6 lg:space-y-0"
 	>
-		<section class="space-y-3 ui-card">
-			{#if data.latest}
-				<dl class="grid grid-cols-2 gap-3">
-					<div>
-						<dt class="text-sm text-slate-600 dark:text-slate-400">
-							Stand {monthShort(data.latest.month)}
-						</dt>
-						<dd class={['text-xl font-semibold tabular-nums', tone(data.latest.cents)]}>
-							{formatEuro(data.latest.cents)}
-						</dd>
-					</div>
-					{#if data.latest.soll !== null}
+		<div class="space-y-4">
+			<section class="space-y-3 ui-card">
+				{#if data.latest}
+					<dl class="grid grid-cols-2 gap-3">
 						<div>
-							<dt class="text-sm text-slate-600 dark:text-slate-400">Soll</dt>
-							<dd class="text-xl font-semibold tabular-nums">{formatEuro(data.latest.soll)}</dd>
+							<dt class="text-sm text-slate-600 dark:text-slate-400">
+								Stand {monthShort(data.latest.month)}
+							</dt>
+							<dd class={['text-xl font-semibold tabular-nums', tone(data.latest.cents)]}>
+								{formatEuro(data.latest.cents)}
+							</dd>
+						</div>
+						{#if data.latest.soll !== null}
+							<div>
+								<dt class="text-sm text-slate-600 dark:text-slate-400">Soll</dt>
+								<dd class="text-xl font-semibold tabular-nums">{formatEuro(data.latest.soll)}</dd>
+							</div>
+						{/if}
+					</dl>
+					{#if data.latest.deviation}
+						<p
+							class={[
+								'font-medium',
+								data.latest.deviation.cents < 0
+									? 'text-red-700 dark:text-red-400'
+									: 'text-teal-800 dark:text-teal-200'
+							]}
+						>
+							{deviationText(data.latest.deviation)}
+						</p>
+					{/if}
+				{:else}
+					<p class="text-slate-600 dark:text-slate-400">Noch kein Stand eingetragen.</p>
+				{/if}
+				{#if data.chart.length > 1}
+					{#if data.tax}
+						<div class="flex gap-2">
+							<a
+								href={accountHref}
+								data-sveltekit-noscroll
+								aria-current={!data.tax.on ? 'page' : undefined}
+								class={['ui-chip', data.tax.on ? 'ui-chip-off' : 'ui-chip-on']}
+							>
+								ohne Steuern
+							</a>
+							<a
+								href="{accountHref}?steuern"
+								data-sveltekit-noscroll
+								aria-current={data.tax.on ? 'page' : undefined}
+								class={['ui-chip', data.tax.on ? 'ui-chip-on' : 'ui-chip-off']}
+							>
+								mit Steuern
+							</a>
 						</div>
 					{/if}
-				</dl>
-				{#if data.latest.deviation}
-					<p
-						class={[
-							'font-medium',
-							data.latest.deviation.cents < 0
-								? 'text-red-700 dark:text-red-400'
-								: 'text-teal-800 dark:text-teal-200'
-						]}
-					>
-						{deviationText(data.latest.deviation)}
-					</p>
-				{/if}
-			{:else}
-				<p class="text-slate-600 dark:text-slate-400">Noch kein Stand eingetragen.</p>
-			{/if}
-			{#if data.chart.length > 1}
-				{#if data.tax}
-					<div class="flex gap-2">
-						<a
-							href={accountHref}
-							data-sveltekit-noscroll
-							aria-current={!data.tax.on ? 'page' : undefined}
-							class={['ui-chip', data.tax.on ? 'ui-chip-off' : 'ui-chip-on']}
-						>
-							ohne Steuern
-						</a>
-						<a
-							href="{accountHref}?steuern"
-							data-sveltekit-noscroll
-							aria-current={data.tax.on ? 'page' : undefined}
-							class={['ui-chip', data.tax.on ? 'ui-chip-on' : 'ui-chip-off']}
-						>
-							mit Steuern
-						</a>
-					</div>
-				{/if}
-				{#if data.hasSections && data.now.soll !== null}
-					<!-- Soll/Ist des laufenden Monats, im Diagramm schwer abzulesen. -->
-					<p class="text-sm">
-						<span class="font-medium">{monthLabel(data.now.month)}:</span>
-						Soll <span class="font-semibold tabular-nums">{formatEuro(data.now.soll)}</span>
-						·
-						{#if data.now.ist !== null}
-							Ist <span class="font-semibold tabular-nums">{formatEuro(data.now.ist)}</span>
-						{:else}
-							<span class="text-slate-600 dark:text-slate-400">Ist noch nicht eingetragen</span>
+					{#if data.hasSections && data.now.soll !== null}
+						<!-- Soll/Ist des laufenden Monats, im Diagramm schwer abzulesen. -->
+						<p class="text-sm">
+							<span class="font-medium">{monthLabel(data.now.month)}:</span>
+							Soll <span class="font-semibold tabular-nums">{formatEuro(data.now.soll)}</span>
+							·
+							{#if data.now.ist !== null}
+								Ist <span class="font-semibold tabular-nums">{formatEuro(data.now.ist)}</span>
+							{:else}
+								<span class="text-slate-600 dark:text-slate-400">Ist noch nicht eingetragen</span>
+							{/if}
+						</p>
+					{/if}
+					<SavingsChart points={data.chart} target={chartTarget} {names} label={chartLabel} />
+					<ul class="space-y-1 text-sm text-slate-600 dark:text-slate-400">
+						{#if hasIst}
+							<li class="flex gap-2">
+								<span aria-hidden="true" class="w-5 text-teal-700 dark:text-teal-400">━</span>
+								<span>
+									Ist{data.latest
+										? ` (${monthShort(data.latest.month)}: ${euro(data.latest.cents)})`
+										: ''}
+								</span>
+							</li>
 						{/if}
-					</p>
+						{#if data.hasSections}
+							<li class="flex gap-2">
+								<span aria-hidden="true" class="w-5">┅</span>
+								<span>
+									Soll{forecastLast ? ' und Prognose' : ''}{planPct ? ` mit ${planPct}` : ''}{data
+										.ends.soll !== null
+										? ` – ${endMonth}: ${euro(data.ends.soll)}`
+										: ''}
+								</span>
+							</li>
+						{/if}
+						{#if hasProj}
+							<li class="flex gap-2">
+								<span aria-hidden="true" class="w-5 text-teal-600">╌</span>
+								<span>
+									Ab Stand mit {planPct || 'angenommener Rendite'}{data.ends.proj !== null
+										? ` – ${endMonth}: ${euro(data.ends.proj)}`
+										: ''}
+								</span>
+							</li>
+						{/if}
+						{#if hasHist}
+							<li class="flex gap-2">
+								<span aria-hidden="true" class="w-5 text-orange-700 dark:text-orange-600">╌</span>
+								<span>
+									Ab Stand mit {histPct}{data.ends.hist !== null
+										? ` – ${endMonth}: ${euro(data.ends.hist)}`
+										: ''}
+								</span>
+							</li>
+						{/if}
+						{#if chartTarget?.month || chartTarget?.cents != null}
+							<li class="flex gap-2">
+								<span aria-hidden="true" class="w-5 text-teal-700 dark:text-teal-400">○</span>
+								<span>Ziel</span>
+							</li>
+						{/if}
+					</ul>
+					{#if data.tax?.on}
+						<p class="text-sm text-slate-600 dark:text-slate-400">
+							Soll und Prognose nach Steuern{data.tax.until
+								? `: bis ${monthShort(data.tax.until)} zusammen ${formatEuro(data.tax.totalCents, { whole: true })}`
+								: ''}. Freistellungsauftrag {formatEuro(data.tax.allowanceCents, { whole: true })} im
+							Jahr, Teilfreistellung {formatMilliPct(data.tax.partialExemptionBp * 10)}{data.tax
+								.churchTaxBp
+								? `, Kirchensteuer ${formatMilliPct(data.tax.churchTaxBp * 10)}`
+								: ''}.
+						</p>
+					{/if}
 				{/if}
-				<SavingsChart points={data.chart} target={chartTarget} {names} label={chartLabel} />
-				<ul class="space-y-1 text-sm text-slate-600 dark:text-slate-400">
-					{#if hasIst}
-						<li class="flex gap-2">
-							<span aria-hidden="true" class="w-5 text-teal-700 dark:text-teal-400">━</span>
-							<span>
-								Ist{data.latest
-									? ` (${monthShort(data.latest.month)}: ${euro(data.latest.cents)})`
-									: ''}
+			</section>
+
+			{#if data.withdrawal !== undefined}
+				<section class="space-y-3 ui-card" aria-labelledby="entnahme-titel">
+					<h3 id="entnahme-titel" class="ui-section-title">Entnahmeplan</h3>
+					{#if data.withdrawal === null}
+						<p class="text-sm text-slate-600 dark:text-slate-400">
+							Der Sparplan hat noch kein Ende. Legt einen Zielmonat oder Zielbetrag fest oder
+							beendet die Sparphase mit einem letzten Abschnitt ohne Rate.
+						</p>
+					{:else}
+						{@const w = data.withdrawal}
+						{@const hasNet = w.variants.some((v) => v.netAverageCents !== null)}
+						<p class="text-sm">
+							Ab <span class="font-semibold">{monthShort(w.start.month)}</span>
+							({START_REASONS[w.start.reason]}) aus
+							<span class="font-semibold tabular-nums">
+								{formatEuro(w.capitalCents, { whole: true })}
 							</span>
-						</li>
+							laut Soll, davon eingezahlt {formatEuro(w.basisCents, { whole: true })}; Rendite
+							{formatMilliPct(w.returnMilliPct)} p. a.
+						</p>
+						{#if withdrawalLines.length}
+							<WithdrawalChart months={w.months} lines={withdrawalLines} label={withdrawalLabel} />
+							<ul class="flex flex-wrap gap-x-4 gap-y-1 text-sm text-slate-600 dark:text-slate-400">
+								{#each withdrawalRows.filter((r) => r.curve.length) as r (r.name)}
+									<li class="flex gap-1.5">
+										<span aria-hidden="true" class={r.text}>
+											{r.mark}
+										</span>
+										{r.name}
+									</li>
+								{/each}
+							</ul>
+						{/if}
+						<table class="w-full text-sm tabular-nums">
+							<caption class="sr-only">Monatliche Entnahme je Variante, brutto und netto</caption>
+							<thead class="text-xs text-slate-600 dark:text-slate-400">
+								<tr>
+									<th scope="col" class="py-1.5 pr-2 text-left font-medium">Variante</th>
+									<th scope="col" class="px-2 py-1.5 text-right font-medium">brutto</th>
+									{#if hasNet}
+										<th scope="col" class="py-1.5 pl-2 text-right font-medium">netto Ø</th>
+									{/if}
+								</tr>
+							</thead>
+							<tbody>
+								{#each withdrawalRows as r (r.name)}
+									<tr class="border-t border-slate-200 dark:border-slate-700">
+										<th scope="row" class="py-1.5 pr-2 text-left font-normal">
+											<span class="block font-medium">{r.name}</span>
+											<span class="block text-xs text-slate-600 dark:text-slate-400">
+												{r.years === null ? 'Kapital bleibt' : `bis ${monthShort(r.untilMonth)}`}
+											</span>
+										</th>
+										{#if r.grossCents === null}
+											<td
+												colspan={hasNet ? 2 : 1}
+												class="py-1.5 pl-2 text-right text-slate-600 dark:text-slate-400"
+											>
+												nicht möglich
+											</td>
+										{:else}
+											<td class="px-2 py-1.5 text-right font-semibold">{euro(r.grossCents)}</td>
+											{#if r.netAverageCents !== null}
+												<td class="py-1.5 pl-2 text-right">
+													<span class="block font-semibold">{euro(r.netAverageCents)}</span>
+													<span class="block text-xs text-slate-600 dark:text-slate-400">
+														1. Jahr {euro(r.netFirstYearCents!)}
+													</span>
+												</td>
+											{/if}
+										{/if}
+									</tr>
+								{/each}
+							</tbody>
+						</table>
+						{#if hasNet && data.tax}
+							<p class="text-sm text-slate-600 dark:text-slate-400">
+								Netto nach Abgeltungsteuer auf den Gewinnanteil jeder Entnahme, Freistellungsauftrag
+								{formatEuro(data.tax.allowanceCents, { whole: true })} im Jahr.
+							</p>
+						{/if}
 					{/if}
-					{#if data.hasSections}
-						<li class="flex gap-2">
-							<span aria-hidden="true" class="w-5">┅</span>
-							<span>
-								Soll{forecastLast ? ' und Prognose' : ''}{planPct ? ` mit ${planPct}` : ''}{data
-									.ends.soll !== null
-									? ` – ${endMonth}: ${euro(data.ends.soll)}`
-									: ''}
-							</span>
-						</li>
-					{/if}
-					{#if hasProj}
-						<li class="flex gap-2">
-							<span aria-hidden="true" class="w-5 text-teal-600">╌</span>
-							<span>
-								Ab Stand mit {planPct || 'angenommener Rendite'}{data.ends.proj !== null
-									? ` – ${endMonth}: ${euro(data.ends.proj)}`
-									: ''}
-							</span>
-						</li>
-					{/if}
-					{#if hasHist}
-						<li class="flex gap-2">
-							<span aria-hidden="true" class="w-5 text-orange-700 dark:text-orange-600">╌</span>
-							<span>
-								Ab Stand mit {histPct}{data.ends.hist !== null
-									? ` – ${endMonth}: ${euro(data.ends.hist)}`
-									: ''}
-							</span>
-						</li>
-					{/if}
-					{#if chartTarget?.month || chartTarget?.cents != null}
-						<li class="flex gap-2">
-							<span aria-hidden="true" class="w-5 text-teal-700 dark:text-teal-400">○</span>
-							<span>Ziel</span>
-						</li>
-					{/if}
-				</ul>
-				{#if data.tax?.on}
-					<p class="text-sm text-slate-600 dark:text-slate-400">
-						Soll und Prognose nach Steuern{data.tax.until
-							? `: bis ${monthShort(data.tax.until)} zusammen ${formatEuro(data.tax.totalCents, { whole: true })}`
-							: ''}. Freistellungsauftrag {formatEuro(data.tax.allowanceCents, { whole: true })} im Jahr,
-						Teilfreistellung {formatMilliPct(data.tax.partialExemptionBp * 10)}{data.tax.churchTaxBp
-							? `, Kirchensteuer ${formatMilliPct(data.tax.churchTaxBp * 10)}`
-							: ''}.
-					</p>
-				{/if}
+				</section>
 			{/if}
-		</section>
+		</div>
 
 		<div class="space-y-4">
 			<a href={planHref} class="flex min-h-14 items-center gap-3 ui-card">

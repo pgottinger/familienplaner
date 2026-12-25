@@ -45,6 +45,7 @@ import {
 } from './savings-plans.ts';
 import {
 	lastClosedMonth,
+	accountWithdrawal,
 	loadAccountSavings,
 	loadSavings,
 	savingsOverview,
@@ -888,5 +889,30 @@ describe('Steuern am Depot (Freistellungsauftrag, Ansicht „mit Steuern“)', (
 		expect(paid).toBeGreaterThan(0);
 		// Ohne „mit Steuern“ wird nichts abgezogen.
 		expect([...plain.curve, ...plain.forecast].every((p) => p.tax === 0)).toBe(true);
+	});
+
+	it('Entnahmeplan nur für aktive Depots mit Sparplan, ab dem Monat nach dem Zielmonat (Issue #156)', () => {
+		const a = account('ETF');
+		const depot = {
+			...accountFields('ETF', { kind: 'depot', isMain: true }),
+			taxAllowanceCents: 100_000
+		};
+		updateAccount(db, a, depot, anna, NOW);
+		expect(accountWithdrawal(loadAccountSavings(db, getAccount(db, a)!, NOW))).toBeUndefined();
+		createSection(db, a, sectionFields({ targetMonth: '2035-12' }), anna, NOW);
+		const s = loadAccountSavings(db, getAccount(db, a)!, NOW);
+		const plan = accountWithdrawal(s)!;
+		expect(plan.start).toEqual({ month: '2036-01', reason: 'targetMonth' });
+		// Kapital = Soll ohne Steuern im Zielmonat, Einstand = Startstand und Raten.
+		expect(plan.capitalCents).toBe(s.target!.sollAtTarget);
+		expect(plan.basisCents).toBe(1_200_000 + 132 * 40_000);
+		expect(plan.variants.map((v) => v.years)).toEqual([null, 15, 20, 25, 30]);
+		expect(plan.variants.every((v) => v.netAverageCents! < v.grossCents!)).toBe(true);
+
+		const savings = getAccount(db, account('Tagesgeld'))!;
+		expect(accountWithdrawal({ ...s, account: savings })).toBeUndefined();
+		expect(accountWithdrawal({ ...s, account: { ...s.account, archivedAt: NOW } })).toBeUndefined();
+		// Ohne Ende der Sparphase: vorgesehen, aber nicht berechenbar.
+		expect(accountWithdrawal({ ...s, target: null })).toBeNull();
 	});
 });

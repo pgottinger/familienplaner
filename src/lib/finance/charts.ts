@@ -246,3 +246,47 @@ export function savingsChart(
 		indexAt
 	};
 }
+
+// --- Entnahmeplan eines Depots (Issue #156) ----------------------------------
+
+export interface WithdrawalChart {
+	x: (index: number) => number;
+	y: (cents: number) => number;
+	/** Beschriftung der y-Achse: Höchstwert und 0. */
+	yTicks: number[];
+	/** Indizes der beschrifteten Monate: Beginn und alle zehn Jahre, zuletzt das Ende. */
+	ticks: number[];
+	/** Linie je Reihe (leer ohne Werte). */
+	paths: string[];
+	/** Monat zur x-Position (Antippen), auf die Reihe begrenzt; null ohne Monate. */
+	indexAt: (svgX: number) => number | null;
+}
+
+/**
+ * Kapital je Variante über die Monate der Entnahme. Die y-Achse beginnt bei 0 (das Kapital
+ * fällt dorthin), oben mit etwas Rand über dem höchsten Wert.
+ */
+export function withdrawalChart(
+	series: number[][],
+	months: number,
+	frame: ChartFrame
+): WithdrawalChart {
+	const hi = Math.max(0, ...series.flat());
+	const top = hi * 1.08 || 100;
+	const y = scaleY(frame, top, 0);
+	const { pad, width } = frame;
+	const inner = width - pad.left - pad.right;
+	const x = (i: number) => pad.left + (months <= 1 ? inner / 2 : (i / (months - 1)) * inner);
+	const paths = series.map((values) =>
+		values.map((v, i) => `${i === 0 ? 'M' : 'L'}${x(i).toFixed(1)},${y(v).toFixed(1)}`).join('')
+	);
+	const ticks: number[] = [];
+	for (let i = 0; i < months - 1; i += 120) ticks.push(i);
+	if (months > 0) ticks.push(months - 1);
+	const indexAt = (svgX: number) => {
+		if (months === 0) return null;
+		const t = months <= 1 ? 0 : (svgX - pad.left) / inner;
+		return Math.max(0, Math.min(months - 1, Math.round(t * (months - 1))));
+	};
+	return { x, y, yTicks: hi > 0 ? [hi, 0] : [0], ticks, paths, indexAt };
+}

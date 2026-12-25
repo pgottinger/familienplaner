@@ -23,6 +23,7 @@ import {
 	type TargetPoint,
 	type TargetStatus
 } from '../../finance/savings.ts';
+import { withdrawalPlan, type WithdrawalPlan } from '../../finance/withdrawal.ts';
 import { listAccounts, type Account } from './accounts.ts';
 import { balancesByAccount, listBalances, type Balance } from './balances.ts';
 import { calendarYear, loadSubsidyInflows, type PlanData } from './pension-view.ts';
@@ -205,4 +206,14 @@ export function savingsOverview(list: AccountSavings[], now: Date): SavingsOverv
 			.map((s) => s.account.name),
 		withPlan: active.filter((s) => s.sections.length).length
 	};
+}
+
+/**
+ * Entnahmeplan (Issue #156) nur für aktive Depots mit Sparplan: vom Soll am Ende der
+ * Sparphase (ohne Steuern), netto mit den Steuereinstellungen des Depots. `undefined` = für
+ * dieses Konto nicht vorgesehen, null = die Sparphase hat kein Ende oder kein Kapital.
+ */
+export function accountWithdrawal(s: AccountSavings): WithdrawalPlan | null | undefined {
+	if (s.account.kind !== 'depot' || s.account.archivedAt || !s.sections.length) return undefined;
+	return withdrawalPlan(s.sections, s.target, s.inflows, taxSettingsOf(s.account));
 }

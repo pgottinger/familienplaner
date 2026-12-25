@@ -281,6 +281,28 @@
 			in der Ansparphase nie versteuert.
 		</li>
 		<li>
+			Depots mit Sparplan haben unter dem Diagramm einen <strong>Entnahmeplan</strong>: Wie viel
+			lässt sich nach der Sparphase jeden Monat entnehmen? <strong>Ohne Verzehr</strong> bleibt das
+			Kapital erhalten (nur der Ertrag wird ausgezahlt), <strong>mit Verzehr</strong> ist es nach 15,
+			20, 25 oder 30 Jahren aufgebraucht. Das Diagramm zeigt das Kapital je Variante, die Tabelle die
+			monatliche Entnahme.
+		</li>
+		<li>
+			Die Entnahme beginnt, wenn die Sparphase endet: mit einem letzten Abschnitt des Sparplans
+			<strong>ohne Rate</strong>, sonst im Monat nach dem <strong>Zielmonat</strong>, sonst nachdem
+			das Soll den <strong>Zielbetrag</strong> erreicht. Hat der Sparplan nichts davon, steht dort ein
+			Hinweis. Gerechnet wird mit dem Soll am Ende der Sparphase (ohne Steuern) und der Rendite des letzten
+			Abschnitts; entnommen wird am Monatsanfang.
+		</li>
+		<li>
+			<strong>Brutto</strong> ist die Entnahme vor Steuern, gleich hoch in jedem Monat.
+			<strong>Netto</strong> zieht davon bei jeder Entnahme die Abgeltungsteuer auf ihren
+			Gewinnanteil ab (der Teil des Depots über dem eingezahlten Geld), nach Teilfreistellung und
+			erst, wenn der Freistellungsauftrag des Jahres verbraucht ist – im Januar ist er wieder voll.
+			Weil der Gewinnanteil mit den Jahren wächst, sinkt netto mit der Zeit; die Tabelle zeigt den
+			<strong>Durchschnitt</strong> über die Laufzeit und darunter das erste Jahr.
+		</li>
+		<li>
 			Konten der Art <strong>Altersvorsorge</strong> haben zusätzlich die Zeile „Altersvorsorge“ mit Vertrag,
 			Fördermodell und Zulagen je Beitragsjahr.
 		</li>

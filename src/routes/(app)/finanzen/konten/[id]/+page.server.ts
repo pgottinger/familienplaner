@@ -1,6 +1,7 @@
 import { error, fail } from '@sveltejs/kit';
 import { db } from '#lib/server/db/index.ts';
 import {
+	accountWithdrawal,
 	deleteBalance,
 	getAccount,
 	lastClosedMonth,
@@ -54,6 +55,8 @@ export const load: PageServerLoad = (event) => {
 	const pension = a.kind === 'pension' ? loadPensionView(db, a.id, now) : null;
 	const pensionYear = pension?.years.find((y) => y.year === pension.currentYear) ?? null;
 	const current = latestMonth ? sectionAt(s.sections, latestMonth) : null;
+	// Entnahmeplan (Issue #156): undefined = kein Depot mit Sparplan, null = ohne Ende der Sparphase.
+	const withdrawal = accountWithdrawal(s);
 	return {
 		account: {
 			id: a.id,
@@ -135,6 +138,7 @@ export const load: PageServerLoad = (event) => {
 			plan: s.sections.length ? formatReturns(s.sections) : null,
 			historic: c.historic?.returnMilliPct ?? null
 		},
+		withdrawal,
 		/** Werte am Ende des Diagramms je Linie. */
 		ends: {
 			month: c.forecast.at(-1)?.month ?? null,

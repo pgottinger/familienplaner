@@ -3,6 +3,7 @@ import {
 	liquidityChart,
 	savingsChart,
 	savingsFrame,
+	withdrawalChart,
 	type ChartFrame,
 	type LiquidityChartInput
 } from './charts.ts';
@@ -228,5 +229,36 @@ describe('savingsFrame', () => {
 		const { frame, fs } = savingsFrame(800);
 		expect([frame.width, frame.height, fs]).toEqual([800, 280, 12]);
 		expect(savingsFrame(2000).frame.height).toBe(360);
+	});
+});
+
+describe('withdrawalChart', () => {
+	it('beginnt die y-Achse bei 0 und legt den Höchstwert mit Rand darunter', () => {
+		const chart = withdrawalChart([[100, 50, 0]], 3, FRAME);
+		expect(chart.yTicks).toEqual([100, 0]);
+		expect(chart.y(0)).toBe(110);
+		expect(chart.y(108)).toBe(10);
+		expect(chart.paths[0]).toBe('M10.0,17.4L60.0,63.7L110.0,110.0');
+	});
+
+	it('beschriftet Beginn, alle zehn Jahre und das Ende', () => {
+		expect(withdrawalChart([new Array<number>(360).fill(1)], 360, FRAME).ticks).toEqual([
+			0, 120, 240, 359
+		]);
+		expect(withdrawalChart([], 1, FRAME).ticks).toEqual([0]);
+	});
+
+	it('findet den Monat zur x-Position, auf die Reihe begrenzt', () => {
+		const chart = withdrawalChart([[1, 2, 3]], 3, FRAME);
+		expect(chart.indexAt(0)).toBe(0);
+		expect(chart.indexAt(58)).toBe(1);
+		expect(chart.indexAt(500)).toBe(2);
+		expect(withdrawalChart([], 0, FRAME).indexAt(50)).toBeNull();
+	});
+
+	it('zeichnet ohne Werte eine leere Linie und eine Achse bei 0', () => {
+		const chart = withdrawalChart([[]], 0, FRAME);
+		expect(chart.paths).toEqual(['']);
+		expect(chart.yTicks).toEqual([0]);
 	});
 });
