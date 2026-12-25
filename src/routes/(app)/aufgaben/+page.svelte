@@ -16,6 +16,7 @@
 	import { live } from '#lib/live.svelte.ts';
 	import { addDays } from '#lib/chores/periods.ts';
 	import { occurrenceLabel, weekRangeLabel, weekdayShort } from '#lib/chores/format.ts';
+	import { reopenLock } from '#lib/score/undo.ts';
 	import type { PageProps } from './$types';
 
 	let { data, form }: PageProps = $props();
@@ -55,6 +56,9 @@
 	}
 	const detailHref = (id: string) => resolve('/(app)/aufgaben/[id]', { id });
 	const names = (persons: { name: string }[]) => persons.map((p) => p.name).join(', ');
+	/** Von jemand anderem erledigt: nur diese Person und Eltern öffnen wieder (TM-06). */
+	const lockOf = (occ: ChoreView['occurrences'][number]) =>
+		occ.done ? reopenLock(occ.doneBy, data) : null;
 
 	function dayLabel(chore: ChoreView, occ: ChoreView['occurrences'][number]): string {
 		const who = occ.done
@@ -263,16 +267,20 @@
 										{#each chore.occurrences as occ (occ.periodStart)}
 											{@const person = occ.assignees[0]}
 											{@const isToday = occ.periodStart === data.today}
+											{@const locked = lockOf(occ)}
 											<form method="POST" action={act('done')} use:enhance class="contents">
 												<input type="hidden" name="chore" value={chore.id} />
 												<input type="hidden" name="start" value={occ.periodStart} />
 												<input type="hidden" name="done" value={occ.done ? '0' : '1'} />
 												<button
 													type="submit"
-													class="flex flex-col items-center gap-1 rounded-lg py-1 hover:bg-slate-50 dark:hover:bg-slate-800/60"
-													aria-label={dayLabel(chore, occ)}
+													disabled={!!locked}
+													class="flex flex-col items-center gap-1 rounded-lg py-1 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60 disabled:hover:bg-transparent dark:hover:bg-slate-800/60"
+													aria-label={locked
+														? `${dayLabel(chore, occ)}. ${locked}`
+														: dayLabel(chore, occ)}
 													aria-pressed={occ.done}
-													title={dayLabel(chore, occ)}
+													title={locked ?? dayLabel(chore, occ)}
 												>
 													<span
 														class={[
@@ -320,6 +328,7 @@
 							{:else}
 								<div class="min-w-0 flex-1 divide-y divide-slate-200 dark:divide-slate-800">
 									{#each chore.occurrences as occ (occ.periodStart)}
+										{@const locked = lockOf(occ)}
 										<div class="flex items-center gap-2 py-2 pr-2 pl-1">
 											<form method="POST" action={act('done')} use:enhance>
 												<input type="hidden" name="chore" value={chore.id} />
@@ -327,10 +336,14 @@
 												<input type="hidden" name="done" value={occ.done ? '0' : '1'} />
 												<button
 													type="submit"
-													class="group flex size-12 items-center justify-center"
-													aria-label={occ.done
-														? `${chore.name} wieder öffnen`
-														: `${chore.name} abhaken`}
+													disabled={!!locked}
+													title={locked ?? undefined}
+													class="group flex size-12 items-center justify-center disabled:cursor-not-allowed disabled:opacity-60"
+													aria-label={locked
+														? `${chore.name}: ${locked}`
+														: occ.done
+															? `${chore.name} wieder öffnen`
+															: `${chore.name} abhaken`}
 												>
 													<TodoCheck checked={occ.done} />
 												</button>

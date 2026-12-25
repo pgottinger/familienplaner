@@ -134,9 +134,9 @@ Legende: ✅ wirksam umgesetzt · ⚠️ Befund (siehe Abschnitt 7) · ➖ akzep
 | S | Sitzungs-Token stehlen oder erraten | ✅ 24 Byte Zufall, nur SHA-256 in der DB, `httpOnly`, `secure`, `sameSite=lax` (`session.ts`) |
 | S | Open Redirect nach dem Login | ✅ `safeRedirectTarget` (`login.ts`) mit Test |
 | T | CSRF von fremden Seiten | ✅ Origin-Prüfung von SvelteKit für Formular-Content-Types; JSON-Endpunkt braucht Preflight; `sameSite=lax`; `form-action 'self'` |
-| T | Daten anderer Personen ändern (IDOR) | ✅ in der Familie bewusst keine privaten Daten; eigene Einstellungen (Theme, PIN) nutzen `locals.person.id`; ⚠️ **TM-06** Wertung |
+| T | Daten anderer Personen ändern (IDOR) | ✅ in der Familie bewusst keine privaten Daten; eigene Einstellungen (Theme, PIN) nutzen `locals.person.id`; ✅ Wertung: fremde Erledigungen nur die Person selbst oder Eltern zurücknehmen (TM-06, #98) |
 | T | SQL-Injection | ✅ ausschließlich Drizzle bzw. `sql`-Template |
-| R | Abstreiten, wer etwas abgehakt/zurückgenommen hat | ⚠️ **TM-06** |
+| R | Abstreiten, wer etwas abgehakt/zurückgenommen hat | ✅ fremde Erledigungen nehmen nur die Person selbst oder Eltern zurück, Offline-Zeitpunkte höchstens 14 Tage zurück (TM-06, #98); ➖ Rücknahme selbst wird nicht protokolliert |
 | I | XSS über Inhalte (Rezepte, Google-Termine) | ✅ kein `{@html}`, CSP mit Nonce; Rezept-Links mit `isWebUrl`; ⚠️ **TM-07** Google-Link ungeprüft |
 | I | Personenliste auf der Login-Seite ohne Anmeldung | ➖ im Tailnet gewollt; im Heimnetz ⚠️ **TM-10** |
 | I | Persönliche Seiten im HTTP-Cache | ✅ `cache-control: private, no-store`, `Clear-Site-Data` beim Abmelden |
@@ -238,7 +238,7 @@ Neuer Akteur für diese Grenze: ein neugieriges Kind **mit eigener Anmeldung** (
 | TM-03 (#95) | Admin-Aktionen ohne erneute PIN; übernommene Sitzung kann sich festsetzen | E, S | **mittel** | `src/routes/(app)/einstellungen/geraete/+page.server.ts:27-36`, `.../personen/[id]/+page.server.ts:67-80`, `.../personen/neu/+page.server.ts:14-27`, `docs/sicherheit.md` Abschnitt 8 | PIN der handelnden Admin-Person für kritische Aktionen; Vorfall-Ablauf ergänzen |
 | TM-04 (#96) | „Wer bist du?“ übernimmt das Admin-Flag der gewählten Person – **behoben in #96** | E | niedrig | `src/lib/server/auth/devices.ts:113-116`, `src/hooks.server.ts:85, 96-98` | `actorPerson` liefert immer `isAdmin: false`; Test |
 | TM-05 (#97) | Kiosk-Regel prüft den rohen statt den dekodierten Pfad | T | niedrig | `src/lib/kiosk.ts:62-64`, `src/hooks.server.ts:106` | Entscheidung über `event.route.id` statt `url.pathname`; Test mit kodiertem Pfad |
-| TM-06 (#98) | Wertung: fremde Erledigungen spurlos zurücknehmbar, Zeitpunkte rückdatierbar | T, R | niedrig | `src/lib/server/chores/index.ts:591-594, 622-626`, `src/lib/server/todos/items.ts:193-194`, `src/lib/server/shopping/sync.ts:114, 167` | Rücknahme protokollieren oder einschränken; Untergrenze für `at` |
+| TM-06 (#98) | Wertung: fremde Erledigungen spurlos zurücknehmbar, Zeitpunkte rückdatierbar – **behoben in #98** | T, R | niedrig | `src/lib/server/chores/index.ts:591-594, 622-626`, `src/lib/server/todos/items.ts:193-194`, `src/lib/server/shopping/sync.ts:114, 167` | Rücknahme protokollieren oder einschränken; Untergrenze für `at` |
 | TM-07 (#99) | Google-Link (`htmlLink`) ohne Protokollprüfung | T, I | niedrig | `src/lib/server/calendar/sync.ts:104`, `src/lib/components/CalendarEventDetails.svelte:150`, `src/routes/(app)/kalender/termin/[id]/bearbeiten/+page.svelte:99` | Beim Abgleich mit `isWebUrl` prüfen (Regel aus sicherheit.md) |
 | TM-08 (#100) | PIN-Hashes in Datenbank-Kopien in Minuten knackbar; lokale Sicherungen offen lesbar | I | niedrig | `src/lib/server/auth/pin.ts:4, 11`, `scripts/update.sh:121-126`, `docs/sicherheit.md` Abschnitt 2 | Doku korrigieren, `backups/` nur für den Nutzer, optional Pepper aus `.env` |
 | TM-09 (#101) | `lan-cert.sh` per root-Crontab führt vom Nutzer änderbaren Code als root aus | E | niedrig | `docs/setup.md:299`, `scripts/lan-cert.sh:18-21, 25-27` | Keine Repo-Skripte als root; sudoers-Regel nur für genau `tailscale cert` oder root-eigenes Skript |
@@ -329,6 +329,11 @@ Der Vorfall-Ablauf „Handy verloren“ ([sicherheit.md, Abschnitt 8](sicherheit
 **Schweregrad niedrig:** Wahrscheinlichkeit mittel, Auswirkung niedrig (kein Sicherheitswert, aber Vertrauen in die Wertung).
 
 **Empfehlung:** Zurücknehmen fremder Erledigungen entweder nur der Person selbst und Admins erlauben oder als eigenes Ereignis protokollieren („von X zurückgenommen“); `at` im Abgleich auf z. B. höchstens 14 Tage zurück begrenzen.
+
+**Behoben in #98:**
+- **Einschränken statt protokollieren** (Entscheidung des Nutzers): Eine von jemand anderem erledigte Wochenaufgabe bzw. ein erledigtes Todo darf nur die Person selbst oder ein Elternteil wieder öffnen (`mayUndoFor` in `src/lib/score/undo.ts`; Eltern = Rolle `parent`, Admin setzt sie voraus). Ebenso darf eine Übernahme nur abgeben, wer übernommen hat, oder ein Elternteil. Geprüft wird im Fachmodul in derselben Transaktion (`setOccurrenceDone`, `setOccurrenceTaken`, `setDone` liefern `forbidden`), die Actions antworten mit 403 und einer deutschen Meldung. Erledigungen ohne Person (z. B. Person gelöscht) darf jeder zurücknehmen. Am Familiengerät liefert `actorPerson` immer die Rolle Kind (TM-04): Dort nimmt nur die Person selbst zurück; Eltern nach persönlicher Anmeldung. Die Oberfläche sperrt den Abhak-Kreis für Unberechtigte (blass, Grund im `title`) bzw. blendet „Wieder öffnen“ auf der Aufgabenseite aus; am Familiengerät entscheidet der Server nach „Wer bist du?“.
+- **Rückdatierung:** Der Offline-Abgleich übernimmt Zeitpunkte vom Gerät höchstens `MAX_BACKDATE_DAYS` = 14 Tage zurück (`clampClientTime`); ältere Werte werden auf die Grenze gesetzt statt verworfen, damit ein lange offline gewesenes Handy nichts verliert. Die Konfliktregel beim Zurücknehmen eines Hakens vergleicht weiter mit dem ungekürzten Zeitpunkt. Andere Stellen, an denen die Wertung einen Zeitpunkt vom Gerät übernimmt, gibt es nicht.
+- Tests in `undo.spec.ts`, `chores.spec.ts`, `todos.spec.ts` und `sync.spec.ts`. Der Befund bleibt zur Nachvollziehbarkeit stehen.
 
 ### TM-07 Google-Link (`htmlLink`) ohne Protokollprüfung (niedrig) – #99
 

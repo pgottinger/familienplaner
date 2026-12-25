@@ -111,7 +111,7 @@ describe('Aufgabenstatistik', () => {
 			{ ...newChoreValues(db), name: 'Müll', mode: 'open', frequency: 'week:1' },
 			'2026-11-23'
 		);
-		setOccurrenceTaken(db, id, '2026-11-23', ben);
+		setOccurrenceTaken(db, id, '2026-11-23', true, ben);
 		setOccurrenceDone(db, id, '2026-11-23', true, ben, at('2026-11-24'));
 		let s = choreStats(db, '30', TODAY, at(TODAY));
 		expect(s.chores[0]).toMatchObject({ name: 'Müll', due: 2, done: 1, takenOver: 1 });

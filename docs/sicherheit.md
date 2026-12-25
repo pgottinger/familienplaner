@@ -121,6 +121,8 @@ Der Menüpunkt erscheint nur für Eltern (`parentOnly` in `nav.ts`), nie am Fami
 
 Innerhalb der Familie gibt es bewusst **keine privaten Daten**: Alle sehen alle Listen, Termine und Aufgaben. **Ausnahme: die Finanzen** – sie sehen nur Eltern.
 
+**Wertung (TM-06, #98):** Eine von jemand anderem erledigte Wochenaufgabe bzw. ein erledigtes Todo darf nur die Person selbst oder ein Elternteil wieder öffnen (das löscht den Wertungseintrag); eine Übernahme darf nur abgeben, wer übernommen hat, oder ein Elternteil. Erledigungen ohne Person darf jeder zurücknehmen. Die Regel steht in `src/lib/score/undo.ts` (`mayUndoFor`) und wird im Fachmodul geprüft; am Familiengerät gilt die gewählte Person als Kind. Zeitpunkte vom Gerät (Offline-Abgleich) gelten höchstens 14 Tage zurück (`MAX_BACKDATE_DAYS`, ältere werden auf die Grenze gesetzt).
+
 ### Eingaben und Ausgaben
 
 - Alle Eingaben werden im Fachmodul geprüft (Typ, Länge, Format; IDs als UUID). Datenbankzugriffe laufen über Drizzle mit Parametern; Roh-SQL nur mit dem `sql`-Template (parametrisiert).
@@ -248,6 +250,7 @@ Diese Regeln gelten für jede Änderung. Sie sind Teil der [Definition of Done](
 - [ ] Bereiche nur für Eltern: Hook-Regel (über `event.route.id`), Endpunkte nur unter `/api/…`, `requireParent()` im Layout und als erste Zeile in **jedem** `load` und jeder Action, Guard-Test wie `finance-guard.spec.ts` (führt die Exporte aus), Menüpunkt mit `parentOnly`, Smoke-Test als Kind und am Familiengerät (auch mit „Wer bist du?“).
 - [ ] Die Auswahl „Wer bist du?“ am Familiengerät bringt nie Admin- oder Elternrechte mit; neue Rechteprüfungen verlassen sich nicht darauf, dass `locals.person` am Gerät ein Platzhalter ist (TM-04).
 - [ ] Am Familiengerät: Zählt bei einer neuen Action die Person (Punkte, Zuständigkeit, Bewertung), gehört sie in `ACTOR_ACTIONS` (`src/lib/kiosk.ts`); sonst speichert sie mit `actingPersonId(locals)` (am Gerät `null`). Geräteweite Einstellungen nur außerhalb von `(app)` und nur für `locals.device`.
+- [ ] Wertung: Wer etwas zurücknimmt, das eine andere Person erledigt oder übernommen hat (Punkte fallen weg), braucht `mayUndoFor` (Person selbst oder Eltern, TM-06). Zeitpunkte vom Gerät nur über `clampClientTime` übernehmen (höchstens jetzt, höchstens 14 Tage zurück).
 - [ ] Smoke-Test um neue Endpunkte ergänzen (ohne Anmeldung → 401, ohne Rechte → 403).
 
 **Eingaben und Ausgaben**
