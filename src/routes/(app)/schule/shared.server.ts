@@ -75,3 +75,8 @@ export function chooseChild(
 	const remembered = children.find((c) => c.id === cookies.get(CHILD_COOKIE));
 	return self ?? remembered ?? children[0] ?? null;
 }
+
+/** Tagesansicht eines Kindes, z. B. nach dem Speichern einer Änderung. */
+export function dayHref(personId: string, date: string): string {
+	return `/schule?kind=${personId}&tag=${date}`;
+}

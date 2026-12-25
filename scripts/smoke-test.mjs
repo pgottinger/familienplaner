@@ -283,6 +283,10 @@ try {
 		expect(res.status === 303 && location.startsWith('/login'), `${res.status} → ${location}`);
 		const post = await request('/schule/neu', { auth: false, form: { person: 'x' } });
 		expect(post.status === 401, `POST: Status ${post.status}`);
+		const change = await request('/schule/aenderung/neu', { auth: false, form: { person: 'x' } });
+		expect(change.status === 401, `Änderung: Status ${change.status}`);
+		const del = await request('/schule?/deleteChange', { auth: false, form: { id: 'x' } });
+		expect(del.status === 401, `Löschen: Status ${del.status}`);
 	});
 	await check('Zugriff', 'Form Action ohne Anmeldung: 401', async () => {
 		const res = await request('/todos?/createList', { auth: false, form: { name: 'x' } });
@@ -1147,6 +1151,31 @@ try {
 		});
 		expect(foreign.status === 400, `fremdes Fach: Status ${foreign.status}`);
 	});
+	await check(
+		'Schule',
+		'Änderung anlegen, löschen und mit „Rückgängig“ wiederherstellen',
+		async () => {
+			// Mo 11.01.2027: erster Schultag nach den Weihnachtsferien, 1. Stunde Mathe.
+			const day = `/schule?kind=${childId}&tag=2027-01-11`;
+			const res = await request('/schule/aenderung/neu', {
+				form: { person: childId, date: '2027-01-11', kind: 'cancel', periods: '1', note: 'Krank' }
+			});
+			const location = res.headers.get('location') ?? '';
+			expect(res.status === 303 && location === day, `${res.status} → ${location}`);
+			const html = await (await request(day)).text();
+			const changeId = firstId(html, 'schule/aenderung/');
+			expect(changeId && html.includes('fällt aus'), 'Änderung fehlt in der Tagesansicht');
+			const del = await request(`${day}&/deleteChange`, { form: { id: changeId } });
+			const deleted = await del.text();
+			expect(del.status === 200 && deleted.includes('Rückgängig'), `Löschen: Status ${del.status}`);
+			expect(!deleted.includes('fällt aus'), 'Stunde nach dem Löschen noch ausgefallen');
+			const restore = await request(`${day}&/restoreChange`, {
+				form: { person: childId, date: '2027-01-11', kind: 'cancel', periods: '1', note: 'Krank' }
+			});
+			expect(restore.status === 200, `Rückgängig: Status ${restore.status}`);
+			expect((await (await request(day)).text()).includes('fällt aus'), 'nicht wiederhergestellt');
+		}
+	);
 	await check('Schule', 'Note eintragen erscheint in der Liste', async () => {
 		const res = await request(`/schule/noten?/add&kind=${childId}`, {
 			form: { person: childId, date: '2026-12-17', subject: 'mathe', grade: '2 -', note: '' }
@@ -1197,6 +1226,18 @@ try {
 			!html.includes('schule/plaene') && !html.includes('schule/noten'),
 			'Bearbeiten sichtbar'
 		);
+	});
+	await check('Schule', 'Familiengerät: Änderung eintragen ohne „Wer bist du?“ (E-5)', async () => {
+		expect(jar.has('device') && !jar.has('session'), 'nicht im Kioskmodus');
+		const form = await request(`/schule/aenderung/neu?kind=${childId}&tag=2027-01-12`);
+		expect(form.status === 200, `Formular: Status ${form.status}`);
+		// Das Kind ist hier schon Elternteil (Finanzen oben): Die Sperre des Geräts lässt die
+		// Anfrage durch (kein 403), die Fachregel lehnt sie ab.
+		const res = await request('/schule/aenderung/neu', {
+			form: { person: childId, date: '2027-01-12', kind: 'info', bring: 'Schere' }
+		});
+		const html = await res.text();
+		expect(res.status === 400 && html.includes('nur für Kinder'), `Status ${res.status}`);
 	});
 	for (const [method, path] of [
 		['GET', '/schule/plaene'],

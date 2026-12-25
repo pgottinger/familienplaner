@@ -9,22 +9,29 @@
 	import ChildChips from '#lib/components/school/ChildChips.svelte';
 	import SchuleTabs from '#lib/components/school/SchuleTabs.svelte';
 	import SubjectBadge from '#lib/components/school/SubjectBadge.svelte';
+	import Toast from '#lib/components/Toast.svelte';
 	import { live } from '#lib/live.svelte.ts';
 	import { relativeDay, shortDate } from '#lib/calendar/format.ts';
 	import { isoWeek } from '#lib/calendar/month-view.ts';
 	import { addDays } from '#lib/chores/periods.ts';
 	import {
 		BLOCK_KIND_LABELS,
-		CHANGE_KIND_LABELS,
 		CHANGE_SOURCE,
 		planWeekday,
 		type SchoolDay
 	} from '#lib/school/day.ts';
 	import { toMinutes } from '#lib/school/time.ts';
-	import { dayMonthShort, dayNotice, shortTime, stepWeekday, timeRange } from '#lib/school/view.ts';
+	import {
+		changeSummary,
+		dayMonthShort,
+		dayNotice,
+		shortTime,
+		stepWeekday,
+		timeRange
+	} from '#lib/school/view.ts';
 	import type { PageProps } from './$types';
 
-	let { data }: PageProps = $props();
+	let { data, form }: PageProps = $props();
 
 	live('school');
 
@@ -53,20 +60,21 @@
 		return rel === 'Heute' || rel === 'Morgen' ? `${rel}, ${shortDate(date)}` : shortDate(date);
 	};
 
-	/** Hinweis zur Änderung des Tages, z. B. „Schluss früher: um 11:30“. */
-	function changeText(d: SchoolDay): string | null {
-		const c = d.change;
-		if (!c || d.status !== 'school') return null;
-		const detail =
-			c.kind === 'cancel'
-				? `${c.periods.map((p) => `${p}.`).join(', ')} Stunde`
-				: c.kind === 'end_early' && c.endTime
-					? `um ${shortTime(c.endTime)}`
-					: '';
-		return [CHANGE_KIND_LABELS[c.kind] + (detail ? `: ${detail}` : ''), c.note]
-			.filter(Boolean)
-			.join(' · ');
-	}
+	/** Änderung öffnen (Bearbeiten bzw. Löschen). */
+	const changeHref = (id: string) => resolve('/(app)/schule/aenderung/[id]', { id });
+	/** „＋ Änderung“: gibt es für den Tag schon eine, öffnet sie sich. */
+	const newChangeHref = $derived(
+		!data.week && day?.change
+			? changeHref(day.change.id)
+			: `${resolve('/(app)/schule/aenderung/neu')}?kind=${data.child?.id ?? ''}&tag=${data.date}`
+	);
+	const weekChanges = $derived(
+		data.days.flatMap((d) => (d.change ? [{ date: d.date, change: d.change }] : []))
+	);
+
+	const deleted = $derived(form && 'deletedChange' in form ? form.deletedChange : undefined);
+	/** „Rückgängig“ an diese Seite mit Kind und Tag, damit derselbe Tag stehen bleibt. */
+	const restoreAction = $derived(`${href({})}${href({}).includes('?') ? '&' : '?'}/restoreChange`);
 
 	/** Lücke im Zeitraster ab 30 Minuten (Mittagspause) als Abstand in der Wochentabelle. */
 	const breakBefore = (i: number) =>
@@ -137,12 +145,14 @@
 					</a>
 				{/each}
 			</nav>
-			{#if data.date !== data.focus}
-				<a href={href({ tag: data.focus })} class="ml-auto text-sm ui-link">
-					{data.week ? 'Diese Woche' : 'Zum aktuellen Tag'}
-				</a>
-			{/if}
+			<a href={newChangeHref} class="ml-auto ui-btn-primary py-2 text-sm">
+				<Icon name="plus" class="size-5" /> Änderung
+			</a>
 		</div>
+
+		{#if form && 'changeError' in form && form.changeError}
+			<p role="alert" class="ui-alert-error">{form.changeError}</p>
+		{/if}
 
 		<div class="flex items-center justify-between gap-2">
 			<a
@@ -161,6 +171,11 @@
 				{:else}
 					{dayTitle(data.date)}
 				{/if}
+				{#if data.date !== data.focus}
+					<a href={href({ tag: data.focus })} class="block text-sm ui-link font-normal">
+						{data.week ? 'Diese Woche' : 'Zum aktuellen Tag'}
+					</a>
+				{/if}
 			</h2>
 			<a
 				href={href({ tag: data.week ? addDays(monday, 7) : stepWeekday(data.date, 1) })}
@@ -173,7 +188,6 @@
 
 		{#if !data.week && day}
 			{#if day.status === 'school'}
-				{@const change = changeText(day)}
 				<section class="space-y-3 ui-card" aria-label="Überblick">
 					<div class="flex items-baseline justify-between gap-3">
 						<p class="text-lg">
@@ -189,8 +203,11 @@
 							</p>
 						{/if}
 					</div>
-					{#if change}
-						<p class="ui-alert-warning">{change}</p>
+					{#if day.change}
+						<a href={changeHref(day.change.id)} class="flex items-center gap-2 ui-alert-warning">
+							<span class="min-w-0 flex-1">{changeSummary(day.change)}</span>
+							<Icon name="chevronRight" class="size-5 shrink-0" />
+						</a>
 					{/if}
 					{#if day.bring.length > 0}
 						<div>
@@ -284,6 +301,18 @@
 				</div>
 			{:else if day.status === 'weekend'}
 				<p class="ui-empty">Wochenende</p>
+			{:else if day.status === 'off' && day.change}
+				<!-- Schulfrei laut Änderung: der Hinweis selbst öffnet die Änderung. -->
+				<a
+					href={changeHref(day.change.id)}
+					class="flex items-center gap-2 ui-alert-warning text-base"
+				>
+					<span class="min-w-0 flex-1">
+						<span class="block font-medium">{dayNotice(day)}</span>
+						{#if day.change.note}<span class="text-sm">{day.change.note}</span>{/if}
+					</span>
+					<Icon name="chevronRight" class="size-5 shrink-0" />
+				</a>
 			{:else}
 				<div class="ui-alert-warning text-base">
 					<p class="font-medium">{dayNotice(day)}</p>
@@ -293,6 +322,16 @@
 						</p>
 					{/if}
 				</div>
+				<!-- Änderung an einem Ferien- oder Feiertag: bleibt erreichbar, wirkt aber nicht. -->
+				{#if day.change}
+					<a href={changeHref(day.change.id)} class="flex items-center gap-2 ui-card">
+						<span class="min-w-0 flex-1">
+							<span class="block ui-section-title">Änderung</span>
+							{changeSummary(day.change)}
+						</span>
+						<Icon name="chevronRight" class="size-5 shrink-0 text-slate-400" />
+					</a>
+				{/if}
 			{/if}
 		{/if}
 
@@ -399,7 +438,45 @@
 					</section>
 				{/if}
 			{/if}
+			{#if weekChanges.length > 0}
+				<section class="space-y-2">
+					<h3 class="px-1 ui-section-title">Änderungen</h3>
+					<ul class="ui-list">
+						{#each weekChanges as { date, change } (change.id)}
+							<li>
+								<a
+									href={changeHref(change.id)}
+									class="flex min-h-12 items-center gap-3 px-3 py-2 text-sm hover:bg-slate-50 dark:hover:bg-slate-800/60"
+								>
+									<span class="w-8 font-semibold">{shortDate(date).slice(0, 2)}</span>
+									<span class="min-w-0 flex-1">{changeSummary(change)}</span>
+									<Icon name="chevronRight" class="size-5 shrink-0 text-slate-400" />
+								</a>
+							</li>
+						{/each}
+					</ul>
+				</section>
+			{/if}
 		{/if}
 	{/if}
 </div>
 <!-- eslint-enable svelte/no-navigation-without-resolve -->
+
+<Toast
+	message={deleted ? 'Änderung gelöscht' : null}
+	undo={{
+		action: restoreAction,
+		fields: {
+			person: deleted?.personId,
+			date: deleted?.date,
+			kind: deleted?.kind,
+			periods: deleted?.periods ?? [],
+			endTime: deleted?.endTime,
+			reason: deleted?.reason,
+			bring: deleted?.bring,
+			note: deleted?.note,
+			createdBy: deleted?.createdBy,
+			createdAt: deleted?.createdAt
+		}
+	}}
+/>
