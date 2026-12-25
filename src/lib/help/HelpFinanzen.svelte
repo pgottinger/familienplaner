@@ -123,8 +123,11 @@
 		<li>
 			<strong>Nach dem Kopieren:</strong> Posten, deren Gültigkeit vor der Version endet (z. B. „bis
 			12/2026“ in der Version ab 01/2027), stehen oben in einem gelben Hinweis.
-			<strong>Übernehmen</strong> (dort und hinter dem Posten) verlängert ihn bis zum Ende der Version,
-			bei der neuesten bis zu ihrem zwölften Monat. So prüft man jeden Posten einmal und übernimmt ihn
+			<strong>Übernehmen</strong> (dort und hinter dem Posten) verlängert ihn bis zum Ende der
+			Version, bei der neuesten bis zu ihrem zwölften Monat. <strong>Nachfolger</strong> (z. B. für
+			ein neues Gehalt) öffnet das Formular mit allen Werten des Postens; der bisherige Betrag steht
+			grau im Feld und gilt, wenn man es leer lässt. <strong>Anlegen</strong> ersetzt den alten Posten
+			an derselben Stelle und führt zurück zum Plan. So prüft man jeden Posten einmal und übernimmt ihn
 			bewusst; was wegfällt, löscht man. Gesperrte Versionen zeigen den Knopf nicht.
 		</li>
 		<li>

@@ -950,12 +950,15 @@ try {
 			Object.assign(ids, { version: versionId, planItem: itemId, account: accountId });
 			for (const page of [
 				`/finanzen/plan/posten/${itemId}`,
+				`/finanzen/plan/posten/neu?nachfolger=${itemId}`,
 				`/finanzen/plan/versionen/${versionId}`,
 				`/finanzen/konten/${accountId}/bearbeiten`
 			]) {
 				const res = await request(page);
 				expect(res.status === 200, `${page}: Status ${res.status}`);
 			}
+			const unknown = await request(`/finanzen/plan/posten/neu?nachfolger=${crypto.randomUUID()}`);
+			expect(unknown.status === 404, `Nachfolger ohne Vorgänger: Status ${unknown.status}`);
 		}
 	);
 	await check(

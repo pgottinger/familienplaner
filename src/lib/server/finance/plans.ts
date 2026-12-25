@@ -683,6 +683,84 @@ export function extendItem(
 	});
 }
 
+/**
+ * Formular für einen Nachfolger (z. B. neues Gehalt): alle Werte des alten Postens, gültig
+ * bis zum Ende der Version wie beim Übernehmen (`extendedValidTo`). Die Beträge bleiben leer
+ * und stehen als `defaults` grau im Feld; leer gespeichert gelten sie (`fillSuccessorDefaults`).
+ */
+export function successorValues(
+	item: FinItem,
+	version: VersionWithState
+): { values: ItemValues; defaults: { amount: string; toAmount: string[] } } {
+	const old = itemValues(item);
+	return {
+		values: {
+			...old,
+			amount: '',
+			toAmount: old.toAmount.map(() => ''),
+			validTo: extendedValidTo(version, version.state)
+		},
+		defaults: { amount: old.amount, toAmount: old.toAmount }
+	};
+}
+
+/**
+ * Leere Beträge des Nachfolgers mit den bisherigen füllen. Die Beträge der Zielkonten nur,
+ * wenn auch der Gesamtbetrag leer blieb – sonst ginge die Umbuchung nicht mehr auf.
+ */
+export function fillSuccessorDefaults(
+	values: ItemValues,
+	defaults: { amount: string; toAmount: string[] }
+): ItemValues {
+	if (values.amount.trim()) return values;
+	return {
+		...values,
+		amount: defaults.amount,
+		toAmount: values.toAmount.map((a, i) => (a.trim() ? a : (defaults.toAmount[i] ?? '')))
+	};
+}
+
+/**
+ * Posten durch einen Nachfolger ersetzen: alten löschen und den neuen an seiner Stelle
+ * anlegen, in **einer** Transaktion (scheitert etwas, bleibt der alte). Ein Eintrag im
+ * Protokoll.
+ */
+export function replaceItem(
+	db: Db,
+	oldId: string,
+	fields: ItemFields,
+	actor: Actor,
+	now = new Date()
+): ItemResult {
+	return db.transaction((tx) => {
+		const old = tx.select().from(finPlanItem).where(eq(finPlanItem.id, oldId)).get();
+		if (!old) return { ok: false, error: 'Der bisherige Posten wurde inzwischen gelöscht.' };
+		if (versionLocked(tx, old.planId, now)) return { ok: false, error: LOCKED_ERROR };
+		tx.delete(finPlanItem).where(eq(finPlanItem.id, oldId)).run();
+		const id = crypto.randomUUID();
+		tx.insert(finPlanItem)
+			.values({
+				id,
+				planId: old.planId,
+				...itemRow(fields),
+				position: old.position,
+				updatedBy: actor.id,
+				updatedAt: now
+			})
+			.run();
+		writeLegs(tx, id, fields);
+		writeAudit(tx, {
+			actor,
+			action: 'create',
+			entity: 'item',
+			entityId: id,
+			label: `Posten „${old.name}“ durch Nachfolger „${fields.name}“ ersetzt`,
+			at: now
+		});
+		return { ok: true, id };
+	});
+}
+
 export type DeletedItem = { planId: string; position: number; values: ItemValues };
 
 /**

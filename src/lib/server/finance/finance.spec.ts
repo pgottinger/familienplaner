@@ -51,13 +51,16 @@ import {
 	deleteItem,
 	deleteVersion,
 	extendItem,
+	fillSuccessorDefaults,
 	getItem,
 	getVersion,
 	itemValues,
 	listItems,
 	listVersions,
+	replaceItem,
 	restoreDeletedItem,
 	setVersionLock,
+	successorValues,
 	updateItem,
 	updateVersion
 } from './plans.ts';
@@ -1116,6 +1119,70 @@ describe('Posten (US-4, US-21)', () => {
 			});
 			expect(getItem(db, item.id)!.validTo).toBe('2026-12');
 			expect(extendItem(db, crypto.randomUUID(), anna, NOW)).toMatchObject({ ok: false });
+		});
+
+		describe('Nachfolger', () => {
+			const version27 = () => getVersion(db, plan2027, NOW)!;
+			const parse = (values: ReturnType<typeof itemValues>) =>
+				parseItemForm(values, cats, activeAccountIds(db)).fields!;
+
+			it('Formular: alle Werte, Beträge leer mit den bisherigen als Vorgabe, gültig bis 12/2027', () => {
+				const item = endItem(plan2027, '2026-12');
+				const before = getItem(db, item.id)!;
+				const { values, defaults } = successorValues(before, version27());
+				expect(values).toEqual({
+					...itemValues(before),
+					amount: '',
+					toAmount: values.toAmount,
+					validTo: '2027-12'
+				});
+				expect(values.toAmount.every((a) => a === '')).toBe(true);
+				expect(defaults).toEqual({
+					amount: itemValues(before).amount,
+					toAmount: itemValues(before).toAmount
+				});
+			});
+
+			it('leerer Betrag nimmt den bisherigen; Zielbeträge nur, wenn auch der Betrag leer blieb', () => {
+				const defaults = { amount: '50,00', toAmount: ['30,00', '20,00'] };
+				const base = itemValues(getItem(db, listItems(db, plan)[0].id)!);
+				const empty = { ...base, amount: '', toAmount: ['', '25,00'] };
+				expect(fillSuccessorDefaults(empty, defaults)).toMatchObject({
+					amount: '50,00',
+					toAmount: ['30,00', '25,00']
+				});
+				const changed = { ...base, amount: '60,00', toAmount: ['', ''] };
+				expect(fillSuccessorDefaults(changed, defaults)).toEqual(changed);
+			});
+
+			it('ersetzt den alten Posten an derselben Stelle, ein Protokolleintrag', () => {
+				const items = listItems(db, plan2027);
+				const old = items[1];
+				const values = { ...itemValues(old), name: 'Gehalt neu', amount: '4.000,00' };
+				const n = listAudit(db).length;
+				const r = replaceItem(db, old.id, parse(values), anna, NOW);
+				if (!r.ok) throw new Error(r.error);
+				expect(getItem(db, old.id)).toBeNull();
+				const after = listItems(db, plan2027);
+				expect(after.map((i) => i.id)).toEqual(items.map((i) => (i.id === old.id ? r.id : i.id)));
+				expect(getItem(db, r.id)).toMatchObject({ name: 'Gehalt neu', position: old.position });
+				expect(listAudit(db)).toHaveLength(n + 1);
+				expect(listAudit(db)[0].label).toBe(
+					`Posten „${old.name}“ durch Nachfolger „Gehalt neu“ ersetzt`
+				);
+			});
+
+			it('gesperrte Version oder gelöschter Vorgänger: nichts geändert', () => {
+				const old = listItems(db, plan2027)[0];
+				const fields = parse(itemValues(old));
+				setVersionLock(db, plan2027, true, anna, NOW);
+				expect(replaceItem(db, old.id, fields, anna, NOW)).toMatchObject({ ok: false });
+				expect(getItem(db, old.id)).not.toBeNull();
+				expect(replaceItem(db, crypto.randomUUID(), fields, anna, NOW)).toEqual({
+					ok: false,
+					error: 'Der bisherige Posten wurde inzwischen gelöscht.'
+				});
+			});
 		});
 	});
 });

@@ -129,8 +129,25 @@
 	<title>Plan · Finanzen · Familienplaner</title>
 </svelte:head>
 
-<!-- „Übernehmen“: Posten, der vor der Version endet, gilt danach bis zu ihrem Ende (#154). -->
+<!--
+	Posten, der vor der Version endet (#154): „Übernehmen“ verlängert ihn bis zu ihrem Ende,
+	„Nachfolger“ öffnet das Formular mit seinen Werten und ersetzt ihn beim Speichern.
+-->
 {#snippet extendButton(item: { id: string; name: string }, until: string)}
+	<span class="inline-flex shrink-0 items-center">
+		{@render extendForm(item, until)}
+		<a
+			href="{resolve('/(app)/finanzen/plan/posten/neu')}?nachfolger={item.id}"
+			class="inline-flex min-h-11 items-center rounded-lg px-2 text-sm font-semibold text-teal-700 hover:bg-teal-50 dark:text-teal-400 dark:hover:bg-teal-950"
+			aria-label="Nachfolger für „{item.name}“ anlegen"
+			title="Neuer Posten mit diesen Werten, ersetzt den bisherigen"
+		>
+			Nachfolger
+		</a>
+	</span>
+{/snippet}
+
+{#snippet extendForm(item: { id: string; name: string }, until: string)}
 	<form method="POST" action={actionHref('extendItem')} use:enhance class="shrink-0">
 		<input type="hidden" name="id" value={item.id} />
 		<button
@@ -272,10 +289,15 @@
 				</p>
 				<ul class="mt-1">
 					{#each p.ended as e (e.id)}
-						<li class="flex items-center gap-2">
-							<a href={itemHref(e.id)} class="min-w-0 flex-1 font-semibold underline">{e.name}</a>
-							{#if e.validTo}<span class="shrink-0 text-sm">bis {monthShort(e.validTo)}</span>{/if}
-							{@render extendButton(e, p.version.extendTo)}
+						<!-- Am Handy rutschen die Knöpfe unter den Namen (zwei Knöpfe brauchen Platz). -->
+						<li class="flex flex-wrap items-center gap-x-2">
+							<span class="min-w-0 flex-1 basis-40 py-1">
+								<a href={itemHref(e.id)} class="font-semibold underline">{e.name}</a>
+								{#if e.validTo}<span class="text-sm whitespace-nowrap">
+										· bis {monthShort(e.validTo)}
+									</span>{/if}
+							</span>
+							<span class="ml-auto">{@render extendButton(e, p.version.extendTo)}</span>
 						</li>
 					{/each}
 				</ul>

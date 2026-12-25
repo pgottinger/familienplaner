@@ -10,7 +10,10 @@
 
 	let { data, form }: PageProps = $props();
 	// Version im Ziel der Actions behalten (sonst fiele die Seite auf die geltende zurück).
-	const action = (name: string) => `?version=${data.version.id}&/${name}`;
+	const action = (name: string) =>
+		data.predecessor
+			? `?nachfolger=${data.predecessor.id}&/${name}`
+			: `?version=${data.version.id}&/${name}`;
 
 	// Nach „Anlegen und nächster“: Meldung einmal zeigen und `?angelegt=` aus der Adresse
 	// nehmen (Review N-3), damit Neuladen oder Teilen sie nicht wiederholt.
@@ -38,7 +41,14 @@
 <div class="mx-auto max-w-xl space-y-4">
 	<div>
 		<BackLink href="{resolve('/(app)/finanzen/plan')}?version={data.version.id}">Plan</BackLink>
-		<h2 class="mt-1 text-2xl font-bold">Neuer Posten in {data.version.name}</h2>
+		{#if data.predecessor}
+			<h2 class="mt-1 text-2xl font-bold">Nachfolger für „{data.predecessor.name}“</h2>
+			<p class="mt-1 text-sm text-slate-600 dark:text-slate-400">
+				Ersetzt „{data.predecessor.name}“ in {data.version.name} an derselben Stelle.
+			</p>
+		{:else}
+			<h2 class="mt-1 text-2xl font-bold">Neuer Posten in {data.version.name}</h2>
+		{/if}
 	</div>
 	{#if data.version.locked}
 		<p class="ui-alert-warning">
@@ -49,7 +59,8 @@
 	{#key data}
 		<ItemForm
 			action={action('create')}
-			nextAction={action('next')}
+			nextAction={data.predecessor ? undefined : action('next')}
+			defaults={data.defaults ?? undefined}
 			values={form?.values ?? data.values}
 			errors={form?.errors}
 			categories={data.categories}

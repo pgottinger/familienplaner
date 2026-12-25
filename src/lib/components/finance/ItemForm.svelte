@@ -44,6 +44,11 @@
 		action?: string;
 		/** Zweiter Knopf „Anlegen und nächster“ mit eigener Action (nur beim Anlegen). */
 		nextAction?: string;
+		/**
+		 * Bisherige Beträge (Nachfolger eines Postens): stehen grau im leeren Feld und gelten,
+		 * wenn es leer bleibt.
+		 */
+		defaults?: { amount: string; toAmount: string[] };
 	}
 
 	let {
@@ -55,7 +60,8 @@
 		disabled = false,
 		submitLabel,
 		action,
-		nextAction
+		nextAction,
+		defaults
 	}: Props = $props();
 
 	// Lokaler Zustand nur für Anzeigen (Monatsanteil, Zahl der Zielzeilen).
@@ -79,7 +85,7 @@
 			: [{ id: '', amount: '' }]
 	);
 	const share = $derived.by(() => {
-		const parsed = parseEuro(amount);
+		const parsed = parseEuro(amount || defaults?.amount || '');
 		return parsed.ok && parsed.cents > 0 ? formatEuro(roundDiv(parsed.cents, 12)) : null;
 	});
 
@@ -146,7 +152,8 @@
 						bind:value={amount}
 						inputmode="decimal"
 						autocomplete="off"
-						required
+						required={!defaults}
+						placeholder={defaults?.amount}
 						class="ui-input pr-8 text-right tabular-nums"
 						aria-invalid={errors.amount ? 'true' : undefined}
 						aria-describedby={err('amount')}
@@ -235,7 +242,7 @@
 						aria-label="Betrag für Zielkonto {i + 1}"
 						bind:value={t.amount}
 						inputmode="decimal"
-						placeholder={targets.length === 1 ? 'ganzer' : '0,00'}
+						placeholder={defaults?.toAmount[i] || (targets.length === 1 ? 'ganzer' : '0,00')}
 						class="ui-input mt-0 text-right tabular-nums"
 					/>
 				</div>
