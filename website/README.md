@@ -1,6 +1,8 @@
 # Website des Familienplaners
 
-Werbeseite für die App (Issue #164): eine statische Seite aus `index.html`, `style.css` und `script.js` ohne Build und ohne fremde Quellen (keine Webfonts, kein CDN). Zum Ansehen `index.html` im Browser öffnen; zum Veröffentlichen den ganzen Ordner auf einen beliebigen Webspace kopieren.
+Werbeseite für die App (Issue #164): eine statische Seite aus `index.html`, `style.css` und `script.js` ohne Build und ohne fremde Quellen (keine Webfonts, kein CDN). Zum Ansehen `index.html` im Browser öffnen.
+
+**Online:** https://pgottinger.github.io/familienplaner/ – der Workflow `.github/workflows/pages.yml` veröffentlicht den Ordner (ohne diese README) bei jeder Änderung an `website/` auf `main` auf GitHub Pages; von Hand unter Actions → „Website“ → „Run workflow“.
 
 ## Inhalt
 

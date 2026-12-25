@@ -58,7 +58,7 @@ Hier steht alles, was über den Familienplaner aufgeschrieben ist, und für wen 
 
 ### Website und Bilder
 
-**[website/](../website/README.md)** – statische Werbeseite für die App mit Screenshots aller Bereiche; die README nutzt dieselben Bilder aus `website/img/`. Die Bilder entstehen automatisch mit einer Demo-Familie (`npm run website:screenshots`, Skripte in `scripts/demo/`).
+**[website/](../website/README.md)** – statische Werbeseite für die App mit Screenshots aller Bereiche, veröffentlicht auf https://pgottinger.github.io/familienplaner/ (Workflow `pages.yml`); die README nutzt dieselben Bilder aus `website/img/`. Die Bilder entstehen automatisch mit einer Demo-Familie (`npm run website:screenshots`, Skripte in `scripts/demo/`).
 *Für:* alle, die die App vorstellen wollen. *Pflegen bei:* neuen Bereichen oder sichtbaren Änderungen (Screenshots neu aufnehmen, Texte anpassen).
 
 ## Lesepfade
