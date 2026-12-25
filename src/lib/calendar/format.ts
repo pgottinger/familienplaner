@@ -1,4 +1,5 @@
 /** Anzeigetexte für Termine (deutsch, Zeitzone Europe/Berlin). Läuft auch im Browser. */
+import { TIME_ZONE } from '../dates.ts';
 import { isOvernight } from './grid.ts';
 import type { CalendarEvent } from './types.ts';
 
@@ -82,7 +83,7 @@ export function untilLabel(event: CalendarEvent): string {
 }
 
 const syncFormat = new Intl.DateTimeFormat('de-DE', {
-	timeZone: 'Europe/Berlin',
+	timeZone: TIME_ZONE,
 	day: '2-digit',
 	month: '2-digit',
 	hour: '2-digit',

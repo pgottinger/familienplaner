@@ -6,13 +6,12 @@ import {
 	deleteList,
 	getList,
 	ensureDefaultList,
-	listLists,
 	myTodos,
 	parseListName,
 	renameList,
-	reorderLists,
-	todayInBerlin
+	reorderLists
 } from '#lib/server/todos/index.ts';
+import { todayInBerlin } from '#lib/dates.ts';
 import { requirePerson, toggleAction } from './shared.server.ts';
 import type { Actions, PageServerLoad } from './$types';
 
@@ -24,9 +23,10 @@ function formId(form: FormData): string {
 export const load: PageServerLoad = ({ locals, depends, url }) => {
 	depends('live:todos');
 	const me = requirePerson(locals);
-	if (ensureDefaultList(db)) publish({ topic: 'todos', personId: me.id });
+	const { lists, created } = ensureDefaultList(db);
+	if (created) publish({ topic: 'todos', personId: me.id });
 	return {
-		lists: listLists(db),
+		lists,
 		mine: myTodos(db, me.id, todayInBerlin()),
 		// `?bearbeiten` schaltet Umbenennen, Löschen und Sortieren per ↑↓ ein.
 		editing: url.searchParams.has('bearbeiten')

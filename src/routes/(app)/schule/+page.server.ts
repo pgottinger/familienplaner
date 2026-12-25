@@ -1,7 +1,6 @@
 import { fail } from '@sveltejs/kit';
 import { db } from '#lib/server/db/index.ts';
 import { formString } from '#lib/server/auth/persons.ts';
-import { todayInBerlin } from '#lib/server/todos/index.ts';
 import {
 	childrenWithPlans,
 	daysFor,
@@ -12,7 +11,7 @@ import {
 	restoreChange
 } from '#lib/server/school/index.ts';
 import { focusDate } from '#lib/school/focus.ts';
-import { isDate } from '#lib/school/time.ts';
+import { isValidDate, todayInBerlin } from '#lib/dates.ts';
 import { schoolWeek } from '#lib/school/view.ts';
 import { chooseChild, notify, requirePerson } from './shared.server.ts';
 import type { Actions, PageServerLoad } from './$types';
@@ -29,7 +28,7 @@ export const load: PageServerLoad = ({ locals, url, cookies, depends }) => {
 	const today = todayInBerlin();
 	const focus = focusDate(new Date());
 	const requested = url.searchParams.get('tag');
-	const date = requested && isDate(requested) ? requested : focus;
+	const date = requested && isValidDate(requested) ? requested : focus;
 	const dates = schoolWeek(date);
 	return {
 		children,

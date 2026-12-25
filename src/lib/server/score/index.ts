@@ -6,10 +6,10 @@
  * damit spätere Änderungen an der Aufgabe abgeschlossene Wochen nicht verschieben.
  */
 import { asc, gte } from 'drizzle-orm';
-import { activity, person, type Activity } from '../db/schema.ts';
+import { activity, type Activity } from '../db/schema.ts';
 import type { Db } from '../auth/db-type.ts';
-import { addDays, mondayOf as weekStart } from '../../chores/periods.ts';
-import { berlinDay } from '../shopping/stats.ts';
+import { listPersonRefs, type PersonRef } from '../auth/persons.ts';
+import { addDays, berlinDay, mondayOf as weekStart } from '../../dates.ts';
 import type { ActivityKind } from './log.ts';
 
 import { POINTS } from '../../score/points.ts';
@@ -53,15 +53,8 @@ export function pointsOf(a: Pick<Activity, 'kind' | 'takenOver' | 'points'>): nu
 	}
 }
 
-export interface PersonInfo {
-	id: string;
-	name: string;
-	kuerzel: string;
-	farbe: string;
-}
-
 export interface Standing {
-	person: PersonInfo;
+	person: PersonRef;
 	points: number;
 	/** Anzahl Erledigungen je Bereich. */
 	counts: Record<ActivityKind, number>;
@@ -76,7 +69,7 @@ export interface WeekResult {
 	start: string;
 	standings: Standing[];
 	/** Alle mit den meisten Punkten (bei Gleichstand mehrere); leer ohne Punkte. */
-	winners: PersonInfo[];
+	winners: PersonRef[];
 }
 
 export interface FeedEntry {
@@ -87,7 +80,7 @@ export interface FeedEntry {
 	points: number;
 	takenOver: boolean;
 	count: number | null;
-	person: PersonInfo | null;
+	person: PersonRef | null;
 }
 
 export interface Leaderboard {
@@ -99,9 +92,9 @@ export interface Leaderboard {
 	/** Abgeschlossene Wochen, neueste zuerst (ohne die laufende). */
 	history: WeekResult[];
 	/** Pokale (Wochensiege) je Person über `history`. */
-	trophies: { person: PersonInfo; count: number }[];
+	trophies: { person: PersonRef; count: number }[];
 	/** Wochentitel der laufenden Woche je Bereich. */
-	titles: { kind: ActivityKind; title: string; persons: PersonInfo[]; count: number }[];
+	titles: { kind: ActivityKind; title: string; persons: PersonRef[]; count: number }[];
 	/** Zuletzt erledigt (laufende Woche, neueste zuerst). */
 	feed: FeedEntry[];
 }
@@ -114,14 +107,14 @@ const emptyCounts = (): Record<ActivityKind, number> => ({
 });
 
 /** Wertung einer Woche aus den Protokollzeilen dieser Woche. Alle Personen erscheinen. */
-export function scoreWeek(start: string, rows: Activity[], persons: PersonInfo[]): WeekResult {
+export function scoreWeek(start: string, rows: Activity[], persons: PersonRef[]): WeekResult {
 	const byId = new Map<string, Omit<Standing, 'rank'>>(
 		persons.map((p) => [p.id, { person: p, points: 0, counts: emptyCounts(), takenOver: 0 }])
 	);
 	for (const r of rows) {
 		const s = r.personId ? byId.get(r.personId) : undefined;
 		if (!s) continue; // ohne Person (Familiengerät) oder gelöschte Person
-		const kind = r.kind as ActivityKind;
+		const kind = r.kind;
 		if (!(kind in s.counts)) continue;
 		s.points += pointsOf(r);
 		s.counts[kind]++;
@@ -146,7 +139,7 @@ export function scoreWeek(start: string, rows: Activity[], persons: PersonInfo[]
 /** Reine Auswertung (testbar ohne DB). `rows` aufsteigend nach Zeit. */
 export function computeLeaderboard(
 	rows: Activity[],
-	persons: PersonInfo[],
+	persons: PersonRef[],
 	today: string,
 	historyWeeks: number,
 	feedLimit = 20
@@ -194,7 +187,7 @@ export function computeLeaderboard(
 		.slice(0, feedLimit)
 		.map((r) => ({
 			id: r.id,
-			kind: r.kind as ActivityKind,
+			kind: r.kind,
 			title: r.title,
 			at: r.at,
 			points: pointsOf(r),
@@ -223,13 +216,5 @@ export function leaderboard(db: Db, today: string, historyWeeks = 8): Leaderboar
 		.where(gte(activity.at, new Date(`${from}T00:00:00Z`)))
 		.orderBy(asc(activity.at))
 		.all();
-	return computeLeaderboard(rows, listPersonInfo(db), today, historyWeeks);
-}
-
-function listPersonInfo(db: Db): PersonInfo[] {
-	return db
-		.select({ id: person.id, name: person.name, kuerzel: person.kuerzel, farbe: person.farbe })
-		.from(person)
-		.orderBy(asc(person.createdAt))
-		.all();
+	return computeLeaderboard(rows, listPersonRefs(db), today, historyWeeks);
 }

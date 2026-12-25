@@ -1,7 +1,7 @@
 import { eq } from 'drizzle-orm';
-import { person } from '../db/schema';
-import type { Db } from './db-type';
-import { verifyPin } from './pin';
+import { person } from '../db/schema.ts';
+import type { Db } from './db-type.ts';
+import { verifyPin } from './pin.ts';
 
 export const MAX_FAILED_ATTEMPTS = 5;
 export const LOCK_DURATION_MS = 15 * 60 * 1000;

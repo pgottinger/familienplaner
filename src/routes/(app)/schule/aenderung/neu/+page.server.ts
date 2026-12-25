@@ -9,7 +9,7 @@ import {
 	saveChange
 } from '#lib/server/school/index.ts';
 import { focusDate } from '#lib/school/focus.ts';
-import { isDate } from '#lib/school/time.ts';
+import { isValidDate } from '#lib/dates.ts';
 import { chooseChild, dayHref, notify, requirePerson } from '../../shared.server.ts';
 import type { Actions, PageServerLoad } from './$types';
 
@@ -22,7 +22,7 @@ export const load: PageServerLoad = ({ locals, url, cookies }) => {
 	const children = childrenWithPlans(db);
 	const child = chooseChild(children, url, cookies, locals);
 	const requested = url.searchParams.get('tag');
-	const date = requested && isDate(requested) ? requested : focusDate(new Date());
+	const date = requested && isValidDate(requested) ? requested : focusDate(new Date());
 	if (child) {
 		const existing = changesBetween(db, [child.id], date, date)[0];
 		if (existing) redirect(303, `/schule/aenderung/${existing.id}`);

@@ -1,11 +1,12 @@
 import { and, asc, desc, eq, inArray, isNotNull, isNull, max, sql } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/sqlite-core';
-import { person, todoItem, todoItemAssignee, todoList } from '../db/schema';
-import type { Db } from '../auth/db-type';
-import { formString } from '../auth/persons';
+import { person, todoItem, todoItemAssignee, todoList } from '../db/schema.ts';
+import type { Db } from '../auth/db-type.ts';
+import { formString, type PersonRef } from '../auth/persons.ts';
 import { logTodoDone, unlogTodoDone } from '../score/log.ts';
 import { mayUndoFor, toActor, type ActorRef, type ChangeResult } from '../../score/undo.ts';
-import { daysBetween, dueInfo, isValidDate, type DueInfo } from './dates';
+import { daysBetween, isValidDate } from '../../dates.ts';
+import { dueInfo, type DueInfo } from './dates.ts';
 
 export const TITLE_MAX = 200;
 export const NOTE_MAX = 2000;
@@ -19,13 +20,6 @@ export interface ItemFields {
 }
 
 export type ItemErrors = Partial<Record<'title' | 'note' | 'dueDate' | 'assignees', string>>;
-
-export interface PersonRef {
-	id: string;
-	name: string;
-	kuerzel: string;
-	farbe: string;
-}
 
 export interface ItemView {
 	id: string;
@@ -41,15 +35,6 @@ export interface ItemView {
 	doneByName: string | null;
 	/** ID der Person, die abgehakt hat (null, wenn offen oder Person gelöscht). */
 	doneById: string | null;
-}
-
-/** Personen für Auswahl und Anzeige (ohne PIN-Daten), Reihenfolge wie in den Einstellungen. */
-export function listPersonRefs(db: Db): PersonRef[] {
-	return db
-		.select({ id: person.id, name: person.name, kuerzel: person.kuerzel, farbe: person.farbe })
-		.from(person)
-		.orderBy(asc(person.createdAt), asc(person.name))
-		.all();
 }
 
 /**

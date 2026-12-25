@@ -1,12 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import {
-	addDays,
-	buildMonthView,
-	isBarEvent,
-	isoWeek,
-	monthViewRange,
-	weekdayMon
-} from './month-view.ts';
+import { buildMonthView, isBarEvent, isoWeek, monthViewRange } from './month-view.ts';
 import type { CalendarEvent } from './types.ts';
 
 let nextId = 1;
@@ -30,10 +23,7 @@ function ev(p: Partial<CalendarEvent> & { startDate: string }): CalendarEvent {
 }
 
 describe('Datumshilfen', () => {
-	it('weekdayMon, addDays, isoWeek', () => {
-		expect(weekdayMon('2026-12-07')).toBe(0); // Montag
-		expect(weekdayMon('2026-12-13')).toBe(6); // Sonntag
-		expect(addDays('2026-12-30', 3)).toBe('2027-01-02');
+	it('isoWeek zählt Kalenderwochen nach ISO, auch über den Jahreswechsel', () => {
 		expect(isoWeek('2026-12-28')).toBe(53);
 		expect(isoWeek('2027-01-04')).toBe(1);
 		expect(isoWeek('2027-01-01')).toBe(53);

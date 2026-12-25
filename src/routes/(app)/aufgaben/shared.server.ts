@@ -1,14 +1,12 @@
-import { error, fail, type RequestEvent } from '@sveltejs/kit';
+import { fail, type RequestEvent } from '@sveltejs/kit';
 import { db } from '#lib/server/db/index.ts';
 import { publish } from '#lib/server/events.ts';
+import { requirePerson } from '#lib/server/auth/index.ts';
 import { setOccurrenceDone, setOccurrenceTaken } from '#lib/server/chores/index.ts';
 import { RELEASE_FORBIDDEN, REOPEN_FORBIDDEN } from '#lib/score/undo.ts';
 
 /** Angemeldete Person für Form Actions (die laufen ohne das Layout-`load`). */
-export function requirePerson(locals: App.Locals): CurrentPerson {
-	if (!locals.person) error(401, 'Bitte zuerst anmelden.');
-	return locals.person;
-}
+export { requirePerson };
 
 /** Änderung an den Wochenaufgaben an alle offenen Geräte melden. */
 export function notify(person: CurrentPerson) {

@@ -1,8 +1,9 @@
 /**
  * Gemeinsame Bausteine der Statistikseiten (Einkauf, Todos, Aufgaben, Essen):
- * Zeiträume, Berliner Kalendertage und lückenlose Wochen-/Monatsabschnitte.
+ * Zeiträume, Tagesnummern und lückenlose Wochen-/Monatsabschnitte.
  */
-import { TIME_ZONE } from '../shopping/dates.ts';
+import { mondayOf } from '../../dates.ts';
+import type { PersonRef } from '../auth/persons.ts';
 
 /** Auswählbare Zeiträume der Statistik (Tage; `null` = gesamter Verlauf). */
 export const STATS_PERIODS = [
@@ -26,17 +27,6 @@ export function periodDays(key: StatsPeriodKey): number | null {
 export const periodOptions = () => STATS_PERIODS.map((p) => ({ key: p.key, label: p.label }));
 
 export const DAY_MS = 864e5;
-const dayFormat = new Intl.DateTimeFormat('en-CA', {
-	timeZone: TIME_ZONE,
-	year: 'numeric',
-	month: '2-digit',
-	day: '2-digit'
-});
-
-/** Lokales Kalenderdatum (Berlin) als "YYYY-MM-DD". */
-export function berlinDay(date: Date): string {
-	return dayFormat.format(date);
-}
 
 /** Tagesnummer eines "YYYY-MM-DD" (für Abstände in ganzen Tagen). */
 export function dayNumber(day: string): number {
@@ -48,13 +38,6 @@ export function dayNumber(day: string): number {
 
 export function dayFromNumber(n: number): string {
 	return new Date(n * DAY_MS).toISOString().slice(0, 10);
-}
-
-/** Montag der Woche eines "YYYY-MM-DD" (ISO-Woche, als "YYYY-MM-DD"). */
-export function weekStart(day: string): string {
-	const n = dayNumber(day);
-	const weekday = (new Date(n * DAY_MS).getUTCDay() + 6) % 7; // 0 = Montag
-	return dayFromNumber(n - weekday);
 }
 
 export type Granularity = 'week' | 'month';
@@ -80,7 +63,7 @@ export function spanStart(span: number, today: string): string {
 
 /** Abschnitt (Montag bzw. Monatserster), in den ein Tag fällt. */
 export function bucketOf(day: string, granularity: Granularity): string {
-	return granularity === 'week' ? weekStart(day) : `${day.slice(0, 7)}-01`;
+	return granularity === 'week' ? mondayOf(day) : `${day.slice(0, 7)}-01`;
 }
 
 /** Lückenlose Abschnittsanfänge von `from` bis `today` (aufsteigend). */
@@ -117,19 +100,12 @@ export function countByBucket(
 	return [...map].map(([start, value]) => ({ start, value }));
 }
 
-export interface PersonShare {
-	id: string;
-	name: string;
-	farbe: string;
-	kuerzel: string;
+export interface PersonShare extends PersonRef {
 	count: number;
 }
 
 /** Anzahl je Person, absteigend; unbekannte bzw. gelöschte Personen fallen weg. */
-export function countByPerson(
-	ids: (string | null)[],
-	persons: { id: string; name: string; farbe: string; kuerzel: string }[]
-): PersonShare[] {
+export function countByPerson(ids: (string | null)[], persons: PersonRef[]): PersonShare[] {
 	const counts = new Map<string, number>();
 	for (const id of ids) if (id) counts.set(id, (counts.get(id) ?? 0) + 1);
 	return persons

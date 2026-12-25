@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { eq, sql } from 'drizzle-orm';
-import { person, session } from '../db/schema';
+import { person, session } from '../db/schema.ts';
 import {
 	OWN_RIGHTS_MESSAGE,
 	changePin,
@@ -20,16 +20,16 @@ import {
 	setPersonTheme,
 	updatePerson,
 	updatePersonRights
-} from './persons';
-import { MAX_FAILED_ATTEMPTS } from './login';
-import { hashPin, verifyPin } from './pin';
-import { createSession } from './session';
-import { signOutEverywhere } from './devices';
-import { device } from '../db/schema';
+} from './persons.ts';
+import { MAX_FAILED_ATTEMPTS } from './login.ts';
+import { hashPin, verifyPin } from './pin.ts';
+import { createSession } from './session.ts';
+import { signOutEverywhere } from './devices.ts';
+import { device } from '../db/schema.ts';
 import { subscribe, type LiveEvent } from '../events.ts';
 import { listAudit } from '../finance/audit.ts';
-import { createTestDb } from './test-db';
-import type { Db } from './db-type';
+import { createTestDb } from '../db/test-db.ts';
+import type { Db } from './db-type.ts';
 
 function fd(values: Record<string, string>) {
 	const form = new FormData();

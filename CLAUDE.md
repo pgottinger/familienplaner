@@ -47,7 +47,7 @@ Updates auf dem Pi nur mit `scripts/update.sh` (sichert, baut, prüft, rollt zur
 - Formulare als SvelteKit Form Actions (funktionieren ohne JavaScript), `use:enhance` für bessere UX.
 - Geschützte Seiten liegen unter `src/routes/(app)/`; dessen `+layout.server.ts` leitet nicht angemeldete Nutzer auf `/login` um.
 - Die angemeldete Person steht in `event.locals.person` (Typ `CurrentPerson` in `src/app.d.ts`).
-- Importe über `#lib/...` immer **mit Dateiendung** (`#lib/server/db/index.ts`, `#lib/components/Avatar.svelte`); `$lib` gibt es in diesem Setup nicht.
+- Importe über `#lib/...` und relative Importe immer **mit Dateiendung** (`#lib/server/db/index.ts`, `#lib/components/Avatar.svelte`, `./persons.ts`); `$lib` gibt es in diesem Setup nicht.
 - Gemeinsame Stilklassen (`ui-card`, `ui-input`, `ui-btn-primary` …) stehen in `src/routes/layout.css`; Akzentfarbe teal, Grautöne slate, immer mit `dark:`-Varianten.
 - **Live-Abgleich:** Nach jeder Änderung serverseitig `publish({ topic, listId, personId })` aus `#lib/server/events.ts` aufrufen. Seiten markieren ihre Daten im `load` mit `depends('live:<topic>')` und rufen im Komponenten-Skript `live('<topic>')` aus `#lib/live.svelte.ts` auf. Topics stehen in `src/lib/live-topics.ts`.
 - Reihenfolgen werden als `position` (REAL) gespeichert; Einfügen zwischen zwei Einträgen = Mittelwert der Nachbarn.

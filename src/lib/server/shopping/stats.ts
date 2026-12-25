@@ -1,8 +1,8 @@
 import { asc, gte } from 'drizzle-orm';
-import { person, purchase, type Purchase } from '../db/schema.ts';
+import { purchase, type Purchase } from '../db/schema.ts';
 import type { Db } from '../auth/db-type.ts';
+import { listPersonRefs, type PersonRef } from '../auth/persons.ts';
 import {
-	berlinDay,
 	bucketOf,
 	bucketStarts,
 	DAY_MS,
@@ -13,14 +13,13 @@ import {
 	spanStart,
 	type StatsPeriodKey
 } from '../stats/common.ts';
+import { berlinDay } from '../../dates.ts';
 import { nameKey } from './text.ts';
 
 export {
-	berlinDay,
 	DEFAULT_PERIOD,
 	parsePeriod,
 	STATS_PERIODS,
-	weekStart,
 	type StatsPeriodKey
 } from '../stats/common.ts';
 
@@ -70,17 +69,10 @@ export interface ShoppingStats {
 	firstPurchaseAt: Date | null;
 }
 
-interface PersonInfo {
-	id: string;
-	name: string;
-	farbe: string;
-	kuerzel: string;
-}
-
 /** Reine Auswertung über Kaufzeilen (testbar ohne DB). */
 export function computeStats(
 	rows: Purchase[],
-	persons: PersonInfo[],
+	persons: PersonRef[],
 	periodDays: number | null,
 	now: Date,
 	firstPurchaseAt: Date | null,
@@ -210,9 +202,6 @@ export function shoppingStats(db: Db, period: StatsPeriodKey, now = new Date()):
 		.from(purchase)
 		.orderBy(asc(purchase.boughtAt))
 		.get();
-	const persons = db
-		.select({ id: person.id, name: person.name, farbe: person.farbe, kuerzel: person.kuerzel })
-		.from(person)
-		.all();
+	const persons = listPersonRefs(db);
 	return computeStats(rows, persons, days, now, first?.at ?? null);
 }

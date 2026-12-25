@@ -1,37 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { daysBetween, dueInfo, formatShortDate, isValidDate, todayInBerlin } from './dates';
-
-describe('todayInBerlin', () => {
-	it('wechselt um Mitternacht Berliner Zeit (Winterzeit, UTC+1)', () => {
-		expect(todayInBerlin(new Date('2026-12-10T22:59:59Z'))).toBe('2026-12-10');
-		expect(todayInBerlin(new Date('2026-12-10T23:00:00Z'))).toBe('2026-12-11');
-	});
-
-	it('wechselt um Mitternacht Berliner Zeit (Sommerzeit, UTC+2)', () => {
-		expect(todayInBerlin(new Date('2026-07-01T21:59:59Z'))).toBe('2026-07-01');
-		expect(todayInBerlin(new Date('2026-07-01T22:00:00Z'))).toBe('2026-07-02');
-	});
-});
-
-describe('isValidDate', () => {
-	it('akzeptiert nur existierende Tage im Format YYYY-MM-DD', () => {
-		expect(isValidDate('2026-12-10')).toBe(true);
-		expect(isValidDate('2028-02-29')).toBe(true);
-		expect(isValidDate('2026-02-29')).toBe(false);
-		expect(isValidDate('2026-13-01')).toBe(false);
-		expect(isValidDate('2026-1-5')).toBe(false);
-		expect(isValidDate('10.12.2026')).toBe(false);
-		expect(isValidDate('')).toBe(false);
-	});
-});
-
-describe('daysBetween', () => {
-	it('zählt Kalendertage auch über die Zeitumstellung', () => {
-		expect(daysBetween('2026-03-28', '2026-03-30')).toBe(2);
-		expect(daysBetween('2026-12-31', '2027-01-01')).toBe(1);
-		expect(daysBetween('2026-12-10', '2026-12-08')).toBe(-2);
-	});
-});
+import { todayInBerlin } from '../../dates.ts';
+import { dueInfo, formatShortDate } from './dates.ts';
 
 describe('dueInfo', () => {
 	const today = '2026-12-10'; // Donnerstag

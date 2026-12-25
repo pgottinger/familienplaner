@@ -52,7 +52,7 @@ export default defineConfig({
 		coverage: {
 			provider: 'v8',
 			include: ['src/lib/**/*.ts', 'src/routes/**/*.ts', 'src/hooks.server.ts'],
-			exclude: ['**/*.spec.ts', '**/*.d.ts', 'src/lib/server/auth/test-db.ts'],
+			exclude: ['**/*.spec.ts', '**/*.d.ts', 'src/lib/server/db/test-db.ts'],
 			reporter: ['text-summary', 'json-summary', 'html'],
 			reportsDirectory: 'coverage',
 			// Mindestwerte für die Fachlogik; Routen und Browser-Code deckt der Smoke-Test ab.

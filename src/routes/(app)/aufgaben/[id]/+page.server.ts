@@ -1,7 +1,7 @@
 import { error } from '@sveltejs/kit';
 import { db } from '#lib/server/db/index.ts';
 import { getChoreDetail } from '#lib/server/chores/index.ts';
-import { todayInBerlin } from '#lib/server/todos/index.ts';
+import { todayInBerlin } from '#lib/dates.ts';
 import { choreDoneAction, choreTakeAction, requirePerson } from '../shared.server.ts';
 import type { Actions, PageServerLoad } from './$types';
 

@@ -9,7 +9,7 @@ import {
 	updateEvent
 } from '#lib/server/calendar/index.ts';
 import { parseEventForm } from '#lib/server/calendar/event-form.ts';
-import { todayInBerlin } from '#lib/server/todos/index.ts';
+import { todayInBerlin } from '#lib/dates.ts';
 import { eventToFormValues, formValues } from '#lib/calendar/event-defaults.ts';
 import { webUrlOrNull } from '#lib/url.ts';
 import type { EditScope } from '#lib/calendar/types.ts';

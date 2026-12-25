@@ -24,9 +24,9 @@
 import { eq } from 'drizzle-orm';
 import type { Db } from '../auth/db-type.ts';
 import { calendarEvent, calendarSyncState, type CalendarEventRow } from '../db/schema.ts';
-import { todayInBerlin } from '../todos/dates.ts';
+import { addDays, todayInBerlin } from '../../dates.ts';
 import { CalendarApiError, type EventsPage, type GoogleEvent, type ListEvents } from './google.ts';
-import { addDays, toLocalSpan, zonedTimeToInstant } from './time.ts';
+import { toLocalSpan, zonedTimeToInstant } from './time.ts';
 import { webUrlOrNull } from '../../url.ts';
 
 export const STATE_ID = 'google';

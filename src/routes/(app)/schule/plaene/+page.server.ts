@@ -1,5 +1,5 @@
 import { db } from '#lib/server/db/index.ts';
-import { todayInBerlin } from '#lib/server/todos/index.ts';
+import { todayInBerlin } from '#lib/dates.ts';
 import { listChildren, listPlans } from '#lib/server/school/index.ts';
 import { requirePerson } from '../shared.server.ts';
 import type { PageServerLoad } from './$types';

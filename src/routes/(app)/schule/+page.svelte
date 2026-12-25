@@ -13,7 +13,7 @@
 	import { live } from '#lib/live.svelte.ts';
 	import { shortDate } from '#lib/calendar/format.ts';
 	import { isoWeek } from '#lib/calendar/month-view.ts';
-	import { addDays } from '#lib/chores/periods.ts';
+	import { addDays } from '#lib/dates.ts';
 	import { BLOCK_KIND_LABELS } from '#lib/school/day.ts';
 	import { toMinutes } from '#lib/school/time.ts';
 	import { changeSummary, dayMonthShort, dayNotice, timeRange } from '#lib/school/view.ts';

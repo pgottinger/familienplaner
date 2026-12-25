@@ -12,8 +12,7 @@
  *
  * Alle Tage sind Kalendertage in Europe/Berlin; gelöscht wird, sobald `today >= Löschtag`.
  */
-import { addDays } from '../calendar/time.ts';
-import { todayInBerlin } from '../todos/dates.ts';
+import { addDays, todayInBerlin } from '../../dates.ts';
 
 /** Standardfrist in Tagen nach Erledigen bzw. Terminende. */
 export const DEFAULT_RETENTION_DAYS = 30;
