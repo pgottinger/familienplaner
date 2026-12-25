@@ -86,9 +86,11 @@ Neue Issues: [#105](https://github.com/pgottinger/familienplaner/issues/105) Off
 
 - **Behoben in #108:** Typ `PersonRef` und Abfrage `listPersonRefs(db)` (Reihenfolge wie in den Einstellungen) nur noch in `server/auth/persons.ts`. Ersetzt sind `listActorChoices`, `listPersonInfo` der Wertung, die Personenabfragen der Statistiken (Einkauf, Todos, Aufgaben, Essen) und die `listPersons(db).map(…)` in Startseite, Kalender und Anmeldung; `SchoolChild` und `listDeviceAdmins` nutzen den Typ. Der Kalender braucht statt der Farbe die Google-E-Mail: `CalendarPerson` (abgeleitet von `PersonRef`) mit `loadCalendarPersons`.
 
-### V-3 Routen-Hilfen mehrfach → #108
+### V-3 Routen-Hilfen mehrfach → #108 – behoben
 
 `requirePerson` viermal mit verschiedenen Fehlertexten (`todos/`, `aufgaben/`, `essen/`, `einkauf/shared.server.ts`); `ensureDefaultList` mit gleichem Namen, aber anderem Rückgabewert in Todos (`boolean`) und Einkauf (`{ lists, created }`); `createTestDb()` liegt im Modul `auth`, wird aber überall genutzt.
+
+- **Behoben in #108:** `requirePerson` nur noch in `server/auth/guards.ts` (einheitlich 401 „Bitte zuerst anmelden.“); die `shared.server.ts` von Todos, Aufgaben, Essen, Einkauf und Schule reichen sie weiter, `attachment-actions.server.ts` nutzt sie direkt. `ensureDefaultList` liefert auch in Todos `{ lists, created }`. `createTestDb()` liegt in `server/db/test-db.ts`. Relative Importe haben überall eine Dateiendung (auch `server/todos/`, Tests in `chores/` und zwei Routen der Personenverwaltung); CLAUDE.md nennt die Regel.
 
 ### V-4 Enum-Spalten untypisiert → #108
 

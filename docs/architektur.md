@@ -118,7 +118,7 @@ flowchart TB
     domain -.-> shared
 ```
 
-Abhängigkeiten zeigen nur nach unten: Routen kennen Fachmodule, Fachmodule kennen die Datenbank, aber nie umgekehrt. Fachmodule bekommen die Datenbank als Parameter (`db: Db`), damit Tests eine In-Memory-Datenbank übergeben können (`src/lib/server/auth/test-db.ts`).
+Abhängigkeiten zeigen nur nach unten: Routen kennen Fachmodule, Fachmodule kennen die Datenbank, aber nie umgekehrt. Fachmodule bekommen die Datenbank als Parameter (`db: Db`), damit Tests eine In-Memory-Datenbank übergeben können (`createTestDb()` aus `src/lib/server/db/test-db.ts`).
 
 ### Verzeichnisse
 
@@ -149,7 +149,7 @@ Abhängigkeiten zeigen nur nach unten: Routen kennen Fachmodule, Fachmodule kenn
 
 | Modul | Verantwortung | Wichtige Dateien |
 | --- | --- | --- |
-| `auth` | PIN-Hash, Anmeldung mit Sperre, Sitzungen, Personen (für Anzeige und Auswahl überall `PersonRef` aus `listPersonRefs`), Familiengeräte, Gerät abmelden mit Admin-PIN | `pin.ts`, `login.ts`, `session.ts`, `persons.ts`, `devices.ts`, `device-logout.ts` |
+| `auth` | PIN-Hash, Anmeldung mit Sperre, Sitzungen, Personen (für Anzeige und Auswahl überall `PersonRef` aus `listPersonRefs`), Familiengeräte, Gerät abmelden mit Admin-PIN, `requirePerson` für Actions | `pin.ts`, `login.ts`, `session.ts`, `persons.ts`, `devices.ts`, `device-logout.ts`, `guards.ts` |
 | `finance` | Familienfinanzen (Issue #114): Konten, Kategorien, Versionen und Posten des Plans, Freigabe mit PIN, Protokoll, Excel-Export (eigener XLSX-Schreiber) | `accounts.ts`, `main-accounts.ts`, `categories.ts`, `plans.ts`, `parse.ts`, `view.ts`, `unlock.ts`, `audit.ts`, `export.ts`, `xlsx/` |
 | `todos` | Todo-Listen, Einträge, Zuständige, Anzeige der Fälligkeiten | `lists.ts`, `items.ts`, `dates.ts`, `stats.ts` |
 | `shopping` | Einkaufslisten, Artikelkatalog, Stammartikel, Kaufhistorie, Offline-Abgleich, Ausgaben | `lists.ts`, `items.ts`, `articles.ts`, `sync.ts`, `spending.ts`, `stats.ts`, `text.ts` |
@@ -162,7 +162,7 @@ Abhängigkeiten zeigen nur nach unten: Routen kennen Fachmodule, Fachmodule kenn
 | `stats` | gemeinsame Hilfen für Statistik-Zeiträume | `common.ts` |
 | `status` | Statusseite (Issue #125): Prüfungen wie `scripts/status.sh` im Container, Stand vom Pi aus `host-status.json` | `index.ts` |
 | `events.ts` | prozessweiter Ereignis-Bus für den Live-Abgleich | – |
-| `db` | Verbindung, Pragmas, Migrationen beim Start, Schema | `index.ts`, `schema.ts` |
+| `db` | Verbindung, Pragmas, Migrationen beim Start, Schema, In-Memory-Datenbank für Tests | `index.ts`, `schema.ts`, `test-db.ts` |
 
 Jedes Modul exportiert seine öffentliche Schnittstelle über `index.ts`; Routen importieren in der Regel von dort. Ausnahmen gibt es noch: Statistik- und Formularmodule (`*/stats.ts`, `calendar/event-form.ts`, `calendar/settings.ts`) und einige Routen mit direktem Schema-Zugriff, vor allem die Personenverwaltung (siehe [Code Review 12/2026](code-review-2026-12.md)).
 
@@ -203,7 +203,7 @@ sequenceDiagram
 **Routen** folgen einem festen Muster (Beispiel `src/routes/(app)/todos/[id]/+page.server.ts`):
 
 - `load` ruft `depends('live:<topic>')` und liefert schlanke, fertig aufbereitete Daten.
-- Jede Action holt die handelnde Person (`requirePerson(locals)`), prüft Eingaben über die Parser des Fachmoduls (`parseItemFields`, `parseChoreForm`, `parseEventForm` …), gibt bei Fehlern `fail(400, { values, errors })` zurück, ruft die Fachfunktion und danach `publish(...)`.
+- Jede Action holt die handelnde Person (`requirePerson(locals)` aus `server/auth/guards.ts`, in den `shared.server.ts` der Bereiche weitergereicht), prüft Eingaben über die Parser des Fachmoduls (`parseItemFields`, `parseChoreForm`, `parseEventForm` …), gibt bei Fehlern `fail(400, { values, errors })` zurück, ruft die Fachfunktion und danach `publish(...)`.
 - Was mehrere Seiten eines Bereichs brauchen, liegt in `shared.server.ts` des Bereichs (`.server`, damit es nie im Browser landet).
 
 ## 5. Datenhaltung
@@ -634,10 +634,10 @@ Weitere, planerische Entscheidungen stehen im [Umsetzungsplan](umsetzungsplan.md
 ## 15. Einen neuen Bereich hinzufügen
 
 1. **Schema** in `src/lib/server/db/schema.ts` ergänzen, `npm run db:generate`, Migration einchecken.
-2. **Fachmodul** `src/lib/server/<bereich>/` mit `index.ts`; Funktionen nehmen `db: Db`, Eingaben werden dort geprüft. Tests mit `createTestDb()`. Kalendertage, „heute“ und Zeitzone nur über `src/lib/dates.ts`, keine eigenen Datumshilfen.
+2. **Fachmodul** `src/lib/server/<bereich>/` mit `index.ts`; Funktionen nehmen `db: Db`, Eingaben werden dort geprüft. Tests mit `createTestDb()` (`server/db/test-db.ts`). Kalendertage, „heute“ und Zeitzone nur über `src/lib/dates.ts`, keine eigenen Datumshilfen.
 3. **Tests** nach [Qualität und Tests](qualitaet.md#5-regeln-für-tests); die Definition of Done dort gilt für jeden neuen Bereich.
 4. **Live-Topic** in `LIVE_TOPICS` (`src/lib/live-topics.ts`) eintragen; Typ und SSE-Endpunkt übernehmen es von dort.
-5. **Routen** unter `src/routes/(app)/<bereich>/`: `load` mit `depends('live:<topic>')`, Actions mit `publish(...)`; Komponente ruft `live('<topic>')`.
+5. **Routen** unter `src/routes/(app)/<bereich>/`: `load` mit `depends('live:<topic>')`, Actions mit `requirePerson(locals)` (`server/auth/guards.ts`) und `publish(...)`; Komponente ruft `live('<topic>')`. Eine Standardliste heißt `ensureDefaultList(db)` und liefert `{ lists, created }` wie in Todos und Einkauf.
 6. **Oberfläche** nach den [UX-Richtlinien](ux-richtlinien.md) mit den gemeinsamen Bausteinen; Menüeintrag in `nav.ts`.
 7. **Hilfe**: Thema in `src/lib/help/topics.ts` und Text in `Help<Bereich>.svelte`.
 8. Wenn Erledigungen zählen sollen: in `activity` protokollieren (`server/score/log.ts`) und Punkte in `score/points.ts`.

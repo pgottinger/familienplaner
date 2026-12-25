@@ -1,7 +1,7 @@
 import { and, asc, desc, eq, inArray, isNotNull, isNull, max, sql } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/sqlite-core';
-import { person, todoItem, todoItemAssignee, todoList } from '../db/schema';
-import type { Db } from '../auth/db-type';
+import { person, todoItem, todoItemAssignee, todoList } from '../db/schema.ts';
+import type { Db } from '../auth/db-type.ts';
 import { formString, type PersonRef } from '../auth/persons.ts';
 import { logTodoDone, unlogTodoDone } from '../score/log.ts';
 import { mayUndoFor, toActor, type ActorRef, type ChangeResult } from '../../score/undo.ts';

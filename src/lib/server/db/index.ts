@@ -2,7 +2,7 @@ import Database from 'better-sqlite3';
 import { drizzle } from 'drizzle-orm/better-sqlite3';
 import { migrate } from 'drizzle-orm/better-sqlite3/migrator';
 import { DATABASE_URL, MIGRATIONS_DIR } from '$app/env/private';
-import * as schema from './schema';
+import * as schema from './schema.ts';
 import { repairVersionMains } from '../finance/main-accounts.ts';
 
 const client = new Database(DATABASE_URL);

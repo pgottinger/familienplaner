@@ -7,7 +7,7 @@ import {
 	rotationIndex,
 	sortByFrequency,
 	startOfUnit
-} from './periods';
+} from './periods.ts';
 
 const day = { unit: 'day', count: 1 } as const;
 const week = { unit: 'week', count: 1 } as const;

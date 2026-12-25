@@ -1,9 +1,9 @@
 import { and, asc, count, eq, ne, sql } from 'drizzle-orm';
-import { person } from '../db/schema';
-import type { Db } from './db-type';
-import { hashPin, isValidPin } from './pin';
-import { checkPersonPin } from './login';
-import { invalidatePersonSessions } from './session';
+import { person } from '../db/schema.ts';
+import type { Db } from './db-type.ts';
+import { hashPin, isValidPin } from './pin.ts';
+import { checkPersonPin } from './login.ts';
+import { invalidatePersonSessions } from './session.ts';
 import { isRole, toRole, type Role } from '../../roles.ts';
 import type { Theme } from '../../theme.ts';
 import { auditPersonDeleted, auditRights } from '../finance/audit.ts';

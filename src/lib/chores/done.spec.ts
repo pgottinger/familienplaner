@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { doneChores, doneDetail, doneWhen } from './done';
+import { doneChores, doneDetail, doneWhen } from './done.ts';
 
 const jaro = { id: 'j', name: 'Jaro' };
 const tina = { id: 't', name: 'Christina' };

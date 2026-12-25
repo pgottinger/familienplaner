@@ -1,14 +1,12 @@
 import { error, fail, type RequestEvent } from '@sveltejs/kit';
 import { db } from '#lib/server/db/index.ts';
 import { publish } from '#lib/server/events.ts';
+import { requirePerson } from '#lib/server/auth/index.ts';
 import { getItemRow, getList, setDone } from '#lib/server/todos/index.ts';
 import { REOPEN_FORBIDDEN } from '#lib/score/undo.ts';
 
 /** Angemeldete Person oder 401 (Actions laufen ohne das Layout-`load`). */
-export function requirePerson(locals: App.Locals): CurrentPerson {
-	if (!locals.person) error(401, 'Nicht angemeldet.');
-	return locals.person;
-}
+export { requirePerson };
 
 /** Liste laden oder 404. */
 export function findList(id: string) {

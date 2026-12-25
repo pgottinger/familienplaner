@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { activity, person, type Activity } from '../db/schema.ts';
-import { createTestDb } from '../auth/test-db.ts';
+import { createTestDb } from '../db/test-db.ts';
 import type { Db } from '../auth/db-type.ts';
 import { addItem as addTodo, createList as createTodoList, setDone } from '../todos/index.ts';
 import {

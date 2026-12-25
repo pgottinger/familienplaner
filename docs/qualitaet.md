@@ -76,7 +76,7 @@ Die Masse der Tests liegt auf den Ebenen 2 und 3: Sie sind schnell (alle zusamme
 
 ### Ebene 3 – Modultests mit SQLite im Speicher
 
-- Fachfunktionen aus `src/lib/server/<bereich>/` gegen eine **frische In-Memory-Datenbank mit allen Migrationen** (`createTestDb()` aus `src/lib/server/auth/test-db.ts`).
+- Fachfunktionen aus `src/lib/server/<bereich>/` gegen eine **frische In-Memory-Datenbank mit allen Migrationen** (`createTestDb()` aus `src/lib/server/db/test-db.ts`).
 - Prüfen ganze Abläufe eines Bereichs: anlegen, ändern, abhaken, löschen mit Rückgängig, Statistik, Offline-Abgleich mit Konflikten.
 - Externe Dienste werden durch übergebene Funktionen ersetzt (Google: `ListEvents`, `GoogleClient`), nie durch Netzaufrufe.
 - Weil jede Testdatei die echten Migrationen anwendet, fällt eine kaputte Migration hier sofort auf.

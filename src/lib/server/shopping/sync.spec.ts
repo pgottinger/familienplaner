@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { eq, sql } from 'drizzle-orm';
 import { activity, person, purchase, shoppingItem, shoppingSyncOp } from '../db/schema.ts';
-import { createTestDb } from '../auth/test-db.ts';
+import { createTestDb } from '../db/test-db.ts';
 import type { Db } from '../auth/db-type.ts';
 import type { SyncOp } from '../../shopping/ops.ts';
 import { getArticle, listCatalog, saveRecurringArticle } from './articles.ts';

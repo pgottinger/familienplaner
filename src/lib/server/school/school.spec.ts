@@ -7,7 +7,7 @@ import {
 	schoolPeriod,
 	schoolSubject
 } from '../db/schema.ts';
-import { createTestDb } from '../auth/test-db.ts';
+import { createTestDb } from '../db/test-db.ts';
 import type { Db } from '../auth/db-type.ts';
 import {
 	changesBetween,
