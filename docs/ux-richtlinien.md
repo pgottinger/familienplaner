@@ -88,9 +88,9 @@ Erledigte Einträge stehen **unter** den offenen in einem aufklappbaren Abschnit
 - **Bereichsseite** (Tab-Ziel): Überschrift `h2` + optional ein Primärknopf rechts; Unterbereiche als Tabs (`EssenTabs`-Muster).
 - **Unterseite:** `BackLink` mit dem **Namen der Zielseite** (gleiches Ziel = gleicher Text), darunter `h2`.
 - Abschnittsüberschriften in Listen: klein, Großbuchstaben, grau – Klasse `ui-section-title`.
-- **Hauptmenü** (Issue #57, Entscheidung 17.12.2026): Die Tab-Leiste am Handy zeigt höchstens **6 Punkte**, alle weiteren stehen unter **„Mehr“** (drei Punkte übereinander) – für alle, nicht nur für Admins. Seitenleiste und Kiosk-Leiste zeigen alle Punkte. Neue Bereiche kommen ans Ende von `navItems`, die ersten sechs bleiben die alltäglichen.
-- **Schule** (Issue #66) ist ein Menüpunkt für alle, auch am Familiengerät (Symbol Buch, U-6), zwischen Statistik und Finanzen, am Handy unter „Mehr“.
-- **Finanzen** (Issue #114) sind ein Menüpunkt nur für die Rolle **Eltern** (Symbol Geldbörse, zwischen Statistik und Einstellungen, am Handy unter „Mehr“), nie am Familiengerät. Kinder und das Gerät sehen unter `/finanzen` nur die schlichte Fehlerseite „Nur für Eltern“.
+- **Hauptmenü** (Issue #57, Entscheidung 17.12.2026): Die Tab-Leiste am Handy zeigt höchstens **6 Punkte**, alle weiteren stehen unter **„Mehr“** (drei Punkte übereinander) – für alle, nicht nur für Admins. Seitenleiste und Kiosk-Leiste zeigen alle Punkte. Neue Bereiche kommen in `navItems` vor **Statistik** und **Einstellungen**, die immer am Schluss stehen; die ersten sechs bleiben die alltäglichen.
+- **Schule** (Issue #66) ist ein Menüpunkt für alle, auch am Familiengerät (Symbol Buch, U-6), zwischen Aufgaben und Finanzen, am Handy unter „Mehr“.
+- **Finanzen** (Issue #114) sind ein Menüpunkt nur für die Rolle **Eltern** (Symbol Geldbörse, zwischen Schule und Statistik, am Handy unter „Mehr“), nie am Familiengerät. Kinder und das Gerät sehen unter `/finanzen` nur die schlichte Fehlerseite „Nur für Eltern“.
 - **Finanzen – Bereich mit Freigabe:** Beim Öffnen fragt `/finanzen/freigabe` die eigene PIN (E-3); die Freigabe gilt 30 Minuten ohne Nutzung. „Finanzen sperren“ steht unten auf der Übersicht.
 - **Einstellungen** sind ein Menüpunkt nur für Admins (Personen, Familiengeräte, Google Kalender, Status). Statuspunkte: Häkchen (teal) = in Ordnung, Warndreieck (amber) mit Text, was zu tun ist; reine Hinweise ohne Symbol. Persönliches (Darstellung, PIN) liegt unter **„Mein Konto“** im Benutzermenü oben rechts.
 

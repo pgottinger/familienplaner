@@ -32,7 +32,10 @@ export interface NavItem {
 	parentOnly?: boolean;
 }
 
-/** Hauptnavigation – Reihenfolge = Reihenfolge in Tab-Leiste und Seitenleiste. */
+/**
+ * Hauptnavigation – Reihenfolge = Reihenfolge in Tab-Leiste und Seitenleiste.
+ * Statistik und Einstellungen stehen immer am Schluss; neue Bereiche kommen davor.
+ */
 export const navItems: NavItem[] = [
 	{
 		href: '/',
@@ -95,16 +98,6 @@ export const navItems: NavItem[] = [
 		offline: false
 	},
 	{
-		href: '/statistik',
-		route: '/(app)/statistik',
-		label: 'Statistik',
-		title: 'Statistik',
-		icon: 'chart',
-		description: 'Familienwertung und Statistiken',
-		phase: null,
-		offline: false
-	},
-	{
 		href: '/schule',
 		route: '/(app)/schule',
 		label: 'Schule',
@@ -124,6 +117,16 @@ export const navItems: NavItem[] = [
 		phase: null,
 		offline: false,
 		parentOnly: true
+	},
+	{
+		href: '/statistik',
+		route: '/(app)/statistik',
+		label: 'Statistik',
+		title: 'Statistik',
+		icon: 'chart',
+		description: 'Familienwertung und Statistiken',
+		phase: null,
+		offline: false
 	},
 	{
 		href: '/einstellungen',

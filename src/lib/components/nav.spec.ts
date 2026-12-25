@@ -23,9 +23,9 @@ describe('Hauptmenü', () => {
 		expect(labels(visibleNavItems(admin, true))).not.toContain('Finanzen');
 		expect(labels(visibleNavItems(admin, true))).toContain('Einstellungen');
 		expect(labels(visibleNavItems(admin)).slice(-4)).toEqual([
-			'Statistik',
 			'Schule',
 			'Finanzen',
+			'Statistik',
 			'Einstellungen'
 		]);
 	});
@@ -41,17 +41,24 @@ describe('Hauptmenü', () => {
 			'Essen',
 			'Aufgaben'
 		]);
-		expect(labels(family.more)).toEqual(['Statistik', 'Schule']);
+		expect(labels(family.more)).toEqual(['Schule', 'Statistik']);
 
 		expect(labels(splitTabs(visibleNavItems(parent)).more)).toEqual([
-			'Statistik',
 			'Schule',
-			'Finanzen'
+			'Finanzen',
+			'Statistik'
 		]);
 
 		const adminTabs = splitTabs(visibleNavItems(admin));
 		expect(adminTabs.tabs).toHaveLength(6);
-		expect(labels(adminTabs.more)).toEqual(['Statistik', 'Schule', 'Finanzen', 'Einstellungen']);
+		expect(labels(adminTabs.more)).toEqual(['Schule', 'Finanzen', 'Statistik', 'Einstellungen']);
+	});
+
+	it('stellt Statistik und Einstellungen immer an den Schluss', () => {
+		expect(labels(visibleNavItems(admin)).slice(-2)).toEqual(['Statistik', 'Einstellungen']);
+		expect(labels(visibleNavItems(parent)).at(-1)).toBe('Statistik');
+		expect(labels(visibleNavItems(child)).at(-1)).toBe('Statistik');
+		expect(labels(visibleNavItems(null)).at(-1)).toBe('Statistik');
 	});
 
 	it('zeigt „Schule“ allen, auch am Familiengerät (#66)', () => {
