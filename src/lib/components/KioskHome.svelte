@@ -1,7 +1,7 @@
 <!--
 	Startseite am Familiengerät (Kioskmodus): Überblick für die ganze Familie statt
 	„Mein Tag“ – Termine aller heute und die nächsten 7 Tage, aktuelle Aufgaben mit Zuständigen
-	(zum Abhaken), fällige Todos aller, Essen und Einkauf. Wer abhakt, wählt sich über „Wer bist du?“.
+	(zum Abhaken), Schule heute/morgen, fällige Todos aller, Essen und Einkauf. Wer abhakt, wählt sich über „Wer bist du?“.
 -->
 <script lang="ts">
 	import { enhance } from '$app/forms';
@@ -10,6 +10,8 @@
 	import Icon from './Icon.svelte';
 	import TodoCheck from './TodoCheck.svelte';
 	import TodoItemRow from './TodoItemRow.svelte';
+	import SchoolCard from './school/SchoolCard.svelte';
+	import type { CardEntry } from '#lib/school/card.ts';
 	import { OFFLINE_OFF } from '#lib/connection.svelte.ts';
 	import { FAMILY_COLOR, colorsFor, stripe } from '#lib/calendar/colors.ts';
 	import { chipTime, relativeDay } from '#lib/calendar/format.ts';
@@ -54,6 +56,8 @@
 		};
 		meals: { date: string; title: string | null; isText: boolean; recipeId: string | null }[];
 		shopping: { id: string; name: string; openCount: number }[];
+		/** Schule (Issue #66): je Kind mit Plan die nächsten Werktage. */
+		school: CardEntry[];
 		/** Ohne Verbindung: alles außer Einkauf ausgegraut und nicht bedienbar. */
 		offline?: boolean;
 	}
@@ -67,6 +71,7 @@
 		todos,
 		meals,
 		shopping,
+		school,
 		offline = false
 	}: Props = $props();
 
@@ -185,6 +190,8 @@
 			</div>
 		{/if}
 		<div class="space-y-8">
+			<!-- Schule heute/morgen für alle Kinder: aus um, Mitnehmen (bleibt offline sichtbar) -->
+			<SchoolCard entries={school} large headingId="k-schule" />
 			<!-- Aufgaben im aktuellen Zeitraum -->
 			<section
 				class={['space-y-3', offline && OFFLINE_OFF]}

@@ -1210,6 +1210,10 @@ try {
 			expect((await (await request(day)).text()).includes('fällt aus'), 'nicht wiederhergestellt');
 		}
 	);
+	await check('Schule', 'Startseite zeigt die Karte „Schule“ mit dem Kind', async () => {
+		const html = await (await request('/')).text();
+		expect(html.includes(`schule?kind=${childId}&amp;tag=`), 'Karte oder Link zum Kind fehlt');
+	});
 	await check('Schule', 'Note eintragen erscheint in der Liste', async () => {
 		const res = await request(`/schule/noten?/add&kind=${childId}`, {
 			form: { person: childId, date: '2026-12-17', subject: 'mathe', grade: '2 -', note: '' }
@@ -1269,6 +1273,10 @@ try {
 		expect(xlsx.status === 403, `Export: Status ${xlsx.status}`);
 	});
 	// Schule am Familiengerät (Entscheidung 25.12.2026): alles erlaubt, auch Pläne und Noten.
+	await check('Schule', 'Familiengerät: Startseite zeigt die Karte „Schule“', async () => {
+		const html = await (await request('/')).text();
+		expect(html.includes(`schule?kind=${benId}&amp;tag=`), 'Karte fehlt am Gerät');
+	});
 	await check('Schule', 'Familiengerät: Stundenplan mit Tab „Noten“ und „Bearbeiten“', async () => {
 		expect(jar.has('device') && !jar.has('session'), 'nicht im Kioskmodus');
 		const res = await request(`/schule?kind=${benId}`);
