@@ -80,9 +80,11 @@ Neue Issues: [#105](https://github.com/pgottinger/familienplaner/issues/105) Off
 
 - **Behoben in #108:** `src/lib/dates.ts` (rein, Client und Server) mit `TIME_ZONE`, `todayInBerlin`, `berlinDay`, `berlinDateTime`, `addDays`, `daysBetween`, `weekdayMon`, `mondayOf`, `isValidDate`; Tests in `dates.spec.ts` (aus `todos/dates.spec.ts`, `periods.spec.ts`, `calendar/time.spec.ts`, `school/time.spec.ts`, `shopping/stats.spec.ts`, `month-view.spec.ts`). Entfernt wurden auch die später hinzugekommenen Doppel in der Schule (`isDate`, `berlinParts` in `school/time.ts`), den Finanzen (`dateOfDate`, `berlinDate`) und `weekStart` der Statistik. `server/todos/dates.ts` enthält nur noch die Anzeige der Fälligkeiten, `server/shopping/dates.ts` nur `daysSince`; `server/calendar/time.ts` rechnet weiter Wandzeiten beliebiger Zeitzonen um (Google).
 
-### V-2 Personen-Referenzen mehrfach → #108
+### V-2 Personen-Referenzen mehrfach → #108 – behoben
 
 `PersonRef` in `server/todos/items.ts:22` und `server/calendar/assign.ts:13`, `PersonInfo` in `server/score/index.ts:50`; Abfragen `listPersonRefs`, `loadPersonRefs`, `listActorChoices` und dreimal `listPersons(db).map(({ id, name, kuerzel, farbe }) => …)` in Routen.
+
+- **Behoben in #108:** Typ `PersonRef` und Abfrage `listPersonRefs(db)` (Reihenfolge wie in den Einstellungen) nur noch in `server/auth/persons.ts`. Ersetzt sind `listActorChoices`, `listPersonInfo` der Wertung, die Personenabfragen der Statistiken (Einkauf, Todos, Aufgaben, Essen) und die `listPersons(db).map(…)` in Startseite, Kalender und Anmeldung; `SchoolChild` und `listDeviceAdmins` nutzen den Typ. Der Kalender braucht statt der Farbe die Google-E-Mail: `CalendarPerson` (abgeleitet von `PersonRef`) mit `loadCalendarPersons`.
 
 ### V-3 Routen-Hilfen mehrfach → #108
 

@@ -149,7 +149,7 @@ Abhängigkeiten zeigen nur nach unten: Routen kennen Fachmodule, Fachmodule kenn
 
 | Modul | Verantwortung | Wichtige Dateien |
 | --- | --- | --- |
-| `auth` | PIN-Hash, Anmeldung mit Sperre, Sitzungen, Personen, Familiengeräte, Gerät abmelden mit Admin-PIN | `pin.ts`, `login.ts`, `session.ts`, `persons.ts`, `devices.ts`, `device-logout.ts` |
+| `auth` | PIN-Hash, Anmeldung mit Sperre, Sitzungen, Personen (für Anzeige und Auswahl überall `PersonRef` aus `listPersonRefs`), Familiengeräte, Gerät abmelden mit Admin-PIN | `pin.ts`, `login.ts`, `session.ts`, `persons.ts`, `devices.ts`, `device-logout.ts` |
 | `finance` | Familienfinanzen (Issue #114): Konten, Kategorien, Versionen und Posten des Plans, Freigabe mit PIN, Protokoll, Excel-Export (eigener XLSX-Schreiber) | `accounts.ts`, `main-accounts.ts`, `categories.ts`, `plans.ts`, `parse.ts`, `view.ts`, `unlock.ts`, `audit.ts`, `export.ts`, `xlsx/` |
 | `todos` | Todo-Listen, Einträge, Zuständige, Anzeige der Fälligkeiten | `lists.ts`, `items.ts`, `dates.ts`, `stats.ts` |
 | `shopping` | Einkaufslisten, Artikelkatalog, Stammartikel, Kaufhistorie, Offline-Abgleich, Ausgaben | `lists.ts`, `items.ts`, `articles.ts`, `sync.ts`, `spending.ts`, `stats.ts`, `text.ts` |

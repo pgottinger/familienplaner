@@ -414,6 +414,23 @@ export function deletePersonError(db: Db, target: PersonRights): string | null {
 	return null;
 }
 
+/** Person zur Anzeige und Auswahl (Avatar, Name), ohne PIN- und Rechtedaten. */
+export interface PersonRef {
+	id: string;
+	name: string;
+	kuerzel: string;
+	farbe: string;
+}
+
+/** Alle Personen als `PersonRef`, Reihenfolge wie in den Einstellungen. */
+export function listPersonRefs(db: Db): PersonRef[] {
+	return db
+		.select({ id: person.id, name: person.name, kuerzel: person.kuerzel, farbe: person.farbe })
+		.from(person)
+		.orderBy(asc(person.createdAt), asc(person.name))
+		.all();
+}
+
 /** Öffentliche Personendaten (ohne PIN-Hash), sortiert nach Erstellung. */
 export function listPersons(db: Db, now = new Date()) {
 	return db

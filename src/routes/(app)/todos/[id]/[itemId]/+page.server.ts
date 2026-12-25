@@ -5,11 +5,11 @@ import {
 	getItem,
 	getList,
 	listLists,
-	listPersonRefs,
 	moveItem,
 	parseItemFields,
 	updateItem
 } from '#lib/server/todos/index.ts';
+import { listPersonRefs } from '#lib/server/auth/index.ts';
 import { todayInBerlin } from '#lib/dates.ts';
 import {
 	MAX_PER_TARGET,

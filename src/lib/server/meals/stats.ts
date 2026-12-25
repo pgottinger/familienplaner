@@ -4,8 +4,9 @@
  * Lieblingsgerichte lange nicht dran waren und wer wie bewertet.
  */
 import { asc, eq, lte } from 'drizzle-orm';
-import { mealPlanEntry, person, recipe, recipeRating, recipeTag, tag } from '../db/schema.ts';
+import { mealPlanEntry, recipe, recipeRating, recipeTag, tag } from '../db/schema.ts';
 import type { Db } from '../auth/db-type.ts';
+import { listPersonRefs, type PersonRef } from '../auth/persons.ts';
 import { RATINGS, type Rating } from '../../meals/ratings.ts';
 import {
 	dayNumber,
@@ -66,7 +67,7 @@ interface Input {
 	recipes: { id: string; title: string }[];
 	ratings: { recipeId: string; personId: string; rating: string }[];
 	recipeTags: { recipeId: string; name: string }[];
-	persons: { id: string; name: string; farbe: string; kuerzel: string }[];
+	persons: PersonRef[];
 }
 
 /** Reine Auswertung (testbar ohne DB). */
@@ -216,11 +217,7 @@ export function mealStats(db: Db, period: StatsPeriodKey, today: string): MealSt
 				.from(recipeTag)
 				.innerJoin(tag, eq(tag.id, recipeTag.tagId))
 				.all(),
-			persons: db
-				.select({ id: person.id, name: person.name, farbe: person.farbe, kuerzel: person.kuerzel })
-				.from(person)
-				.orderBy(asc(person.createdAt))
-				.all()
+			persons: listPersonRefs(db)
 		},
 		periodDays(period),
 		today

@@ -16,7 +16,8 @@ import {
 	setOccurrenceTaken
 } from '../chores/index.ts';
 import { createRecipe, setRating } from '../meals/recipes.ts';
-import { computeLeaderboard, leaderboard, POINTS, type PersonInfo } from './index.ts';
+import type { PersonRef } from '../auth/persons.ts';
+import { computeLeaderboard, leaderboard, POINTS } from './index.ts';
 
 // Sonntag; die Woche beginnt am Montag, 7.12.
 const TODAY = '2026-12-13';
@@ -151,7 +152,7 @@ describe('Protokoll', () => {
 });
 
 describe('Wertung', () => {
-	const persons: PersonInfo[] = [
+	const persons: PersonRef[] = [
 		{ id: 'a', name: 'Anna', kuerzel: 'A', farbe: '#000' },
 		{ id: 'b', name: 'Ben', kuerzel: 'B', farbe: '#000' },
 		{ id: 'c', name: 'Clara', kuerzel: 'C', farbe: '#000' }

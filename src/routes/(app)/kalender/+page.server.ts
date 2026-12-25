@@ -1,6 +1,6 @@
 import { error } from '@sveltejs/kit';
 import { db } from '#lib/server/db/index.ts';
-import { listPersons } from '#lib/server/auth/index.ts';
+import { listPersonRefs } from '#lib/server/auth/index.ts';
 import { getCalendarStatus, listEvents, syncIfStale } from '#lib/server/calendar/index.ts';
 import { daysBetween, todayInBerlin } from '#lib/dates.ts';
 import { listPlan } from '#lib/server/meals/index.ts';
@@ -26,12 +26,7 @@ export const load: PageServerLoad = async ({ url, depends }) => {
 	const view: 'raster' | 'monat' | 'liste' =
 		param === 'liste' || param === 'monat' ? param : 'raster';
 
-	const persons = listPersons(db).map(({ id, name, kuerzel, farbe }) => ({
-		id,
-		name,
-		kuerzel,
-		farbe
-	}));
+	const persons = listPersonRefs(db);
 
 	// Saisonale Illustration zum angezeigten Monat (static/monatsbilder/MM.svg).
 	const image = `/monatsbilder/${month.slice(5, 7)}.svg`;

@@ -9,13 +9,10 @@
  * 2. Sonst: Gäste-E-Mails gegen `person.google_email`.
  * 3. Sonst: keine Person = Spalte „Familie“.
  */
+import type { PersonRef } from '../auth/persons.ts';
 
-export interface PersonRef {
-	id: string;
-	name: string;
-	kuerzel: string;
-	googleEmail: string | null;
-}
+/** Person für die Zuordnung: wie `PersonRef`, statt der Farbe mit Google-E-Mail. */
+export type CalendarPerson = Omit<PersonRef, 'farbe'> & { googleEmail: string | null };
 
 export interface Assignment {
 	/** Titel ohne Präfix (ggf. „(ohne Titel)“). */
@@ -29,7 +26,7 @@ const BRACKET_RE = /^\s*\[([^\]]*)\]\s*:?\s*([\s\S]*)$/;
 const COLON_RE = /^\s*([^:[\]]+):\s*([\s\S]*)$/;
 
 /** Löst die Teile eines Präfixes auf; null, sobald ein Teil keine bekannte Person ist. */
-function resolveParts(prefix: string, persons: PersonRef[]): string[] | null {
+function resolveParts(prefix: string, persons: CalendarPerson[]): string[] | null {
 	const ids: string[] = [];
 	for (const raw of prefix.split(/[+,]/)) {
 		const part = raw.trim().toLowerCase();
@@ -46,7 +43,7 @@ function resolveParts(prefix: string, persons: PersonRef[]): string[] | null {
 /** Erkennt ein Personen-Präfix im Titel; null, wenn keins (vollständig) erkannt wurde. */
 export function parseTitlePrefix(
 	rawTitle: string,
-	persons: PersonRef[]
+	persons: CalendarPerson[]
 ): { title: string; personIds: string[] } | null {
 	const m = BRACKET_RE.exec(rawTitle) ?? COLON_RE.exec(rawTitle);
 	if (!m) return null;
@@ -56,7 +53,7 @@ export function parseTitlePrefix(
 }
 
 /** Personen, deren Google-Adresse unter den Gästen ist (Reihenfolge wie `persons`). */
-export function matchAttendees(attendees: string[], persons: PersonRef[]): string[] {
+export function matchAttendees(attendees: string[], persons: CalendarPerson[]): string[] {
 	if (attendees.length === 0) return [];
 	const emails = new Set(attendees.map((e) => e.trim().toLowerCase()));
 	return persons.filter((p) => p.googleEmail && emails.has(p.googleEmail)).map((p) => p.id);
@@ -65,7 +62,7 @@ export function matchAttendees(attendees: string[], persons: PersonRef[]): strin
 export function assignPersons(
 	rawTitle: string,
 	attendees: string[],
-	persons: PersonRef[]
+	persons: CalendarPerson[]
 ): Assignment {
 	const prefixed = parseTitlePrefix(rawTitle, persons);
 	if (prefixed) return { title: prefixed.title || UNTITLED, personIds: prefixed.personIds };

@@ -3,6 +3,7 @@
  * Zeiträume, Tagesnummern und lückenlose Wochen-/Monatsabschnitte.
  */
 import { mondayOf } from '../../dates.ts';
+import type { PersonRef } from '../auth/persons.ts';
 
 /** Auswählbare Zeiträume der Statistik (Tage; `null` = gesamter Verlauf). */
 export const STATS_PERIODS = [
@@ -99,19 +100,12 @@ export function countByBucket(
 	return [...map].map(([start, value]) => ({ start, value }));
 }
 
-export interface PersonShare {
-	id: string;
-	name: string;
-	farbe: string;
-	kuerzel: string;
+export interface PersonShare extends PersonRef {
 	count: number;
 }
 
 /** Anzahl je Person, absteigend; unbekannte bzw. gelöschte Personen fallen weg. */
-export function countByPerson(
-	ids: (string | null)[],
-	persons: { id: string; name: string; farbe: string; kuerzel: string }[]
-): PersonShare[] {
+export function countByPerson(ids: (string | null)[], persons: PersonRef[]): PersonShare[] {
 	const counts = new Map<string, number>();
 	for (const id of ids) if (id) counts.set(id, (counts.get(id) ?? 0) + 1);
 	return persons

@@ -9,15 +9,9 @@
  * zählen nicht.
  */
 import { and, asc, eq, gte } from 'drizzle-orm';
-import {
-	activity,
-	chore,
-	choreOccurrence,
-	person,
-	type Activity,
-	type Chore
-} from '../db/schema.ts';
+import { activity, chore, choreOccurrence, type Activity, type Chore } from '../db/schema.ts';
 import type { Db } from '../auth/db-type.ts';
+import { listPersonRefs, type PersonRef } from '../auth/persons.ts';
 import { addUnits, frequencyLabel, periodEnd, periodStart } from '../../chores/periods.ts';
 import { choreFrequency } from './index.ts';
 import {
@@ -60,13 +54,6 @@ export interface ChoreStats {
 	countedSince: string | null;
 }
 
-interface PersonInfo {
-	id: string;
-	name: string;
-	farbe: string;
-	kuerzel: string;
-}
-
 type OccurrenceRow = typeof choreOccurrence.$inferSelect;
 
 /** Beginn aller Male einer Aufgabe, die zwischen `from` und `today` beginnen. */
@@ -88,7 +75,7 @@ export function computeChoreStats(
 	chores: Chore[],
 	occurrences: OccurrenceRow[],
 	log: Activity[],
-	persons: PersonInfo[],
+	persons: PersonRef[],
 	days: number | null,
 	today: string,
 	countedSince: string | null
@@ -181,10 +168,7 @@ export function choreStats(
 		.orderBy(asc(activity.at))
 		.get();
 	const chores = db.select().from(chore).orderBy(asc(chore.position)).all();
-	const persons = db
-		.select({ id: person.id, name: person.name, farbe: person.farbe, kuerzel: person.kuerzel })
-		.from(person)
-		.all();
+	const persons = listPersonRefs(db);
 	// Bei „Gesamt“ zählen die Male ab Beginn jeder Aufgabe, nicht erst ab der ersten Erledigung.
 	const starts = chores.map((c) => c.startDate);
 	if (first) starts.push(berlinDay(first.at));

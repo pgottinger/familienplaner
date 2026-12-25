@@ -3,8 +3,9 @@
  * „Erledigte löschen“ erhalten), der offene Bestand aus `todo_item`.
  */
 import { and, asc, eq, gte } from 'drizzle-orm';
-import { activity, person, todoItem, todoList, type Activity } from '../db/schema.ts';
+import { activity, todoItem, todoList, type Activity } from '../db/schema.ts';
 import type { Db } from '../auth/db-type.ts';
+import { listPersonRefs, type PersonRef } from '../auth/persons.ts';
 import {
 	countByBucket,
 	countByPerson,
@@ -48,13 +49,6 @@ export interface TodoStats {
 	firstDoneAt: Date | null;
 }
 
-interface PersonInfo {
-	id: string;
-	name: string;
-	farbe: string;
-	kuerzel: string;
-}
-
 interface OpenRow {
 	title: string;
 	listId: string;
@@ -67,7 +61,7 @@ interface OpenRow {
 export function computeTodoStats(
 	done: Activity[],
 	open: OpenRow[],
-	persons: PersonInfo[],
+	persons: PersonRef[],
 	days: number | null,
 	today: string,
 	firstDoneAt: Date | null,
@@ -155,9 +149,6 @@ export function todoStats(
 		.innerJoin(todoList, eq(todoList.id, todoItem.listId))
 		.all()
 		.filter((t) => t.doneAt === null);
-	const persons = db
-		.select({ id: person.id, name: person.name, farbe: person.farbe, kuerzel: person.kuerzel })
-		.from(person)
-		.all();
+	const persons = listPersonRefs(db);
 	return computeTodoStats(done, open, persons, days, today, first?.at ?? null);
 }

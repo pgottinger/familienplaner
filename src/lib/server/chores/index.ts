@@ -9,7 +9,7 @@ import { formString } from '../auth/persons.ts';
 import { logChoreDone, unlogChoreDone } from '../score/log.ts';
 import { CHORE_POINTS_MAX, CHORE_POINTS_MIN, POINTS } from '../../score/points.ts';
 import { mayUndoFor, toActor, type ActorRef, type ChangeResult } from '../../score/undo.ts';
-import { listPersonRefs, type PersonRef } from '../todos/items.ts';
+import { listPersonRefs, type PersonRef } from '../auth/persons.ts';
 import { addDays } from '../../dates.ts';
 import {
 	addUnits,

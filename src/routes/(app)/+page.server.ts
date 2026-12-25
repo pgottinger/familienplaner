@@ -1,5 +1,5 @@
 import { db } from '#lib/server/db/index.ts';
-import { listPersons } from '#lib/server/auth/index.ts';
+import { listPersonRefs } from '#lib/server/auth/index.ts';
 import { familyTodos, myTodos } from '#lib/server/todos/index.ts';
 import { addDays, daysBetween, todayInBerlin } from '#lib/dates.ts';
 import { listLists as listShoppingLists, listSuggestions } from '#lib/server/shopping/index.ts';
@@ -37,12 +37,7 @@ async function loadCalendar(personId: string, today: string) {
 	const mine = listEventsForPerson(db, personId, today, EVENT_HORIZON_DAYS + 1);
 	const family = listEvents(db, today, today).filter((e) => e.personIds.length === 0);
 	// Für die Farben gemeinsamer Termine.
-	const persons = listPersons(db).map(({ id, name, kuerzel, farbe }) => ({
-		id,
-		name,
-		kuerzel,
-		farbe
-	}));
+	const persons = listPersonRefs(db);
 	return { mine, family, persons, horizonDays: EVENT_HORIZON_DAYS };
 }
 

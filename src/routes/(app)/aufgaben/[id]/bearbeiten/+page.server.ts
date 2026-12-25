@@ -7,7 +7,7 @@ import {
 	parseChoreForm,
 	saveChore
 } from '#lib/server/chores/index.ts';
-import { listPersonRefs } from '#lib/server/todos/index.ts';
+import { listPersonRefs } from '#lib/server/auth/index.ts';
 import { todayInBerlin } from '#lib/dates.ts';
 import { notify, requirePerson } from '../../shared.server.ts';
 import type { Actions, PageServerLoad } from './$types';

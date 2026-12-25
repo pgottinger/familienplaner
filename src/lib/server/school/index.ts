@@ -14,6 +14,7 @@ import {
 	schoolSubject
 } from '../db/schema.ts';
 import type { Db } from '../auth/db-type.ts';
+import type { PersonRef } from '../auth/persons.ts';
 import { addDays } from '../../dates.ts';
 import {
 	planOn,
@@ -30,12 +31,7 @@ export * from './plans.ts';
 export * from './changes.ts';
 export * from './grades.ts';
 
-export interface SchoolChild {
-	id: string;
-	name: string;
-	kuerzel: string;
-	farbe: string;
-}
+export type SchoolChild = PersonRef;
 
 /** Alle Kinder (Rolle „Kind“) in der Reihenfolge der Personenliste. */
 export function listChildren(db: Db): SchoolChild[] {

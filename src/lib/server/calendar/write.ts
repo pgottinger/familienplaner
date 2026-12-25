@@ -5,7 +5,7 @@
  * Dienstkonten ohne Domain-Wide Delegation dürfen keine Teilnehmer einladen.
  */
 import type { NewCalendarEvent, NewEventRecurrence } from '../../calendar/types.ts';
-import { parseTitlePrefix, type PersonRef } from './assign.ts';
+import { parseTitlePrefix, type CalendarPerson } from './assign.ts';
 import type { GoogleEventInput } from './google.ts';
 import { TIME_ZONE, addDays } from '../../dates.ts';
 import { zonedTimeToInstant } from './time.ts';
@@ -27,14 +27,14 @@ function safeToken(value: string): string | null {
 export function buildSummary(
 	title: string,
 	personIds: string[],
-	persons: PersonRef[]
+	persons: CalendarPerson[]
 ): string | null {
 	const clean = title.trim();
 	const selected = persons.filter((p) => personIds.includes(p.id));
 	if (selected.length !== new Set(personIds).size) return null; // unbekannte ID
 	if (selected.length === 0) return clean;
 
-	for (const pick of [(p: PersonRef) => p.kuerzel, (p: PersonRef) => p.name]) {
+	for (const pick of [(p: CalendarPerson) => p.kuerzel, (p: CalendarPerson) => p.name]) {
 		const tokens = selected.map((p) => safeToken(pick(p)));
 		if (tokens.some((t) => t === null)) continue;
 		const summary = `${tokens.join('+')}: ${clean}`;
@@ -97,7 +97,7 @@ export function buildRecurrence(
 /** Body für events.insert; null, wenn sich die Personen nicht codieren lassen. */
 export function buildInsertBody(
 	input: NewCalendarEvent,
-	persons: PersonRef[]
+	persons: CalendarPerson[]
 ): GoogleEventInput | null {
 	const summary = buildSummary(input.title, input.personIds, persons);
 	if (summary === null) return null;
