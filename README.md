@@ -20,20 +20,33 @@ Die App läuft auf einem Raspberry Pi zu Hause, die Daten bleiben in Familienhan
 
 <table>
   <tr>
-    <td align="center"><img src="docs/screenshots/start.jpg" width="210" alt="Startseite „Mein Tag“ mit Terminen und Todos"><br><sub>Mein Tag</sub></td>
-    <td align="center"><img src="docs/screenshots/kalender-monat.jpg" width="210" alt="Kalender in der Monatsansicht"><br><sub>Kalender – Monat</sub></td>
-    <td align="center"><img src="docs/screenshots/einkauf.jpg" width="210" alt="Einkaufsliste mit Vorschlägen"><br><sub>Einkauf</sub></td>
-    <td align="center"><img src="docs/screenshots/todos.jpg" width="210" alt="Todos mit Zuständigen und Fälligkeiten"><br><sub>Todos</sub></td>
+    <td align="center"><img src="website/img/start.jpg" width="210" alt="Startseite „Mein Tag“ mit Terminen und Schule"><br><sub>Mein Tag</sub></td>
+    <td align="center"><img src="website/img/kalender-monat.jpg" width="210" alt="Kalender in der Monatsansicht"><br><sub>Kalender – Monat</sub></td>
+    <td align="center"><img src="website/img/einkauf.jpg" width="210" alt="Einkaufsliste mit Vorschlägen"><br><sub>Einkauf</sub></td>
+    <td align="center"><img src="website/img/todos.jpg" width="210" alt="Todos mit Zuständigen und Fälligkeiten"><br><sub>Todos</sub></td>
   </tr>
   <tr>
-    <td align="center"><img src="docs/screenshots/termin-neu.jpg" width="210" alt="Formular „Neuer Termin“"><br><sub>Termin anlegen</sub></td>
-    <td align="center"><img src="docs/screenshots/einkauf-statistik.jpg" width="210" alt="Einkaufsstatistik"><br><sub>Einkaufsstatistik</sub></td>
-    <td align="center"><img src="docs/screenshots/dunkel.jpg" width="210" alt="Kalender im Dunkelmodus"><br><sub>Dunkelmodus</sub></td>
-    <td align="center"><img src="docs/screenshots/querformat.jpg" width="210" alt="Kalender im Querformat auf dem Handy"><br><sub>Querformat</sub></td>
+    <td align="center"><img src="website/img/essen.jpg" width="210" alt="Essensplan der nächsten Tage"><br><sub>Essensplan</sub></td>
+    <td align="center"><img src="website/img/aufgaben.jpg" width="210" alt="Wochenaufgaben reihum"><br><sub>Wochenaufgaben</sub></td>
+    <td align="center"><img src="website/img/schule.jpg" width="210" alt="Stundenplan mit Fächern"><br><sub>Schule</sub></td>
+    <td align="center"><img src="website/img/sparen.jpg" width="210" alt="Kindersparplan mit Kontostand und Prognose"><br><sub>Sparen</sub></td>
+  </tr>
+  <tr>
+    <td align="center"><img src="website/img/termin-neu.jpg" width="210" alt="Formular „Neuer Termin“"><br><sub>Termin anlegen</sub></td>
+    <td align="center"><img src="website/img/einkauf-statistik.jpg" width="210" alt="Einkaufsstatistik"><br><sub>Einkaufsstatistik</sub></td>
+    <td align="center"><img src="website/img/statistik.jpg" width="210" alt="Familienwertung der Woche"><br><sub>Wertung</sub></td>
+    <td align="center"><img src="website/img/dunkel.jpg" width="210" alt="Kalender im Dunkelmodus"><br><sub>Dunkelmodus</sub></td>
   </tr>
 </table>
 
-<p align="center"><img src="docs/screenshots/kalender-plan.jpg" width="900" alt="Familienkalender als Plan mit einer Spalte pro Person"><br><sub>Der Familienkalender als Plan: eine Spalte pro Person, Termine für alle als durchgehendes Band, mehrtägige Termine als Balken</sub></p>
+<p align="center"><img src="website/img/kalender-plan.jpg" width="900" alt="Familienkalender als Plan mit einer Spalte pro Person"><br><sub>Der Familienkalender als Plan: eine Spalte pro Person, Termine für alle als durchgehendes Band, mehrtägige Termine als Balken</sub></p>
+
+<table>
+  <tr>
+    <td align="center"><img src="website/img/familiengeraet.jpg" width="560" alt="Familiengerät im Querformat mit Terminen, Schule, Aufgaben, Essen und Einkauf"><br><sub>Das Familiengerät in der Küche</sub></td>
+    <td align="center"><img src="website/img/querformat.jpg" width="300" alt="Kalender im Querformat auf dem Handy"><br><sub>Querformat auf dem Handy</sub></td>
+  </tr>
+</table>
 
 <sub>Alle Bilder zeigen eine erfundene Demo-Familie.</sub>
 
