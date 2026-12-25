@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { count } from 'drizzle-orm';
-import { person, todoItem, todoItemAssignee } from '../db/schema';
+import { activity, person, todoItem, todoItemAssignee } from '../db/schema';
 import { createTestDb } from '../auth/test-db';
 import type { Db } from '../auth/db-type';
 import {
@@ -193,9 +193,56 @@ describe('Todo-Einträge', () => {
 		setDone(db, id, true, anna, new Date('2026-12-10T18:01:00Z'));
 		expect(db.select().from(todoItem).get()!.doneBy).toBe(ben);
 
-		setDone(db, id, false, anna);
+		setDone(db, id, false, ben);
 		expect(getItem(db, id, TODAY)).toMatchObject({ done: false, doneByName: null });
 		expect(db.select().from(todoItem).get()!.doneAt).toBeNull();
+	});
+
+	describe('Wieder öffnen (TM-06)', () => {
+		const NOW = new Date('2026-12-10T18:00:00Z');
+		let id: string;
+
+		beforeEach(() => {
+			id = addItem(db, list, fields('Keller'), anna);
+			setDone(db, id, true, ben, NOW);
+		});
+
+		it('ein Kind kann ein von jemand anderem erledigtes Todo nicht wieder öffnen', () => {
+			expect(setDone(db, id, false, { id: anna, role: 'child' })).toBe('forbidden');
+			expect(getItem(db, id, TODAY)).toMatchObject({
+				done: true,
+				doneByName: 'Ben',
+				doneById: ben
+			});
+			expect(db.select().from(activity).all()).toHaveLength(1);
+		});
+
+		it('die Person selbst kann ihr erledigtes Todo wieder öffnen, der Wertungseintrag fällt weg', () => {
+			expect(setDone(db, id, false, { id: ben, role: 'child' })).toBe('ok');
+			expect(getItem(db, id, TODAY)).toMatchObject({ done: false, doneById: null });
+			expect(db.select().from(activity).all()).toHaveLength(0);
+		});
+
+		it('ein Elternteil kann fremde Erledigungen wieder öffnen', () => {
+			expect(setDone(db, id, false, { id: anna, role: 'parent' })).toBe('ok');
+			expect(getItem(db, id, TODAY)!.done).toBe(false);
+			expect(db.select().from(activity).all()).toHaveLength(0);
+		});
+
+		it('ohne Person erledigt (z. B. Person gelöscht): jeder darf wieder öffnen', () => {
+			db.update(todoItem).set({ doneBy: null }).run();
+			expect(setDone(db, id, false, anna)).toBe('ok');
+			expect(getItem(db, id, TODAY)!.done).toBe(false);
+		});
+
+		it('ein offenes Todo „wieder öffnen“ ändert nichts und ist erlaubt', () => {
+			setDone(db, id, false, ben);
+			expect(setDone(db, id, false, anna)).toBe('ok');
+		});
+
+		it('ein unbekanntes Todo ergibt not-found', () => {
+			expect(setDone(db, 'gibt-es-nicht', true, anna)).toBe('not-found');
+		});
 	});
 
 	it('sortiert offene nach Fälligkeit (ohne Datum zuletzt), dann Position; Erledigte getrennt', () => {

@@ -55,10 +55,13 @@
 		</div>
 
 		<div class="order-3 space-y-6">
+			{#if form && 'toggleError' in form && form.toggleError}
+				<p role="alert" class="ui-alert-error">{form.toggleError}</p>
+			{/if}
 			{#if data.open.length > 0}
 				<ul class={listClass} aria-label="Offen">
 					{#each data.open as item (item.id)}
-						<TodoItemRow {item} href={editHref(item.id)} />
+						<TodoItemRow {item} href={editHref(item.id)} viewer={data} />
 					{/each}
 				</ul>
 			{:else}
@@ -77,7 +80,7 @@
 					</summary>
 					<ul class={listClass} aria-label="Erledigt">
 						{#each data.done as item (item.id)}
-							<TodoItemRow {item} href={editHref(item.id)} />
+							<TodoItemRow {item} href={editHref(item.id)} viewer={data} />
 						{/each}
 					</ul>
 					<form

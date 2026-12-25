@@ -134,11 +134,11 @@ Legende: ✅ wirksam umgesetzt · ⚠️ Befund (siehe Abschnitt 7) · ➖ akzep
 | S | Sitzungs-Token stehlen oder erraten | ✅ 24 Byte Zufall, nur SHA-256 in der DB, `httpOnly`, `secure`, `sameSite=lax` (`session.ts`) |
 | S | Open Redirect nach dem Login | ✅ `safeRedirectTarget` (`login.ts`) mit Test |
 | T | CSRF von fremden Seiten | ✅ Origin-Prüfung von SvelteKit für Formular-Content-Types; JSON-Endpunkt braucht Preflight; `sameSite=lax`; `form-action 'self'` |
-| T | Daten anderer Personen ändern (IDOR) | ✅ in der Familie bewusst keine privaten Daten; eigene Einstellungen (Theme, PIN) nutzen `locals.person.id`; ⚠️ **TM-06** Wertung |
+| T | Daten anderer Personen ändern (IDOR) | ✅ in der Familie bewusst keine privaten Daten; eigene Einstellungen (Theme, PIN) nutzen `locals.person.id`; ✅ Wertung: fremde Erledigungen nur die Person selbst oder Eltern zurücknehmen (TM-06, #98) |
 | T | SQL-Injection | ✅ ausschließlich Drizzle bzw. `sql`-Template |
-| R | Abstreiten, wer etwas abgehakt/zurückgenommen hat | ⚠️ **TM-06** |
+| R | Abstreiten, wer etwas abgehakt/zurückgenommen hat | ✅ fremde Erledigungen nehmen nur die Person selbst oder Eltern zurück, Offline-Zeitpunkte höchstens 14 Tage zurück (TM-06, #98); ➖ Rücknahme selbst wird nicht protokolliert |
 | I | XSS über Inhalte (Rezepte, Google-Termine) | ✅ kein `{@html}`, CSP mit Nonce; Rezept- und Google-Links mit `isWebUrl` (`src/lib/url.ts`; TM-07, behoben in #99) |
-| I | Personenliste auf der Login-Seite ohne Anmeldung | ➖ im Tailnet gewollt; im Heimnetz ⚠️ **TM-10** |
+| I | Personenliste auf der Login-Seite ohne Anmeldung | ➖ im Tailnet gewollt; im Heimnetz nur mit getrenntem Gäste-/IoT-WLAN, optional nur bekannte Geräte (**TM-10**, #102) |
 | I | Persönliche Seiten im HTTP-Cache | ✅ `cache-control: private, no-store`, `Clear-Site-Data` beim Abmelden |
 | D | Große Anfragen | ✅ Body-Limit 512 KB, höchstens 500 Sync-Operationen |
 | D | Viele SSE-Verbindungen eines angemeldeten Geräts | ➖ (nur angemeldet, Familie) |
@@ -159,7 +159,7 @@ Neuer Akteur für diese Grenze: ein neugieriges Kind **mit eigener Anmeldung** (
 | I | URL raten, `__data.json`, Actions, Export | ✅ drei Schichten (Hook, Layout, jede Route) mit `finance-guard.spec.ts` und Smoke-Test |
 | I | Live-Ereignisse | ✅ `finance` nur an Eltern (`PARENT_ONLY_TOPICS`), Ereignis ohne Daten |
 | I | Browser-Cache, Service Worker, Logs | ✅ `no-store`, Finanzseiten nie im Cache (Test), keine Werte in Logs (Test) |
-| I | Datenbank-Kopien und lokale Sicherungen | ⚠️ **TM-08** (#100) – jetzt mit Finanzdaten, Priorität höher |
+| I | Datenbank-Kopien und lokale Sicherungen | ✅ `backups/` nur für den Nutzer (700/600), Doku korrigiert (**TM-08**, #100); ➖ die Kopien selbst bleiben unverschlüsselt |
 | D | Viele Posten oder Versionen | ✅ Obergrenzen im Fachmodul (auch Kredite, Fördermodelle, Fassungen, Kinder je Vertrag) |
 | T | Manipulierte Parameter eines Fördermodells (JSON) | ✅ strenge Prüfung beim Speichern und Lesen (`parseSubsidyParams`); ungültige Werte rechnen nicht |
 | I | Geburtsdaten (Altersvorsorge, Stufe 4) | ✅ nur am Vertrag im Finanzbereich, nicht an `person`; nicht im Protokoll, nicht in Logs |
@@ -184,7 +184,7 @@ Neuer Akteur für diese Grenze: ein neugieriges Kind **mit eigener Anmeldung** (
 | S | Fremdes Gerät im Tailnet | ✅ Zugriffsregeln (Kinder nur `tcp:443`), 2FA der Konten, Geräteliste prüfen; Device Approval/Tailnet Lock optional ([setup.md 2.5](setup.md#25-zusätzliche-absicherung-falls-im-plan-enthalten)) |
 | I | Mitlesen | ✅ HTTPS bis zum Pi, HSTS; App nur an `127.0.0.1` |
 | I/E | Öffentliche Freigabe per Funnel | ✅ ausdrücklich verboten, `tailscale serve status` prüfen |
-| S/I | Jedes WLAN-Gerät erreicht die App (Caddy) | ⚠️ **TM-10** |
+| S/I | Jedes WLAN-Gerät erreicht die App (Caddy) | ✅ Voraussetzung getrenntes Gäste-/IoT-WLAN, optional `LAN_ALLOWED_IPS` (**TM-10**, #102) |
 
 ### TB4 App ↔ Datenbank und Dateisystem
 
@@ -192,7 +192,7 @@ Neuer Akteur für diese Grenze: ein neugieriges Kind **mit eigener Anmeldung** (
 | --- | --- | --- |
 | T | Code im Container verändern | ✅ `read_only`, Code root-eigen, Nutzer `node`, `cap_drop: ALL`, `no-new-privileges` |
 | I | Google-Schlüssel aus dem Container | ✅ nur lesend gemountet, nicht im Image (`.dockerignore`); lesbar für den App-Prozess (nötig) |
-| I | PINs aus einer Kopie der Datenbank | ⚠️ **TM-08** |
+| I | PINs aus einer Kopie der Datenbank | ➖ kurze PINs aus einer Kopie in Minuten herauszufinden – Hinweis gegen Wiederverwendung an der PIN-Eingabe und in der Hilfe (**TM-08**, #100); Pepper offen |
 | T | Fehlerhafte Migration | ✅ Backup vor Update, automatisches Zurückrollen (`update.sh`) |
 | D | Speicher voll durch Foto-Uploads (Anhänge, Issue #67) | ✅ nur angemeldet; 5 MB je Datei (`BODY_SIZE_LIMIT` 6 MB), 10 je Ziel, 2 GB insgesamt; Löschfristen und täglicher Aufräumjob; `status.sh` warnt ab 1 GB |
 | T/E | Untergeschobene Datei (HTML, SVG mit Skript) als „Foto“; Pfad aus der Anfrage | ✅ Typ an den ersten Bytes, nur JPEG/PNG/WebP; Auslieferung mit gespeichertem Typ, `nosniff` und CSP `sandbox`; Dateiname nur aus der UUID der Datenbank |
@@ -213,7 +213,7 @@ Neuer Akteur für diese Grenze: ein neugieriges Kind **mit eigener Anmeldung** (
 | STRIDE | Bedrohung | Bewertung |
 | --- | --- | --- |
 | E | Vom Nutzer änderbares Skript läuft als root | ⚠️ **TM-09** (`lan-cert.sh` per root-Crontab) |
-| I | Unverschlüsselte Datenbank-Kopien | ⚠️ **TM-08** (`backups/`) |
+| I | Unverschlüsselte Datenbank-Kopien | ✅ `backups/` mit 700, Sicherungen mit 600 (`update.sh`), `backup.sh` mit `umask 077` (**TM-08**, #100) |
 | I | Geheimnisse im Container oder Image | ✅ `backup.env`, `.restic-password` bewusst außerhalb von `.env`; `.dockerignore` |
 | T/D | Kompromittierter Pi löscht auch die Backups | ➖ Issue #73 (zweite Kopie außer Haus) |
 | E | Docker-Gruppe = root | ✅ Nutzer nicht in `docker`, Skripte brechen mit sudo ab (`update.sh`, `backup.sh`) |
@@ -238,11 +238,11 @@ Neuer Akteur für diese Grenze: ein neugieriges Kind **mit eigener Anmeldung** (
 | TM-03 (#95) | Admin-Aktionen ohne erneute PIN; übernommene Sitzung kann sich festsetzen | E, S | **mittel** | `src/routes/(app)/einstellungen/geraete/+page.server.ts:27-36`, `.../personen/[id]/+page.server.ts:67-80`, `.../personen/neu/+page.server.ts:14-27`, `docs/sicherheit.md` Abschnitt 8 | PIN der handelnden Admin-Person für kritische Aktionen; Vorfall-Ablauf ergänzen |
 | TM-04 (#96) | „Wer bist du?“ übernimmt das Admin-Flag der gewählten Person – **behoben in #96** | E | niedrig | `src/lib/server/auth/devices.ts:113-116`, `src/hooks.server.ts:85, 96-98` | `actorPerson` liefert immer `isAdmin: false`; Test |
 | TM-05 (#97) | Kiosk-Regel prüft den rohen statt den dekodierten Pfad – **behoben in #97** | T | niedrig | `src/lib/kiosk.ts:62-64`, `src/hooks.server.ts:106` | Entscheidung über `event.route.id` statt `url.pathname`; Test mit kodiertem Pfad |
-| TM-06 (#98) | Wertung: fremde Erledigungen spurlos zurücknehmbar, Zeitpunkte rückdatierbar | T, R | niedrig | `src/lib/server/chores/index.ts:591-594, 622-626`, `src/lib/server/todos/items.ts:193-194`, `src/lib/server/shopping/sync.ts:114, 167` | Rücknahme protokollieren oder einschränken; Untergrenze für `at` |
+| TM-06 (#98) | Wertung: fremde Erledigungen spurlos zurücknehmbar, Zeitpunkte rückdatierbar – **behoben in #98** | T, R | niedrig | `src/lib/server/chores/index.ts:591-594, 622-626`, `src/lib/server/todos/items.ts:193-194`, `src/lib/server/shopping/sync.ts:114, 167` | Rücknahme protokollieren oder einschränken; Untergrenze für `at` |
 | TM-07 (#99) | Google-Link (`htmlLink`) ohne Protokollprüfung – **behoben in #99** | T, I | niedrig | `src/lib/server/calendar/sync.ts:104`, `src/lib/components/CalendarEventDetails.svelte:150`, `src/routes/(app)/kalender/termin/[id]/bearbeiten/+page.svelte:99` | Beim Abgleich mit `isWebUrl` prüfen (Regel aus sicherheit.md) |
-| TM-08 (#100) | PIN-Hashes in Datenbank-Kopien in Minuten knackbar; lokale Sicherungen offen lesbar | I | niedrig | `src/lib/server/auth/pin.ts:4, 11`, `scripts/update.sh:121-126`, `docs/sicherheit.md` Abschnitt 2 | Doku korrigieren, `backups/` nur für den Nutzer, optional Pepper aus `.env` |
+| TM-08 (#100) | PIN-Hashes in Datenbank-Kopien in Minuten knackbar; lokale Sicherungen offen lesbar – **behoben in #100** (ohne Pepper) | I | niedrig | `src/lib/server/auth/pin.ts:4, 11`, `scripts/update.sh:121-126`, `docs/sicherheit.md` Abschnitt 2 | Doku korrigieren, `backups/` nur für den Nutzer, optional Pepper aus `.env` |
 | TM-09 (#101) | `lan-cert.sh` per root-Crontab führt vom Nutzer änderbaren Code als root aus | E | niedrig | `docs/setup.md:299`, `scripts/lan-cert.sh:18-21, 25-27` | Keine Repo-Skripte als root; sudoers-Regel nur für genau `tailscale cert` oder root-eigenes Skript |
-| TM-10 (#102) | Heimnetz-Zugang macht Login und Personenliste für jedes WLAN-Gerät erreichbar | S, I | niedrig | `docker-compose.yml:55`, `docs/setup.md:245, 308`, `src/routes/login/+page.server.ts:21-26` | Nur mit getrenntem Gäste-/IoT-WLAN nutzen; erst nach TM-01; ggf. Caddy auf bekannte Adressen begrenzen |
+| TM-10 (#102) | Heimnetz-Zugang macht Login und Personenliste für jedes WLAN-Gerät erreichbar – **behoben in #102** | S, I | niedrig | `docker-compose.yml:55`, `docs/setup.md:245, 308`, `src/routes/login/+page.server.ts:21-26` | Nur mit getrenntem Gäste-/IoT-WLAN nutzen; erst nach TM-01; ggf. Caddy auf bekannte Adressen begrenzen |
 | TM-11 (#103) | Jeder am Familiengerät kann das Gerät abmelden (= löschen) | D | niedrig | `src/routes/logout/+page.server.ts:26-30`, `src/lib/components/KioskShell.svelte:197-209` | Gerät nur mit Admin-PIN abmelden |
 
 ### TM-01 PIN-Sperre lässt sich mit gleichzeitigen Anfragen umgehen (hoch) – #93
@@ -332,6 +332,11 @@ Der Vorfall-Ablauf „Handy verloren“ ([sicherheit.md, Abschnitt 8](sicherheit
 
 **Empfehlung:** Zurücknehmen fremder Erledigungen entweder nur der Person selbst und Admins erlauben oder als eigenes Ereignis protokollieren („von X zurückgenommen“); `at` im Abgleich auf z. B. höchstens 14 Tage zurück begrenzen.
 
+**Behoben in #98:**
+- **Einschränken statt protokollieren** (Entscheidung des Nutzers): Eine von jemand anderem erledigte Wochenaufgabe bzw. ein erledigtes Todo darf nur die Person selbst oder ein Elternteil wieder öffnen (`mayUndoFor` in `src/lib/score/undo.ts`; Eltern = Rolle `parent`, Admin setzt sie voraus). Ebenso darf eine Übernahme nur abgeben, wer übernommen hat, oder ein Elternteil. Geprüft wird im Fachmodul in derselben Transaktion (`setOccurrenceDone`, `setOccurrenceTaken`, `setDone` liefern `forbidden`), die Actions antworten mit 403 und einer deutschen Meldung. Erledigungen ohne Person (z. B. Person gelöscht) darf jeder zurücknehmen. Am Familiengerät liefert `actorPerson` immer die Rolle Kind (TM-04): Dort nimmt nur die Person selbst zurück; Eltern nach persönlicher Anmeldung. Die Oberfläche sperrt den Abhak-Kreis für Unberechtigte (blass, Grund im `title`) bzw. blendet „Wieder öffnen“ auf der Aufgabenseite aus; am Familiengerät entscheidet der Server nach „Wer bist du?“.
+- **Rückdatierung:** Der Offline-Abgleich übernimmt Zeitpunkte vom Gerät höchstens `MAX_BACKDATE_DAYS` = 14 Tage zurück (`clampClientTime`); ältere Werte werden auf die Grenze gesetzt statt verworfen, damit ein lange offline gewesenes Handy nichts verliert. Die Konfliktregel beim Zurücknehmen eines Hakens vergleicht weiter mit dem ungekürzten Zeitpunkt. Andere Stellen, an denen die Wertung einen Zeitpunkt vom Gerät übernimmt, gibt es nicht.
+- Tests in `undo.spec.ts`, `chores.spec.ts`, `todos.spec.ts` und `sync.spec.ts`. Der Befund bleibt zur Nachvollziehbarkeit stehen.
+
 ### TM-07 Google-Link (`htmlLink`) ohne Protokollprüfung (niedrig) – #99
 
 **Beleg:** `htmlLink` aus der Google-Antwort wird ungeprüft gespeichert (`calendar/sync.ts:104`) und als `href` ausgegeben (`CalendarEventDetails.svelte:150`, `kalender/termin/[id]/bearbeiten/+page.svelte:99`). Das [Sicherheitskonzept](sicherheit.md#eingaben-und-ausgaben) sagt: „Links aus Daten (Rezept-Quelle, Google-Termin) nur mit `http:`/`https:`“ – für Rezepte ist das umgesetzt (`meals/validate.ts`, `isWebUrl`), für Google nicht.
@@ -354,6 +359,8 @@ Der Vorfall-Ablauf „Handy verloren“ ([sicherheit.md, Abschnitt 8](sicherheit
 
 **Empfehlung:** Doku korrigieren (PIN-Hashes schützen kurze PINs nicht) und in der Hilfe raten, keine anderswo genutzte PIN zu wählen; `backups/` mit `chmod 700` anlegen (`umask 077` in `update.sh`); optional ein geheimer Pepper aus `.env` (HMAC vor scrypt), dann reicht die Datenbank allein nicht; seit #57 steckt in jeder Datenbank-Kopie auch der Google-Schlüssel; Testkopien nach Gebrauch löschen (steht schon in sicherheit.md, Abschnitt 5).
 
+**Behoben in #100 (ohne Pepper):** Das Sicherheitskonzept sagt jetzt, dass PIN-Hashes kurze PINs nicht schützen und jede Datenbank-Kopie den Google-Schlüssel (`app_setting`) enthält. An der PIN-Eingabe (Mein Konto, Person anlegen/bearbeiten, Einrichtung) steht „keine anderswo genutzte PIN (Handy, Bankkarte)“, die Hilfe zu Mein Konto und Personen erklärt den Grund. `update.sh` legt `backups/` mit 700 an und setzt alle Sicherungen auf 600 (auch ältere); die `umask 077` gilt dort nur für die Sicherung, weil Dateien aus `git merge` sonst 600 würden und im Image für den Nutzer `node` unlesbar wären. `backup.sh` läuft ganz mit `umask 077`. Der optionale Pepper (HMAC mit einem Geheimnis aus `.env` vor scrypt) ist **nicht** umgesetzt: Er bräuchte eine Umstellung aller bestehenden Hashes (beim nächsten Login oder per PIN-Reset) und ginge mit `.env` im restic-Backup ohnehin zusammen mit der Datenbank verloren – offen als Entscheidung. Der Befund bleibt zur Nachvollziehbarkeit stehen.
+
 ### TM-09 `lan-cert.sh` per root-Crontab führt vom Nutzer änderbaren Code als root aus (niedrig) – #101
 
 **Beleg:** `docs/setup.md:299` empfiehlt, `scripts/lan-cert.sh` in der Crontab von **root** laufen zu lassen. Das Skript liegt im Repo-Verzeichnis, gehört dem Nutzer und wird von jedem Update (`git merge` in `update.sh`) ersetzt. Es ruft selbst `sudo` auf (`lan-cert.sh:18-21, 25-27`), sodass auch die Alternative „sudoers-Regel nur für `tailscale cert`“ nicht reicht (es braucht zusätzlich `chown`, `chmod`, `docker`). Anders als `update.sh` und `backup.sh` bricht es unter root nicht ab.
@@ -373,6 +380,8 @@ Der Vorfall-Ablauf „Handy verloren“ ([sicherheit.md, Abschnitt 8](sicherheit
 **Schweregrad niedrig:** Wahrscheinlichkeit niedrig (optional, nur zu Hause), Auswirkung mittel – nach Behebung von TM-01 nur noch niedrig.
 
 **Empfehlung:** In `setup.md` 5a festhalten: Heimnetz-Zugang nur mit getrenntem Gäste- und IoT-WLAN; TM-01 vorher beheben; optional in Caddy per `remote_ip` auf bekannte Geräte (feste DHCP-Adressen) begrenzen. Zu prüfen: ob das Profil `lan` auf dem Pi aktiv ist.
+
+**Behoben in #102:** `setup.md` 5a nennt das getrennte Gäste-/IoT-WLAN und die Behebung von TM-01 (#93) als Voraussetzungen. Neu ist 5a.6: `caddy/Caddyfile` lässt mit `LAN_ALLOWED_IPS` in `.env` nur bekannte Adressen durch (Matcher `remote_ip`, andere bekommen 403 ohne Anmeldeseite und Namen); ohne die Variable sind wie bisher alle erlaubt. Das ist ein zusätzlicher Riegel, keine Anmeldung – Adressen lassen sich im Heimnetz übernehmen. Ob das Profil `lan` auf dem Pi aktiv ist, bleibt dort zu prüfen (`grep COMPOSE_PROFILES .env`, `sudo docker compose ps`). Der Befund bleibt zur Nachvollziehbarkeit stehen.
 
 ### TM-11 Jeder am Familiengerät kann das Gerät abmelden (niedrig) – #103
 

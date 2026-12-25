@@ -30,7 +30,7 @@ Wo diese Maßnahmen im aktuellen Stand Lücken haben, steht im [Bedrohungsmodell
 | Anhänge (Issue #67) | Fotos von Elternbriefen, Einladungen, Schreiben an Todos und Terminen | **hoch** (Namen, Adressen, Gesundheit, Schule) | mittel | niedrig (Backup; die meisten werden nach 30 Tagen ohnehin gelöscht) |
 | Schule (Issue #66) | Stundenpläne der Kinder mit Betreuung, Noten | **hoch** (der Plan verrät, wann ein minderjähriges Kind wo und allein unterwegs ist; Noten sind persönlich) | mittel (ein falsches „aus um“ heißt: ein Kind wartet) | niedrig |
 | Listen, Essensplan, Aufgaben, Statistik | Einkäufe, Ausgaben, wer was erledigt | mittel | mittel | mittel (Einkauf: hoch, offline abgesichert) |
-| Zugangsdaten | PIN-Hashes, Sitzungs- und Geräte-Tokens | **hoch** | **hoch** | – |
+| Zugangsdaten | PIN-Hashes (kurze PINs sind aus einer Kopie in Minuten herauszufinden), Sitzungs- und Geräte-Tokens | **hoch** | **hoch** | – |
 | Schlüssel | Google-Dienstkonto (darf Termine schreiben), künftig Claude-API-Schlüssel, restic-Passwort | **sehr hoch** | **sehr hoch** | – |
 | Code und Build | Repository, CI, Docker-Image | mittel | **hoch** (manipulierter Code läuft mit allen Daten) | niedrig |
 
@@ -48,7 +48,7 @@ Daraus folgt: Die App darf **nie öffentlich** erreichbar sein, Schlüssel und T
 | Kompromittierte Abhängigkeit oder GitHub Action | mittel | wenige Abhängigkeiten, Lockfile, Install-Skripte nur freigegeben, Dependabot mit Wartezeit, `npm audit`, Actions per SHA | [5](#5-sicherheit-in-der-entwicklung) |
 | Geheimnis landet im Repository | mittel | `.gitignore`, Geheimnissuche in der CI, Schlüssel nur auf dem Pi | [5](#5-sicherheit-in-der-entwicklung) |
 | Ausbruch aus dem Container | gering | Nutzer `node`, schreibgeschütztes Dateisystem, keine Capabilities, `no-new-privileges` | [4](#4-sicherheit-im-betrieb) |
-| Diebstahl von SD-Karte oder Backup | gering | Backup mit restic verschlüsselt; nur Hashes von PINs und Tokens in der DB | [4](#4-sicherheit-im-betrieb) |
+| Diebstahl von SD-Karte oder Backup | gering | Backup mit restic verschlüsselt; lokale Sicherungen nur für den Nutzer lesbar; Tokens nur als Hash in der DB. **Nicht geschützt:** PINs (4–8 Ziffern sind aus dem scrypt-Hash in Minuten bis Tagen durchprobiert) und der Google-Schlüssel in `app_setting` – wer eine Kopie der Datenbank hat, hat beides. Deshalb keine anderswo genutzten PINs (Hinweis an der Eingabe und in der Hilfe, TM-08) | [4](#4-sicherheit-im-betrieb) |
 | Datenverlust (Defekt, Fehlbedienung, fehlerhafte Migration) | mittel | tägliches Backup, Backup vor Schemaänderungen, Rückgängig bei Löschungen | [4](#4-sicherheit-im-betrieb), [Qualität](qualitaet.md) |
 
 ## 3. Sicherheit der Anwendung
@@ -60,7 +60,7 @@ Daraus folgt: Die App darf **nie öffentlich** erreichbar sein, Schlüssel und T
 
 ### Anmeldung und Sitzungen
 
-- Jede Person hat einen eigenen Login mit **PIN** (4–8 Ziffern), gespeichert als scrypt-Hash. Nach **5 Fehlversuchen** ist die Person **15 Minuten** gesperrt. Jeder Versuch wird **vor** dem scrypt-Vergleich synchron als Fehlversuch verbucht und bei richtiger PIN zurückgenommen; so lässt sich die Sperre auch mit vielen gleichzeitigen Anfragen nicht umgehen (TM-01, #93).
+- Jede Person hat einen eigenen Login mit **PIN** (4–8 Ziffern), gespeichert als scrypt-Hash. Der Hash schützt eine kurze PIN nur gegen Raten über die Anmeldung, nicht gegen jemanden mit einer Kopie der Datenbank: Die wenigen möglichen PINs sind dort schnell durchprobiert. Die App rät deshalb an der PIN-Eingabe und in der Hilfe, keine anderswo genutzte PIN zu wählen (TM-08, #100). Nach **5 Fehlversuchen** ist die Person **15 Minuten** gesperrt. Jeder Versuch wird **vor** dem scrypt-Vergleich synchron als Fehlversuch verbucht und bei richtiger PIN zurückgenommen; so lässt sich die Sperre auch mit vielen gleichzeitigen Anfragen nicht umgehen (TM-01, #93).
 - Zusätzlich gilt ein **globales Limit** von 20 PIN-Prüfungen je Minute für alle Personen zusammen (Login und „PIN ändern“); darüber antwortet die App mit 429. Abgelehnte Versuche zählen nicht zur Sperre der Person. Das Fenster liegt nur im Speicher und beginnt nach einem Neustart leer.
 - Sitzungen: zufälliges Token (24 Byte) im Cookie `session` (`httpOnly`, `secure`, `sameSite=lax`); in der Datenbank steht nur der SHA-256-Hash. Laufzeit 30 Tage, gleitend verlängert. Persönliche Anmeldung am Familiengerät: 15 Minuten ohne Aktivität, höchstens 1 Stunde, danach Kioskmodus (#94).
 - **PIN ändern** beendet alle anderen Sitzungen der Person; **PIN zurücksetzen** (Admin) beendet alle Sitzungen der betroffenen Person und hebt die Sperre auf.
@@ -121,6 +121,8 @@ Der Menüpunkt erscheint nur für Eltern (`parentOnly` in `nav.ts`), nie am Fami
 
 Innerhalb der Familie gibt es bewusst **keine privaten Daten**: Alle sehen alle Listen, Termine und Aufgaben. **Ausnahme: die Finanzen** – sie sehen nur Eltern.
 
+**Wertung (TM-06, #98):** Eine von jemand anderem erledigte Wochenaufgabe bzw. ein erledigtes Todo darf nur die Person selbst oder ein Elternteil wieder öffnen (das löscht den Wertungseintrag); eine Übernahme darf nur abgeben, wer übernommen hat, oder ein Elternteil. Erledigungen ohne Person darf jeder zurücknehmen. Die Regel steht in `src/lib/score/undo.ts` (`mayUndoFor`) und wird im Fachmodul geprüft; am Familiengerät gilt die gewählte Person als Kind. Zeitpunkte vom Gerät (Offline-Abgleich) gelten höchstens 14 Tage zurück (`MAX_BACKDATE_DAYS`, ältere werden auf die Grenze gesetzt).
+
 ### Eingaben und Ausgaben
 
 - Alle Eingaben werden im Fachmodul geprüft (Typ, Länge, Format; IDs als UUID). Datenbankzugriffe laufen über Drizzle mit Parametern; Roh-SQL nur mit dem `sql`-Template (parametrisiert).
@@ -159,12 +161,12 @@ Die CSP steht in `vite.config.ts` (`csp`), die übrigen Header in `src/hooks.ser
 
 Die Schritte stehen in der [Einrichtung](setup.md); hier die Grundsätze.
 
-- **Netz:** Tailscale mit Zugriffsregeln (Kinder nur `tcp:443` auf den Pi), nie `tailscale funnel`, der Pi ist weder Subnet Router noch Exit Node. Heimnetz-Zugang (Caddy) nur optional. Details: [Einrichtung – Sicherheit](setup.md#sicherheit).
+- **Netz:** Tailscale mit Zugriffsregeln (Kinder nur `tcp:443` auf den Pi), nie `tailscale funnel`, der Pi ist weder Subnet Router noch Exit Node. Heimnetz-Zugang (Caddy) nur optional und nur mit getrenntem Gäste-/IoT-WLAN (TM-10); auf Wunsch nur für bekannte Geräte (`LAN_ALLOWED_IPS`, [Einrichtung 5a.6](setup.md#5a6-optional-nur-bekannte-geräte-zulassen)). Details: [Einrichtung – Sicherheit](setup.md#sicherheit).
 - **Container** (`docker-compose.yml`):
   - App: läuft als Nutzer `node`, **Dateisystem schreibgeschützt** (schreibbar nur `/data` und `/tmp`), **keine Linux-Capabilities**, `no-new-privileges`, Code im Image root-eigen.
   - Caddy: nur die Capability für Port 443, `no-new-privileges`, Zertifikat nur lesend.
   - Ports nur an `127.0.0.1` bzw. die LAN-IP gebunden.
-- **Geheimnisse:** `.env`, `caddy/certs/`, `backup.env` und `.restic-password` nur auf dem Pi im Repo-Verzeichnis, Rechte `600`, nie eingecheckt (`.gitignore`, Geheimnissuche) und nicht im Docker-Image (`.dockerignore`). `backup.env` und `.restic-password` sind bewusst nicht in `.env`, weil diese Datei in den App-Container gelangt. Wer die Datenbank liest, hat auch den Google-Schlüssel – deshalb gehören Datenbank-Kopien (`data/`, `backups/`) wie Geheimnisse behandelt. Das restic-Passwort zusätzlich offline aufbewahren.
+- **Geheimnisse:** `.env`, `caddy/certs/`, `backup.env` und `.restic-password` nur auf dem Pi im Repo-Verzeichnis, Rechte `600`, nie eingecheckt (`.gitignore`, Geheimnissuche) und nicht im Docker-Image (`.dockerignore`). `backup.env` und `.restic-password` sind bewusst nicht in `.env`, weil diese Datei in den App-Container gelangt. Wer die Datenbank liest, hat auch den Google-Schlüssel (`app_setting`) und kann die PINs durchprobieren – deshalb gehören Datenbank-Kopien (`data/`, `backups/`, Testkopien) wie Geheimnisse behandelt. `update.sh` legt `backups/` mit Rechten `700` und die Sicherungen mit `600` an, `backup.sh` arbeitet mit `umask 077` (TM-08, #100). Das restic-Passwort zusätzlich offline aufbewahren.
 - **Updates:**
   - Pi-Betriebssystem automatisch (unattended-upgrades), Tailscale mit `--auto-update`.
   - App: `scripts/update.sh`, monatlich `scripts/update.sh --rebuild` – baut mit aktuellem Basis-Image `node:24-slim` und holt damit dessen Sicherheitsupdates ([Betriebskonzept](betrieb.md#4-updates-einspielen-und-zurückrollen)).
@@ -248,6 +250,7 @@ Diese Regeln gelten für jede Änderung. Sie sind Teil der [Definition of Done](
 - [ ] Bereiche nur für Eltern: Hook-Regel (über `event.route.id`), Endpunkte nur unter `/api/…`, `requireParent()` im Layout und als erste Zeile in **jedem** `load` und jeder Action, Guard-Test wie `finance-guard.spec.ts` (führt die Exporte aus), Menüpunkt mit `parentOnly`, Smoke-Test als Kind und am Familiengerät (auch mit „Wer bist du?“).
 - [ ] Die Auswahl „Wer bist du?“ am Familiengerät bringt nie Admin- oder Elternrechte mit; neue Rechteprüfungen verlassen sich nicht darauf, dass `locals.person` am Gerät ein Platzhalter ist (TM-04).
 - [ ] Am Familiengerät: Zählt bei einer neuen Action die Person (Punkte, Zuständigkeit, Bewertung), gehört sie mit ihrer Route-ID in `ACTOR_ACTIONS` (`src/lib/kiosk.ts`, `kiosk.spec.ts` meldet Routen mit gleichnamigen Actions, die fehlen); sonst speichert sie mit `actingPersonId(locals)` (am Gerät `null`). Geräteweite Einstellungen nur außerhalb von `(app)` und nur für `locals.device`.
+- [ ] Wertung: Wer etwas zurücknimmt, das eine andere Person erledigt oder übernommen hat (Punkte fallen weg), braucht `mayUndoFor` (Person selbst oder Eltern, TM-06). Zeitpunkte vom Gerät nur über `clampClientTime` übernehmen (höchstens jetzt, höchstens 14 Tage zurück).
 - [ ] Smoke-Test um neue Endpunkte ergänzen (ohne Anmeldung → 401, ohne Rechte → 403).
 
 **Eingaben und Ausgaben**
@@ -295,6 +298,7 @@ Jeder Vorfall wird als (privates) Issue festgehalten; Maßnahmen fließen in die
 | --- | --- | --- |
 | Kurze PINs: Bei 4 Ziffern und 5 Versuchen je 15 Minuten (480 je Tag) ist eine PIN im Mittel nach etwa 10 Tagen erraten (5 000 Versuche), wenn jemand im Tailnet es gezielt versucht. Seit #93 gilt die Rechnung auch bei gleichzeitigen Anfragen; vorher fiel eine PIN in Minuten bis Stunden (TM-01). Wer mehrere Personen gleichzeitig angreift, findet schneller **irgendeine** PIN: bei 5 Personen im Mittel nach etwa 3,5 Tagen. Das globale Limit (20/min = 28 800 je Tag) ändert daran in einer Familie nichts: Unterhalb von etwa 60 Personen ist es nur eine Zusatzsicherung | mittel (nur aus dem Tailnet/Heimnetz) | Issue #58: für Admins (und künftig Eltern) mindestens 6 Ziffern, Sperrzeit mit jeder weiteren Sperre verlängern – bleibt sinnvoll, weil die Sperrzeit nicht wächst |
 | Sperre nach Fehlversuchen lässt sich missbrauchen, um jemanden auszusperren. Das globale Limit (#93) verschlimmert das unterhalb von etwa 60 Personen praktisch nicht: Es wird nur verbraucht, wenn die Person existiert und nicht gesperrt ist, ein Angreifer belegt also höchstens 5 × Personenzahl Plätze je 15 Minuten und blockiert andere Anmeldungen damit höchstens etwa 1 Minute je 15 Minuten – die angegriffenen Personen sind in dieser Zeit ohnehin gesperrt | gering | akzeptiert (Familie); Admin kann die Sperre per PIN-Zurücksetzen aufheben; bestehende Sitzungen sind nicht betroffen |
+| PINs aus einer Kopie der Datenbank in Minuten bis Tagen herauszufinden (TM-08) | gering (Kopie nötig; PIN gilt nur hier, wenn nicht wiederverwendet) | optional Pepper: geheimer Wert aus `.env` per HMAC vor scrypt, dann reicht die Datenbank allein nicht; braucht Umstellung bestehender Hashes – offen (#100) |
 | Kein Branch-Schutz für `main` | gering (ein Entwickler) | GitHub Pro, falls weitere Personen mitarbeiten |
 | CSP erlaubt Inline-Styles (`style-src 'unsafe-inline'`) | gering | nötig für Svelte; Skripte bleiben streng |
 | Offline-Daten auf den Handys unverschlüsselt | gering | Gerätesperre; nur Einkaufslisten und Startseite betroffen |

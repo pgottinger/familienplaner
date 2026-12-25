@@ -2,6 +2,7 @@ import { and, eq, isNotNull, lt } from 'drizzle-orm';
 import { person, shoppingItem, shoppingSyncOp } from '../db/schema.ts';
 import type { Db } from '../auth/db-type.ts';
 import { isAmountCents } from '../../shopping/amount.ts';
+import { clampClientTime } from '../../score/undo.ts';
 import {
 	MAX_FINISH_ITEMS,
 	RETRY_STATUSES,
@@ -102,7 +103,9 @@ function resolveItemId(db: Db, clientItemId: string): string {
  * - Abhaken: bleibt abgehakt; `checkedAt` = frühester Zeitpunkt, `checkedBy` = wer zuerst.
  * - Zurücknehmen: nur, wenn der Haken nicht erst nach dem Zurücknehmen gesetzt wurde
  *   (sonst `stale`).
- * Der Zeitpunkt kommt vom Gerät (Kaufzeit), ist aber höchstens „jetzt“.
+ * Der Zeitpunkt kommt vom Gerät (Kaufzeit), ist aber höchstens „jetzt“ und gespeichert
+ * höchstens `MAX_BACKDATE_DAYS` zurück (TM-06). Für die Frage „überholt?“ beim
+ * Zurücknehmen zählt der ungekürzte Zeitpunkt, damit die Konfliktregel nicht kippt.
  */
 function applyCheck(
 	db: Db,
@@ -113,7 +116,7 @@ function applyCheck(
 	const itemId = resolveItemId(db, op.itemId);
 	const item = getItem(db, op.listId, itemId);
 	if (!item) return { status: 'gone' };
-	const at = new Date(Math.min(op.at, now.getTime()));
+	const at = clampClientTime(op.at, now);
 
 	if (op.checked) {
 		if (!item.checkedAt || at.getTime() < item.checkedAt.getTime()) {
@@ -125,7 +128,9 @@ function applyCheck(
 		return { status: 'ok', itemId: item.id };
 	}
 	if (!item.checkedAt) return { status: 'ok', itemId: item.id };
-	if (item.checkedAt.getTime() > at.getTime()) return { status: 'stale', itemId: item.id };
+	if (item.checkedAt.getTime() > Math.min(op.at, now.getTime())) {
+		return { status: 'stale', itemId: item.id };
+	}
 	db.update(shoppingItem)
 		.set({ checkedAt: null, checkedBy: null })
 		.where(eq(shoppingItem.id, item.id))
@@ -148,7 +153,8 @@ export interface SyncOptions {
  *   offen auf der Liste; was andere zusätzlich abgehakt haben, bleibt im Wagen.
  * - Ist davon nichts mehr da (z. B. schon auf einem anderen Gerät abgeschlossen), wird
  *   nichts protokolliert: `empty` – keine doppelten Punkte, kein doppelter Betrag.
- * - Zeitpunkt (Protokoll, Punkte) = Abschluss auf dem Gerät, höchstens „jetzt“.
+ * - Zeitpunkt (Protokoll, Punkte) = Abschluss auf dem Gerät, höchstens „jetzt“ und
+ *   höchstens `MAX_BACKDATE_DAYS` zurück (TM-06; ältere Werte gelten als diese Grenze).
  * - Wer abschließt: die angemeldete Person; am Familiengerät die Person aus der Operation.
  */
 function applyFinish(
@@ -166,7 +172,7 @@ function applyFinish(
 			: null;
 	}
 	const itemIds = new Set(op.itemIds.map((id) => resolveItemId(db, id)));
-	const at = new Date(Math.min(op.at, now.getTime()));
+	const at = clampClientTime(op.at, now);
 	const removed = finishShopping(db, op.listId, finisher, at, op.amountCents, itemIds);
 	return { status: removed > 0 ? 'ok' : 'empty' };
 }

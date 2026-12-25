@@ -78,7 +78,7 @@ flowchart LR
 | --- | --- | --- |
 | Browser/PWA | eingehend, HTTPS | Seiten, Form Actions, Server-Sent Events, Offline-Abgleich |
 | Tailscale (`tailscale serve`) | eingehend | TLS-Endpunkt im Tailnet, leitet auf `127.0.0.1:3000` |
-| Caddy (Profil `lan`) | eingehend | gleicher Name und gleiches Zertifikat im Heimnetz (Pi-hole löst auf) |
+| Caddy (Profil `lan`) | eingehend | gleicher Name und gleiches Zertifikat im Heimnetz (Pi-hole löst auf); optional nur bekannte Geräte (`LAN_ALLOWED_IPS`) |
 | Google Calendar API | ausgehend | Termine lesen (inkrementell) und schreiben |
 | restic | außerhalb der App | tägliche Sicherung der SQLite-Datei (siehe [setup.md](setup.md#72-tägliches-backup-mit-restic)) |
 
@@ -382,7 +382,7 @@ flowchart LR
     write -- "danach sofort abgleichen<br/>+ publish('calendar')" --> sync
 ```
 
-- **Zugang:** Service-Account; Kalender-ID und Schlüssel tragen Admins unter Einstellungen → Google Kalender ein (`settings.ts` prüft die JSON-Datei und speichert nur `client_email`, `private_key`, `token_uri` in `app_setting`; die Seite sieht nur die E-Mail). `index.ts` liest die Zugangsdaten einmal und verwirft sie samt Client beim Speichern, ein Neustart ist nicht nötig. `google.ts` signiert das JWT selbst mit `node:crypto` und spricht REST per `fetch` (kein `googleapis`-Paket). Ohne Zugangsdaten ist der Kalender „nicht eingerichtet“ – der Timer läuft, tut aber nichts. „Entfernen“ löscht Zugangsdaten, Cache und Abgleich-Stand.
+- **Zugang:** Service-Account; Kalender-ID und Schlüssel tragen Admins unter Einstellungen → Google Kalender ein (`settings.ts` prüft die JSON-Datei und speichert nur `client_email`, `private_key`, `token_uri` in `app_setting`; die Seite sieht nur die E-Mail). `index.ts` liest die Zugangsdaten einmal und verwirft sie samt Client beim Speichern, ein Neustart ist nicht nötig. Die Steuerung steckt in `createCalendarService({ db, createClient, now })` (Zustand gekapselt, testbar mit `createTestDb()` und gefälschtem Client); `index.ts` exportiert eine Instanz, die die echte Datenbank erst beim ersten Zugriff lädt. `google.ts` signiert das JWT selbst mit `node:crypto` und spricht REST per `fetch` (kein `googleapis`-Paket). Ohne Zugangsdaten ist der Kalender „nicht eingerichtet“ – der Timer läuft, tut aber nichts. „Entfernen“ löscht Zugangsdaten, Cache und Abgleich-Stand.
 - **Abgleich** (`sync.ts`, Begründung im Dateikopf): inkrementell mit `syncToken`; einmal täglich Voll-Abgleich ab heute − 92 Tage ohne `timeMax`, gespeichert wird bis heute + 550 Tage. `410 Gone` ⇒ Token verwerfen, voll abgleichen. Ohne Änderungen wird nichts geschrieben. Fehler landen deutsch in `calendar_sync_state.last_error`, der Abgleich wirft nie.
 - **Nebenläufigkeit:** Eine Promise-Sperre (`running`) sorgt dafür, dass nie zwei Abgleiche gleichzeitig laufen. Der Scheduler-Timer hängt an `globalThis`, damit HMR im Dev-Server keinen zweiten startet.
 - **Seitenaufrufe** warten höchstens kurz auf einen fälligen Abgleich (`syncIfStale(maxAge, timeout)`, z. B. 1,5 s auf der Startseite).
@@ -497,6 +497,7 @@ Listen sind sortierbar; Einträge innerhalb einer Liste sind nach Fälligkeit so
 ### Wertung und Statistik
 
 - `activity` ist ein **Ereignisprotokoll**: eine Zeile je Erledigung (Aufgabe, Todo, Einkauf, erste Bewertung eines Gerichts), beim Zurücknehmen wieder gelöscht. Titel und Listennamen sind Kopien.
+- **Zurücknehmen fremder Erledigungen** (TM-06, Issue #98): Wieder öffnen bzw. eine Übernahme abgeben dürfen nur die Person selbst und Eltern; ohne eingetragene Person jeder. Regel und Meldungen in `src/lib/score/undo.ts` (gemeinsam für Server und Browser); `setOccurrenceDone`, `setOccurrenceTaken` und `setDone` prüfen sie in der Transaktion und liefern `'ok' | 'not-found' | 'forbidden'`. Zeitpunkte vom Gerät (Offline-Abgleich) begrenzt `clampClientTime` auf höchstens 14 Tage zurück.
 - **Punkte werden beim Lesen berechnet** (`src/lib/score/points.ts`: Aufgabe 10, übernommen +5, Todo 3, Einkauf 10, Bewertung 1). Regeländerungen gelten so auch für vergangene Wochen. Woche = Montag bis Sonntag, Europe/Berlin.
 - **Ausnahme Wochenaufgaben** (Issue #81): Jede Aufgabe hat eigene Punkte (`chore.points`, 1–50, Standard 10, im Aufgabenformular einstellbar). Beim Abhaken wird der Wert wie der Titel nach `activity.points` kopiert; `pointsOf` rechnet damit plus festem Übernahme-Bonus. So verschiebt eine spätere Änderung an der Aufgabe keine abgeschlossenen Wochen und Pokale. Ältere Zeilen ohne Wert zählen mit `POINTS.chore`.
 - Die Statistikseiten (`/statistik/*`) werten `activity`, `purchase` und `meal_plan_entry` mit SQL-Aggregaten aus; Diagramme sind eigene Svelte-Komponenten (`BucketChart`, `StatsColumns`).
