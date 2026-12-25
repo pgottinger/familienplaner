@@ -3,11 +3,15 @@
 	import Avatar from '#lib/components/Avatar.svelte';
 	import BackLink from '#lib/components/BackLink.svelte';
 	import Icon from '#lib/components/Icon.svelte';
+	import { live } from '#lib/live.svelte.ts';
 	import { roleSummary } from '#lib/roles.ts';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
 	const isAdmin = $derived(data.person.isAdmin);
+
+	// Personenänderungen anderer Admins (Topic `persons` lädt die ganze Seite neu).
+	live('persons');
 </script>
 
 <svelte:head>
