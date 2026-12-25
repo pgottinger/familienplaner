@@ -9,9 +9,9 @@ import {
 	listItems,
 	listPersonRefs,
 	parseItemFields,
-	restoreItem,
-	todayInBerlin
+	restoreItem
 } from '#lib/server/todos/index.ts';
+import { todayInBerlin } from '#lib/dates.ts';
 import {
 	MAX_PER_TARGET,
 	detachTodoAttachments,

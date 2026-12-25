@@ -70,7 +70,7 @@ Die Masse der Tests liegt auf den Ebenen 2 und 3: Sie sind schnell (alle zusamme
 
 ### Ebene 2 – Unit-Tests reiner Funktionen
 
-- Funktionen ohne Datenbank und ohne Netz: `src/lib/calendar`, `src/lib/chores/periods.ts`, `src/lib/meals/ingredients.ts`, `src/lib/school`, `src/lib/shopping/ops.ts`, Parser und Formatierer in `src/lib/server/*/`.
+- Funktionen ohne Datenbank und ohne Netz: `src/lib/dates.ts`, `src/lib/calendar`, `src/lib/chores/periods.ts`, `src/lib/meals/ingredients.ts`, `src/lib/school`, `src/lib/shopping/ops.ts`, Parser und Formatierer in `src/lib/server/*/`.
 - Viele Fälle pro Funktion, gern tabellarisch mit `it.each`.
 - Hier gehören alle Randfälle von Datum und Zeit hin (siehe [Abschnitt 5](#5-regeln-für-tests)).
 

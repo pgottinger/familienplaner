@@ -7,7 +7,8 @@
 import type { NewCalendarEvent, NewEventRecurrence } from '../../calendar/types.ts';
 import { parseTitlePrefix, type PersonRef } from './assign.ts';
 import type { GoogleEventInput } from './google.ts';
-import { TIME_ZONE, addDays, zonedTimeToInstant } from './time.ts';
+import { TIME_ZONE, addDays } from '../../dates.ts';
+import { zonedTimeToInstant } from './time.ts';
 
 /** Zeichen, die der Präfix-Parser als Trenner liest (dürfen in keinem Teil vorkommen). */
 const UNSAFE = /[+,:[\]]/;

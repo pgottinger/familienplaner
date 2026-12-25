@@ -74,9 +74,11 @@ Neue Issues: [#105](https://github.com/pgottinger/familienplaner/issues/105) Off
 
 ## 4. Verbesserungen
 
-### V-1 Datums- und Zeitzonen-Hilfen mehrfach → #108
+### V-1 Datums- und Zeitzonen-Hilfen mehrfach → #108 – behoben
 
 `addDays` gibt es viermal (`src/lib/chores/periods.ts:31`, `src/lib/calendar/month-view.ts:31`, `src/lib/server/calendar/time.ts:72`, `src/lib/calendar/event-defaults.ts:29`), den Berliner Kalendertag fünfmal (`server/todos/dates.ts:21`, `server/stats/common.ts:36`, `server/shopping/dates.ts:12`, `chores/done.ts:43`, `server/calendar/time.ts`), `TIME_ZONE` zweimal. Module holen sie quer aus fachfremden Bereichen (`server/meals/plan.ts:12` aus der Monatsansicht des Kalenders, `server/score/index.ts:10` aus der Einkaufsstatistik, rund 20 Routen `todayInBerlin` aus dem Todo-Modul). Vorschlag: ein Modul `src/lib/dates.ts`.
+
+- **Behoben in #108:** `src/lib/dates.ts` (rein, Client und Server) mit `TIME_ZONE`, `todayInBerlin`, `berlinDay`, `berlinDateTime`, `addDays`, `daysBetween`, `weekdayMon`, `mondayOf`, `isValidDate`; Tests in `dates.spec.ts` (aus `todos/dates.spec.ts`, `periods.spec.ts`, `calendar/time.spec.ts`, `school/time.spec.ts`, `shopping/stats.spec.ts`, `month-view.spec.ts`). Entfernt wurden auch die später hinzugekommenen Doppel in der Schule (`isDate`, `berlinParts` in `school/time.ts`), den Finanzen (`dateOfDate`, `berlinDate`) und `weekStart` der Statistik. `server/todos/dates.ts` enthält nur noch die Anzeige der Fälligkeiten, `server/shopping/dates.ts` nur `daysSince`; `server/calendar/time.ts` rechnet weiter Wandzeiten beliebiger Zeitzonen um (Google).
 
 ### V-2 Personen-Referenzen mehrfach → #108
 

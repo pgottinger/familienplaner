@@ -9,7 +9,7 @@ import {
 	toggleRating
 } from '#lib/server/meals/index.ts';
 import { parseRating } from '#lib/meals/ratings.ts';
-import { todayInBerlin } from '#lib/server/todos/index.ts';
+import { todayInBerlin } from '#lib/dates.ts';
 
 /**
  * Angemeldete Person für Form Actions. Actions laufen ohne das `load` des

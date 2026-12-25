@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Purchase } from '../db/schema.ts';
-import { berlinDay, computeStats, parsePeriod, weekStart } from './stats.ts';
+import { computeStats, parsePeriod } from './stats.ts';
 
 const NOW = new Date('2026-12-10T12:00:00Z'); // Donnerstag
 const at = (day: string, hour = 10) => new Date(`${day}T${String(hour).padStart(2, '0')}:00:00Z`);
@@ -30,14 +30,6 @@ function row(
 }
 
 describe('Hilfsfunktionen', () => {
-	it('berlinDay nutzt die Berliner Zeitzone', () => {
-		expect(berlinDay(new Date('2026-12-09T23:30:00Z'))).toBe('2026-12-10');
-	});
-	it('weekStart liefert den Montag', () => {
-		expect(weekStart('2026-12-10')).toBe('2026-12-07');
-		expect(weekStart('2026-12-07')).toBe('2026-12-07');
-		expect(weekStart('2026-12-13')).toBe('2026-12-07');
-	});
 	it('parsePeriod fällt auf 3 Monate zurück', () => {
 		expect(parsePeriod('30')).toBe('30');
 		expect(parsePeriod('quatsch')).toBe('90');

@@ -10,9 +10,9 @@ import {
 	myTodos,
 	parseListName,
 	renameList,
-	reorderLists,
-	todayInBerlin
+	reorderLists
 } from '#lib/server/todos/index.ts';
+import { todayInBerlin } from '#lib/dates.ts';
 import { requirePerson, toggleAction } from './shared.server.ts';
 import type { Actions, PageServerLoad } from './$types';
 

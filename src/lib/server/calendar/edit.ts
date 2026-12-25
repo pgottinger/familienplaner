@@ -11,7 +11,8 @@ import type {
 import { assignPersons, parseTitlePrefix, type PersonRef } from './assign.ts';
 import type { GoogleEvent, GoogleEventPatch } from './google.ts';
 import { attendeeEmails } from './sync.ts';
-import { TIME_ZONE, addDays, berlinDateTime, toLocalSpan, zonedTimeToInstant } from './time.ts';
+import { TIME_ZONE, addDays, berlinDateTime } from '../../dates.ts';
+import { toLocalSpan, zonedTimeToInstant } from './time.ts';
 import { buildRecurrence, buildSummary } from './write.ts';
 
 export const UNSUPPORTED_RECURRENCE =

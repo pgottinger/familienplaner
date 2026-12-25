@@ -133,6 +133,7 @@ Abhängigkeiten zeigen nur nach unten: Routen kennen Fachmodule, Fachmodule kenn
 | `src/lib/server/` | Fachlogik und Datenbank, nur auf dem Server |
 | `src/lib/components/` | gemeinsame Svelte-Komponenten (Listenzeilen, Formulare, Kalenderansichten, Kiosk) |
 | `src/lib/help/` | Hilfethemen je Seite (`topics.ts`, `Help<Bereich>.svelte`) |
+| `src/lib/dates.ts` | Datums- und Zeitzonen-Hilfen für Client und Server (Issue #108): `TIME_ZONE`, `todayInBerlin`, `berlinDay`, `berlinDateTime`, `addDays`, `daysBetween`, `weekdayMon`, `mondayOf`, `isValidDate`; alle Bereiche nutzen nur diese |
 | `src/lib/calendar`, `chores`, `meals`, `score` | reine Funktionen für Client und Server (Raster, Zeiträume, Zutaten-Parser, Punkte) |
 | `src/lib/school` | reine Funktionen der Schule (Issue #66): Schultag aus Plan, Ferien, Feiertagen und Änderung (`day.ts`), Umschaltung heute/morgen um 15 Uhr (`focus.ts`), Uhrzeiten (`time.ts`), Fachfarben (`colors.ts`), Kürzel (`subjects.ts`), Noten (`grades.ts`) |
 | `src/lib/finance` | reine, deterministische Geldrechnung der Finanzen: Cent-Beträge und Rundung (`money.ts`), Monate (`months.ts`), Kaskade, Blöcke, Konten-Netto, Flüsse, Versionen (`plan.ts`), Liquiditätsverlauf (`liquidity.ts`), erfundene Beispieldaten (`fixture.ts`) |
@@ -150,7 +151,7 @@ Abhängigkeiten zeigen nur nach unten: Routen kennen Fachmodule, Fachmodule kenn
 | --- | --- | --- |
 | `auth` | PIN-Hash, Anmeldung mit Sperre, Sitzungen, Personen, Familiengeräte, Gerät abmelden mit Admin-PIN | `pin.ts`, `login.ts`, `session.ts`, `persons.ts`, `devices.ts`, `device-logout.ts` |
 | `finance` | Familienfinanzen (Issue #114): Konten, Kategorien, Versionen und Posten des Plans, Freigabe mit PIN, Protokoll, Excel-Export (eigener XLSX-Schreiber) | `accounts.ts`, `main-accounts.ts`, `categories.ts`, `plans.ts`, `parse.ts`, `view.ts`, `unlock.ts`, `audit.ts`, `export.ts`, `xlsx/` |
-| `todos` | Todo-Listen, Einträge, Zuständige, Fälligkeiten | `lists.ts`, `items.ts`, `dates.ts`, `stats.ts` |
+| `todos` | Todo-Listen, Einträge, Zuständige, Anzeige der Fälligkeiten | `lists.ts`, `items.ts`, `dates.ts`, `stats.ts` |
 | `shopping` | Einkaufslisten, Artikelkatalog, Stammartikel, Kaufhistorie, Offline-Abgleich, Ausgaben | `lists.ts`, `items.ts`, `articles.ts`, `sync.ts`, `spending.ts`, `stats.ts`, `text.ts` |
 | `attachments` | Fotos an Todos und Terminen (Issue #67): Dateityp an den ersten Bytes, Grenzen, Ablage unter `/data/anhaenge`, Löschfristen (berechnet), Löschen mit Rückgängig, täglicher Aufräumjob; `service.ts` liest den Ordner aus `DATABASE_URL` und startet den Job | `attachments.ts`, `files.ts`, `retention.ts`, `cleanup.ts`, `settings.ts`, `service.ts` |
 | `calendar` | Zugangsdaten (Einstellungen), Google-Client, Abgleich in den Cache, Personenzuordnung, Termine schreiben | `settings.ts`, `google.ts`, `sync.ts`, `store.ts`, `assign.ts`, `write.ts`, `edit.ts`, `index.ts` |
@@ -633,7 +634,7 @@ Weitere, planerische Entscheidungen stehen im [Umsetzungsplan](umsetzungsplan.md
 ## 15. Einen neuen Bereich hinzufügen
 
 1. **Schema** in `src/lib/server/db/schema.ts` ergänzen, `npm run db:generate`, Migration einchecken.
-2. **Fachmodul** `src/lib/server/<bereich>/` mit `index.ts`; Funktionen nehmen `db: Db`, Eingaben werden dort geprüft. Tests mit `createTestDb()`.
+2. **Fachmodul** `src/lib/server/<bereich>/` mit `index.ts`; Funktionen nehmen `db: Db`, Eingaben werden dort geprüft. Tests mit `createTestDb()`. Kalendertage, „heute“ und Zeitzone nur über `src/lib/dates.ts`, keine eigenen Datumshilfen.
 3. **Tests** nach [Qualität und Tests](qualitaet.md#5-regeln-für-tests); die Definition of Done dort gilt für jeden neuen Bereich.
 4. **Live-Topic** in `LIVE_TOPICS` (`src/lib/live-topics.ts`) eintragen; Typ und SSE-Endpunkt übernehmen es von dort.
 5. **Routen** unter `src/routes/(app)/<bereich>/`: `load` mit `depends('live:<topic>')`, Actions mit `publish(...)`; Komponente ruft `live('<topic>')`.

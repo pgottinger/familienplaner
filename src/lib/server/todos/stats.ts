@@ -6,7 +6,6 @@ import { and, asc, eq, gte } from 'drizzle-orm';
 import { activity, person, todoItem, todoList, type Activity } from '../db/schema.ts';
 import type { Db } from '../auth/db-type.ts';
 import {
-	berlinDay,
 	countByBucket,
 	countByPerson,
 	dayNumber,
@@ -18,6 +17,7 @@ import {
 	type PersonShare,
 	type StatsPeriodKey
 } from '../stats/common.ts';
+import { berlinDay } from '../../dates.ts';
 
 export interface OpenTodo {
 	title: string;

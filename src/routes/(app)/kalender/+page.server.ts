@@ -2,7 +2,7 @@ import { error } from '@sveltejs/kit';
 import { db } from '#lib/server/db/index.ts';
 import { listPersons } from '#lib/server/auth/index.ts';
 import { getCalendarStatus, listEvents, syncIfStale } from '#lib/server/calendar/index.ts';
-import { daysBetween, todayInBerlin } from '#lib/server/todos/index.ts';
+import { daysBetween, todayInBerlin } from '#lib/dates.ts';
 import { listPlan } from '#lib/server/meals/index.ts';
 import { monthRange, parseMonth } from '#lib/calendar/grid.ts';
 import { monthViewRange } from '#lib/calendar/month-view.ts';

@@ -4,7 +4,7 @@ import type { CalendarEvent } from '../../calendar/types.ts';
 import type { Db } from '../auth/db-type.ts';
 import { calendarEvent, person, type CalendarEventRow } from '../db/schema.ts';
 import { assignPersons, type PersonRef } from './assign.ts';
-import { addDays } from './time.ts';
+import { addDays } from '../../dates.ts';
 
 export function loadPersonRefs(db: Db): PersonRef[] {
 	return db

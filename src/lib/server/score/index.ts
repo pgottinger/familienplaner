@@ -8,8 +8,7 @@
 import { asc, gte } from 'drizzle-orm';
 import { activity, person, type Activity } from '../db/schema.ts';
 import type { Db } from '../auth/db-type.ts';
-import { addDays, mondayOf as weekStart } from '../../chores/periods.ts';
-import { berlinDay } from '../shopping/stats.ts';
+import { addDays, berlinDay, mondayOf as weekStart } from '../../dates.ts';
 import type { ActivityKind } from './log.ts';
 
 import { POINTS } from '../../score/points.ts';

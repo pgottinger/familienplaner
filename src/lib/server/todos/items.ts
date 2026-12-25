@@ -5,7 +5,8 @@ import type { Db } from '../auth/db-type';
 import { formString } from '../auth/persons';
 import { logTodoDone, unlogTodoDone } from '../score/log.ts';
 import { mayUndoFor, toActor, type ActorRef, type ChangeResult } from '../../score/undo.ts';
-import { daysBetween, dueInfo, isValidDate, type DueInfo } from './dates';
+import { daysBetween, isValidDate } from '../../dates.ts';
+import { dueInfo, type DueInfo } from './dates.ts';
 
 export const TITLE_MAX = 200;
 export const NOTE_MAX = 2000;

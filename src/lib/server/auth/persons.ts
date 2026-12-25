@@ -9,7 +9,7 @@ import type { Theme } from '../../theme.ts';
 import { auditPersonDeleted, auditRights } from '../finance/audit.ts';
 import { publish } from '../events.ts';
 import { removePersonFromChores } from '../chores/remove-person.ts';
-import { todayInBerlin } from '../todos/dates.ts';
+import { todayInBerlin } from '../../dates.ts';
 
 /** Feste Palette gut unterscheidbarer Farben (weiße Schrift gut lesbar). */
 export const FARBEN = [

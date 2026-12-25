@@ -21,7 +21,6 @@ import type { Db } from '../auth/db-type.ts';
 import { addUnits, frequencyLabel, periodEnd, periodStart } from '../../chores/periods.ts';
 import { choreFrequency } from './index.ts';
 import {
-	berlinDay,
 	countByBucket,
 	countByPerson,
 	granularityFor,
@@ -32,6 +31,7 @@ import {
 	type PersonShare,
 	type StatsPeriodKey
 } from '../stats/common.ts';
+import { berlinDay } from '../../dates.ts';
 
 export interface ChoreStat {
 	id: string;

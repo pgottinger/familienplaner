@@ -5,7 +5,7 @@
  */
 import { holidaysInYear } from '../calendar/holidays.ts';
 import { schoolHolidayOn } from '../calendar/school-holidays.ts';
-import { weekdayMon } from '../chores/periods.ts';
+import { weekdayMon } from '../dates.ts';
 import { toMinutes } from './time.ts';
 
 /** Wochentage des Plans: 1 = Montag … 5 = Freitag. */

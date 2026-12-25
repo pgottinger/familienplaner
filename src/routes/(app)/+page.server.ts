@@ -1,6 +1,7 @@
 import { db } from '#lib/server/db/index.ts';
 import { listPersons } from '#lib/server/auth/index.ts';
-import { daysBetween, familyTodos, myTodos, todayInBerlin } from '#lib/server/todos/index.ts';
+import { familyTodos, myTodos } from '#lib/server/todos/index.ts';
+import { addDays, daysBetween, todayInBerlin } from '#lib/dates.ts';
 import { listLists as listShoppingLists, listSuggestions } from '#lib/server/shopping/index.ts';
 import {
 	getCalendarStatus,
@@ -12,7 +13,7 @@ import { listPlan } from '#lib/server/meals/index.ts';
 import { listCurrent, myChores } from '#lib/server/chores/index.ts';
 import { overview } from '#lib/server/school/index.ts';
 import { groupUpcoming } from '#lib/calendar/upcoming.ts';
-import { addDays, sortByFrequency } from '#lib/chores/periods.ts';
+import { sortByFrequency } from '#lib/chores/periods.ts';
 import { requirePerson, toggleAction } from './todos/shared.server.ts';
 import { choreDoneAction } from './aufgaben/shared.server.ts';
 import type { Actions, PageServerLoad } from './$types';

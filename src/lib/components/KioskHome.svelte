@@ -18,7 +18,8 @@
 	import type { CalendarEvent } from '#lib/calendar/types.ts';
 	import { doneChores, doneDetail } from '#lib/chores/done.ts';
 	import { occurrenceLabel } from '#lib/chores/format.ts';
-	import { addDays, type Period } from '#lib/chores/periods.ts';
+	import { addDays } from '#lib/dates.ts';
+	import type { Period } from '#lib/chores/periods.ts';
 
 	type PersonRef = { id: string; name: string; kuerzel: string; farbe: string };
 

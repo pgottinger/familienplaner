@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
 	addUnits,
-	mondayOf,
 	parsePeriod,
 	periodEnd,
 	periodStart,
@@ -17,8 +16,8 @@ const month = { unit: 'month', count: 1 } as const;
 
 describe('Zeiträume', () => {
 	it('Beginn der Einheit', () => {
-		expect(mondayOf('2026-12-13')).toBe('2026-12-07'); // Sonntag
-		expect(mondayOf('2026-12-14')).toBe('2026-12-14');
+		expect(startOfUnit('week', '2026-12-13')).toBe('2026-12-07'); // Sonntag
+		expect(startOfUnit('week', '2026-12-14')).toBe('2026-12-14');
 		expect(startOfUnit('month', '2026-12-13')).toBe('2026-12-01');
 		expect(startOfUnit('day', '2026-12-13')).toBe('2026-12-13');
 	});

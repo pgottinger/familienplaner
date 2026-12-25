@@ -10,8 +10,8 @@ import { logChoreDone, unlogChoreDone } from '../score/log.ts';
 import { CHORE_POINTS_MAX, CHORE_POINTS_MIN, POINTS } from '../../score/points.ts';
 import { mayUndoFor, toActor, type ActorRef, type ChangeResult } from '../../score/undo.ts';
 import { listPersonRefs, type PersonRef } from '../todos/items.ts';
+import { addDays } from '../../dates.ts';
 import {
-	addDays,
 	addUnits,
 	approxDays,
 	frequencyLabel,

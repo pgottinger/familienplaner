@@ -14,7 +14,7 @@ import {
 	schoolSubject
 } from '../db/schema.ts';
 import type { Db } from '../auth/db-type.ts';
-import { addDays } from '../../chores/periods.ts';
+import { addDays } from '../../dates.ts';
 import {
 	planOn,
 	schoolDay,

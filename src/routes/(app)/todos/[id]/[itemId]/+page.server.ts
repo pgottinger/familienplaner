@@ -8,9 +8,9 @@ import {
 	listPersonRefs,
 	moveItem,
 	parseItemFields,
-	todayInBerlin,
 	updateItem
 } from '#lib/server/todos/index.ts';
+import { todayInBerlin } from '#lib/dates.ts';
 import {
 	MAX_PER_TARGET,
 	getRetentionDays,
