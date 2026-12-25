@@ -92,6 +92,7 @@ Erledigte Einträge stehen **unter** den offenen in einem aufklappbaren Abschnit
 - Abschnittsüberschriften in Listen: klein, Großbuchstaben, grau – Klasse `ui-section-title`.
 - **Hauptmenü** (Issue #57, Entscheidung 17.12.2026): Die Tab-Leiste am Handy zeigt höchstens **6 Punkte**, alle weiteren stehen unter **„Mehr“** (drei Punkte übereinander) – für alle, nicht nur für Admins. Seitenleiste und Kiosk-Leiste zeigen alle Punkte. Neue Bereiche kommen in `navItems` vor **Statistik** und **Einstellungen**, die immer am Schluss stehen; die ersten sechs bleiben die alltäglichen.
 - **Schule** (Issue #66) ist ein Menüpunkt für alle, auch am Familiengerät (Symbol Buch, U-6), zwischen Aufgaben und Finanzen, am Handy unter „Mehr“.
+- **Sparen** (Issue #157) ebenso, zwischen Schule und Finanzen; am Familiengerät nur lesend.
 - **Finanzen** (Issue #114) sind ein Menüpunkt nur für die Rolle **Eltern** (Symbol Geldbörse, zwischen Schule und Statistik, am Handy unter „Mehr“), nie am Familiengerät. Kinder und das Gerät sehen unter `/finanzen` nur die schlichte Fehlerseite „Nur für Eltern“.
 - **Finanzen – Bereich mit Freigabe:** Beim Öffnen fragt `/finanzen/freigabe` die eigene PIN (E-3); die Freigabe gilt 30 Minuten ohne Nutzung. „Finanzen sperren“ steht unten auf der Übersicht.
 - **Einstellungen** sind ein Menüpunkt nur für Admins (Personen, Familiengeräte, Google Kalender, Status). Statuspunkte: Häkchen (teal) = in Ordnung, Warndreieck (amber) mit Text, was zu tun ist; reine Hinweise ohne Symbol. Persönliches (Darstellung, PIN) liegt unter **„Mein Konto“** im Benutzermenü oben rechts. Kritische Admin-Aktionen (Person anlegen, Rechte ändern, PIN zurücksetzen, Person löschen, Familiengerät einrichten, alle abmelden) haben im selben Formular das Feld **„Deine PIN zur Bestätigung“** (`AdminPinField.svelte`, TM-03) – keine eigene Zwischenseite, damit nichts Eingegebenes verloren geht.
@@ -138,6 +139,15 @@ Erledigte Einträge stehen **unter** den offenen in einem aufklappbaren Abschnit
 - **Raster tageweise bearbeiten:** Auf der Plan-Seite bearbeitet man **einen Wochentag auf einmal** (Chips Mo–Fr), weil ein 5×8-Raster mit Auswahlfeldern am Handy zu eng ist. Ein Tipp auf eine Stunde klappt die Fächer als Chips auf, ein Tipp auf ein Fach speichert sofort; **frei** leert die Stunde. Ohne JavaScript ist jede Stunde ein Auswahlfeld mit „Speichern“.
 - Pläne sind „etwas mit Inhalt“: Löschen mit Rückfrage. Fächer mit Stunden ebenso. Einträge für Betreuung/AGs und Noten werden sofort gelöscht, mit **Rückgängig** auf der Liste.
 - **Noten:** Formular über der Liste (Fach zum Antippen als Chips mit Kürzel in der Fachfarbe aus dem gültigen Plan, ohne Plan als Textfeld; Note, Datum, Notiz), Liste nach Datum, die neueste oben; keine Gewichtung, kein Schnitt.
+
+## Kindersparplan (Issue #157)
+
+- **Menüpunkt „Sparen“** (Symbol Sparschwein) für alle, auch am Familiengerät, zwischen Schule und Finanzen, am Handy unter „Mehr“. Oben Chips je Konto (wie Schule); Kinder sehen zuerst ihr eigenes. Alle sehen alle Konten.
+- **Für Kinder geschrieben:** kurze Sätze ohne unerklärte Fachbegriffe; die Überschrift sagt „Dein Sparkonto“ nur zum Kind selbst, sonst „Sparkonto von …“, der Rest ist für alle gleich formuliert. Farben immer gleich: **teal = eingezahlt, gelb = Zinsen** (Balken, Diagramm, Kontoauszug); die Zahlen stehen immer auch als Text.
+- **Ausnahme zur Regel „Hilfe“:** „Wie entstehen Zinsen?“ steht auf der Seite, weil die Erklärung für Kinder Inhalt ist und mit den eigenen Zahlen rechnet (Monate der nächsten Gutschrift, Monate, die noch nicht vorbei sind, mit *). Ein ungefährer Betrag (laufender Monat) trägt „≈“.
+- **„Was wäre, wenn …?“** als Chips mit Links (`?rate=`), ändert nichts und geht ohne JavaScript; „wie geplant“ führt zurück.
+- **Eltern:** **＋ Buchung** als Primärknopf (eigene Seite, Art als Optionsfelder mit Unterzeile, „Kontostand danach“ als Vorschau), **Sparplan** als Link neben den Chips. Buchungen im Kontoauszug löscht der Mülleimer sofort, mit **Rückgängig**; ausgesetzte künftige Monate stehen unter „Als Nächstes“ und lassen sich dort löschen. Sparraten und Zinsen sind berechnet und haben keinen Löschknopf. Versionen des Sparplans und das Sparkonto löschen nur mit Rückfrage.
+- **Sparplan** in Versionen ab Monat wie bei den Sparkonten der Finanzen („gilt jetzt“, „künftig“, „abgelöst“); der Zinsrhythmus als Optionsfelder mit der konkreten Rechnung („alle drei Monate 0,75 % (3 % ÷ 4)“), darunter die Vorschau in zwei Jahren.
 
 ## Hilfe
 

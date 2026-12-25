@@ -7,6 +7,8 @@ export const LIVE_TOPICS = [
 	'chores',
 	'finance',
 	'school',
+	/** Kindersparplan (Issue #157): alle sehen alle Konten. */
+	'savings',
 	/** Personen angelegt, geändert oder gelöscht; `live()` hört immer mit und lädt dann alles neu. */
 	'persons'
 ] as const;

@@ -22,8 +22,9 @@ describe('Hauptmenü', () => {
 		// Persönlich am Familiengerät angemeldet (#94): keine Finanzen, Einstellungen bleiben.
 		expect(labels(visibleNavItems(admin, true))).not.toContain('Finanzen');
 		expect(labels(visibleNavItems(admin, true))).toContain('Einstellungen');
-		expect(labels(visibleNavItems(admin)).slice(-4)).toEqual([
+		expect(labels(visibleNavItems(admin)).slice(-5)).toEqual([
 			'Schule',
+			'Sparen',
 			'Finanzen',
 			'Statistik',
 			'Einstellungen'
@@ -41,17 +42,24 @@ describe('Hauptmenü', () => {
 			'Essen',
 			'Aufgaben'
 		]);
-		expect(labels(family.more)).toEqual(['Schule', 'Statistik']);
+		expect(labels(family.more)).toEqual(['Schule', 'Sparen', 'Statistik']);
 
 		expect(labels(splitTabs(visibleNavItems(parent)).more)).toEqual([
 			'Schule',
+			'Sparen',
 			'Finanzen',
 			'Statistik'
 		]);
 
 		const adminTabs = splitTabs(visibleNavItems(admin));
 		expect(adminTabs.tabs).toHaveLength(6);
-		expect(labels(adminTabs.more)).toEqual(['Schule', 'Finanzen', 'Statistik', 'Einstellungen']);
+		expect(labels(adminTabs.more)).toEqual([
+			'Schule',
+			'Sparen',
+			'Finanzen',
+			'Statistik',
+			'Einstellungen'
+		]);
 	});
 
 	it('stellt Statistik und Einstellungen immer an den Schluss', () => {
@@ -64,6 +72,11 @@ describe('Hauptmenü', () => {
 	it('zeigt „Schule“ allen, auch am Familiengerät (#66)', () => {
 		expect(labels(visibleNavItems(child))).toContain('Schule');
 		expect(labels(visibleNavItems(null))).toContain('Schule');
+	});
+
+	it('zeigt „Sparen“ allen, auch am Familiengerät (#157)', () => {
+		expect(labels(visibleNavItems(child))).toContain('Sparen');
+		expect(labels(visibleNavItems(null))).toContain('Sparen');
 	});
 
 	it('braucht bei höchstens sechs Punkten kein „Mehr“', () => {
@@ -79,6 +92,7 @@ describe('Seitentitel', () => {
 		expect(titleFor('/finanzen')).toBe('Finanzen');
 		expect(titleFor('/konto')).toBe('Mein Konto');
 		expect(titleFor('/schule/noten')).toBe('Schule');
+		expect(titleFor('/sparen/buchung')).toBe('Sparen');
 		expect(titleFor('/kontoauszug')).toBe('Familienplaner');
 		expect(titleFor('/')).toBe('Familienplaner');
 	});

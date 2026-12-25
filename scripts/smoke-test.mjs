@@ -302,6 +302,15 @@ try {
 		const del = await request('/schule?/deleteChange', { auth: false, form: { id: 'x' } });
 		expect(del.status === 401, `Löschen: Status ${del.status}`);
 	});
+	await check('Zugriff', 'Sparen ohne Anmeldung: Umleitung auf /login, Schreiben 401', async () => {
+		const res = await request('/sparen', { auth: false });
+		const location = res.headers.get('location') ?? '';
+		expect(res.status === 303 && location.startsWith('/login'), `${res.status} → ${location}`);
+		for (const path of ['/sparen?/deleteEntry', '/sparen/buchung', '/sparen/sparplan?/save']) {
+			const post = await request(path, { auth: false, form: { x: '1' } });
+			expect(post.status === 401, `${path}: Status ${post.status}`);
+		}
+	});
 	await check('Zugriff', 'Form Action ohne Anmeldung: 401', async () => {
 		const res = await request('/todos?/createList', { auth: false, form: { name: 'x' } });
 		expect(res.status === 401, `Status ${res.status}`);
@@ -844,6 +853,41 @@ try {
 			expect(res.status === 403, `Status ${res.status}`);
 		});
 	}
+	// --- Kindersparplan (Issue #157): Kinder lesen, ändern nur Eltern ---
+	await check('Sparen', 'Kind: Menüpunkt und Seite /sparen, ohne Knöpfe zum Ändern', async () => {
+		const home = await (await request('/')).text();
+		expect(menuLinks(home, 'sparen'), 'Menüpunkt Sparen fehlt');
+		const res = await request('/sparen');
+		expect(res.status === 200, `Status ${res.status}`);
+		const html = await res.text();
+		expect(html.includes('Sparkonten legen die Eltern an.'), 'Leerer Zustand für Kinder fehlt');
+	});
+	for (const [method, path] of [
+		['GET', '/sparen/buchung'],
+		['GET', '/sparen/sparplan'],
+		['POST', '/sparen/buchung?kind=[kind]'],
+		['POST', '/sparen/sparplan?kind=[kind]&/save'],
+		['POST', '/sparen/sparplan?kind=[kind]&/deleteAccount'],
+		['POST', '/sparen?/deleteEntry'],
+		['POST', '/sparen?/restoreEntry']
+	]) {
+		await check('Sparen', `Kind: ${method} ${path} → 403`, async () => {
+			const target = path.replace('[kind]', childId);
+			const res =
+				method === 'POST'
+					? await request(target, {
+							form: { kind: 'deposit', date: '2026-01-01', amount: '5', fromMonth: '2026-01' }
+						})
+					: await request(target);
+			expect(res.status === 403, `Status ${res.status}`);
+		});
+	}
+	await check('Sparen', 'Kind: __data.json des Sparplans enthält nur die Abweisung', async () => {
+		// SvelteKit meldet Fehler im `load` innerhalb von __data.json (Status 200).
+		const body = await (await request(`/sparen/sparplan/__data.json?kind=${childId}`)).text();
+		expect(body.includes('Nur für Eltern'), 'keine Abweisung');
+		expect(!body.includes('hasAccount') && !body.includes('rules'), `Daten im Abruf: ${body}`);
+	});
 	await check('Finanzen', 'Kind kann sich nicht selbst zu Eltern machen → 403', async () => {
 		const res = await request(`/einstellungen/personen/${childId}?/update`, {
 			form: { name: 'Kind', kuerzel: 'KI', farbe: '#2563eb', rights: '1', role: 'parent' }
@@ -1329,6 +1373,67 @@ try {
 		const html = await (await request(`/schule/noten?kind=${childId}`)).text();
 		expect(html.includes('Mathe') && html.includes('2-'), 'Note fehlt oder nicht angeglichen');
 	});
+	// --- Kindersparplan (Issue #157) als Elternteil ---
+	const berlinToday = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Berlin' }).format(
+		new Date()
+	);
+	const savingsPath = `/sparen?kind=${childId}`;
+	await check('Sparen', 'Sparkonto mit Sparplan anlegen meldet „savings“ live', async () => {
+		await waitForEvent(
+			'/api/events?topic=savings',
+			(e) => e.topic === 'savings',
+			async () => {
+				const res = await request(`/sparen/sparplan?kind=${childId}&/save`, {
+					form: {
+						fromMonth: berlinToday.slice(0, 7),
+						rate: '5,00',
+						interest: '3',
+						interval: 'quarterly'
+					}
+				});
+				const location = res.headers.get('location') ?? '';
+				expect(res.status === 303 && location === savingsPath, `${res.status} → ${location}`);
+			}
+		);
+		const html = await (await request(savingsPath)).text();
+		expect(html.includes('Sparkonto von Kind'), 'Konto fehlt');
+		expect(html.includes('Wie entstehen Zinsen?'), 'Erklärung der Zinsen fehlt');
+		const plan = await (await request(`/sparen/sparplan?kind=${childId}`)).text();
+		expect(plan.includes('gilt jetzt'), 'Version fehlt');
+	});
+	let savingsEntry = '';
+	await check('Sparen', 'Einzahlung buchen, zu große Entnahme abgelehnt', async () => {
+		const res = await request(`/sparen/buchung?kind=${childId}`, {
+			form: { kind: 'deposit', date: berlinToday, amount: '20,00', note: 'Smoke-Geschenk' }
+		});
+		expect(res.status === 303, `Einzahlung: Status ${res.status}`);
+		const html = await (await request(savingsPath)).text();
+		expect(html.includes('Smoke-Geschenk'), 'Buchung fehlt im Kontoauszug');
+		savingsEntry = /name="id" value="([0-9a-f-]{36})"/.exec(html)?.[1] ?? '';
+		expect(savingsEntry, 'Löschknopf der Buchung fehlt');
+		const tooMuch = await request(`/sparen/buchung?kind=${childId}`, {
+			form: { kind: 'withdrawal', date: berlinToday, amount: '1.000,00', note: 'Zu viel' }
+		});
+		expect(tooMuch.status === 400, `Entnahme: Status ${tooMuch.status}`);
+	});
+	await check('Sparen', 'Buchung löschen und mit „Rückgängig“ wiederherstellen', async () => {
+		const del = await request(`${savingsPath}&/deleteEntry`, {
+			form: { person: childId, id: savingsEntry }
+		});
+		expect(del.status === 200, `Löschen: Status ${del.status}`);
+		expect(!(await (await request(savingsPath)).text()).includes('Smoke-Geschenk'), 'noch da');
+		const restore = await request(`${savingsPath}&/restoreEntry`, {
+			form: {
+				person: childId,
+				kind: 'deposit',
+				date: berlinToday,
+				amount: '20,00',
+				note: 'Smoke-Geschenk'
+			}
+		});
+		expect(restore.status === 200, `Rückgängig: Status ${restore.status}`);
+		expect((await (await request(savingsPath)).text()).includes('Smoke-Geschenk'), 'nicht zurück');
+	});
 	// Zweites Kind mit Plan: bleibt Kind, damit das Familiengerät unten wirklich speichern kann.
 	let benId = '';
 	let benPlanPath = '';
@@ -1548,6 +1653,27 @@ try {
 		const xlsx = await request('/api/finanzen/export');
 		expect(xlsx.status === 403, `Export: Status ${xlsx.status}`);
 	});
+	// Sparen am Familiengerät (Entscheidung im Issue #157): alle Konten lesen, nichts ändern.
+	await check('Sparen', 'Familiengerät: Konto lesen, ohne Knöpfe zum Ändern', async () => {
+		expect(jar.has('device') && !jar.has('session'), 'nicht im Kioskmodus');
+		const res = await request(`/sparen?kind=${childId}`);
+		expect(res.status === 200, `Status ${res.status}`);
+		const html = await res.text();
+		expect(html.includes('Smoke-Geschenk'), 'Kontoauszug fehlt');
+		expect(!html.includes('sparen/buchung') && !html.includes('deleteEntry'), 'Knöpfe sichtbar');
+	});
+	for (const path of [
+		`/sparen/buchung?kind=[kind]`,
+		`/sparen/sparplan?kind=[kind]&/save`,
+		'/sparen?/deleteEntry'
+	]) {
+		await check('Sparen', `Familiengerät: POST ${path} → 403`, async () => {
+			const res = await request(path.replace('[kind]', childId), {
+				form: { kind: 'deposit', date: '2026-01-01', amount: '5', person: childId, id: 'x' }
+			});
+			expect(res.status === 403, `Status ${res.status}`);
+		});
+	}
 	// Schule am Familiengerät (Entscheidung 25.12.2026): alles erlaubt, auch Pläne und Noten.
 	await check('Schule', 'Familiengerät: Startseite zeigt die Karte „Schule“', async () => {
 		const html = await (await request('/')).text();
