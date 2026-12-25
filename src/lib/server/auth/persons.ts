@@ -35,7 +35,7 @@ export type PersonFields = {
 	googleEmail?: string | null;
 };
 export type FieldErrors = Partial<
-	Record<'name' | 'kuerzel' | 'farbe' | 'googleEmail' | 'pin' | 'pinRepeat', string>
+	Record<'name' | 'kuerzel' | 'farbe' | 'googleEmail' | 'pin' | 'pinRepeat' | 'adminPin', string>
 >;
 
 const HEX = /^#[0-9a-f]{6}$/;
@@ -208,6 +208,26 @@ export function updatePerson(
 	return result;
 }
 
+/**
+ * Ändert nur Rolle und Admin-Recht (eigenes Formular mit PIN-Bestätigung, TM-03); Name,
+ * Kürzel und Farbe bleiben. Regeln und Protokoll wie `updatePerson`.
+ */
+export function updatePersonRights(
+	db: Db,
+	actor: Actor,
+	targetId: string,
+	rights: PersonRights,
+	now = new Date()
+): string | null {
+	const row = db
+		.select({ name: person.name, kuerzel: person.kuerzel, farbe: person.farbe })
+		.from(person)
+		.where(eq(person.id, targetId))
+		.get();
+	if (!row) return 'Person nicht gefunden.';
+	return updatePerson(db, actor, targetId, row, rights, now);
+}
+
 /** Legt eine Person an und protokolliert Rolle und Admin-Recht; gibt die ID zurück. */
 export function createPerson(
 	db: Db,
@@ -336,6 +356,33 @@ export async function changePin(
 	db.update(person).set({ pinHash }).where(eq(person.id, personId)).run();
 	invalidatePersonSessions(db, personId, exceptSessionId);
 	return { ok: true };
+}
+
+/** Formularfeld für die eigene PIN bei kritischen Admin-Aktionen (TM-03, #95). */
+export const ADMIN_PIN_FIELD = 'adminPin';
+
+export const OWN_PIN_RESET_MESSAGE =
+	'Deine eigene PIN änderst du unter „Mein Konto“ – dort mit der bisherigen PIN.';
+
+export type ConfirmPinResult = { ok: true } | { ok: false; status: 400 | 429; message: string };
+
+/**
+ * Bestätigung einer kritischen Admin-Aktion (Person anlegen, Rolle oder Admin-Recht ändern,
+ * PIN zurücksetzen, Person löschen, Familiengerät einrichten, alle abmelden) mit der PIN
+ * der handelnden Person (TM-03, #95). Prüft wie die Anmeldung über `checkPersonPin`:
+ * Fehlversuche zählen zur Sperre, eine gesperrte Person kann nichts bestätigen.
+ * Ein leeres Feld zählt nicht als Versuch.
+ */
+export async function confirmAdminPin(
+	db: Db,
+	actorId: string,
+	pin: string,
+	now = new Date()
+): Promise<ConfirmPinResult> {
+	if (!pin) return { ok: false, status: 400, message: 'Bitte deine PIN zur Bestätigung eingeben.' };
+	const check = await checkPersonPin(db, actorId, pin, now);
+	if (check.ok) return { ok: true };
+	return { ok: false, status: check.reason === 'locked' ? 429 : 400, message: check.message };
 }
 
 /** Speichert die Darstellung (System/Hell/Dunkel) einer Person. */

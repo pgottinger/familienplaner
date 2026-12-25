@@ -94,7 +94,7 @@ Erledigte Einträge stehen **unter** den offenen in einem aufklappbaren Abschnit
 - **Schule** (Issue #66) ist ein Menüpunkt für alle, auch am Familiengerät (Symbol Buch, U-6), zwischen Aufgaben und Finanzen, am Handy unter „Mehr“.
 - **Finanzen** (Issue #114) sind ein Menüpunkt nur für die Rolle **Eltern** (Symbol Geldbörse, zwischen Schule und Statistik, am Handy unter „Mehr“), nie am Familiengerät. Kinder und das Gerät sehen unter `/finanzen` nur die schlichte Fehlerseite „Nur für Eltern“.
 - **Finanzen – Bereich mit Freigabe:** Beim Öffnen fragt `/finanzen/freigabe` die eigene PIN (E-3); die Freigabe gilt 30 Minuten ohne Nutzung. „Finanzen sperren“ steht unten auf der Übersicht.
-- **Einstellungen** sind ein Menüpunkt nur für Admins (Personen, Familiengeräte, Google Kalender, Status). Statuspunkte: Häkchen (teal) = in Ordnung, Warndreieck (amber) mit Text, was zu tun ist; reine Hinweise ohne Symbol. Persönliches (Darstellung, PIN) liegt unter **„Mein Konto“** im Benutzermenü oben rechts.
+- **Einstellungen** sind ein Menüpunkt nur für Admins (Personen, Familiengeräte, Google Kalender, Status). Statuspunkte: Häkchen (teal) = in Ordnung, Warndreieck (amber) mit Text, was zu tun ist; reine Hinweise ohne Symbol. Persönliches (Darstellung, PIN) liegt unter **„Mein Konto“** im Benutzermenü oben rechts. Kritische Admin-Aktionen (Person anlegen, Rechte ändern, PIN zurücksetzen, Person löschen, Familiengerät einrichten, alle abmelden) haben im selben Formular das Feld **„Deine PIN zur Bestätigung“** (`AdminPinField.svelte`, TM-03) – keine eigene Zwischenseite, damit nichts Eingegebenes verloren geht.
 
 ## Rückmeldungen
 

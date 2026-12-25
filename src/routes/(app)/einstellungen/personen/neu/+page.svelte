@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
 	import { resolve } from '$app/paths';
+	import AdminPinField from '#lib/components/AdminPinField.svelte';
 	import BackLink from '#lib/components/BackLink.svelte';
 	import PersonFelder from '#lib/components/PersonFelder.svelte';
 	import PinFelder from '#lib/components/PinFelder.svelte';
@@ -40,6 +41,7 @@
 			idPrefix="neu"
 		/>
 		<PinFelder errors={form?.errors} idPrefix="neu" />
+		<AdminPinField idPrefix="neu" error={form?.errors?.adminPin} />
 		{#if form?.message}
 			<p role="alert" class="ui-alert-error">{form.message}</p>
 		{/if}

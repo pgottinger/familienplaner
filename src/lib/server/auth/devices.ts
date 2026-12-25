@@ -8,9 +8,9 @@
  * Auswahl „Wer bist du?“ direkt vor dem Absenden; der Server nutzt es für genau diese
  * eine Änderung und löscht es sofort. Gespeichert wird die Auswahl bewusst nicht.
  */
-import { asc, eq } from 'drizzle-orm';
+import { asc, eq, ne } from 'drizzle-orm';
 import type { Cookies } from '@sveltejs/kit';
-import { device, person } from '../db/schema.ts';
+import { device, person, session } from '../db/schema.ts';
 import type { Db } from './db-type.ts';
 import { generateSessionToken, hashSessionToken, toCurrentPerson } from './session.ts';
 import { ACTOR_COOKIE } from '../../kiosk.ts';
@@ -107,6 +107,26 @@ export function setDeviceTheme(db: Db, id: string, theme: Theme): void {
 
 export function deleteDevice(db: Db, id: string): boolean {
 	return db.delete(device).where(eq(device.id, id)).run().changes > 0;
+}
+
+/**
+ * Notfall (TM-03, #95): beendet alle Sitzungen außer `exceptSessionId` (der eigenen
+ * aktuellen) und entfernt alle Familiengeräte (deren Sitzungen enden per Kaskade mit).
+ * Gibt die Zahl der beendeten Sitzungen und entfernten Geräte zurück.
+ */
+export function signOutEverywhere(
+	db: Db,
+	exceptSessionId?: string
+): { sessions: number; devices: number } {
+	return db.transaction((tx) => {
+		const devices = tx.delete(device).run().changes;
+		const sessions = (
+			exceptSessionId
+				? tx.delete(session).where(ne(session.id, exceptSessionId))
+				: tx.delete(session)
+		).run().changes;
+		return { sessions, devices };
+	});
 }
 
 /**

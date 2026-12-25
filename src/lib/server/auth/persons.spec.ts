@@ -4,6 +4,7 @@ import { person, session } from '../db/schema';
 import {
 	OWN_RIGHTS_MESSAGE,
 	changePin,
+	confirmAdminPin,
 	countParents,
 	createFirstPerson,
 	createPerson,
@@ -17,11 +18,14 @@ import {
 	personRightsError,
 	resetPin,
 	setPersonTheme,
-	updatePerson
+	updatePerson,
+	updatePersonRights
 } from './persons';
 import { MAX_FAILED_ATTEMPTS } from './login';
 import { hashPin, verifyPin } from './pin';
 import { createSession } from './session';
+import { signOutEverywhere } from './devices';
+import { device } from '../db/schema';
 import { subscribe, type LiveEvent } from '../events.ts';
 import { listAudit } from '../finance/audit.ts';
 import { createTestDb } from './test-db';
@@ -425,5 +429,94 @@ describe('Erste Person, PIN und Darstellung (#107)', () => {
 			locked: false
 		});
 		expect(findPerson(db, 'gibt-es-nicht')).toBeNull();
+	});
+});
+
+describe('Kritische Admin-Aktionen mit eigener PIN (TM-03, #95)', () => {
+	let db: Db;
+	let anna: { id: string; name: string };
+	const t0 = new Date('2026-12-20T10:00:00Z');
+
+	beforeEach(async () => {
+		db = createTestDb();
+		const id = createFirstPerson(
+			db,
+			{ name: 'Anna', kuerzel: 'A', farbe: '#2563eb' },
+			await hashPin('1234')
+		)!;
+		anna = { id, name: 'Anna' };
+	});
+
+	const attempts = () =>
+		db.select().from(person).where(eq(person.id, anna.id)).get()!.failedAttempts;
+
+	it('richtige PIN bestätigt, ein leeres Feld zählt nicht als Versuch', async () => {
+		expect(await confirmAdminPin(db, anna.id, '1234', t0)).toEqual({ ok: true });
+		expect(await confirmAdminPin(db, anna.id, '', t0)).toEqual({
+			ok: false,
+			status: 400,
+			message: 'Bitte deine PIN zur Bestätigung eingeben.'
+		});
+		expect(attempts()).toBe(0);
+	});
+
+	it('falsche PINs zählen zur Sperre wie bei der Anmeldung; gesperrt bestätigt auch die richtige nicht', async () => {
+		const wrong = await confirmAdminPin(db, anna.id, '0000', t0);
+		expect(wrong).toMatchObject({ ok: false, status: 400 });
+		expect(wrong.ok ? '' : wrong.message).toContain('Falsche PIN');
+		expect(attempts()).toBe(1);
+		for (let i = 1; i < MAX_FAILED_ATTEMPTS; i++) await confirmAdminPin(db, anna.id, '0000', t0);
+		const locked = await confirmAdminPin(db, anna.id, '1234', t0);
+		expect(locked).toMatchObject({ ok: false, status: 429 });
+		expect(locked.ok ? '' : locked.message).toContain('Zu viele Fehlversuche');
+	});
+
+	it('Rolle und Admin-Recht allein ändern: Name bleibt, Regeln und Protokoll gelten', () => {
+		const tom = createPerson(
+			db,
+			anna,
+			{ name: 'Tom', kuerzel: 'T', farbe: '#ea580c', googleEmail: 'tom@example.org' },
+			{ role: 'child', isAdmin: false },
+			'hash',
+			t0
+		);
+		expect(updatePersonRights(db, anna, tom, { role: 'child', isAdmin: true })).toBe(
+			'Admin geht nur mit der Rolle Eltern.'
+		);
+		expect(updatePersonRights(db, anna, anna.id, { role: 'parent', isAdmin: false })).toBe(
+			OWN_RIGHTS_MESSAGE
+		);
+		expect(updatePersonRights(db, anna, 'gibt-es-nicht', { role: 'child', isAdmin: false })).toBe(
+			'Person nicht gefunden.'
+		);
+		expect(updatePersonRights(db, anna, tom, { role: 'parent', isAdmin: true }, t0)).toBeNull();
+		expect(findPerson(db, tom, t0)).toMatchObject({
+			name: 'Tom',
+			kuerzel: 'T',
+			googleEmail: 'tom@example.org',
+			role: 'parent',
+			isAdmin: true
+		});
+		expect(listAudit(db).map((e) => e.label)).toContain('Tom: Admin-Recht vergeben');
+	});
+
+	it('alle abmelden: entfernt alle Familiengeräte und beendet alle Sitzungen außer der eigenen', () => {
+		const tom = createPerson(
+			db,
+			anna,
+			{ name: 'Tom', kuerzel: 'T', farbe: '#ea580c' },
+			{ role: 'child', isAdmin: false },
+			'hash'
+		);
+		const keep = createSession(db, anna.id, t0).id;
+		createSession(db, anna.id, t0);
+		createSession(db, tom, t0);
+		db.insert(device).values({ name: 'Küche', tokenHash: 'h1', createdBy: anna.id }).run();
+		db.insert(device).values({ name: 'Flur', tokenHash: 'h2', createdBy: anna.id }).run();
+
+		expect(signOutEverywhere(db, keep)).toEqual({ sessions: 2, devices: 2 });
+		expect(db.select({ id: session.id }).from(session).all()).toEqual([{ id: keep }]);
+		expect(db.select().from(device).all()).toEqual([]);
+		expect(listPersons(db)).toHaveLength(2);
 	});
 });

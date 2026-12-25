@@ -551,9 +551,42 @@ try {
 		expect((await (await request(doneTodoPath)).text()).includes('Erledigt'), 'nicht erledigt');
 	});
 	let childId = '';
+	const childForm = {
+		name: 'Kind',
+		kuerzel: 'KI',
+		farbe: '#2563eb',
+		pin: '5678',
+		pinRepeat: '5678'
+	};
+	await check(
+		'Sicherheit',
+		'Person anlegen ohne oder mit falscher eigener PIN → 400 (TM-03)',
+		async () => {
+			const missing = await request('/einstellungen/personen/neu', { form: childForm });
+			expect(missing.status === 400, `ohne PIN: Status ${missing.status}`);
+			const wrong = await request('/einstellungen/personen/neu', {
+				form: { ...childForm, adminPin: '9999' }
+			});
+			expect(wrong.status === 400, `falsche PIN: Status ${wrong.status}`);
+			const persons = (await (await request('/einstellungen/personen')).text()).match(
+				/einstellungen\/personen\/[0-9a-f]{8}-/g
+			);
+			expect(persons?.length === 1, `Personen: ${persons?.length}`);
+		}
+	);
+	await check(
+		'Sicherheit',
+		'Eigene PIN lässt sich nicht in der Personenverwaltung zurücksetzen',
+		async () => {
+			const own = await request(`/einstellungen/personen/${personId}?/resetPin`, {
+				form: { pin: '4321', pinRepeat: '4321', adminPin: '1234' }
+			});
+			expect(own.status === 400, `Status ${own.status}`);
+		}
+	);
 	await check('Sicherheit', 'Admin legt eine Person ohne Admin-Rechte an', async () => {
 		const res = await request('/einstellungen/personen/neu', {
-			form: { name: 'Kind', kuerzel: 'KI', farbe: '#2563eb', pin: '5678', pinRepeat: '5678' }
+			form: { ...childForm, adminPin: '1234' }
 		});
 		expect(res.status === 303, `Status ${res.status}`);
 		await request('/logout', { form: {} });
@@ -587,6 +620,10 @@ try {
 		['POST', '/einstellungen/personen/neu'],
 		['GET', '/einstellungen/geraete'],
 		['POST', '/einstellungen/geraete?/setup'],
+		['POST', '/einstellungen/geraete?/signOutAll'],
+		['POST', `/einstellungen/personen/${personId}?/rights`],
+		['POST', `/einstellungen/personen/${personId}?/resetPin`],
+		['POST', `/einstellungen/personen/${personId}?/delete`],
 		['GET', '/einstellungen/kalender'],
 		['POST', '/einstellungen/kalender?/save'],
 		['POST', '/einstellungen/kalender?/remove'],
@@ -599,7 +636,14 @@ try {
 			const res =
 				method === 'POST'
 					? await request(path, {
-							form: { name: 'x', kuerzel: 'XX', farbe: '#000000', pin: '1111', pinRepeat: '1111' }
+							form: {
+								name: 'x',
+								kuerzel: 'XX',
+								farbe: '#000000',
+								pin: '1111',
+								pinRepeat: '1111',
+								adminPin: '5678'
+							}
 						})
 					: await request(path);
 			expect(res.status === 403, `Status ${res.status}`);
@@ -625,7 +669,11 @@ try {
 		await request('/logout', { form: {} });
 		const login = await request('/login', { form: { personId, pin: '1234' } });
 		expect(login.status === 303 && jar.has('session'), `Login: Status ${login.status}`);
-		const res = await request('/einstellungen/geraete?/setup', { form: { name: 'Küche' } });
+		const noPin = await request('/einstellungen/geraete?/setup', { form: { name: 'Küche' } });
+		expect(noPin.status === 400 && !jar.has('device'), `ohne PIN: Status ${noPin.status}`);
+		const res = await request('/einstellungen/geraete?/setup', {
+			form: { name: 'Küche', adminPin: '1234' }
+		});
 		expect(res.status === 303, `Status ${res.status}`);
 		expect(jar.has('device') && !jar.has('session'), 'Cookies nach der Einrichtung falsch');
 	});
@@ -1265,7 +1313,14 @@ try {
 	let benPlanPath = '';
 	await check('Schule', 'Zweites Kind mit eigenem Plan', async () => {
 		const person = await request('/einstellungen/personen/neu', {
-			form: { name: 'Ben', kuerzel: 'BE', farbe: '#16a34a', pin: '4321', pinRepeat: '4321' }
+			form: {
+				name: 'Ben',
+				kuerzel: 'BE',
+				farbe: '#16a34a',
+				pin: '4321',
+				pinRepeat: '4321',
+				adminPin: '1234'
+			}
 		});
 		expect(person.status === 303, `Person: Status ${person.status}`);
 		const form = await (await request('/schule/neu')).text();
@@ -1281,8 +1336,22 @@ try {
 		'Finanzen',
 		'Admin macht das Kind zu Eltern → /finanzen in dessen laufender Sitzung 200',
 		async () => {
-			const res = await request(`/einstellungen/personen/${childId}?/update`, {
+			// Über „Daten speichern“ ändern sich die Rechte nicht, auch wenn die Felder mitkommen.
+			const sneaky = await request(`/einstellungen/personen/${childId}?/update`, {
 				form: { name: 'Kind', kuerzel: 'KI', farbe: '#2563eb', rights: '1', role: 'parent' }
+			});
+			expect(sneaky.status === 200, `Daten: Status ${sneaky.status}`);
+			const stillChild = await request('/finanzen', {
+				auth: false,
+				headers: { cookie: `session=${childSession}` }
+			});
+			expect(stillChild.status === 403, `Rechte über update geändert: ${stillChild.status}`);
+			const noPin = await request(`/einstellungen/personen/${childId}?/rights`, {
+				form: { rights: '1', role: 'parent' }
+			});
+			expect(noPin.status === 400, `Rechte ohne PIN: Status ${noPin.status}`);
+			const res = await request(`/einstellungen/personen/${childId}?/rights`, {
+				form: { rights: '1', role: 'parent', adminPin: '1234' }
 			});
 			expect(res.status === 200, `Speichern: Status ${res.status}`);
 			// Statt 403 jetzt die Freigabe mit der eigenen PIN (E-3).
@@ -1298,7 +1367,9 @@ try {
 		}
 	);
 	await check('Finanzen', 'Familiengerät: kein Menüpunkt, GET /finanzen → 403', async () => {
-		const setup = await request('/einstellungen/geraete?/setup', { form: { name: 'Küche' } });
+		const setup = await request('/einstellungen/geraete?/setup', {
+			form: { name: 'Küche', adminPin: '1234' }
+		});
 		expect(setup.status === 303, `Einrichten: Status ${setup.status}`);
 		expect(jar.has('device') && !jar.has('session'), 'kein Geräte-Cookie bzw. Sitzung noch da');
 		const home = await (await request('/')).text();

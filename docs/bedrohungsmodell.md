@@ -26,8 +26,8 @@ Dazu kommen **zwei mittlere Befunde** rund um Admin-Rechte: Eine persönliche An
 | Schweregrad | Anzahl | Befunde |
 | --- | --- | --- |
 | hoch | 1 | TM-01 (behoben in #93) |
-| mittel | 2 | TM-02, TM-03 |
-| niedrig | 8 | TM-04 bis TM-11 (TM-04 behoben in #96, TM-07 in #99, TM-11 in #103) |
+| mittel | 2 | TM-02 (behoben in #94), TM-03 (behoben in #95) |
+| niedrig | 8 | TM-04 bis TM-11 (TM-04 behoben in #96, TM-05 in #97, TM-06 in #98, TM-07 in #99, TM-08 in #100, TM-10 in #102, TM-11 in #103) |
 
 Empfohlene Reihenfolge: TM-01 sofort (kleine Änderung in `checkPersonPin`, dazu Issue #58; erledigt), dann TM-02 und TM-03, danach die niedrigen nach Gelegenheit.
 
@@ -144,7 +144,7 @@ Legende: ✅ wirksam umgesetzt · ⚠️ Befund (siehe Abschnitt 7) · ➖ akzep
 | D | Große Anfragen | ✅ Body-Limit 512 KB, höchstens 500 Sync-Operationen |
 | D | Viele SSE-Verbindungen eines angemeldeten Geräts | ➖ (nur angemeldet, Familie) |
 | E | Admin-Funktionen ohne Admin | ✅ `requireAdmin()` in jedem `load` und jeder Action unter `einstellungen/personen` und `einstellungen/geraete` |
-| E | Übernommene Admin-Sitzung setzt sich dauerhaft fest | ⚠️ **TM-03** |
+| E | Übernommene Admin-Sitzung setzt sich dauerhaft fest | ✅ **TM-03** behoben in #95: kritische Admin-Aktionen nur mit eigener PIN, eigene PIN nur mit alter PIN, „Alle abmelden“, Vorfall-Ablauf ergänzt |
 
 ### TB1a Kind ↔ Finanzbereich (Issue #114)
 
@@ -155,7 +155,7 @@ Neuer Akteur für diese Grenze: ein neugieriges Kind **mit eigener Anmeldung** (
 | S | PIN eines Elternteils raten | ✅ Sperre und globales Limit (TM-01, #93); ✅ zusätzliche Freigabe mit der eigenen PIN (E-3), Fehlversuche zählen zur Sperre; ➖ kurze PINs (#58) |
 | S | Entsperrtes Eltern-Handy in Kinderhand | ✅ Freigabe an der Sitzung endet nach 30 Minuten ohne Bedienung (Live-Nachladen zählt nicht); die Seite wechselt dann selbst zur PIN-Abfrage; „Finanzen sperren“ |
 | T | Gesperrte Version über einen Umweg ändern (Beginn verschieben, andere Version löschen) | ✅ gesperrte Versionen unveränderlich; Änderungen, die eine andere gesperrte Version entsperren würden, werden abgewiesen |
-| T | Kind macht sich zu Eltern | ✅ nur Admin (`requireAdmin`), Rollenwechsel im Protokoll; ⚠️ **TM-03** (Admin-Aktionen ohne PIN) |
+| T | Kind macht sich zu Eltern | ✅ nur Admin (`requireAdmin`), Rollenwechsel im Protokoll und nur mit der PIN des Admins (TM-03, #95) |
 | R | Wer hat exportiert oder geändert | ✅ `fin_audit` ohne Beträge, Anzeige für Eltern |
 | I | URL raten, `__data.json`, Actions, Export | ✅ drei Schichten (Hook, Layout, jede Route) mit `finance-guard.spec.ts` und Smoke-Test |
 | I | Live-Ereignisse | ✅ `finance` nur an Eltern (`PARENT_ONLY_TOPICS`), Ereignis ohne Daten |
@@ -236,7 +236,7 @@ Neuer Akteur für diese Grenze: ein neugieriges Kind **mit eigener Anmeldung** (
 | --- | --- | --- | --- | --- | --- |
 | TM-01 (#93) | PIN-Sperre lässt sich mit gleichzeitigen Anfragen umgehen – **behoben in #93** | S, E | **hoch** | `src/lib/server/auth/login.ts:50-69`, `src/routes/login/+page.server.ts:44` | Fehlversuch vor dem scrypt-Vergleich synchron verbuchen bzw. Prüfungen je Person serialisieren; Regressionstest |
 | TM-02 (#94) | Persönliche Anmeldung am Familiengerät bleibt 30 Tage aktiv – **behoben in #94** | S, E | **mittel** | `src/hooks.server.ts:75`, `src/routes/login/+page.server.ts:17-18, 52-53`, `src/lib/server/auth/session.ts:10`, `src/lib/components/KioskShell.svelte:190-196` | Sitzungen am Familiengerät kurz und ohne Verlängerung, automatisch zurück in den Kioskmodus |
-| TM-03 (#95) | Admin-Aktionen ohne erneute PIN; übernommene Sitzung kann sich festsetzen | E, S | **mittel** | `src/routes/(app)/einstellungen/geraete/+page.server.ts:27-36`, `.../personen/[id]/+page.server.ts:67-80`, `.../personen/neu/+page.server.ts:14-27`, `docs/sicherheit.md` Abschnitt 8 | PIN der handelnden Admin-Person für kritische Aktionen; Vorfall-Ablauf ergänzen |
+| TM-03 (#95) | Admin-Aktionen ohne erneute PIN; übernommene Sitzung kann sich festsetzen – **behoben in #95** | E, S | **mittel** | `src/routes/(app)/einstellungen/geraete/+page.server.ts:27-36`, `.../personen/[id]/+page.server.ts:67-80`, `.../personen/neu/+page.server.ts:14-27`, `docs/sicherheit.md` Abschnitt 8 | PIN der handelnden Admin-Person für kritische Aktionen; Vorfall-Ablauf ergänzen |
 | TM-04 (#96) | „Wer bist du?“ übernimmt das Admin-Flag der gewählten Person – **behoben in #96** | E | niedrig | `src/lib/server/auth/devices.ts:113-116`, `src/hooks.server.ts:85, 96-98` | `actorPerson` liefert immer `isAdmin: false`; Test |
 | TM-05 (#97) | Kiosk-Regel prüft den rohen statt den dekodierten Pfad – **behoben in #97** | T | niedrig | `src/lib/kiosk.ts:62-64`, `src/hooks.server.ts:106` | Entscheidung über `event.route.id` statt `url.pathname`; Test mit kodiertem Pfad |
 | TM-06 (#98) | Wertung: fremde Erledigungen spurlos zurücknehmbar, Zeitpunkte rückdatierbar – **behoben in #98** | T, R | niedrig | `src/lib/server/chores/index.ts:591-594, 622-626`, `src/lib/server/todos/items.ts:193-194`, `src/lib/server/shopping/sync.ts:114, 167` | Rücknahme protokollieren oder einschränken; Untergrenze für `at` |
@@ -280,7 +280,7 @@ Neuer Akteur für diese Grenze: ein neugieriges Kind **mit eigener Anmeldung** (
 
 **Empfehlung:** Wird beim Login ein gültiges Geräte-Cookie mitgeschickt, die Sitzung als „am Familiengerät“ markieren: kurze Laufzeit (z. B. 15 Minuten Inaktivität, höchstens 1 Stunde), keine gleitende Verlängerung über diese Grenze, danach automatisch zurück in den Kioskmodus; deutlicher Hinweis „Persönlich angemeldet als … – Abmelden“ in der Kopfzeile.
 
-### TM-03 Admin-Aktionen ohne erneute PIN; übernommene Sitzung kann sich festsetzen (mittel) – #95
+### TM-03 Admin-Aktionen ohne erneute PIN; übernommene Sitzung kann sich festsetzen (mittel) – #95, behoben
 
 **Beleg:** Wer eine Admin-Sitzung hat, kann ohne PIN-Eingabe
 - diesen Browser als Familiengerät einrichten (`einstellungen/geraete/+page.server.ts:27-36`) – das Geräte-Token gilt 400 Tage und ist von Personen-Sitzungen unabhängig,
@@ -296,6 +296,8 @@ Der Vorfall-Ablauf „Handy verloren“ ([sicherheit.md, Abschnitt 8](sicherheit
 **Empfehlung:**
 1. Für kritische Admin-Aktionen (Person anlegen, Admin-Recht ändern, PIN zurücksetzen, Person löschen, Familiengerät einrichten) die PIN der handelnden Person abfragen (mit derselben Sperrlogik wie beim Login); die eigene PIN nur über „PIN ändern“ mit alter PIN.
 2. Vorfall-Ablauf ergänzen: Personen- und Geräteliste prüfen, unbekannte Familiengeräte und Personen entfernen; optional eine Admin-Aktion „Alle Sitzungen und Geräte abmelden“.
+
+**Behoben in #95:** Person anlegen, Rolle oder Admin-Recht ändern, PIN einer anderen Person zurücksetzen, Person löschen und Familiengerät einrichten verlangen die PIN der handelnden Person (Feld `adminPin`, `confirmAdminPin()` in `src/lib/server/auth/persons.ts` über `checkPersonPin`, Fehlversuche zählen zur Sperre). Rolle und Admin-Recht stehen in einem eigenen Formular (`?/rights`); „Daten speichern“ (`?/update`) lässt die Rechte immer unverändert, auch wenn die Felder mitgeschickt werden (Smoke-Test). Die eigene PIN lässt sich in der Personenverwaltung nicht mehr zurücksetzen, nur unter „Mein Konto“ mit der alten PIN. Neu ist „Alle abmelden“ unter Einstellungen → Familiengeräte (mit PIN): entfernt alle Familiengeräte und beendet alle Sitzungen außer der eigenen (`signOutEverywhere` in `devices.ts`). Der Vorfall-Ablauf in [sicherheit.md, Abschnitt 8](sicherheit.md#8-vorfälle) nennt jetzt Personen- und Geräteliste und „Alle abmelden“. Tests in `persons.spec.ts`, Smoke-Test für fehlende und falsche PIN.
 
 ### TM-04 „Wer bist du?“ übernimmt das Admin-Flag der gewählten Person (niedrig) – #96
 

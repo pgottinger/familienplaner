@@ -1,8 +1,12 @@
 import { fail, redirect } from '@sveltejs/kit';
 import { db } from '#lib/server/db/index.ts';
 import {
+	ADMIN_PIN_FIELD,
+	type FieldErrors,
 	FARBEN,
+	confirmAdminPin,
 	createPerson,
+	formString,
 	hashPin,
 	parseNewPin,
 	parsePersonFields,
@@ -28,6 +32,16 @@ export const actions: Actions = {
 		const message = personRightsError(db, null, rights);
 		if (Object.keys(errors).length > 0 || message) {
 			return fail(400, { values: { ...values, ...rights }, errors, message });
+		}
+		// Kritische Admin-Aktion: eigene PIN bestätigen (TM-03), erst nach den übrigen Prüfungen.
+		const confirm = await confirmAdminPin(db, me.id, formString(form, ADMIN_PIN_FIELD));
+		if (!confirm.ok) {
+			const pinErrors: FieldErrors = { adminPin: confirm.message };
+			return fail(confirm.status, {
+				values: { ...values, ...rights },
+				errors: pinErrors,
+				message: null
+			});
 		}
 
 		createPerson(db, me, values, rights, await hashPin(pin.pin));

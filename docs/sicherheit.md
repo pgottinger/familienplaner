@@ -88,7 +88,7 @@ Jede Person hat eine **Rolle** – **Eltern** oder **Kind** (Issue #114, `person
 | Familiengerät | wie Kind; wo die Person zählt, nur mit Auswahl je Änderung; keine Einstellungen, keine Finanzen – auch nicht nach „Wer bist du?“; Schule wie Kind, auch Noten (Issue #66) |
 | persönlich am Familiengerät angemeldet (#94) | Rechte der Person (Eltern, Admin) für höchstens 1 Stunde, aber **keine Finanzen** (403, kein Menüpunkt) |
 
-Die zentrale Prüfung steht in `src/hooks.server.ts` (Anmeldung für alles unter `(app)` und `/api`); Admin-Rechte prüft `requireAdmin()` in jedem `load` und jeder Action unter `einstellungen/`. Der letzte Admin und die letzte Person mit Rolle Eltern können weder gelöscht noch herabgestuft werden. Die eigene Rolle und das eigene Admin-Recht kann nur ein anderer Admin ändern. Ein Rollenwechsel wirkt sofort, auch für laufende Sitzungen (der Hook liest die Person bei jeder Anfrage). Wechsel von Rolle und Admin-Recht sowie das Löschen eines Elternteils werden in `fin_audit` protokolliert (ohne Beträge); Eltern sehen das Protokoll unter Finanzen → Übersicht → Protokoll.
+Die zentrale Prüfung steht in `src/hooks.server.ts` (Anmeldung für alles unter `(app)` und `/api`); Admin-Rechte prüft `requireAdmin()` in jedem `load` und jeder Action unter `einstellungen/`. Der letzte Admin und die letzte Person mit Rolle Eltern können weder gelöscht noch herabgestuft werden. Die eigene Rolle und das eigene Admin-Recht kann nur ein anderer Admin ändern. **Kritische Admin-Aktionen verlangen die eigene PIN** (TM-03, #95): Person anlegen, Rolle oder Admin-Recht ändern (eigenes Formular, „Daten speichern“ lässt die Rechte immer unverändert), PIN einer anderen Person zurücksetzen, Person löschen, Familiengerät einrichten und „Alle abmelden“. Geprüft wird mit `confirmAdminPin()` über `checkPersonPin()` – Fehlversuche zählen zur Sperre wie bei der Anmeldung. Die eigene PIN lässt sich nur unter „Mein Konto“ mit der alten PIN ändern, nicht in der Personenverwaltung. „Alle abmelden“ (Einstellungen → Familiengeräte) entfernt alle Familiengeräte und beendet alle Sitzungen außer der eigenen. Ein Rollenwechsel wirkt sofort, auch für laufende Sitzungen (der Hook liest die Person bei jeder Anfrage). Wechsel von Rolle und Admin-Recht sowie das Löschen eines Elternteils werden in `fin_audit` protokolliert (ohne Beträge); Eltern sehen das Protokoll unter Finanzen → Übersicht → Protokoll.
 
 **Bereich nur für Eltern (Finanzen)** – drei Schichten:
 
@@ -247,6 +247,7 @@ Diese Regeln gelten für jede Änderung. Sie sind Teil der [Definition of Done](
 
 - [ ] Neue Seiten liegen unter `src/routes/(app)/`, neue Endpunkte unter `/api/` – dann greift die zentrale Anmeldeprüfung. Ausnahmen (ohne Anmeldung) nur bewusst und begründet.
 - [ ] Admin-Funktionen prüfen `requireAdmin()` in **jedem** `load` **und** jeder Action.
+- [ ] Kritische Admin-Aktionen (Rechte vergeben, Personen anlegen oder löschen, PINs setzen, dauerhafte Zugänge wie Familiengeräte, alle abmelden) bestätigen mit der eigenen PIN: Feld `adminPin` (`AdminPinField.svelte`), Prüfung mit `confirmAdminPin()` erst nach den übrigen Eingabeprüfungen (TM-03). Rechte nie über ein Formular ändern lassen, das ohne PIN speichert.
 - [ ] PINs nur über `checkPersonPin()` prüfen (Sperre und globales Limit). Neue Sperren und Zähler **atomar** umsetzen: prüfen und verbuchen synchron in einer Transaktion **vor** jedem `await` (TM-01).
 - [ ] Bereiche nur für Eltern: Hook-Regel (über `event.route.id`), Endpunkte nur unter `/api/…`, `requireParent()` im Layout und als erste Zeile in **jedem** `load` und jeder Action, Guard-Test wie `finance-guard.spec.ts` (führt die Exporte aus), Menüpunkt mit `parentOnly`, Smoke-Test als Kind und am Familiengerät (auch mit „Wer bist du?“).
 - [ ] Die Auswahl „Wer bist du?“ am Familiengerät bringt nie Admin- oder Elternrechte mit; neue Rechteprüfungen verlassen sich nicht darauf, dass `locals.person` am Gerät ein Platzhalter ist (TM-04).
@@ -283,7 +284,8 @@ Diese Regeln gelten für jede Änderung. Sie sind Teil der [Definition of Done](
 
 | Ereignis | Sofort | Danach |
 | --- | --- | --- |
-| Handy verloren oder gestohlen | Gerät in der Tailscale-Admin-Konsole entfernen | PIN der Person zurücksetzen (beendet alle ihre Sitzungen) |
+| Handy verloren oder gestohlen | Gerät in der Tailscale-Admin-Konsole entfernen | PIN der Person zurücksetzen (beendet alle ihre Sitzungen); bei einem Admin-Handy außerdem: Einstellungen → Personen prüfen (unbekannte Personen löschen, Rollen und Admin-Rechte prüfen), Einstellungen → Familiengeräte prüfen (unbekannte Geräte entfernen) oder gleich **„Alle abmelden“** (entfernt alle Familiengeräte, beendet alle Sitzungen außer der eigenen); im Protokoll unter Finanzen Rechte-Wechsel prüfen |
+| Admin-Sitzung vermutlich übernommen | Mit eigener PIN anmelden, **„Alle abmelden“** unter Einstellungen → Familiengeräte, eigene PIN unter „Mein Konto“ ändern | Personen- und Geräteliste prüfen wie oben, Familiengeräte neu einrichten |
 | PIN bekannt geworden | PIN ändern (beendet andere Sitzungen) | – |
 | Familiengerät verloren | Gerät unter Einstellungen → Familiengeräte entfernen, in Tailscale entfernen | – |
 | Google-Schlüssel kompromittiert | Schlüssel in der Google Cloud Console löschen, neuen anlegen und unter Einstellungen → Google Kalender hochladen | Kalender auf fremde Änderungen prüfen |
