@@ -1,10 +1,10 @@
 import { fail, redirect } from '@sveltejs/kit';
 import { dev } from '$app/env';
 import { db } from '#lib/server/db/index.ts';
-import { person } from '#lib/server/db/schema.ts';
 import {
 	FARBEN,
 	countPersons,
+	createFirstPerson,
 	createSession,
 	hashPin,
 	parseNewPin,
@@ -31,17 +31,10 @@ export const actions: Actions = {
 
 		const pinHash = await hashPin(pin.pin);
 		// Erneut prüfen und einfügen in einer Transaktion (gegen doppeltes Absenden).
-		const created = db.transaction((tx) => {
-			if (countPersons(tx) > 0) return null;
-			return tx
-				.insert(person)
-				.values({ ...values, pinHash, isAdmin: true, role: 'parent' })
-				.returning({ id: person.id })
-				.get();
-		});
+		const created = createFirstPerson(db, values, pinHash);
 		if (!created) redirect(303, '/login');
 
-		const s = createSession(db, created.id);
+		const s = createSession(db, created);
 		setSessionCookie(cookies, s.token, s.expiresAt, !dev);
 		redirect(303, '/');
 	}

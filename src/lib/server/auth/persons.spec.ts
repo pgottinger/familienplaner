@@ -1,19 +1,28 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { eq, sql } from 'drizzle-orm';
-import { person } from '../db/schema';
+import { person, session } from '../db/schema';
 import {
 	OWN_RIGHTS_MESSAGE,
+	changePin,
 	countParents,
+	createFirstPerson,
 	createPerson,
 	deletePerson,
 	deletePersonError,
+	findPerson,
 	listPersons,
 	parseNewPin,
 	parsePersonFields,
 	parsePersonRights,
 	personRightsError,
+	resetPin,
+	setPersonTheme,
 	updatePerson
 } from './persons';
+import { MAX_FAILED_ATTEMPTS } from './login';
+import { hashPin, verifyPin } from './pin';
+import { createSession } from './session';
+import { subscribe, type LiveEvent } from '../events.ts';
 import { listAudit } from '../finance/audit.ts';
 import { createTestDb } from './test-db';
 import type { Db } from './db-type';
@@ -286,5 +295,135 @@ describe('Personen speichern, anlegen und löschen mit Protokoll (#114, K6)', ()
 		);
 		expect(deletePerson(db, { id: other, name: 'Carla' }, anna.id)).toBeNull();
 		expect(deletePerson(db, anna, other)).toBe('Der letzte Admin kann nicht gelöscht werden.');
+	});
+});
+
+describe('Live-Meldung nach Personenänderungen (#107)', () => {
+	let db: Db;
+	let anna: { id: string; name: string };
+	let events: LiveEvent[];
+	let unsubscribe: () => void;
+
+	beforeEach(() => {
+		db = createTestDb();
+		anna = db
+			.insert(person)
+			.values({
+				name: 'Anna',
+				kuerzel: 'A',
+				farbe: '#2563eb',
+				pinHash: 'x',
+				role: 'parent',
+				isAdmin: true
+			})
+			.returning({ id: person.id, name: person.name })
+			.get();
+		events = [];
+		unsubscribe = subscribe((e) => events.push(e));
+	});
+	afterEach(() => unsubscribe());
+
+	const tomFields = { name: 'Tom', kuerzel: 'T', farbe: '#ea580c' };
+	const child = { role: 'child', isAdmin: false } as const;
+
+	it('Anlegen, Ändern und Löschen melden das Topic persons mit der handelnden Person', () => {
+		const tom = createPerson(db, anna, tomFields, child, 'hash');
+		expect(updatePerson(db, anna, tom, { ...tomFields, name: 'Thomas' }, child)).toBeNull();
+		expect(deletePerson(db, anna, tom)).toBeNull();
+		expect(events).toEqual([
+			{ topic: 'persons', personId: anna.id },
+			{ topic: 'persons', personId: anna.id },
+			{ topic: 'persons', personId: anna.id }
+		]);
+	});
+
+	it('abgewiesene Änderungen melden nichts', () => {
+		expect(updatePerson(db, anna, anna.id, { ...tomFields }, child)).toBe(OWN_RIGHTS_MESSAGE);
+		expect(deletePerson(db, anna, anna.id)).not.toBeNull();
+		expect(events).toEqual([]);
+	});
+});
+
+describe('Erste Person, PIN und Darstellung (#107)', () => {
+	let db: Db;
+	const fields = { name: 'Anna', kuerzel: 'A', farbe: '#2563eb' };
+	const t0 = new Date('2026-12-20T10:00:00Z');
+
+	beforeEach(() => {
+		db = createTestDb();
+	});
+
+	const row = (id: string) => db.select().from(person).where(eq(person.id, id)).get()!;
+	const sessionIds = (personId: string) =>
+		db
+			.select({ id: session.id })
+			.from(session)
+			.where(eq(session.personId, personId))
+			.all()
+			.map((s) => s.id);
+
+	it('die erste Person wird Admin mit Rolle Eltern, eine zweite Einrichtung legt nichts an', () => {
+		const id = createFirstPerson(db, fields, 'hash');
+		expect(id).not.toBeNull();
+		expect(row(id!)).toMatchObject({ name: 'Anna', role: 'parent', isAdmin: true });
+		expect(createFirstPerson(db, { ...fields, kuerzel: 'B' }, 'hash')).toBeNull();
+		expect(listPersons(db)).toHaveLength(1);
+	});
+
+	it('PIN zurücksetzen hebt die Sperre auf und beendet die anderen Sitzungen', async () => {
+		const id = createFirstPerson(db, fields, await hashPin('1234'))!;
+		db.update(person)
+			.set({ failedAttempts: 3, lockedUntil: new Date(t0.getTime() + 60_000) })
+			.where(eq(person.id, id))
+			.run();
+		const keep = createSession(db, id, t0).id;
+		createSession(db, id, t0);
+
+		expect(await resetPin(db, id, '5678', keep)).toBe(true);
+		const p = row(id);
+		expect(p.failedAttempts).toBe(0);
+		expect(p.lockedUntil).toBeNull();
+		expect(await verifyPin('5678', p.pinHash)).toBe(true);
+		expect(sessionIds(id)).toEqual([keep]);
+		expect(await resetPin(db, 'gibt-es-nicht', '5678')).toBe(false);
+	});
+
+	it('PIN ändern verlangt die alte PIN; Fehlversuche zählen zur Sperre', async () => {
+		const id = createFirstPerson(db, fields, await hashPin('1234'))!;
+		const keep = createSession(db, id, t0).id;
+		createSession(db, id, t0);
+
+		const wrong = await changePin(db, id, '0000', '5678', keep, t0);
+		expect(wrong).toMatchObject({ ok: false, status: 400 });
+		expect(wrong.ok ? '' : wrong.message).toContain('Aktuelle PIN falsch');
+		expect(row(id).failedAttempts).toBe(1);
+		expect(sessionIds(id)).toHaveLength(2);
+
+		expect(await changePin(db, id, '1234', '5678', keep, t0)).toEqual({ ok: true });
+		expect(await verifyPin('5678', row(id).pinHash)).toBe(true);
+		expect(sessionIds(id)).toEqual([keep]);
+
+		for (let i = 0; i < MAX_FAILED_ATTEMPTS; i++) await changePin(db, id, '0000', '1111', keep, t0);
+		const locked = await changePin(db, id, '5678', '1111', keep, t0);
+		expect(locked).toMatchObject({ ok: false, status: 429 });
+		expect(await verifyPin('5678', row(id).pinHash)).toBe(true);
+	});
+
+	it('speichert die Darstellung und liefert eine Person ohne PIN-Hash', () => {
+		const id = createFirstPerson(db, fields, 'hash')!;
+		setPersonTheme(db, id, 'dark');
+		expect(row(id).theme).toBe('dark');
+		const found = findPerson(db, id, t0);
+		expect(found).toEqual({
+			id,
+			name: 'Anna',
+			kuerzel: 'A',
+			farbe: '#2563eb',
+			googleEmail: null,
+			isAdmin: true,
+			role: 'parent',
+			locked: false
+		});
+		expect(findPerson(db, 'gibt-es-nicht')).toBeNull();
 	});
 });

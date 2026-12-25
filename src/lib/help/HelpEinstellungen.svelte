@@ -52,7 +52,9 @@
 		</li>
 		<li>
 			<strong>Person löschen</strong> entfernt sie mit allen Anmeldungen. Das lässt sich nicht rückgängig
-			machen.
+			machen. Bei den Wochenaufgaben bleibt die Einteilung der anderen: Wer gerade dran ist, bleibt dran.
+			War die gelöschte Person dran, übernimmt die nächste in der Reihenfolge. Bleibt bei „Reihum“ nur
+			eine Person übrig, ist die Aufgabe danach fest ihre; bleibt niemand, ist sie offen.
 		</li>
 	</ul>
 {:else if key === 'geraete'}
