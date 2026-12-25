@@ -50,6 +50,7 @@ import {
 	createVersion,
 	deleteItem,
 	deleteVersion,
+	extendItem,
 	getItem,
 	getVersion,
 	itemValues,
@@ -1069,6 +1070,53 @@ describe('Posten (US-4, US-21)', () => {
 		expect(itemValues(items.find((i) => i.name === 'Gehalt Anna')!).account).toBe(
 			accounts.get('main')
 		);
+	});
+
+	describe('Übernehmen für den Zeitraum der Version (#154)', () => {
+		let plan2027: string;
+		beforeEach(() => {
+			plan2027 = listVersions(db, NOW).find((v) => v.name === '2027')!.id;
+		});
+		const endItem = (planId: string, validTo: string) => {
+			const item = listItems(db, planId)[0];
+			db.update(finPlanItem).set({ validTo }).where(eq(finPlanItem.id, item.id)).run();
+			return item;
+		};
+
+		it('verlängert einen Posten bis 12/2026 in der offenen Version ab 01/2027 bis 12/2027', () => {
+			const item = endItem(plan2027, '2026-12');
+			const r = extendItem(db, item.id, anna, NOW);
+			expect(r).toMatchObject({ ok: true, changed: true, validTo: '2027-12' });
+			expect(getItem(db, item.id)).toMatchObject({ validTo: '2027-12', validFrom: item.validFrom });
+			expect(listAudit(db)[0].label).toBe(
+				`Posten „${item.name}“ für Version „2027“ übernommen (gültig bis 12/2027)`
+			);
+		});
+
+		it('verlängert in einer Version mit Ende bis zu ihrem letzten Monat', () => {
+			const item = endItem(plan, '2025-12');
+			expect(extendItem(db, item.id, anna, NOW)).toMatchObject({ ok: true, validTo: '2026-12' });
+			expect(getItem(db, item.id)!.validTo).toBe('2026-12');
+		});
+
+		it('ändert nichts, wenn der Posten schon in der Version gilt (z. B. doppelt getippt)', () => {
+			const item = endItem(plan2027, '2027-06');
+			const before = listAudit(db).length;
+			expect(extendItem(db, item.id, anna, NOW)).toMatchObject({ ok: true, changed: false });
+			expect(getItem(db, item.id)!.validTo).toBe('2027-06');
+			expect(listAudit(db)).toHaveLength(before);
+		});
+
+		it('lehnt gesperrte Versionen und unbekannte Posten ab', () => {
+			const item = endItem(plan2027, '2026-12');
+			setVersionLock(db, plan2027, true, anna, NOW);
+			expect(extendItem(db, item.id, anna, NOW)).toEqual({
+				ok: false,
+				error: 'Diese Version ist gesperrt. Zum Ändern bitte erst entsperren.'
+			});
+			expect(getItem(db, item.id)!.validTo).toBe('2026-12');
+			expect(extendItem(db, crypto.randomUUID(), anna, NOW)).toMatchObject({ ok: false });
+		});
 	});
 });
 

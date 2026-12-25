@@ -121,6 +121,13 @@
 			Version an.
 		</li>
 		<li>
+			<strong>Nach dem Kopieren:</strong> Posten, deren Gültigkeit vor der Version endet (z. B. „bis
+			12/2026“ in der Version ab 01/2027), stehen oben in einem gelben Hinweis.
+			<strong>Übernehmen</strong> (dort und hinter dem Posten) verlängert ihn bis zum Ende der Version,
+			bei der neuesten bis zu ihrem zwölften Monat. So prüft man jeden Posten einmal und übernimmt ihn
+			bewusst; was wegfällt, löscht man. Gesperrte Versionen zeigen den Knopf nicht.
+		</li>
+		<li>
 			<strong>Für alle Versionen gelten:</strong> die Stufe einer Kategorie in der Kaskade sowie Gehaltstag,
 			Startstand und Puffer eines Kontos. Ändert man sie, rechnen auch alte Versionen neu. Welche Konten
 			Hauptkonten der Kaskade sind, gehört dagegen zur Version.
@@ -166,8 +173,8 @@
 	</p>
 	<ul>
 		<li>
-			<strong>Neue Version</strong> kopiert eine bestehende mit allen Posten; danach ändert man nur, was
-			neu ist.
+			<strong>Neue Version</strong> kopiert eine bestehende mit allen Posten; danach ändert man nur,
+			was neu ist. Abgelaufene Posten übernimmt man im Plan mit <strong>Übernehmen</strong>.
 		</li>
 		<li>
 			Sobald eine neuere Version gilt, ist die alte <strong>gesperrt</strong> und lässt sich nur
