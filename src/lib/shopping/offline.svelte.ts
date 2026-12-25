@@ -174,6 +174,17 @@ export function startOfflineSync(): () => void {
  * das Abmelden abbricht.
  */
 export async function prepareLogout(): Promise<boolean> {
+	if (!(await flushBeforeLogout())) return false;
+	await clearOfflineData();
+	return true;
+}
+
+/**
+ * Erster Teil von `prepareLogout` ohne Löschen: überträgt Wartendes und fragt nach,
+ * falls trotzdem etwas verloren ginge. Für „Gerät abmelden“ (TM-11), wo erst die
+ * Admin-PIN stimmen muss, bevor gelöscht wird. false = abgebrochen.
+ */
+export async function flushBeforeLogout(): Promise<boolean> {
 	let pending: SyncOp[];
 	try {
 		pending = await outboxAll();
@@ -184,13 +195,12 @@ export async function prepareLogout(): Promise<boolean> {
 	} catch {
 		pending = [];
 	}
-	if (pending.length > 0) {
-		const n = pending.length;
-		const ok = confirm(
-			`${n === 1 ? '1 Änderung an der Einkaufsliste ist' : `${n} Änderungen an der Einkaufsliste sind`} noch nicht übertragen und ${n === 1 ? 'geht' : 'gehen'} beim Abmelden verloren. Trotzdem abmelden?`
-		);
-		if (!ok) return false;
-	}
-	await clearOfflineData();
-	return true;
+	if (pending.length === 0) return true;
+	const n = pending.length;
+	return confirm(
+		`${n === 1 ? '1 Änderung an der Einkaufsliste ist' : `${n} Änderungen an der Einkaufsliste sind`} noch nicht übertragen und ${n === 1 ? 'geht' : 'gehen'} beim Abmelden verloren. Trotzdem abmelden?`
+	);
 }
+
+/** Offline-Daten auf diesem Gerät löschen (nach dem Abmelden). */
+export { clearOfflineData };

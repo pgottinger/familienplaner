@@ -696,11 +696,44 @@ try {
 		const html = await (await request('/')).text();
 		expect(jar.has('device') && html.includes('Persönlich anmelden'), 'Gerät wurde abgemeldet');
 	});
-	await check('Familiengerät', 'Gerät abmelden (scope=device) entfernt das Gerät', async () => {
+	// --- Gerät abmelden nur mit Admin-PIN (TM-11, #103) ---
+	const deviceStays = async (what) => {
+		const html = await (await request('/')).text();
+		expect(jar.has('device') && html.includes('Persönlich anmelden'), `${what}: Gerät entfernt`);
+	};
+	await check('Familiengerät', 'Abmelden mit scope=device entfernt das Gerät nicht', async () => {
+		// Früher löschte /logout mit scope=device das Gerät ohne jede Prüfung.
 		const res = await request('/logout', { form: { scope: 'device' } });
+		expect(res.headers.get('location') === '/', `Weiterleitung auf ${res.headers.get('location')}`);
+		await deviceStays('scope=device');
+	});
+	await check('Familiengerät', 'Gerät abmelden zeigt nur Admins zur Auswahl', async () => {
+		const res = await request('/geraet/abmelden');
+		expect(res.status === 200, `Status ${res.status}`);
+		const html = await res.text();
+		expect(html.includes(personId) && !html.includes(childId), 'Auswahl falsch');
+	});
+	await check('Familiengerät', 'Gerät abmelden ohne gültige Admin-PIN wird abgelehnt', async () => {
+		const missing = await request('/geraet/abmelden', { form: { personId } });
+		expect(missing.status === 400, `ohne PIN: Status ${missing.status}`);
+		const child = await request('/geraet/abmelden', { form: { personId: childId, pin: '5678' } });
+		expect(child.status === 400, `Kind-PIN: Status ${child.status}`);
+		const wrong = await request('/geraet/abmelden', { form: { personId, pin: '0000' } });
+		expect(wrong.status === 400, `falsche PIN: Status ${wrong.status}`);
+		expect((await wrong.text()).includes('Falsche PIN'), 'keine Meldung');
+		await deviceStays('ohne gültige PIN');
+	});
+	await check('Familiengerät', 'Gerät abmelden mit Admin-PIN entfernt das Gerät', async () => {
+		const res = await request('/geraet/abmelden', { form: { personId, pin: '1234' } });
 		const location = res.headers.get('location');
 		expect(res.status === 303 && location === '/login', `Status ${res.status} → ${location}`);
+		expect(res.headers.get('clear-site-data') === '"storage"', 'Clear-Site-Data fehlt');
 		expect(!jar.has('device'), 'Geräte-Cookie noch da');
+		// Ohne Gerät: Abmelden-Seite leitet weiter, die Action lehnt ab.
+		const page = await request('/geraet/abmelden');
+		expect(page.status === 303, `Seite ohne Gerät: Status ${page.status}`);
+		const post = await request('/geraet/abmelden', { form: { personId, pin: '1234' } });
+		expect(post.status === 403, `Action ohne Gerät: Status ${post.status}`);
 	});
 
 	// --- Finanzen nur für Eltern (Issue #114, US-2) ---

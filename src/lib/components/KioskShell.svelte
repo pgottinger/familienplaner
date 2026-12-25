@@ -194,20 +194,14 @@
 							<Icon name="user" class="size-5 text-slate-500 dark:text-slate-400" />
 							Persönlich anmelden
 						</a>
-						<form method="POST" action="/logout">
-							<input type="hidden" name="scope" value="device" />
-							<!-- Rückfrage beim Klick: das Absenden fängt das Layout ab (prepareLogout). -->
-							<button
-								type="submit"
-								onclick={(e) => {
-									if (!confirm(`„${device.name}“ als Familiengerät abmelden?`)) e.preventDefault();
-								}}
-								class="flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-slate-100 dark:hover:bg-slate-700"
-							>
-								<Icon name="logout" class="size-5 text-slate-500 dark:text-slate-400" />
-								Gerät abmelden
-							</button>
-						</form>
+						<!-- Nur mit Admin-PIN (TM-11, #103): eigene Seite statt Rückfrage. -->
+						<a
+							href={resolve('/geraet/abmelden')}
+							class="flex items-center gap-3 px-4 py-3 hover:bg-slate-100 dark:hover:bg-slate-700"
+						>
+							<Icon name="logout" class="size-5 text-slate-500 dark:text-slate-400" />
+							Gerät abmelden
+						</a>
 					</div>
 				{/if}
 			</div>
