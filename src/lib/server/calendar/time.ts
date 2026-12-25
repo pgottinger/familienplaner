@@ -1,9 +1,7 @@
 /**
  * Zeitumrechnung für Google-Termine nach Europe/Berlin – ohne Bibliothek, nur Intl.
  */
-import { TIME_ZONE } from '../todos/dates.ts';
-
-export { TIME_ZONE };
+import { TIME_ZONE, addDays, berlinDateTime } from '../../dates.ts';
 
 /** Zeitangabe wie in der Google Calendar API (`start` / `end` eines Termins). */
 export interface GoogleTime {
@@ -60,18 +58,6 @@ function wallParts(instant: Date, timeZone: string) {
 		// Wandzeit als „UTC-Millisekunden“ (für Offset-Berechnung)
 		wallMs: Date.UTC(+p.year, +p.month - 1, +p.day, +p.hour, +p.minute, +p.second)
 	};
-}
-
-/** Datum ("YYYY-MM-DD") und Uhrzeit ("HH:MM") eines Zeitpunkts in Berlin. */
-export function berlinDateTime(instant: Date): { date: string; time: string } {
-	const { date, time } = wallParts(instant, TIME_ZONE);
-	return { date, time };
-}
-
-/** "YYYY-MM-DD" ± n Tage. */
-export function addDays(date: string, days: number): string {
-	const [y, m, d] = date.split('-').map(Number);
-	return new Date(Date.UTC(y, m - 1, d + days)).toISOString().slice(0, 10);
 }
 
 /**

@@ -183,12 +183,3 @@ export function deleteDeviceCookie(cookies: Cookies, secure: boolean) {
 export function deleteActorCookie(cookies: Cookies, secure: boolean) {
 	cookies.delete(ACTOR_COOKIE, { path: '/', httpOnly: false, sameSite: 'lax', secure });
 }
-
-/** Zur Anzeige: Personen ohne PIN-Daten (für „Wer bist du?“). */
-export function listActorChoices(db: Db) {
-	return db
-		.select({ id: person.id, name: person.name, kuerzel: person.kuerzel, farbe: person.farbe })
-		.from(person)
-		.orderBy(asc(person.createdAt), asc(person.name))
-		.all();
-}

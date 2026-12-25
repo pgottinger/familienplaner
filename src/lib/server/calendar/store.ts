@@ -3,10 +3,10 @@ import { and, asc, desc, eq, gte, lte, or, sql } from 'drizzle-orm';
 import type { CalendarEvent } from '../../calendar/types.ts';
 import type { Db } from '../auth/db-type.ts';
 import { calendarEvent, person, type CalendarEventRow } from '../db/schema.ts';
-import { assignPersons, type PersonRef } from './assign.ts';
-import { addDays } from './time.ts';
+import { assignPersons, type CalendarPerson } from './assign.ts';
+import { addDays } from '../../dates.ts';
 
-export function loadPersonRefs(db: Db): PersonRef[] {
+export function loadCalendarPersons(db: Db): CalendarPerson[] {
 	return db
 		.select({
 			id: person.id,
@@ -28,7 +28,7 @@ function parseAttendees(json: string): string[] {
 	}
 }
 
-export function toCalendarEvent(row: CalendarEventRow, persons: PersonRef[]): CalendarEvent {
+export function toCalendarEvent(row: CalendarEventRow, persons: CalendarPerson[]): CalendarEvent {
 	const { title, personIds } = assignPersons(row.summary, parseAttendees(row.attendees), persons);
 	return {
 		id: row.id,
@@ -67,7 +67,7 @@ export function queryEvents(db: Db, fromDate: string, toDate: string): CalendarE
 		)
 		.all();
 	if (rows.length === 0) return [];
-	const persons = loadPersonRefs(db);
+	const persons = loadCalendarPersons(db);
 	return rows.map((r) => toCalendarEvent(r, persons));
 }
 

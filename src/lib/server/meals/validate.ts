@@ -1,5 +1,5 @@
 import { formText } from '../shopping/text.ts';
-import { isValidDate } from '../todos/dates.ts';
+import { isValidDate } from '../../dates.ts';
 import { parseIngredients } from '../../meals/ingredients.ts';
 import { MEAL_LIMITS, splitTags } from '../../meals/tags.ts';
 import { isWebUrl } from '../../url.ts';

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { hashPin, isValidPin, verifyPin } from './pin';
+import { hashPin, isValidPin, verifyPin } from './pin.ts';
 
 describe('PIN', () => {
 	it('akzeptiert nur 4–8 Ziffern', () => {

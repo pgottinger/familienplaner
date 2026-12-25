@@ -15,8 +15,7 @@ import {
 	type LoanConvention,
 	type LoanPeriod,
 	type LoanSpecial,
-	type LoanTerms,
-	type SpecialKind
+	type LoanTerms
 } from '../../finance/loan.ts';
 import {
 	finAccount,
@@ -134,7 +133,7 @@ function toSpecial(r: typeof finLoanSpecial.$inferSelect): Special {
 	return {
 		id: r.id,
 		loanId: r.loanId,
-		kind: (SPECIAL_KINDS as readonly string[]).includes(r.kind) ? (r.kind as SpecialKind) : 'once',
+		kind: (SPECIAL_KINDS as readonly string[]).includes(r.kind) ? r.kind : 'once',
 		month: r.month,
 		fromMonth: r.fromMonth,
 		toMonth: r.toMonth,

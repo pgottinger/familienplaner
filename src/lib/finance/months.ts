@@ -2,6 +2,7 @@
  * Monate (`YYYY-MM`) und Kalendertage (`YYYY-MM-DD`) der Familienfinanzen – reine
  * Zeichenkettenrechnung ohne Zeitzonen (Issue #114).
  */
+import { berlinDay } from '../dates.ts';
 
 const MONTH_RE = /^(\d{4})-(\d{2})$/;
 
@@ -62,23 +63,7 @@ export function previousDay(date: string): string {
 
 /** Monat eines Zeitpunkts in Europe/Berlin. */
 export function monthOfDate(date: Date): string {
-	const parts = new Intl.DateTimeFormat('en-CA', {
-		timeZone: 'Europe/Berlin',
-		year: 'numeric',
-		month: '2-digit'
-	}).formatToParts(date);
-	const get = (type: string) => parts.find((p) => p.type === type)?.value ?? '';
-	return `${get('year')}-${get('month')}`;
-}
-
-/** Kalendertag (`YYYY-MM-DD`) eines Zeitpunkts in Europe/Berlin. */
-export function dateOfDate(date: Date): string {
-	return new Intl.DateTimeFormat('en-CA', {
-		timeZone: 'Europe/Berlin',
-		year: 'numeric',
-		month: '2-digit',
-		day: '2-digit'
-	}).format(date);
+	return berlinDay(date).slice(0, 7);
 }
 
 /** Erster Tag eines Monats als Zeitpunkt (Mitternacht UTC, genügt für Vergleiche). */

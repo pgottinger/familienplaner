@@ -15,7 +15,8 @@
 	import RatingList from '#lib/components/RatingList.svelte';
 	import Toast from '#lib/components/Toast.svelte';
 	import { dayMonth, WEEKDAYS_SHORT } from '#lib/calendar/format.ts';
-	import { isoWeek, weekdayMon } from '#lib/calendar/month-view.ts';
+	import { isoWeek } from '#lib/calendar/month-view.ts';
+	import { weekdayMon } from '#lib/dates.ts';
 	import { live } from '#lib/live.svelte.ts';
 	import { fillConfirmText } from '#lib/meals/random.ts';
 	import { DRAGGING_CLASS, Sortable } from '#lib/sortable.svelte.ts';

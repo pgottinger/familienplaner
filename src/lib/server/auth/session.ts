@@ -1,8 +1,8 @@
 import { createHash, randomBytes } from 'node:crypto';
 import { and, eq, lt, ne } from 'drizzle-orm';
 import type { Cookies } from '@sveltejs/kit';
-import { person, session } from '../db/schema';
-import type { Db } from './db-type';
+import { person, session } from '../db/schema.ts';
+import type { Db } from './db-type.ts';
 import { toTheme } from '../../theme.ts';
 import {
 	DEVICE_SESSION_MAX_MS,

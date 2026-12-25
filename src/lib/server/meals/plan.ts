@@ -9,10 +9,9 @@ import {
 	tag
 } from '../db/schema.ts';
 import type { Db } from '../auth/db-type.ts';
-import { addDays } from '../../calendar/month-view.ts';
+import { addDays, daysBetween } from '../../dates.ts';
 import type { PlannedIngredient } from '../../meals/ingredients.ts';
 import { cleanText, nameKey } from '../shopping/text.ts';
-import { daysBetween } from '../todos/dates.ts';
 import { getRecipe, getRecipeDetail, ratingScores, type RecipeRatingView } from './recipes.ts';
 
 /** Der Plan zeigt heute und die folgenden Tage. */

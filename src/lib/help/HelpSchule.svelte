@@ -6,8 +6,9 @@
 
 {#if key === 'stundenplan'}
 	<p>
-		Der Stundenplan eines Kindes: welche Stunden es hat, wann es aus ist und was es mitnehmen muss.
-		Ferien und Feiertage in Baden-Württemberg sind schon eingerechnet.
+		Der Stundenplan eines Kindes für eine Woche, Montag bis Freitag. Ferien und Feiertage in
+		Baden-Württemberg sind schon eingerechnet. Wann das Kind aus ist und was es mitnehmen muss,
+		steht auf der Startseite in der Karte „Schule“.
 	</p>
 	<ul>
 		<li>
@@ -15,26 +16,18 @@
 			erscheint das zuletzt gewählte Kind.
 		</li>
 		<li>
-			<strong>Tag</strong> zeigt bis 15 Uhr den heutigen Tag, danach schon den nächsten Schultag (freitags
-			ab 15 Uhr den Montag). Mit den Pfeilen blätterst du von Schultag zu Schultag.
+			Die Tabelle zeigt die Stunden von Montag bis Freitag; der heutige Tag ist umrandet. Ab Freitag
+			15 Uhr steht schon die nächste Woche da. Mit den Pfeilen blätterst du wochenweise.
 		</li>
 		<li>
-			<strong>Aus um</strong> ist das Ende der letzten Stunde oder der Betreuung, je nachdem, was später
-			endet. Darunter steht, wann der Unterricht endet.
+			Ferien, Feiertage und schulfreie Tage stehen gelb über dem Tag. Ausgefallene Stunden sind
+			durchgestrichen.
 		</li>
-		<li>
-			<strong>Mitnehmen</strong> sammelt, was bei den Fächern des Tages eingetragen ist, ohne Dopplungen.
-			In Klammern steht, für welches Fach.
-		</li>
-		<li>Betreuung und AGs stehen schraffiert unter den Stunden.</li>
+		<li>Unter der Tabelle stehen Betreuung und AGs der Woche.</li>
 		<li>
 			<strong>＋ Änderung</strong> trägt für einen Tag ein, dass Stunden ausfallen, früher Schluss ist,
-			die Schule zu ist oder etwas mit muss. Die Änderung steht gelb über den Stunden; ausgefallene Stunden
-			sind durchgestrichen. Ein Tipp auf die Änderung öffnet sie.
-		</li>
-		<li>
-			<strong>Woche</strong> zeigt Montag bis Freitag als Tabelle; der heutige Tag ist umrandet. Ein Tipp
-			auf einen Tag oder eine Stunde öffnet den Tag. Darunter stehen die Änderungen der Woche.
+			die Schule zu ist oder etwas mit muss. Die Änderungen der Woche stehen ganz unten; ein Tipp öffnet
+			sie.
 		</li>
 		<li>
 			<strong>Bearbeiten</strong> führt zu den Plänen aller Kinder. Dort legst du auch den ersten Plan
@@ -100,9 +93,7 @@
 			Entfernst du Stunden am Ende, verschwinden auch ihre Einträge im Wochenraster. Die übrigen
 			Stunden behalten ihre Fächer.
 		</li>
-		<li>
-			Eine Pause ab 30 Minuten (z. B. Mittagspause) erscheint in der Wochenansicht als Abstand.
-		</li>
+		<li>Eine Pause ab 30 Minuten (z. B. Mittagspause) erscheint im Stundenplan als Abstand.</li>
 	</ul>
 {:else if key === 'faecher'}
 	<p>Die Fächer dieses Plans, alphabetisch. Rechts steht, wie oft das Fach pro Woche vorkommt.</p>

@@ -1,8 +1,8 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { count } from 'drizzle-orm';
-import { activity, person, todoItem, todoItemAssignee } from '../db/schema';
-import { createTestDb } from '../auth/test-db';
-import type { Db } from '../auth/db-type';
+import { activity, person, todoItem, todoItemAssignee } from '../db/schema.ts';
+import { createTestDb } from '../db/test-db.ts';
+import type { Db } from '../auth/db-type.ts';
 import {
 	addItem,
 	clearDone,
@@ -26,7 +26,7 @@ import {
 	setDone,
 	updateItem,
 	type ItemFields
-} from './index';
+} from './index.ts';
 
 const TODAY = '2026-12-10';
 
@@ -62,9 +62,10 @@ describe('Todo-Listen', () => {
 	});
 
 	it('legt „Allgemein“ nur an, wenn es keine Liste gibt', () => {
-		expect(ensureDefaultList(db)).toBe(true);
-		expect(ensureDefaultList(db)).toBe(false);
-		const lists = listLists(db);
+		expect(ensureDefaultList(db).created).toBe(true);
+		const { lists, created } = ensureDefaultList(db);
+		expect(created).toBe(false);
+		expect(listLists(db)).toEqual(lists);
 		expect(lists.map(({ name, openCount }) => ({ name, openCount }))).toEqual([
 			{ name: 'Allgemein', openCount: 0 }
 		]);

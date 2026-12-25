@@ -1265,7 +1265,7 @@ try {
 				);
 			}
 		);
-		const html = await (await request(`/schule?kind=${childId}&ansicht=woche`)).text();
+		const html = await (await request(`/schule?kind=${childId}`)).text();
 		expect(html.includes('Kind') && html.includes('KW'), 'Wochenansicht des Kindes fehlt');
 	});
 	await check('Schule', 'Fach anlegen und in die 1. Stunde am Montag setzen', async () => {
@@ -1298,7 +1298,7 @@ try {
 			expect(res.status === 303 && location === day, `${res.status} → ${location}`);
 			const html = await (await request(day)).text();
 			const changeId = firstId(html, 'schule/aenderung/');
-			expect(changeId && html.includes('fällt aus'), 'Änderung fehlt in der Tagesansicht');
+			expect(changeId && html.includes('fällt aus'), 'Änderung fehlt in der Woche');
 			const del = await request(`${day}&/deleteChange`, { form: { id: changeId } });
 			const deleted = await del.text();
 			expect(del.status === 200 && deleted.includes('Rückgängig'), `Löschen: Status ${del.status}`);

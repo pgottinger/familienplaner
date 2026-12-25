@@ -19,7 +19,6 @@ import {
 	itemAmount,
 	toLockMode,
 	versionState,
-	type ItemKind,
 	type PlanItem,
 	type PlanVersion,
 	type VersionState
@@ -443,7 +442,7 @@ function toItems(
 		.map((r) => ({
 			id: r.id,
 			planId: r.planId,
-			kind: (['income', 'expense', 'transfer'].includes(r.kind) ? r.kind : 'expense') as ItemKind,
+			kind: ['income', 'expense', 'transfer'].includes(r.kind) ? r.kind : 'expense',
 			name: r.name,
 			categoryId: r.categoryId,
 			basis: r.amountBasis === 'year' ? ('year' as const) : ('month' as const),

@@ -259,7 +259,7 @@ export function applySyncOps(
 				const done = tx.select().from(shoppingSyncOp).where(eq(shoppingSyncOp.id, op.id)).get();
 				if (done) {
 					return {
-						status: done.status as SyncStatus,
+						status: done.status,
 						itemId: done.itemId ?? undefined,
 						fresh: false
 					};

@@ -70,13 +70,13 @@ Die Masse der Tests liegt auf den Ebenen 2 und 3: Sie sind schnell (alle zusamme
 
 ### Ebene 2 – Unit-Tests reiner Funktionen
 
-- Funktionen ohne Datenbank und ohne Netz: `src/lib/calendar`, `src/lib/chores/periods.ts`, `src/lib/meals/ingredients.ts`, `src/lib/school`, `src/lib/shopping/ops.ts`, Parser und Formatierer in `src/lib/server/*/`.
+- Funktionen ohne Datenbank und ohne Netz: `src/lib/dates.ts`, `src/lib/calendar`, `src/lib/chores/periods.ts`, `src/lib/meals/ingredients.ts`, `src/lib/school`, `src/lib/shopping/ops.ts`, Parser und Formatierer in `src/lib/server/*/`.
 - Viele Fälle pro Funktion, gern tabellarisch mit `it.each`.
 - Hier gehören alle Randfälle von Datum und Zeit hin (siehe [Abschnitt 5](#5-regeln-für-tests)).
 
 ### Ebene 3 – Modultests mit SQLite im Speicher
 
-- Fachfunktionen aus `src/lib/server/<bereich>/` gegen eine **frische In-Memory-Datenbank mit allen Migrationen** (`createTestDb()` aus `src/lib/server/auth/test-db.ts`).
+- Fachfunktionen aus `src/lib/server/<bereich>/` gegen eine **frische In-Memory-Datenbank mit allen Migrationen** (`createTestDb()` aus `src/lib/server/db/test-db.ts`).
 - Prüfen ganze Abläufe eines Bereichs: anlegen, ändern, abhaken, löschen mit Rückgängig, Statistik, Offline-Abgleich mit Konflikten.
 - Externe Dienste werden durch übergebene Funktionen ersetzt (Google: `ListEvents`, `GoogleClient`), nie durch Netzaufrufe.
 - Weil jede Testdatei die echten Migrationen anwendet, fällt eine kaputte Migration hier sofort auf.

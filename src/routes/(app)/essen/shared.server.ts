@@ -1,6 +1,7 @@
 import { error } from '@sveltejs/kit';
 import { db } from '#lib/server/db/index.ts';
 import { publish } from '#lib/server/events.ts';
+import { requirePerson } from '#lib/server/auth/index.ts';
 import {
 	getRecipeDetail,
 	listPlan,
@@ -9,16 +10,13 @@ import {
 	toggleRating
 } from '#lib/server/meals/index.ts';
 import { parseRating } from '#lib/meals/ratings.ts';
-import { todayInBerlin } from '#lib/server/todos/index.ts';
+import { todayInBerlin } from '#lib/dates.ts';
 
 /**
  * Angemeldete Person für Form Actions. Actions laufen ohne das `load` des
  * (app)-Layouts, deshalb hier selbst prüfen.
  */
-export function requirePerson(locals: App.Locals): CurrentPerson {
-	if (!locals.person) error(401, 'Bitte zuerst anmelden.');
-	return locals.person;
-}
+export { requirePerson };
 
 /** Änderung im Bereich Essen an alle offenen Geräte melden. */
 export function notify(person: CurrentPerson) {

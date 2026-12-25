@@ -6,13 +6,8 @@
  * von jemand anderem geändert), bekommt eine Fehlermeldung statt still zu überschreiben.
  */
 import { and, asc, count, eq } from 'drizzle-orm';
-import {
-	addMonths,
-	dateOfDate,
-	monthLabel,
-	monthOfDate,
-	monthShort
-} from '../../finance/months.ts';
+import { addMonths, monthLabel, monthOfDate, monthShort } from '../../finance/months.ts';
+import { berlinDay } from '../../dates.ts';
 import { finAccount, finBalance, person } from '../db/schema.ts';
 import type { Db } from '../auth/db-type.ts';
 import { writeAudit, type Actor } from './audit.ts';
@@ -87,7 +82,7 @@ export const ENTRY_FROM_DAY = 25;
  */
 export function latestEntryMonth(now: Date): string {
 	const current = monthOfDate(now);
-	return Number(dateOfDate(now).slice(8, 10)) >= ENTRY_FROM_DAY ? current : addMonths(current, -1);
+	return Number(berlinDay(now).slice(8, 10)) >= ENTRY_FROM_DAY ? current : addMonths(current, -1);
 }
 
 /** Fehlertext, wenn sich für den Monat (noch) kein Stand eintragen lässt, sonst null. */

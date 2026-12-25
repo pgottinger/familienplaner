@@ -7,7 +7,7 @@ import {
 	createSession,
 	DEVICE_COOKIE,
 	formString,
-	listPersons,
+	listPersonRefs,
 	safeRedirectTarget,
 	setSessionCookie,
 	validateDeviceToken
@@ -20,12 +20,7 @@ export const load: PageServerLoad = ({ locals, url }) => {
 	if (locals.person && !locals.device) redirect(303, redirectTo);
 	if (countPersons(db) === 0) redirect(303, '/einrichtung');
 
-	const persons = listPersons(db).map(({ id, name, kuerzel, farbe }) => ({
-		id,
-		name,
-		kuerzel,
-		farbe
-	}));
+	const persons = listPersonRefs(db);
 	const selectedId = url.searchParams.get('person');
 	const selected = persons.find((p) => p.id === selectedId) ?? null;
 	// Am Familiengerät (z. B. über „Persönlich anmelden“): Weg zurück in den Kioskmodus.

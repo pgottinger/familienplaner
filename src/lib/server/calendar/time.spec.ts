@@ -1,23 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { addDays, berlinDateTime, toLocalSpan, zonedTimeToInstant } from './time.ts';
+import { toLocalSpan, zonedTimeToInstant } from './time.ts';
 
 describe('Zeitumrechnung nach Europe/Berlin', () => {
-	it('Winter- und Sommerzeit', () => {
-		expect(berlinDateTime(new Date('2026-01-15T09:30:00Z'))).toEqual({
-			date: '2026-01-15',
-			time: '10:30'
-		});
-		expect(berlinDateTime(new Date('2026-07-15T09:30:00Z'))).toEqual({
-			date: '2026-07-15',
-			time: '11:30'
-		});
-		// UTC-Abend ist in Berlin schon der nächste Tag
-		expect(berlinDateTime(new Date('2026-07-15T22:30:00Z'))).toEqual({
-			date: '2026-07-16',
-			time: '00:30'
-		});
-	});
-
 	it('Wandzeit → Zeitpunkt, auch an Tagen der Zeitumstellung', () => {
 		expect(zonedTimeToInstant('2026-01-15T00:00').toISOString()).toBe('2026-01-14T23:00:00.000Z');
 		expect(zonedTimeToInstant('2026-07-15T00:00').toISOString()).toBe('2026-07-14T22:00:00.000Z');
@@ -26,11 +10,6 @@ describe('Zeitumrechnung nach Europe/Berlin', () => {
 		expect(zonedTimeToInstant('2026-01-15T09:00', 'America/New_York').toISOString()).toBe(
 			'2026-01-15T14:00:00.000Z'
 		);
-	});
-
-	it('addDays über Monats- und Jahresgrenzen', () => {
-		expect(addDays('2026-12-31', 1)).toBe('2027-01-01');
-		expect(addDays('2026-03-01', -1)).toBe('2026-02-28');
 	});
 
 	it('Termin mit Uhrzeit (Offset von Google)', () => {

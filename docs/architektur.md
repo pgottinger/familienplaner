@@ -118,7 +118,7 @@ flowchart TB
     domain -.-> shared
 ```
 
-Abhängigkeiten zeigen nur nach unten: Routen kennen Fachmodule, Fachmodule kennen die Datenbank, aber nie umgekehrt. Fachmodule bekommen die Datenbank als Parameter (`db: Db`), damit Tests eine In-Memory-Datenbank übergeben können (`src/lib/server/auth/test-db.ts`).
+Abhängigkeiten zeigen nur nach unten: Routen kennen Fachmodule, Fachmodule kennen die Datenbank, aber nie umgekehrt. Fachmodule bekommen die Datenbank als Parameter (`db: Db`), damit Tests eine In-Memory-Datenbank übergeben können (`createTestDb()` aus `src/lib/server/db/test-db.ts`).
 
 ### Verzeichnisse
 
@@ -133,6 +133,7 @@ Abhängigkeiten zeigen nur nach unten: Routen kennen Fachmodule, Fachmodule kenn
 | `src/lib/server/` | Fachlogik und Datenbank, nur auf dem Server |
 | `src/lib/components/` | gemeinsame Svelte-Komponenten (Listenzeilen, Formulare, Kalenderansichten, Kiosk) |
 | `src/lib/help/` | Hilfethemen je Seite (`topics.ts`, `Help<Bereich>.svelte`) |
+| `src/lib/dates.ts` | Datums- und Zeitzonen-Hilfen für Client und Server (Issue #108): `TIME_ZONE`, `todayInBerlin`, `berlinDay`, `berlinDateTime`, `addDays`, `daysBetween`, `weekdayMon`, `mondayOf`, `isValidDate`; alle Bereiche nutzen nur diese |
 | `src/lib/calendar`, `chores`, `meals`, `score` | reine Funktionen für Client und Server (Raster, Zeiträume, Zutaten-Parser, Punkte) |
 | `src/lib/school` | reine Funktionen der Schule (Issue #66): Schultag aus Plan, Ferien, Feiertagen und Änderung (`day.ts`), Umschaltung heute/morgen um 15 Uhr (`focus.ts`), Uhrzeiten (`time.ts`), Fachfarben (`colors.ts`), Kürzel (`subjects.ts`), Noten (`grades.ts`) |
 | `src/lib/finance` | reine, deterministische Geldrechnung der Finanzen: Cent-Beträge und Rundung (`money.ts`), Monate (`months.ts`), Kaskade, Blöcke, Konten-Netto, Flüsse, Versionen (`plan.ts`), Liquiditätsverlauf (`liquidity.ts`), erfundene Beispieldaten (`fixture.ts`) |
@@ -148,9 +149,9 @@ Abhängigkeiten zeigen nur nach unten: Routen kennen Fachmodule, Fachmodule kenn
 
 | Modul | Verantwortung | Wichtige Dateien |
 | --- | --- | --- |
-| `auth` | PIN-Hash, Anmeldung mit Sperre, Sitzungen, Personen, Familiengeräte, Gerät abmelden mit Admin-PIN | `pin.ts`, `login.ts`, `session.ts`, `persons.ts`, `devices.ts`, `device-logout.ts` |
+| `auth` | PIN-Hash, Anmeldung mit Sperre, Sitzungen, Personen (für Anzeige und Auswahl überall `PersonRef` aus `listPersonRefs`), Familiengeräte, Gerät abmelden mit Admin-PIN, `requirePerson` für Actions | `pin.ts`, `login.ts`, `session.ts`, `persons.ts`, `devices.ts`, `device-logout.ts`, `guards.ts` |
 | `finance` | Familienfinanzen (Issue #114): Konten, Kategorien, Versionen und Posten des Plans, Freigabe mit PIN, Protokoll, Excel-Export (eigener XLSX-Schreiber) | `accounts.ts`, `main-accounts.ts`, `categories.ts`, `plans.ts`, `parse.ts`, `view.ts`, `unlock.ts`, `audit.ts`, `export.ts`, `xlsx/` |
-| `todos` | Todo-Listen, Einträge, Zuständige, Fälligkeiten | `lists.ts`, `items.ts`, `dates.ts`, `stats.ts` |
+| `todos` | Todo-Listen, Einträge, Zuständige, Anzeige der Fälligkeiten | `lists.ts`, `items.ts`, `dates.ts`, `stats.ts` |
 | `shopping` | Einkaufslisten, Artikelkatalog, Stammartikel, Kaufhistorie, Offline-Abgleich, Ausgaben | `lists.ts`, `items.ts`, `articles.ts`, `sync.ts`, `spending.ts`, `stats.ts`, `text.ts` |
 | `attachments` | Fotos an Todos und Terminen (Issue #67): Dateityp an den ersten Bytes, Grenzen, Ablage unter `/data/anhaenge`, Löschfristen (berechnet), Löschen mit Rückgängig, täglicher Aufräumjob; `service.ts` liest den Ordner aus `DATABASE_URL` und startet den Job | `attachments.ts`, `files.ts`, `retention.ts`, `cleanup.ts`, `settings.ts`, `service.ts` |
 | `calendar` | Zugangsdaten (Einstellungen), Google-Client, Abgleich in den Cache, Personenzuordnung, Termine schreiben | `settings.ts`, `google.ts`, `sync.ts`, `store.ts`, `assign.ts`, `write.ts`, `edit.ts`, `index.ts` |
@@ -161,7 +162,7 @@ Abhängigkeiten zeigen nur nach unten: Routen kennen Fachmodule, Fachmodule kenn
 | `stats` | gemeinsame Hilfen für Statistik-Zeiträume | `common.ts` |
 | `status` | Statusseite (Issue #125): Prüfungen wie `scripts/status.sh` im Container, Stand vom Pi aus `host-status.json` | `index.ts` |
 | `events.ts` | prozessweiter Ereignis-Bus für den Live-Abgleich | – |
-| `db` | Verbindung, Pragmas, Migrationen beim Start, Schema | `index.ts`, `schema.ts` |
+| `db` | Verbindung, Pragmas, Migrationen beim Start, Schema, In-Memory-Datenbank für Tests | `index.ts`, `schema.ts`, `test-db.ts` |
 
 Jedes Modul exportiert seine öffentliche Schnittstelle über `index.ts`; Routen importieren in der Regel von dort. Ausnahmen gibt es noch: Statistik- und Formularmodule (`*/stats.ts`, `calendar/event-form.ts`, `calendar/settings.ts`) und einige Routen mit direktem Schema-Zugriff, vor allem die Personenverwaltung (siehe [Code Review 12/2026](code-review-2026-12.md)).
 
@@ -202,7 +203,7 @@ sequenceDiagram
 **Routen** folgen einem festen Muster (Beispiel `src/routes/(app)/todos/[id]/+page.server.ts`):
 
 - `load` ruft `depends('live:<topic>')` und liefert schlanke, fertig aufbereitete Daten.
-- Jede Action holt die handelnde Person (`requirePerson(locals)`), prüft Eingaben über die Parser des Fachmoduls (`parseItemFields`, `parseChoreForm`, `parseEventForm` …), gibt bei Fehlern `fail(400, { values, errors })` zurück, ruft die Fachfunktion und danach `publish(...)`.
+- Jede Action holt die handelnde Person (`requirePerson(locals)` aus `server/auth/guards.ts`, in den `shared.server.ts` der Bereiche weitergereicht), prüft Eingaben über die Parser des Fachmoduls (`parseItemFields`, `parseChoreForm`, `parseEventForm` …), gibt bei Fehlern `fail(400, { values, errors })` zurück, ruft die Fachfunktion und danach `publish(...)`.
 - Was mehrere Seiten eines Bereichs brauchen, liegt in `shared.server.ts` des Bereichs (`.server`, damit es nie im Browser landet).
 
 ## 5. Datenhaltung
@@ -220,7 +221,8 @@ sequenceDiagram
 | --- | --- |
 | IDs | `text`, `crypto.randomUUID()`; Ausnahmen: `calendar_event.id` (Google-ID), `meal_plan_entry.date`, `session.id` (Token-Hash) |
 | Zeitpunkte | `integer` mit `mode: 'timestamp_ms'` |
-| Kalendertage | `text` `"YYYY-MM-DD"`, immer **Europe/Berlin** |
+| Kalendertage | `text` `"YYYY-MM-DD"`, immer **Europe/Berlin**; Hilfen in `src/lib/dates.ts` |
+| Feste Werte | `text(…, { enum: KONSTANTE })` mit der Konstante aus dem reinen Modul (z. B. `ASSIGN_MODES`, `RATINGS`, `ACTIVITY_KINDS`, `CHANGE_KINDS`): nur Typen, keine Migration; gelesene Werte brauchen keinen Cast, falsche Werte fallen beim Schreiben im Typprüfer auf |
 | Reihenfolgen | `position REAL`; Einfügen zwischen zwei Einträgen = Mittelwert der Nachbarn |
 | Normalisierte Namen | `name_key` (klein, getrimmt) mit eindeutigem Index für Artikel und Tags; Rezepte haben `title_key` nur zum Sortieren und Suchen (gleiche Titel sind erlaubt) |
 | Historie | Namen werden **kopiert** (`purchase.name`, `activity.title`, `meal_plan_entry.text`), damit Verläufe nach dem Löschen lesbar bleiben; Fremdschlüssel dort mit `on delete set null` |
@@ -491,7 +493,7 @@ Listen sind sortierbar; Einträge innerhalb einer Liste sind nach Fälligkeit so
 - **Heute oder morgen:** bis 15:00 Uhr Berliner Zeit heute, danach der nächste Werktag (`focus.ts`). Die Startseite (auch am Familiengerät) lädt mit `overview` je Kind die nächsten drei Werktage samt Datum; `SchoolCard.svelte` wählt im Browser mit `schoolCard` (`src/lib/school/card.ts`) den Tag und prüft ihn jede Minute neu, ohne Anfrage. So stimmt die Karte nach 15 Uhr und offline aus dem Seiten-Cache bis zu drei Schultage lang. Ein angemeldetes Kind sieht nur die eigene Zeile mit seinen Fächern, sonst steht je Kind eine Zeile da; die Startseite hängt an `live:school`.
 - **Noten** sind eine einfache Liste je Kind. Das Fach ist eine Kopie des Namens. Zur Auswahl stehen die Fächer des am Tag gültigen Plans (sonst des zuletzt angelegten) als Chips (`gradeSubjectChoices`); beim Bearbeiten bleibt das Fach der Note grau wählbar, auch wenn es im Plan fehlt. Ein frei eingegebenes Fach wird an die Schreibweise eines bekannten angeglichen (`gradeSubjects`).
 - **Rechte:** Stundenpläne und Noten gibt es nur für Personen mit Rolle Kind; bearbeiten dürfen alle Angemeldeten. Löschen von Änderungen und Noten mit Rückgängig (die Werte kommen vom Browser zurück und werden erneut geprüft).
-- **Seiten** unter `src/routes/(app)/schule/` (Menüpunkt „Schule“, Symbol Buch): `/schule` zeigt den Tag (`?tag=`) oder die Woche (`?ansicht=woche`) eines Kindes (`?kind=`, zuletzt gewähltes Kind im Cookie `fp_schule_kind`), Chips nur für Kinder mit Plan. Bearbeiten unter `/schule/plaene` (alle Kinder mit Plänen), `/schule/neu`, `/schule/plan/[planId]` (gilt ab, Wochenraster je Wochentag `?tag=1…5`) mit `zeitraster`, `faecher[/subjectId]` und `betreuung[/blockId]`; Noten unter `/schule/noten[/id]`. Änderungen für einen Tag unter `/schule/aenderung/neu` (`?kind=&tag=`; gibt es für den Tag schon eine, öffnet sie sich) und `/schule/aenderung/[id]`; gelöscht wird über die Action `deleteChange` von `/schule` mit Kind und Tag in der Query, dort steht „Rückgängig“ (`restoreChange`). Gemeinsames in `schule/shared.server.ts` (`requirePerson`, `chooseChild`, `dayHref`, `notify` mit Topic `school`).
+- **Seiten** unter `src/routes/(app)/schule/` (Menüpunkt „Schule“, Symbol Buch): `/schule` zeigt die Woche Mo–Fr eines Kindes (die mit dem gemeinten Tag oder die, in der `?tag=` liegt; keine Tagesansicht) (`?kind=`, zuletzt gewähltes Kind im Cookie `fp_schule_kind`), Chips nur für Kinder mit Plan. Bearbeiten unter `/schule/plaene` (alle Kinder mit Plänen), `/schule/neu`, `/schule/plan/[planId]` (gilt ab, Wochenraster je Wochentag `?tag=1…5`) mit `zeitraster`, `faecher[/subjectId]` und `betreuung[/blockId]`; Noten unter `/schule/noten[/id]`. Änderungen für einen Tag unter `/schule/aenderung/neu` (`?kind=&tag=`; gibt es für den Tag schon eine, öffnet sie sich) und `/schule/aenderung/[id]`; gelöscht wird über die Action `deleteChange` von `/schule` mit Kind und Tag in der Query, dort steht „Rückgängig“ (`restoreChange`). Gemeinsames in `schule/shared.server.ts` (`requirePerson`, `chooseChild`, `dayHref`, `notify` mit Topic `school`).
 - **Familiengerät:** darf im Bereich Schule alles – Stundenplan ansehen, Änderungen für einen Tag, Pläne bearbeiten, Noten ansehen und erfassen –, ohne „Wer bist du?“ (`created_by` dann null). Es gibt keine Sperre im Hook (Entscheidung 25.12.2026, ersetzt E-5).
 
 ### Wertung und Statistik
@@ -632,11 +634,11 @@ Weitere, planerische Entscheidungen stehen im [Umsetzungsplan](umsetzungsplan.md
 
 ## 15. Einen neuen Bereich hinzufügen
 
-1. **Schema** in `src/lib/server/db/schema.ts` ergänzen, `npm run db:generate`, Migration einchecken.
-2. **Fachmodul** `src/lib/server/<bereich>/` mit `index.ts`; Funktionen nehmen `db: Db`, Eingaben werden dort geprüft. Tests mit `createTestDb()`.
+1. **Schema** in `src/lib/server/db/schema.ts` ergänzen (Spalten mit festen Werten als `text(…, { enum })`), `npm run db:generate`, Migration einchecken.
+2. **Fachmodul** `src/lib/server/<bereich>/` mit `index.ts`; Funktionen nehmen `db: Db`, Eingaben werden dort geprüft. Tests mit `createTestDb()` (`server/db/test-db.ts`). Kalendertage, „heute“ und Zeitzone nur über `src/lib/dates.ts`, keine eigenen Datumshilfen.
 3. **Tests** nach [Qualität und Tests](qualitaet.md#5-regeln-für-tests); die Definition of Done dort gilt für jeden neuen Bereich.
 4. **Live-Topic** in `LIVE_TOPICS` (`src/lib/live-topics.ts`) eintragen; Typ und SSE-Endpunkt übernehmen es von dort.
-5. **Routen** unter `src/routes/(app)/<bereich>/`: `load` mit `depends('live:<topic>')`, Actions mit `publish(...)`; Komponente ruft `live('<topic>')`.
+5. **Routen** unter `src/routes/(app)/<bereich>/`: `load` mit `depends('live:<topic>')`, Actions mit `requirePerson(locals)` (`server/auth/guards.ts`) und `publish(...)`; Komponente ruft `live('<topic>')`. Eine Standardliste heißt `ensureDefaultList(db)` und liefert `{ lists, created }` wie in Todos und Einkauf.
 6. **Oberfläche** nach den [UX-Richtlinien](ux-richtlinien.md) mit den gemeinsamen Bausteinen; Menüeintrag in `nav.ts`.
 7. **Hilfe**: Thema in `src/lib/help/topics.ts` und Text in `Help<Bereich>.svelte`.
 8. Wenn Erledigungen zählen sollen: in `activity` protokollieren (`server/score/log.ts`) und Punkte in `score/points.ts`.

@@ -1,7 +1,7 @@
 import { and, asc, count, eq, isNull, max } from 'drizzle-orm';
-import { todoItem, todoList } from '../db/schema';
-import type { Db } from '../auth/db-type';
-import { formString } from '../auth/persons';
+import { todoItem, todoList } from '../db/schema.ts';
+import type { Db } from '../auth/db-type.ts';
+import { formString } from '../auth/persons.ts';
 
 export const DEFAULT_LIST_NAME = 'Allgemein';
 export const LIST_NAME_MAX = 60;
@@ -27,13 +27,13 @@ export function getList(db: Db, id: string) {
 	return db.select().from(todoList).where(eq(todoList.id, id)).get();
 }
 
-/** Legt die Liste „Allgemein“ an, wenn es noch keine Liste gibt. Gibt true zurück, falls angelegt. */
-export function ensureDefaultList(db: Db): boolean {
+/** Wie `listLists`, legt aber „Allgemein“ an, wenn es noch keine Liste gibt. */
+export function ensureDefaultList(db: Db): { lists: ListSummary[]; created: boolean } {
 	return db.transaction((tx) => {
-		const n = tx.select({ n: count() }).from(todoList).get()?.n ?? 0;
-		if (n > 0) return false;
+		const lists = listLists(tx);
+		if (lists.length > 0) return { lists, created: false };
 		tx.insert(todoList).values({ name: DEFAULT_LIST_NAME, position: 1 }).run();
-		return true;
+		return { lists: listLists(tx), created: true };
 	});
 }
 

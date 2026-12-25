@@ -4,8 +4,7 @@
  * Ferien und Feiertage nicht: Dort zeigt die Karte den Hinweis statt einer Packliste.
  * Läuft auch im Browser (Startseite und Familiengerät wählen den Tag selbst).
  */
-import { addDays, weekdayMon } from '../chores/periods.ts';
-import { berlinParts } from './time.ts';
+import { addDays, berlinDateTime, weekdayMon } from '../dates.ts';
 
 export const SWITCH_TIME = '15:00';
 
@@ -18,7 +17,7 @@ export function nextWeekday(date: string): string {
 
 /** Der gemeinte Tag zum Zeitpunkt `now`. */
 export function focusDate(now: Date): string {
-	const { date, time } = berlinParts(now);
+	const { date, time } = berlinDateTime(now);
 	return nextWeekday(time >= SWITCH_TIME ? addDays(date, 1) : date);
 }
 

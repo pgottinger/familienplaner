@@ -1,10 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
-	addDaysTo,
 	defaultEventValues,
 	eventToFormValues,
 	formValues,
-	isDate,
 	isTime,
 	nextFullHour,
 	oneHourLater,
@@ -13,13 +11,9 @@ import {
 } from './event-defaults.ts';
 
 describe('event-defaults', () => {
-	it('prüft Datum und Uhrzeit', () => {
-		expect(isDate('2026-12-11')).toBe(true);
-		expect(isDate('2026-02-30')).toBe(false);
-		expect(isDate('11.12.2026')).toBe(false);
+	it('prüft die Uhrzeit', () => {
 		expect(isTime('09:30')).toBe(true);
 		expect(isTime('24:00')).toBe(false);
-		expect(addDaysTo('2026-12-31', 1)).toBe('2027-01-01');
 	});
 
 	it('nächste volle Stunde in Berlin (Winter- und Sommerzeit), höchstens 23:00', () => {

@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import type { NewCalendarEvent } from '../../calendar/types.ts';
-import type { PersonRef } from './assign.ts';
+import type { CalendarPerson } from './assign.ts';
 import { buildPatch, buildUpdatedSummary, parseRecurrence, toEditable } from './edit.ts';
 import type { GoogleEvent } from './google.ts';
 import { assignPersons, parseTitlePrefix } from './assign.ts';
 
-const persons: PersonRef[] = [
+const persons: CalendarPerson[] = [
 	{ id: 'p', name: 'Peter', kuerzel: 'PG', googleEmail: 'peter@gmail.com' },
 	{ id: 'c', name: 'Christina', kuerzel: 'CG', googleEmail: 'christina@gmail.com' },
 	{ id: 'n', name: 'Neela', kuerzel: 'NG', googleEmail: null }
