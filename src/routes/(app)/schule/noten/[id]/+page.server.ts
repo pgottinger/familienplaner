@@ -9,7 +9,7 @@ import {
 	saveGrade
 } from '#lib/server/school/index.ts';
 import { actingPersonId } from '#lib/server/auth/index.ts';
-import { notify, requireEditor } from '../../shared.server.ts';
+import { notify, requirePerson } from '../../shared.server.ts';
 import type { Actions, PageServerLoad } from './$types';
 
 function findGrade(id: string) {
@@ -19,7 +19,7 @@ function findGrade(id: string) {
 }
 
 export const load: PageServerLoad = ({ locals, params }) => {
-	requireEditor(locals);
+	requirePerson(locals);
 	const grade = findGrade(params.id);
 	const child = listChildren(db).find((c) => c.id === grade.personId);
 	if (!child) error(404, 'Kind nicht gefunden.');
@@ -38,7 +38,7 @@ export const load: PageServerLoad = ({ locals, params }) => {
 
 export const actions: Actions = {
 	default: async ({ request, locals, params }) => {
-		const me = requireEditor(locals);
+		const me = requirePerson(locals);
 		const grade = findGrade(params.id);
 		const form = await request.formData();
 		// Das Kind einer Note ändert sich nicht.

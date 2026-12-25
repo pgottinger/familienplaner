@@ -42,8 +42,8 @@
 		</li>
 	</ul>
 	<p>
-		Am Familiengerät lässt sich der Stundenplan ansehen und Änderungen eintragen; Pläne und Noten
-		bearbeitest du am eigenen Gerät.
+		Am Familiengerät geht alles wie am eigenen Gerät: Stundenplan ansehen, Änderungen eintragen,
+		Pläne bearbeiten und Noten erfassen. Dort fragt die App nicht, wer du bist.
 	</p>
 {:else if key === 'plaene'}
 	<p>Alle Kinder mit ihren Stundenplänen. Ein Plan gilt ab einem Tag bis zum nächsten Plan.</p>
@@ -175,7 +175,7 @@
 {:else if key === 'noten'}
 	<p>
 		Die Noten eines Kindes als einfache Liste, die neueste oben. Es gibt keine Gewichtung und keinen
-		Schnitt. Die ganze Familie sieht die Noten, das Familiengerät nicht.
+		Schnitt. Die ganze Familie sieht die Noten, auch am Familiengerät.
 	</p>
 	<ul>
 		<li>Oben wählst du das Kind.</li>

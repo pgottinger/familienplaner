@@ -96,17 +96,13 @@
 
 <!-- eslint-disable svelte/no-navigation-without-resolve -- Pfade aus resolve(), nur Query ergänzt -->
 <div class="mx-auto max-w-xl space-y-5 lg:max-w-4xl">
-	{#if !data.device}
-		<SchuleTabs active="plan" />
-	{/if}
+	<SchuleTabs active="plan" />
 
 	{#if data.children.length === 0}
 		<div class="space-y-2 ui-empty">
 			{#if data.anyChild}
 				<p class="font-medium">Noch kein Stundenplan.</p>
-				{#if !data.device}
-					<p><a href={resolve('/(app)/schule/neu')} class="ui-link">Plan anlegen</a></p>
-				{/if}
+				<p><a href={resolve('/(app)/schule/neu')} class="ui-link">Plan anlegen</a></p>
 			{:else}
 				<p class="font-medium">Noch keine Kinder.</p>
 				<p class="ui-hint">Stundenpläne gibt es für Personen mit der Rolle „Kind“.</p>
@@ -121,11 +117,7 @@
 					href={(id: string) => href({ kind: id })}
 				/>
 			</div>
-			{#if !data.device}
-				<a href={editHref} class="flex min-h-9 shrink-0 items-center text-sm ui-link">
-					Bearbeiten
-				</a>
-			{/if}
+			<a href={editHref} class="flex min-h-9 shrink-0 items-center text-sm ui-link"> Bearbeiten </a>
 		</div>
 
 		<div class="flex items-center gap-2">
@@ -231,7 +223,7 @@
 				{#if day.lessons.length === 0 && day.blocks.length === 0}
 					<div class="space-y-2 ui-empty">
 						<p>An diesem Tag sind keine Stunden eingetragen.</p>
-						{#if !data.device && day.planId}
+						{#if day.planId}
 							<p>
 								<a
 									href={`${resolve('/(app)/schule/plan/[planId]', { planId: day.planId })}?tag=${planWeekday(day.date)}`}
@@ -295,9 +287,7 @@
 			{:else if day.status === 'no_plan'}
 				<div class="space-y-2 ui-empty">
 					<p>Für diesen Tag gibt es keinen Plan.</p>
-					{#if !data.device}
-						<p><a href={editHref} class="ui-link">Pläne ansehen</a></p>
-					{/if}
+					<p><a href={editHref} class="ui-link">Pläne ansehen</a></p>
 				</div>
 			{:else if day.status === 'weekend'}
 				<p class="ui-empty">Wochenende</p>

@@ -13,13 +13,13 @@ import {
 	restoreGrade,
 	saveGrade
 } from '#lib/server/school/index.ts';
-import { chooseChild, notify, requireEditor } from '../shared.server.ts';
+import { chooseChild, notify, requirePerson } from '../shared.server.ts';
 import type { Actions, PageServerLoad } from './$types';
 
 /** Noten eines Kindes (Nachtrag zu #66): einfache Liste, die neueste oben. Nicht am Gerät. */
 export const load: PageServerLoad = ({ locals, url, cookies, depends }) => {
 	depends('live:school');
-	requireEditor(locals);
+	requirePerson(locals);
 	const children = listChildren(db);
 	const child = chooseChild(children, url, cookies, locals);
 	return {
@@ -41,7 +41,7 @@ export const load: PageServerLoad = ({ locals, url, cookies, depends }) => {
 
 export const actions: Actions = {
 	add: async ({ request, locals }) => {
-		const me = requireEditor(locals);
+		const me = requirePerson(locals);
 		const { values, data, errors } = parseGradeForm(await request.formData());
 		if (!data) return fail(400, { add: { values, errors, error: null } });
 		const result = saveGrade(db, null, data, actingPersonId(locals));
@@ -52,7 +52,7 @@ export const actions: Actions = {
 
 	/** Löschen (von der Bearbeiten-Seite): sofort, mit „Rückgängig“ auf dieser Seite. */
 	delete: async ({ request, locals }) => {
-		const me = requireEditor(locals);
+		const me = requirePerson(locals);
 		const id = formString(await request.formData(), 'id');
 		const deleted = isUuid(id) ? deleteGrade(db, id) : undefined;
 		if (!deleted) return fail(404, { deleteError: 'Die Note fehlt.' });
@@ -61,7 +61,7 @@ export const actions: Actions = {
 	},
 
 	restore: async ({ request, locals }) => {
-		const me = requireEditor(locals);
+		const me = requirePerson(locals);
 		const form = await request.formData();
 		const result = restoreGrade(db, {
 			personId: formString(form, 'person'),

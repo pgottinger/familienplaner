@@ -127,7 +127,7 @@ Erledigte Einträge stehen **unter** den offenen in einem aufklappbaren Abschnit
 
 ## Schule (Stundenplan und Noten, Issue #66)
 
-- **Bereichsseite** `/schule` mit Tabs **Stundenplan | Noten** (wie Essen); am Familiengerät ohne Tabs, nur der Stundenplan. Oben Chips je Kind (mit Avatar) und daneben **Bearbeiten** als Link zu den Plänen aller Kinder. In den Chips stehen nur Kinder mit Plan (U-3); den ersten Plan legt man unter **Bearbeiten** an.
+- **Bereichsseite** `/schule` mit Tabs **Stundenplan | Noten** (wie Essen), am Familiengerät genauso. Oben Chips je Kind (mit Avatar) und daneben **Bearbeiten** als Link zu den Plänen aller Kinder. In den Chips stehen nur Kinder mit Plan (U-3); den ersten Plan legt man unter **Bearbeiten** an.
 - **Tag oder Woche** als Umschalter; der gemeinte Tag wechselt um 15 Uhr auf den nächsten Schultag (E-4). Blättern mit Pfeilen von Schultag zu Schultag bzw. von Woche zu Woche, „Zum aktuellen Tag“ führt zurück.
 - **Tag:** Karte mit **Aus um** (groß) und **Mitnehmen** als Etiketten mit Herkunft in Klammern; Mitnehmen ist **nicht abhakbar** (U-1), es ist ein Hinweis. Darunter die Stunden, **jede einzeln** (U-5, keine Zusammenfassung von Doppelstunden), danach Betreuung und AGs schraffiert. Ausgefallene Stunden bleiben an ihrem Platz, durchgestrichen und mit „fällt aus“. Ferien, Feiertage und „schulfrei“ als gelber Hinweis, bei Ferien mit dem nächsten Schultag.
 - **Woche:** Tabelle Mo–Fr mit Zeilen- und Spaltenköpfen; Kürzel in der Fachfarbe, ab Desktop-Breite mit Namen und Uhrzeiten. Heute ist umrandet, eine Pause ab 30 Minuten erscheint als Abstand. Unter der Tabelle stehen die Änderungen der Woche als Liste.
@@ -156,4 +156,4 @@ Bedienhinweise stehen **nicht auf den Seiten**, sondern in der Hilfe: Das Fragez
 - „Wer bist du?“ kommt **nur, wo die Person zählt**: Todo abhaken, Aufgabe erledigt oder übernehmen, Einkauf abschließen, Gericht bewerten (Punkte, Wertung, Zuständigkeit, Bewertung je Person). Alles andere – Eintragen, Ändern, Sortieren, Löschen, auch Artikel abhaken im Einkauf – geht ohne Nachfrage und speichert keine Person (Issue #65, Entscheidung 17.12.2026).
 - Neue Actions: Zählt die Person, kommen sie in `ACTOR_ACTIONS` in `src/lib/kiosk.ts`; sonst nicht. Im Zweifel nicht fragen.
 - Am Gerät ist nichts „meins“. Wo etwas je Person gilt (Bewertung eines Gerichts), zeigt die Seite **alle Personen** mit Avatar und Wert; Knöpfe zeigen keine eigene Auswahl. Wer tippt, wählt sich bei „Wer bist du?“ aus und ändert nur den eigenen Wert – dieselbe Stufe noch einmal nimmt ihn zurück (Issue #68).
-- Schule: Das Gerät zeigt den Stundenplan nur an (ohne **Bearbeiten**, ohne Noten). Pläne bearbeiten und Noten gibt es am Gerät nicht (403, E-5).
+- Schule: Am Gerät geht alles wie am eigenen Gerät (Stundenplan, Änderungen, Pläne bearbeiten, Noten), ohne „Wer bist du?“ (Entscheidung 25.12.2026).

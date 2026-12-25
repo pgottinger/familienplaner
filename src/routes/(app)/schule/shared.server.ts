@@ -3,28 +3,15 @@ import { error, type Cookies } from '@sveltejs/kit';
 import { dev } from '$app/env';
 import { db } from '#lib/server/db/index.ts';
 import { publish } from '#lib/server/events.ts';
-import {
-	DEVICE_BLOCKED_MESSAGE,
-	getPlan,
-	isUuid,
-	listChildren,
-	type SchoolChild
-} from '#lib/server/school/index.ts';
+import { getPlan, isUuid, listChildren, type SchoolChild } from '#lib/server/school/index.ts';
 
-/** Angemeldete Person (auch das Familiengerät) für `load` und Form Actions. */
+/**
+ * Angemeldete Person für `load` und Form Actions. Im Bereich Schule dürfen alle Angemeldeten
+ * alles (E-1), auch das Familiengerät ohne „Wer bist du?“ (Entscheidung 25.12.2026).
+ */
 export function requirePerson(locals: App.Locals): CurrentPerson {
 	if (!locals.person) error(401, 'Bitte zuerst anmelden.');
 	return locals.person;
-}
-
-/**
- * Pläne bearbeiten und Noten: alle Angemeldeten (E-1), nicht das Familiengerät (E-5).
- * Änderungen weist schon `hooks.server.ts` ab; das hier sperrt die Seiten selbst.
- */
-export function requireEditor(locals: App.Locals): CurrentPerson {
-	const me = requirePerson(locals);
-	if (locals.device) error(403, DEVICE_BLOCKED_MESSAGE);
-	return me;
 }
 
 /** Änderung im Bereich Schule an alle offenen Geräte melden. */
