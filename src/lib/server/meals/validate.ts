@@ -2,6 +2,7 @@ import { formText } from '../shopping/text.ts';
 import { isValidDate } from '../todos/dates.ts';
 import { parseIngredients } from '../../meals/ingredients.ts';
 import { MEAL_LIMITS, splitTags } from '../../meals/tags.ts';
+import { isWebUrl } from '../../url.ts';
 import type { RecipeFields } from './recipes.ts';
 
 export type RecipeFieldErrors = Partial<
@@ -15,16 +16,6 @@ function formMultiline(form: FormData, key: string): string {
 }
 
 const len = (s: string) => [...s].length;
-
-/** Ist `value` eine http(s)-Adresse? */
-export function isWebUrl(value: string): boolean {
-	try {
-		const url = new URL(value);
-		return url.protocol === 'http:' || url.protocol === 'https:';
-	} catch {
-		return false;
-	}
-}
 
 /**
  * Rezeptformular: Titel, Link, Zutaten (eine pro Zeile), Zubereitung, Tags

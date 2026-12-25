@@ -5,8 +5,10 @@
 #   scripts/update.sh --rebuild  auch ohne neuen Code neu bauen (Sicherheitsupdates des
 #                                Basis-Images node:24-slim; monatlich)
 #
-# Ablauf: Arbeitsstand prüfen → Datenbank sichern → bisheriges Image merken → Code
-# aktualisieren → bauen (mit aktuellem Basis-Image) → starten → /healthz abwarten.
+# Ablauf: Arbeitsstand prüfen → bisheriges Image merken → Code aktualisieren → bauen (mit
+# aktuellem Basis-Image) → App anhalten → Datenbank sichern → starten → /healthz abwarten.
+# Gesichert wird erst nach dem Build bei angehaltener App: Die Sicherung ist genau der
+# Stand vor dem Neustart, ein Zurückrollen verliert nichts aus der Build-Zeit (Issue #110).
 # Wird die App nicht gesund, rollt das Skript automatisch zurück: alter Code, altes Image,
 # Datenbank aus der Sicherung (Migrationen der neuen Version werden so rückgängig gemacht).
 #
@@ -42,7 +44,7 @@ for arg in "$@"; do
 	case "$arg" in
 		--rebuild) REBUILD=true ;;
 		-h | --help)
-			sed -n '2,18p' "$0" | sed 's/^# \{0,1\}//'
+			sed -n '2,20p' "$0" | sed 's/^# \{0,1\}//'
 			exit 0
 			;;
 		*)
@@ -117,22 +119,7 @@ if [ "$OLD" != "$NEW" ]; then
 	git log --format='  %h %s' "$OLD..$NEW"
 fi
 
-# --- Sicherung ---------------------------------------------------------------------
-mkdir -p "$BACKUP_DIR"
-BACKUP=""
-if [ -f "$DB" ]; then
-	BACKUP="$BACKUP_DIR/familienplaner-$(date +%Y%m%d-%H%M%S)-$(git rev-parse --short "$OLD").db"
-	log "Datenbank sichern nach $BACKUP"
-	sqlite3 "$DB" ".backup '$BACKUP'"
-	# Sicherung als einzelne Datei (ohne -wal/-shm) und auf Fehler prüfen.
-	sqlite3 "$BACKUP" 'pragma journal_mode = delete' >/dev/null
-	[ "$(sqlite3 "$BACKUP" 'pragma integrity_check')" = "ok" ] || fail "Sicherung ist beschädigt – Update abgebrochen."
-	rm -f "$BACKUP-wal" "$BACKUP-shm"
-	# Nur die neuesten Sicherungen behalten.
-	ls -1t "$BACKUP_DIR"/familienplaner-*.db 2>/dev/null | tail -n +"$((KEEP_BACKUPS + 1))" | while read -r old; do rm -f "$old"; done
-else
-	echo "Noch keine Datenbank – nichts zu sichern."
-fi
+# --- Bisheriges Image merken ------------------------------------------------------
 if dk image inspect "$IMAGE" >/dev/null 2>&1; then
 	dk tag "$IMAGE" "$PREVIOUS"
 	HAVE_PREVIOUS=true
@@ -174,6 +161,44 @@ if ! APP_REVISION=$REVISION dkc build --pull "$SERVICE"; then
 	git reset --quiet --hard "$OLD"
 	[ "$HAVE_PREVIOUS" = true ] && dk tag "$PREVIOUS" "$IMAGE"
 	fail "Build fehlgeschlagen – die bisherige Version läuft weiter."
+fi
+
+# --- Sicherung ---------------------------------------------------------------------
+# Erst jetzt, direkt vor dem Neustart, und bei angehaltener App: Während des Builds lief
+# die alte Version weiter und nahm Änderungen an; die stecken so in der Sicherung. Die
+# Auszeit wächst nur um die Sicherung selbst (wenige Sekunden) – angehalten wird der
+# Container beim Neustart ohnehin.
+backup_db() {
+	BACKUP="$BACKUP_DIR/familienplaner-$(date +%Y%m%d-%H%M%S)-$(git rev-parse --short "$OLD").db"
+	log "Datenbank sichern nach $BACKUP"
+	mkdir -p "$BACKUP_DIR" || return 1
+	sqlite3 "$DB" ".backup '$BACKUP'" || return 1
+	# Sicherung als einzelne Datei (ohne -wal/-shm) und auf Fehler prüfen.
+	sqlite3 "$BACKUP" 'pragma journal_mode = delete' >/dev/null || return 1
+	[ "$(sqlite3 "$BACKUP" 'pragma integrity_check')" = "ok" ] || return 1
+	rm -f "$BACKUP-wal" "$BACKUP-shm"
+	# Nur die neuesten Sicherungen behalten.
+	ls -1t "$BACKUP_DIR"/familienplaner-*.db 2>/dev/null | tail -n +"$((KEEP_BACKUPS + 1))" | while read -r old; do rm -f "$old"; done
+}
+
+BACKUP=""
+if [ -f "$DB" ]; then
+	log "App anhalten"
+	if ! dkc stop "$SERVICE"; then
+		git reset --quiet --hard "$OLD"
+		[ "$HAVE_PREVIOUS" = true ] && dk tag "$PREVIOUS" "$IMAGE"
+		fail "App ließ sich nicht anhalten – Update abgebrochen, die bisherige Version läuft weiter."
+	fi
+	if ! backup_db; then
+		# Noch nichts gestartet: alten Code und alten Container wieder hochfahren.
+		[ -n "$BACKUP" ] && rm -f "$BACKUP" "$BACKUP-wal" "$BACKUP-shm"
+		git reset --quiet --hard "$OLD"
+		[ "$HAVE_PREVIOUS" = true ] && dk tag "$PREVIOUS" "$IMAGE"
+		dkc start "$SERVICE" || true
+		fail "Sicherung fehlgeschlagen oder beschädigt – Update abgebrochen, die bisherige Version läuft wieder."
+	fi
+else
+	echo "Noch keine Datenbank – nichts zu sichern."
 fi
 
 log "Starten"

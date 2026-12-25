@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { schoolDay, type PlanData } from './day.ts';
+import { schoolDay, type DayChange, type PlanData } from './day.ts';
 import {
+	changeSummary,
 	dayMonthShort,
 	dayNotice,
 	fullDate,
+	periodOptions,
 	planState,
 	schoolWeek,
 	shortTime,
@@ -78,5 +80,52 @@ describe('Texte', () => {
 		expect(planState('2027-02-01', null, '2026-12-17')).toBe('future');
 		expect(planState('2026-02-01', '2026-09-13', '2026-12-17')).toBe('past');
 		expect(planState('2026-09-14', null, '2026-12-17')).toBe('current');
+	});
+});
+
+describe('Änderungen für einen Tag', () => {
+	const base: DayChange = {
+		id: 'c',
+		date: '2026-12-17',
+		kind: 'info',
+		periods: [],
+		endTime: null,
+		reason: null,
+		bring: null,
+		note: null
+	};
+
+	it('changeSummary nennt Art, Einzelheit und Notiz', () => {
+		expect(changeSummary({ ...base, kind: 'cancel', periods: [5, 6] })).toBe(
+			'Stunden fallen aus: 5., 6. Stunde'
+		);
+		expect(changeSummary({ ...base, kind: 'end_early', endTime: '09:05', note: 'Hitzefrei' })).toBe(
+			'Schluss früher: um 9:05 · Hitzefrei'
+		);
+		expect(changeSummary({ ...base, kind: 'off', reason: 'Pädagogischer Tag' })).toBe(
+			'Schulfrei: Pädagogischer Tag'
+		);
+		expect(changeSummary({ ...base, kind: 'off' })).toBe('Schulfrei');
+		expect(changeSummary({ ...base, note: 'Elternbrief unterschreiben' })).toBe(
+			'Nur Hinweis · Elternbrief unterschreiben'
+		);
+	});
+
+	it('periodOptions zeigt das Zeitraster mit dem Fach des Wochentags', () => {
+		const two: PlanData = {
+			...plan,
+			periods: [...plan.periods, { number: 2, start: '08:35', end: '09:20' }]
+		};
+		expect(periodOptions(two, '2026-12-17')).toEqual([
+			{ number: 1, start: '07:45', end: '08:30', subject: 'Mathe' },
+			{ number: 2, start: '08:35', end: '09:20', subject: null }
+		]);
+		// Mittwoch: dieselben Stunden, aber ohne Fach.
+		expect(periodOptions(two, '2026-12-16').map((o) => o.subject)).toEqual([null, null]);
+	});
+
+	it('periodOptions bietet auch in den Ferien die Stunden an, ohne Plan keine', () => {
+		expect(periodOptions(plan, '2026-12-24')).toHaveLength(1);
+		expect(periodOptions(null, '2026-12-17')).toEqual([]);
 	});
 });

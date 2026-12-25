@@ -70,7 +70,7 @@ Daraus folgt: Die App darf **nie öffentlich** erreichbar sein, Schlüssel und T
 ### Familiengerät
 
 - Ein Admin richtet das Gerät ein; es bekommt ein eigenes Token (Cookie `device`, 400 Tage, nur Hash gespeichert). Admins können Geräte jederzeit entfernen.
-- Am Gerät ist **niemand angemeldet**. Änderungen, bei denen die Person zählt (Todo abhaken, Aufgabe erledigt oder übernommen, Einkauf abschließen, Gericht bewerten – Liste in `src/lib/kiosk.ts`), brauchen die Auswahl „Wer bist du?“; sie gilt nur für genau diese Anfrage und wird sofort vergessen. Ohne Auswahl antwortet der Server dort mit 409. Alle anderen Änderungen speichert das Gerät ohne Person (Issue #65). Einstellungen sind gesperrt (403), ebenso Stundenpläne bearbeiten und die Noten der Kinder (Issue #66): Der Hook weist Änderungen über die Route-ID ab (`isSchoolDeviceBlocked`), die Seiten zeigen die Fehlerseite.
+- Am Gerät ist **niemand angemeldet**. Änderungen, bei denen die Person zählt (Todo abhaken, Aufgabe erledigt oder übernommen, Einkauf abschließen, Gericht bewerten – Liste in `src/lib/kiosk.ts`), brauchen die Auswahl „Wer bist du?“; sie gilt nur für genau diese Anfrage und wird sofort vergessen. Ohne Auswahl antwortet der Server dort mit 409. Alle anderen Änderungen speichert das Gerät ohne Person (Issue #65). Einstellungen sind gesperrt (403). Im Bereich Schule (Issue #66) darf das Gerät alles, auch Pläne bearbeiten und Noten ansehen und erfassen (Entscheidung 25.12.2026).
 - Die Auswahl „Wer bist du?“ bringt **nie** Admin- oder Elternrechte mit: `actorPerson` liefert immer `isAdmin: false` und die Rolle Kind (gewählt ist nicht angemeldet, TM-04/#96). Der Finanzbereich ist am Gerät immer gesperrt (403), auch nach der Auswahl eines Elternteils.
 - Bewusste Entscheidung: Wer vor dem Gerät steht, kann für jede Person abhaken. Das Gerät gehört an einen Ort, an dem nur die Familie ist.
 
@@ -84,7 +84,7 @@ Jede Person hat eine **Rolle** – **Eltern** oder **Kind** (Issue #114, `person
 | Kind | alle gemeinsamen Bereiche lesen und ändern, eigene Darstellung und PIN |
 | Eltern | zusätzlich die **Finanzen** (`/finanzen`) |
 | Admin (immer Eltern) | zusätzlich Personen anlegen, ändern (auch Rolle und Admin-Recht), löschen, PINs zurücksetzen, Familiengeräte und Google Kalender verwalten, Betriebsstatus sehen |
-| Familiengerät | wie Kind; wo die Person zählt, nur mit Auswahl je Änderung; keine Einstellungen, keine Finanzen – auch nicht nach „Wer bist du?“; Stundenpläne nur ansehen, keine Noten (Issue #66) |
+| Familiengerät | wie Kind; wo die Person zählt, nur mit Auswahl je Änderung; keine Einstellungen, keine Finanzen – auch nicht nach „Wer bist du?“; Schule wie Kind, auch Noten (Issue #66) |
 | persönlich am Familiengerät angemeldet (#94) | Rechte der Person (Eltern, Admin) für höchstens 1 Stunde, aber **keine Finanzen** (403, kein Menüpunkt) |
 
 Die zentrale Prüfung steht in `src/hooks.server.ts` (Anmeldung für alles unter `(app)` und `/api`); Admin-Rechte prüft `requireAdmin()` in jedem `load` und jeder Action unter `einstellungen/`. Der letzte Admin und die letzte Person mit Rolle Eltern können weder gelöscht noch herabgestuft werden. Die eigene Rolle und das eigene Admin-Recht kann nur ein anderer Admin ändern. **Kritische Admin-Aktionen verlangen die eigene PIN** (TM-03, #95): Person anlegen, Rolle oder Admin-Recht ändern (eigenes Formular, „Daten speichern“ lässt die Rechte immer unverändert), PIN einer anderen Person zurücksetzen, Person löschen, Familiengerät einrichten und „Alle abmelden“. Geprüft wird mit `confirmAdminPin()` über `checkPersonPin()` – Fehlversuche zählen zur Sperre wie bei der Anmeldung. Die eigene PIN lässt sich nur unter „Mein Konto“ mit der alten PIN ändern, nicht in der Personenverwaltung. „Alle abmelden“ (Einstellungen → Familiengeräte) entfernt alle Familiengeräte und beendet alle Sitzungen außer der eigenen. Ein Rollenwechsel wirkt sofort, auch für laufende Sitzungen (der Hook liest die Person bei jeder Anfrage). Wechsel von Rolle und Admin-Recht sowie das Löschen eines Elternteils werden in `fin_audit` protokolliert (ohne Beträge); Eltern sehen das Protokoll unter Finanzen → Übersicht → Protokoll.
@@ -125,7 +125,7 @@ Innerhalb der Familie gibt es bewusst **keine privaten Daten**: Alle sehen alle 
 
 - Alle Eingaben werden im Fachmodul geprüft (Typ, Länge, Format; IDs als UUID). Datenbankzugriffe laufen über Drizzle mit Parametern; Roh-SQL nur mit dem `sql`-Template (parametrisiert).
 - Svelte maskiert alle Ausgaben. **`{@html}` ist verboten.**
-- Links aus Daten (Rezept-Quelle, Google-Termin) nur mit `http:`/`https:` und mit `rel="noopener noreferrer"`.
+- Links aus Daten (Rezept-Quelle, Google-Termin) nur mit `http:`/`https:` und mit `rel="noopener noreferrer"`. Geprüft wird mit `isWebUrl` bzw. `webUrlOrNull` aus `src/lib/url.ts` – beim Speichern bzw. Abgleich und noch einmal bei der Ausgabe (TM-07, #99).
 - Größe von Anfragen: Der Node-Adapter begrenzt Bodies auf 6 MB (`BODY_SIZE_LIMIT` im Dockerfile, für Fotos; Standard wären 512 KB); der Offline-Abgleich nimmt höchstens 500 Operationen.
 - **Uploads (Anhänge, Issue #67):** Neue Angriffsfläche sind Speicher-Erschöpfung und untergeschobene Dateitypen. Dagegen: nur angemeldet; Dateityp an den ersten Bytes (nur JPEG, PNG, WebP – kein SVG, kein HTML), nie am Namen oder am Typ aus dem Browser; höchstens 5 MB je Datei, 10 je Todo bzw. Termin und 2 GB insgesamt, nach dem Schreiben in einer Transaktion erneut geprüft; Dateiname ist die UUID aus der Datenbank (kein Pfad aus der Anfrage). Ausgeliefert wird nur über `GET /api/anhaenge/<uuid>` mit dem gespeicherten Typ, `nosniff`, eigener CSP `default-src 'none'; sandbox` und `private, no-store`. Fotos landen nicht bei Google; der Browser entfernt beim Verkleinern EXIF und GPS (ohne JavaScript bleibt die Originaldatei samt EXIF erhalten).
 - Fehlerseiten zeigen in Produktion keine Stacktraces.
@@ -255,7 +255,7 @@ Diese Regeln gelten für jede Änderung. Sie sind Teil der [Definition of Done](
 
 - [ ] Eingaben im Fachmodul prüfen: Typ, Länge, erlaubte Werte, IDs als UUID; Fehler mit `fail(400)`.
 - [ ] Datenbank nur über Drizzle bzw. `sql`-Template, nie per Zeichenketten zusammengesetzt.
-- [ ] Kein `{@html}`. Links aus Daten nur `http(s)` und mit `rel="noopener noreferrer"`.
+- [ ] Kein `{@html}`. Links aus Daten nur `http(s)` (`isWebUrl` aus `src/lib/url.ts`) und mit `rel="noopener noreferrer"`.
 - [ ] Mengen begrenzen (Anzahl Einträge je Anfrage, Textlängen), damit eine Anfrage den Pi nicht lahmlegt.
 
 **Browser**

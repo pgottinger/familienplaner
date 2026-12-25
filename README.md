@@ -103,8 +103,9 @@ Der bestehende Google-Familienkalender bleibt die gemeinsame Quelle – die App 
 - **Stundenplan je Kind** mit Zeitraster, Fächern in zwölf gut lesbaren Farben, Betreuung und AGs. Bis 15 Uhr zeigt die App den heutigen Tag, danach schon den nächsten Schultag: wann das Kind aus ist und was es mitnehmen muss (aus den Fächern des Tages, ohne Dopplungen).
 - **Ferien und Feiertage** in Baden-Württemberg sind eingerechnet: An solchen Tagen steht der Hinweis statt Unterricht, ohne dass jemand etwas pflegen muss.
 - **Woche** als Tabelle Montag bis Freitag; eingetragen wird am Handy ein Wochentag auf einmal, ein Tipp auf ein Fach genügt.
+- **Änderungen für einen Tag:** Stunden fallen aus, früher Schluss, schulfrei oder nur ein Hinweis, dazu etwas zusätzlich zum Mitnehmen. „Aus um“ und Mitnehmen rechnen das sofort ein; eintragen geht auch am Familiengerät, Löschen mit „Rückgängig“.
 - **Halbjahr:** neuen Plan als Kopie anlegen, der alte gilt automatisch bis zum Vortag.
-- **Noten** als einfache Liste je Kind mit Datum, Fach, Note (auch „2-“ oder „2,5“) und Notiz – ohne Schnitt, sichtbar für die Familie, nicht am Familiengerät.
+- **Noten** als einfache Liste je Kind mit Datum, Fach, Note (auch „2-“ oder „2,5“) und Notiz – ohne Schnitt, sichtbar für die Familie. Pläne und Noten lassen sich auch am Familiengerät erfassen.
 
 ### Familienfinanzen (nur für Eltern)
 
@@ -202,4 +203,4 @@ sudo docker compose up -d --build
 sudo tailscale serve --bg 3000
 ```
 
-Updates einspielen: `scripts/update.sh` – sichert die Datenbank, baut, startet und rollt bei Problemen automatisch zurück ([Betriebskonzept](docs/betrieb.md)). Für den Zugriff im Heimnetz ohne Tailscale siehe [Schritt 5a](docs/setup.md#5a-zugriff-im-heimnetz-ohne-tailscale-optional).
+Updates einspielen: `scripts/update.sh` – baut, sichert die Datenbank, startet und rollt bei Problemen automatisch zurück ([Betriebskonzept](docs/betrieb.md)). Für den Zugriff im Heimnetz ohne Tailscale siehe [Schritt 5a](docs/setup.md#5a-zugriff-im-heimnetz-ohne-tailscale-optional).

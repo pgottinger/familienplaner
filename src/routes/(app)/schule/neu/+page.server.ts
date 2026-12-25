@@ -3,12 +3,12 @@ import { db } from '#lib/server/db/index.ts';
 import { createPlan, listChildren, listPlans, parsePlanForm } from '#lib/server/school/index.ts';
 import { actingPersonId } from '#lib/server/auth/index.ts';
 import { focusDate } from '#lib/school/focus.ts';
-import { notify, requireEditor } from '../shared.server.ts';
+import { notify, requirePerson } from '../shared.server.ts';
 import type { Actions, PageServerLoad } from './$types';
 
 /** Neuer Plan: leer mit Zeitraster-Vorlage oder als Kopie (US-1, US-9). */
 export const load: PageServerLoad = ({ locals, url }) => {
-	requireEditor(locals);
+	requirePerson(locals);
 	const children = listChildren(db);
 	const kind = url.searchParams.get('kind') ?? '';
 	const copy = url.searchParams.get('kopie') ?? '';
@@ -30,7 +30,7 @@ export const load: PageServerLoad = ({ locals, url }) => {
 
 export const actions: Actions = {
 	default: async ({ request, locals }) => {
-		const me = requireEditor(locals);
+		const me = requirePerson(locals);
 		const { values, errors } = parsePlanForm(await request.formData());
 		if (Object.keys(errors).length > 0) return fail(400, { values, errors, error: null });
 		const result = createPlan(db, values, actingPersonId(locals));

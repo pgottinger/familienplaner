@@ -27,6 +27,7 @@ import { calendarEvent, calendarSyncState, type CalendarEventRow } from '../db/s
 import { todayInBerlin } from '../todos/dates.ts';
 import { CalendarApiError, type EventsPage, type GoogleEvent, type ListEvents } from './google.ts';
 import { addDays, toLocalSpan, zonedTimeToInstant } from './time.ts';
+import { webUrlOrNull } from '../../url.ts';
 
 export const STATE_ID = 'google';
 /** Vergangene Tage, die beim Voll-Abgleich geladen werden. */
@@ -101,7 +102,7 @@ export function toRow(e: GoogleEvent, horizonDate: string): CalendarEventRow | n
 		endTime: span.endTime,
 		location: e.location?.trim() || null,
 		description: e.description?.trim() || null,
-		htmlLink: e.htmlLink ?? null,
+		htmlLink: webUrlOrNull(e.htmlLink),
 		attendees: JSON.stringify(attendees),
 		status: e.status ?? null,
 		updated: e.updated ?? null,

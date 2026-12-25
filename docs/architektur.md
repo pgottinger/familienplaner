@@ -104,7 +104,7 @@ flowchart TB
         dbmod["db/index.ts + schema.ts<br/>Drizzle, Migrationen"]
     end
 
-    shared["Gemeinsame reine Logik (Client + Server)<br/>src/lib/calendar, chores, meals, school, score, shopping/ops.ts, theme.ts"]
+    shared["Gemeinsame reine Logik (Client + Server)<br/>src/lib/calendar, chores, meals, school, score, shopping/ops.ts, theme.ts, url.ts"]
 
     pages --> clientlib
     pages -- "HTTP: Seiten, __data.json, Form Actions" --> hooks
@@ -382,7 +382,7 @@ flowchart LR
     write -- "danach sofort abgleichen<br/>+ publish('calendar')" --> sync
 ```
 
-- **Zugang:** Service-Account; Kalender-ID und Schlüssel tragen Admins unter Einstellungen → Google Kalender ein (`settings.ts` prüft die JSON-Datei und speichert nur `client_email`, `private_key`, `token_uri` in `app_setting`; die Seite sieht nur die E-Mail). `index.ts` liest die Zugangsdaten einmal und verwirft sie samt Client beim Speichern, ein Neustart ist nicht nötig. `google.ts` signiert das JWT selbst mit `node:crypto` und spricht REST per `fetch` (kein `googleapis`-Paket). Ohne Zugangsdaten ist der Kalender „nicht eingerichtet“ – der Timer läuft, tut aber nichts. „Entfernen“ löscht Zugangsdaten, Cache und Abgleich-Stand.
+- **Zugang:** Service-Account; Kalender-ID und Schlüssel tragen Admins unter Einstellungen → Google Kalender ein (`settings.ts` prüft die JSON-Datei und speichert nur `client_email`, `private_key`, `token_uri` in `app_setting`; die Seite sieht nur die E-Mail). `index.ts` liest die Zugangsdaten einmal und verwirft sie samt Client beim Speichern, ein Neustart ist nicht nötig. Die Steuerung steckt in `createCalendarService({ db, createClient, now })` (Zustand gekapselt, testbar mit `createTestDb()` und gefälschtem Client); `index.ts` exportiert eine Instanz, die die echte Datenbank erst beim ersten Zugriff lädt. `google.ts` signiert das JWT selbst mit `node:crypto` und spricht REST per `fetch` (kein `googleapis`-Paket). Ohne Zugangsdaten ist der Kalender „nicht eingerichtet“ – der Timer läuft, tut aber nichts. „Entfernen“ löscht Zugangsdaten, Cache und Abgleich-Stand.
 - **Abgleich** (`sync.ts`, Begründung im Dateikopf): inkrementell mit `syncToken`; einmal täglich Voll-Abgleich ab heute − 92 Tage ohne `timeMax`, gespeichert wird bis heute + 550 Tage. `410 Gone` ⇒ Token verwerfen, voll abgleichen. Ohne Änderungen wird nichts geschrieben. Fehler landen deutsch in `calendar_sync_state.last_error`, der Abgleich wirft nie.
 - **Nebenläufigkeit:** Eine Promise-Sperre (`running`) sorgt dafür, dass nie zwei Abgleiche gleichzeitig laufen. Der Scheduler-Timer hängt an `globalThis`, damit HMR im Dev-Server keinen zweiten startet.
 - **Seitenaufrufe** warten höchstens kurz auf einen fälligen Abgleich (`syncIfStale(maxAge, timeout)`, z. B. 1,5 s auf der Startseite).
@@ -491,8 +491,8 @@ Listen sind sortierbar; Einträge innerhalb einer Liste sind nach Fälligkeit so
 - **Heute oder morgen:** bis 15:00 Uhr Berliner Zeit heute, danach der nächste Werktag (`focus.ts`). `overview` liefert je Kind die nächsten Werktage samt Datum; der Browser wählt den Tag, damit die Anzeige nach 15 Uhr und offline aus dem Seiten-Cache stimmt.
 - **Noten** sind eine einfache Liste je Kind. Das Fach ist eine Kopie des Namens; Vorschläge kommen aus den Fächern der Pläne und schon benutzten Fächern.
 - **Rechte:** Stundenpläne und Noten gibt es nur für Personen mit Rolle Kind; bearbeiten dürfen alle Angemeldeten. Löschen von Änderungen und Noten mit Rückgängig (die Werte kommen vom Browser zurück und werden erneut geprüft).
-- **Seiten** unter `src/routes/(app)/schule/` (Menüpunkt „Schule“, Symbol Buch): `/schule` zeigt den Tag (`?tag=`) oder die Woche (`?ansicht=woche`) eines Kindes (`?kind=`, zuletzt gewähltes Kind im Cookie `fp_schule_kind`), Chips nur für Kinder mit Plan. Bearbeiten unter `/schule/plaene` (alle Kinder mit Plänen), `/schule/neu`, `/schule/plan/[planId]` (gilt ab, Wochenraster je Wochentag `?tag=1…5`) mit `zeitraster`, `faecher[/subjectId]` und `betreuung[/blockId]`; Noten unter `/schule/noten[/id]`. Gemeinsames in `schule/shared.server.ts` (`requireEditor`, `chooseChild`, `notify` mit Topic `school`).
-- **Familiengerät:** Stundenplan nur ansehen. Pläne und Noten sind gesperrt (`isSchoolDeviceBlocked` in `src/lib/server/school/access.ts`): Der Hook weist Änderungen mit 403 ab, `requireEditor` sperrt die Seiten.
+- **Seiten** unter `src/routes/(app)/schule/` (Menüpunkt „Schule“, Symbol Buch): `/schule` zeigt den Tag (`?tag=`) oder die Woche (`?ansicht=woche`) eines Kindes (`?kind=`, zuletzt gewähltes Kind im Cookie `fp_schule_kind`), Chips nur für Kinder mit Plan. Bearbeiten unter `/schule/plaene` (alle Kinder mit Plänen), `/schule/neu`, `/schule/plan/[planId]` (gilt ab, Wochenraster je Wochentag `?tag=1…5`) mit `zeitraster`, `faecher[/subjectId]` und `betreuung[/blockId]`; Noten unter `/schule/noten[/id]`. Änderungen für einen Tag unter `/schule/aenderung/neu` (`?kind=&tag=`; gibt es für den Tag schon eine, öffnet sie sich) und `/schule/aenderung/[id]`; gelöscht wird über die Action `deleteChange` von `/schule` mit Kind und Tag in der Query, dort steht „Rückgängig“ (`restoreChange`). Gemeinsames in `schule/shared.server.ts` (`requirePerson`, `chooseChild`, `dayHref`, `notify` mit Topic `school`).
+- **Familiengerät:** darf im Bereich Schule alles – Stundenplan ansehen, Änderungen für einen Tag, Pläne bearbeiten, Noten ansehen und erfassen –, ohne „Wer bist du?“ (`created_by` dann null). Es gibt keine Sperre im Hook (Entscheidung 25.12.2026, ersetzt E-5).
 
 ### Wertung und Statistik
 
@@ -561,7 +561,7 @@ Ein Tablet in der Küche ist **ohne Person** angemeldet, über das Cookie `devic
 | Daten im Browser-Cache | `cache-control: private, no-store` für HTML; beim Abmelden Offline-Daten löschen |
 | Container | läuft als Nutzer `node`, Dateisystem schreibgeschützt (außer `/data`, `/tmp`), keine Capabilities; keine Geheimnisse als Datei im Container (Google-Schlüssel in der Datenbank) |
 | Geheimnisse | `.env` nicht im Repository; Google-Schlüssel nur in der Datenbank (`app_setting`); Geheimnissuche in der CI |
-| Eingeschleuster Code (XSS) | Svelte maskiert Ausgaben, kein `{@html}`, Content Security Policy und Sicherheits-Header |
+| Eingeschleuster Code (XSS) | Svelte maskiert Ausgaben, kein `{@html}`, Links aus Daten nur http(s) (`isWebUrl` in `src/lib/url.ts`), Content Security Policy und Sicherheits-Header |
 
 Das vollständige Konzept mit Bedrohungen, Betrieb, Lieferkette und Regeln für neue Features: [Sicherheitskonzept](sicherheit.md).
 
@@ -596,7 +596,7 @@ flowchart TB
 - **Image** (`Dockerfile`): mehrstufig auf `node:24-slim` (glibc, damit die vorgebauten `better-sqlite3`-Binaries passen). `npm ci --ignore-scripts`, Build, nur Produktions-Abhängigkeiten im Laufzeit-Image. Migrationen liegen in `/app/drizzle`.
 - **Konfiguration** über `.env`: `ORIGIN` (öffentliche Adresse, wichtig für die CSRF-Prüfung), optional `APP_PORT`, `COMPOSE_PROFILES=lan` und `LAN_IP`; `DATABASE_URL` setzt das Dockerfile. Der Google Kalender wird in der App eingerichtet (`app_setting`), nicht in `.env`.
 - **Healthcheck:** `/healthz` führt `select 1` aus; Docker prüft alle 30 s.
-- **Updates:** `scripts/update.sh` (Sicherung, Build mit aktuellem Basis-Image, Healthcheck, automatisches Zurückrollen); Migrationen laufen beim Start. Status: `scripts/status.sh`; dasselbe für Admins in der App unter Einstellungen → Status (`src/lib/server/status/`), die Punkte vom Pi liest sie aus `data/host-status.json`, das `status.sh` bei jedem Lauf schreibt. Logs sind auf 3 × 10 MB begrenzt (SD-Karte). Betrieb im Alltag: [Betriebskonzept](betrieb.md).
+- **Updates:** `scripts/update.sh` (Build mit aktuellem Basis-Image, Sicherung bei angehaltener App, Healthcheck, automatisches Zurückrollen); Migrationen laufen beim Start. Status: `scripts/status.sh`; dasselbe für Admins in der App unter Einstellungen → Status (`src/lib/server/status/`), die Punkte vom Pi liest sie aus `data/host-status.json`, das `status.sh` bei jedem Lauf schreibt. Logs sind auf 3 × 10 MB begrenzt (SD-Karte). Betrieb im Alltag: [Betriebskonzept](betrieb.md).
 - **Backup:** konsistente Kopie per `sqlite3 .backup`, dann restic auf das NAS – Details in [setup.md](setup.md#7-backups-und-sd-karten-schutz).
 
 ## 13. Build, Tests und CI
