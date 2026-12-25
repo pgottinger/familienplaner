@@ -5,6 +5,7 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
 	import { resolve } from '$app/paths';
+	import AdminPinField from '#lib/components/AdminPinField.svelte';
 	import BackLink from '#lib/components/BackLink.svelte';
 	import Icon from '#lib/components/Icon.svelte';
 	import type { PageProps } from './$types';
@@ -52,6 +53,7 @@
 			/>
 			{#if form?.setup?.error}<p class="mt-1 ui-field-error">{form.setup.error}</p>{/if}
 		</div>
+		<AdminPinField idPrefix="setup" error={form?.setup?.adminPin} />
 		<button type="submit" class="ui-btn-primary w-full">Als Familiengerät einrichten</button>
 	</form>
 
@@ -94,4 +96,35 @@
 			<p class="ui-hint">Noch kein Familiengerät eingerichtet.</p>
 		{/if}
 	</section>
+
+	<form
+		method="POST"
+		action="?/signOutAll"
+		class="space-y-4 ui-card"
+		use:enhance={({ cancel }) => {
+			if (
+				!confirm(
+					'Wirklich alle abmelden? Alle Familiengeräte werden entfernt, alle Personen müssen sich neu anmelden.'
+				)
+			)
+				cancel();
+		}}
+	>
+		<div>
+			<h3 class="text-lg font-semibold">Alle abmelden</h3>
+			<p class="mt-1 text-sm text-slate-600 dark:text-slate-400">
+				Für den Notfall, z. B. wenn ein Handy verloren ging: entfernt alle Familiengeräte und meldet
+				alle Personen auf allen Geräten ab. Du bleibst hier angemeldet.
+			</p>
+		</div>
+		<AdminPinField idPrefix="signout" error={form?.signOutAll?.adminPin} />
+		{#if form?.signedOutAll}
+			<p role="status" class="ui-alert-success">
+				Abgemeldet: {form.signedOutAll.sessions}
+				{form.signedOutAll.sessions === 1 ? 'Sitzung' : 'Sitzungen'}, {form.signedOutAll.devices}
+				{form.signedOutAll.devices === 1 ? 'Familiengerät' : 'Familiengeräte'}.
+			</p>
+		{/if}
+		<button type="submit" class="ui-btn-danger w-full">Alle abmelden</button>
+	</form>
 </div>

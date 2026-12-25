@@ -47,8 +47,16 @@
 			und den Google Kalender verwalten. Admin geht nur mit der Rolle Eltern.
 		</li>
 		<li>
-			<strong>PIN zurücksetzen</strong> vergibt eine neue PIN, hebt eine Sperre auf und meldet die Person
-			auf allen Geräten ab.
+			<strong>Deine PIN zur Bestätigung</strong>: Person anlegen, Rolle oder Admin-Recht ändern, PIN
+			zurücksetzen und Person löschen gehen nur mit deiner eigenen PIN. So kann niemand, der dein
+			entsperrtes Handy in die Hand bekommt, sich still zum Admin machen. Falsche PINs zählen wie
+			bei der Anmeldung: Nach 5 Fehlversuchen bist du 15 Minuten gesperrt. Name, Kürzel und Farbe
+			speicherst du ohne PIN.
+		</li>
+		<li>
+			<strong>PIN zurücksetzen</strong> vergibt eine neue PIN, hebt eine Sperre auf und meldet die
+			Person auf allen Geräten ab. Deine <strong>eigene</strong> PIN änderst du unter
+			<strong>Mein Konto</strong> (mit der bisherigen PIN).
 		</li>
 		<li>
 			<strong>Person löschen</strong> entfernt sie mit allen Anmeldungen. Das lässt sich nicht rückgängig
@@ -72,12 +80,22 @@
 	<h3>Einrichten</h3>
 	<ol>
 		<li>Diese Seite auf dem Tablet selbst öffnen (als Admin angemeldet).</li>
-		<li>Einen Namen vergeben, z. B. „Küche“, und <strong>Als Familiengerät einrichten</strong>.</li>
+		<li>
+			Einen Namen vergeben, z. B. „Küche“, deine PIN zur Bestätigung eingeben und
+			<strong>Als Familiengerät einrichten</strong>.
+		</li>
 		<li>Du wirst auf dem Tablet abgemeldet; danach läuft es dauerhaft als Familiengerät.</li>
 	</ol>
 	<p>
 		Unter <strong>Eingerichtete Geräte</strong> entfernst du ein Gerät mit dem Mülleimer – es ist dann
 		sofort abgemeldet.
+	</p>
+	<h3>Alle abmelden</h3>
+	<p>
+		Für den Notfall, z. B. wenn ein Handy verloren ging: <strong>Alle abmelden</strong> (mit deiner
+		PIN) entfernt alle Familiengeräte und meldet alle Personen auf allen Geräten ab – nur du bleibst
+		auf diesem Gerät angemeldet. Danach die Familiengeräte neu einrichten und unter
+		<strong>Personen</strong> prüfen, ob jemand Unbekanntes angelegt wurde.
 	</p>
 {:else if key === 'kalender'}
 	<p>
