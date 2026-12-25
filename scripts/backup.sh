@@ -13,6 +13,8 @@
 # Aufbewahrung: 14 tägliche, 8 wöchentliche, 12 monatliche Stände (gruppiert nach Rechner
 # und Tag, damit auch ältere Stände aus anderen Ordnern einbezogen werden).
 set -euo pipefail
+# Zwischenstand mit Datenbank, .env und backup.env nur für den Nutzer (Bedrohungsmodell TM-08).
+umask 077
 cd "$(dirname "$0")/.."
 ROOT=$(pwd)
 
