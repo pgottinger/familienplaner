@@ -120,6 +120,18 @@
 					<a href="#fragen">Fragen</a>
 					<a class="btn btn-small" href="#start">Loslegen</a>
 				</nav>
+				<a
+					class="gh-link"
+					href="https://github.com/pgottinger/familienplaner"
+					title="Quellcode auf GitHub"
+				>
+					<span class="sr-only">Quellcode auf GitHub</span>
+					<svg viewBox="0 0 16 16" aria-hidden="true">
+						<path
+							d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0 0 16 8c0-4.42-3.58-8-8-8z"
+						/>
+					</svg>
+				</a>
 			</div>
 		</header>
 
@@ -278,7 +290,7 @@
 									><svg class="icon"><use href="#i-wallet" /></svg
 								></span>
 								<strong>Finanzen</strong>
-								<span>Monatsplan, Sparkonten, Kredite – nur für Eltern</span>
+								<span>Monatsplan, Sparpläne, Kredite, Altersvorsorge – nur für Eltern</span>
 							</a>
 						</li>
 						<li class="reveal">
@@ -648,24 +660,173 @@
 					</p>
 					<h2>Der Monatsplan statt der Excel-Tabelle</h2>
 					<p>
-						Nur für Eltern und zusätzlich mit PIN gesichert: Konten, Einnahmen, Ausgaben und
-						Sparraten als Monatsplan, Kontostände mit Sparplan und Prognose, Kredite mit
-						Tilgungsplan und Sondertilgungen, Altersvorsorge mit Zulagen. Mit Excel-Export.
+						Nur für Eltern und zusätzlich mit PIN gesichert: Monatsplan, Konten, Sparpläne,
+						Entnahmepläne, Kredite und Altersvorsorge in einer Anwendung – mit Excel-Export und
+						einem Protokoll ohne Beträge.
 					</p>
+					<ul class="pills pills-left">
+						<li>Girokonto</li>
+						<li>Tagesgeld</li>
+						<li>ETF-Depot</li>
+						<li>Sparpläne</li>
+						<li>Entnahmepläne</li>
+						<li>Baukredit</li>
+						<li>Sondertilgungen</li>
+						<li>Altersvorsorgedepot</li>
+						<li>Riester</li>
+						<li>Frühstart-Rente</li>
+						<li>Excel-Export</li>
+					</ul>
 				</div>
-				<div class="wrap reveal">
-					<figure class="browser browser-wide">
-						<div class="browser-bar" aria-hidden="true">
-							<span></span><span></span><span></span>
+				<div class="wrap fin-grid">
+					<article class="fin-card reveal">
+						<figure class="browser">
+							<div class="browser-bar" aria-hidden="true">
+								<span></span><span></span><span></span>
+							</div>
+							<img
+								src="img/finanzen-plan.jpg"
+								width="2160"
+								height="1350"
+								loading="lazy"
+								alt="Monatsplan 2027 als Tabelle mit Konten als Spalten und der Kaskade des Hauptgiros"
+							/>
+						</figure>
+						<div class="fin-card-text">
+							<h3>Monatsplan mit Kaskade</h3>
+							<p>
+								Konten als Spalten, Einnahmen, Ausgaben und Umbuchungen als Posten – je Monat oder
+								je Jahr.
+							</p>
+							<ul class="checks checks-small">
+								<li>Einnahmen → nach laufenden Kosten → nach Sparen → frei verfügbar</li>
+								<li>Mehrere Hauptkonten, z.&nbsp;B. zwei Gehaltskonten</li>
+								<li>Liquiditätsverlauf vom Gehaltstag bis zum nächsten Gehalt</li>
+								<li>Versionen je Jahr mit Vergleich zum Vorjahr</li>
+							</ul>
 						</div>
-						<img
-							src="img/finanzen.jpg"
-							width="2160"
-							height="1350"
-							loading="lazy"
-							alt="Finanzen-Übersicht: Plan 2027 mit Einnahmen, laufenden Kosten, Sparen und frei verfügbar"
-						/>
-					</figure>
+					</article>
+					<article class="fin-card reveal">
+						<figure class="browser">
+							<div class="browser-bar" aria-hidden="true">
+								<span></span><span></span><span></span>
+							</div>
+							<img
+								src="img/finanzen-konten.jpg"
+								width="2160"
+								height="1350"
+								loading="lazy"
+								alt="Kontenliste mit Girokonten, Tagesgeld, ETF-Depot und Altersvorsorge-Verträgen"
+							/>
+						</figure>
+						<div class="fin-card-text">
+							<h3>Alle Konten an einem Ort</h3>
+							<p>
+								Girokonten, Tagesgeld, Depots und Altersvorsorge-Verträge – gemeinsam oder je
+								Person.
+							</p>
+							<ul class="checks checks-small">
+								<li>Monatsstände aller Konten auf einer Seite eintragen</li>
+								<li>Verlauf je Konto, Lücken statt Nullen</li>
+								<li>Hinweis, wenn Stände fehlen oder ein Konto unter Soll liegt</li>
+							</ul>
+						</div>
+					</article>
+					<article class="fin-card reveal">
+						<figure class="browser">
+							<div class="browser-bar" aria-hidden="true">
+								<span></span><span></span><span></span>
+							</div>
+							<img
+								src="img/finanzen-sparplan.jpg"
+								width="2160"
+								height="1350"
+								loading="lazy"
+								alt="ETF-Depot mit Sparplan, Soll-Linie, Ist-Werten und Prognose bis zum Ziel"
+							/>
+						</figure>
+						<div class="fin-card-text">
+							<h3>Sparpläne mit Soll und Prognose</h3>
+							<p>Je Konto ein Sparplan aus Abschnitten mit Rate, angenommener Rendite und Ziel.</p>
+							<ul class="checks checks-small">
+								<li>Soll gegen Ist mit Abweichung in Euro und Prozent</li>
+								<li>Prognose bis zum Zielmonat – mit und ohne Steuern</li>
+								<li>Wertänderung und Einzahlungen je Monat</li>
+							</ul>
+						</div>
+					</article>
+					<article class="fin-card reveal">
+						<figure class="browser">
+							<div class="browser-bar" aria-hidden="true">
+								<span></span><span></span><span></span>
+							</div>
+							<img
+								src="img/finanzen-entnahme.jpg"
+								width="2160"
+								height="1350"
+								loading="lazy"
+								alt="Entnahmeplan für das ETF-Depot mit Varianten ohne Verzehr sowie über 15 bis 30 Jahre"
+							/>
+						</figure>
+						<div class="fin-card-text">
+							<h3>Entnahmeplan für Depots</h3>
+							<p>
+								Was nach der Sparphase monatlich herauskommt – ab dem letzten Stand oder aus der
+								Prognose.
+							</p>
+							<ul class="checks checks-small">
+								<li>Ohne Verzehr oder über 15, 20, 25 und 30 Jahre</li>
+								<li>Monatlich brutto und netto nach Abgeltungsteuer</li>
+								<li>Rendite des Sparplans oder die bisher erreichte</li>
+							</ul>
+						</div>
+					</article>
+					<article class="fin-card reveal">
+						<figure class="browser">
+							<div class="browser-bar" aria-hidden="true">
+								<span></span><span></span><span></span>
+							</div>
+							<img
+								src="img/finanzen-kredit.jpg"
+								width="2160"
+								height="1350"
+								loading="lazy"
+								alt="Baudarlehen mit Tilgungsplan je Jahr und Monat, Restschuld, Zinsbindung und Zinsersparnis"
+							/>
+						</figure>
+						<div class="fin-card-text">
+							<h3>Kredite mit Tilgungsplan</h3>
+							<p>Tilgungsplan je Jahr, aufklappbar je Monat – mit und ohne Sondertilgungen.</p>
+							<ul class="checks checks-small">
+								<li>Restschuld, Ende der Zinsbindung, schuldenfrei, Zinsen gesamt</li>
+								<li>Sondertilgungen gegen das Sondertilgungsrecht, Zinsersparnis</li>
+								<li>Restschuld laut Bank mit Abweichung, Anschlussfinanzierung</li>
+							</ul>
+						</div>
+					</article>
+					<article class="fin-card reveal">
+						<figure class="browser">
+							<div class="browser-bar" aria-hidden="true">
+								<span></span><span></span><span></span>
+							</div>
+							<img
+								src="img/finanzen-vorsorge.jpg"
+								width="2160"
+								height="1350"
+								loading="lazy"
+								alt="Altersvorsorgedepot mit Eigenbeitrag, Grundzulage, Kinderzulagen und erwarteter Zulage"
+							/>
+						</figure>
+						<div class="fin-card-text">
+							<h3>Altersvorsorge mit Zulagen</h3>
+							<p>Fördermodelle mit Fassungen je Jahr und Quelle – ohne Steuerberatung.</p>
+							<ul class="checks checks-small">
+								<li>Vorlagen für Altersvorsorgedepot ab 2027, Riester (alt) und Frühstart-Rente</li>
+								<li>Erwartete Zulage je Beitragsjahr: Grund-, Kinderzulage, Bonus</li>
+								<li>Erhaltene Zulage mit Differenz, Hinweis bei zu niedrigem Eigenbeitrag</li>
+							</ul>
+						</div>
+					</article>
 				</div>
 			</section>
 

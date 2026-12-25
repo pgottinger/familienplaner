@@ -705,8 +705,8 @@ try {
 	const actor = { id: anna, name: 'Anna' };
 	const seeded = finance.seedFinanceFixture(db, actor, persons);
 	finance.seedSavingsFixture(db, actor, seeded);
-	finance.seedLoanFixture(db, actor, seeded);
-	finance.seedPensionFixture(db, actor, seeded, persons);
+	const loan = finance.seedLoanFixture(db, actor, seeded);
+	const pension = finance.seedPensionFixture(db, actor, seeded, persons);
 
 	// --- Familiengerät ----------------------------------------------------------------
 	const { token } = createDevice(db, 'Küche', anna);
@@ -719,7 +719,10 @@ try {
 		shoppingList: supermarkt,
 		todoList: haushalt,
 		deviceToken: token,
-		plan2027: seeded.plan2027
+		plan2027: seeded.plan2027,
+		accounts: Object.fromEntries(seeded.accounts),
+		loan,
+		pension
 	};
 	writeFileSync(`${target}.json`, JSON.stringify(info, null, '\t'));
 	console.log(`Demo-Datenbank angelegt: ${target} (Demo-Tag ${today})`);

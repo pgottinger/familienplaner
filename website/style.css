@@ -188,11 +188,11 @@ code {
 .topbar-inner {
 	display: flex;
 	align-items: center;
-	justify-content: space-between;
 	height: 68px;
 }
 
 .brand {
+	margin-right: auto;
 	display: inline-flex;
 	align-items: center;
 	gap: 0.6em;
@@ -216,6 +216,30 @@ code {
 
 .nav a:not(.btn):hover {
 	color: var(--teal-700);
+}
+
+.gh-link {
+	display: grid;
+	place-items: center;
+	width: 40px;
+	height: 40px;
+	margin-left: 14px;
+	border-radius: 12px;
+	color: var(--slate-900);
+	transition:
+		background 0.15s,
+		color 0.15s;
+}
+
+.gh-link:hover {
+	background: var(--slate-100);
+	color: var(--teal-700);
+}
+
+.gh-link svg {
+	width: 26px;
+	height: 26px;
+	fill: currentColor;
 }
 
 .menu-toggle {
@@ -643,6 +667,73 @@ section {
 .browser-wide {
 	max-width: 1000px;
 	margin: 0 auto;
+}
+
+/* ---------- Finanzen ---------- */
+.pills-left {
+	margin-top: 8px;
+}
+
+.pills-left li {
+	padding: 0.35em 0.9em;
+	background: #e0f2fe;
+	color: #075985;
+	font-size: 0.88rem;
+}
+
+.fin-grid {
+	display: grid;
+	grid-template-columns: repeat(2, 1fr);
+	gap: 28px;
+}
+
+.fin-card {
+	display: flex;
+	flex-direction: column;
+	background: #fff;
+	border: 1px solid var(--slate-200);
+	border-radius: 24px;
+	padding: 20px;
+	box-shadow: var(--shadow);
+}
+
+.fin-card .browser {
+	box-shadow: none;
+	border-radius: 12px;
+}
+
+.fin-card .browser-bar {
+	padding: 8px 12px;
+}
+
+.fin-card .browser-bar span {
+	width: 9px;
+	height: 9px;
+}
+
+.fin-card-text {
+	padding: 20px 8px 4px;
+}
+
+.fin-card-text p {
+	color: var(--slate-600);
+	margin-bottom: 0.6em;
+}
+
+.checks-small {
+	margin-top: 0.6em;
+	gap: 6px;
+	font-size: 0.95rem;
+}
+
+.checks-small li {
+	padding-left: 28px;
+}
+
+.checks-small li::before {
+	width: 19px;
+	height: 19px;
+	background-size: 12px;
 }
 
 /* ---------- Monatsbilder ---------- */
@@ -1122,6 +1213,10 @@ section {
 		grid-template-columns: repeat(2, 1fr);
 	}
 
+	.fin-grid {
+		grid-template-columns: 1fr;
+	}
+
 	.step-grid {
 		grid-template-columns: 1fr;
 	}
@@ -1138,6 +1233,8 @@ section {
 
 	.menu-toggle {
 		display: flex;
+		order: 3;
+		margin-left: 4px;
 	}
 
 	.nav {

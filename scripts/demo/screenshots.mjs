@@ -51,7 +51,8 @@ const DESKTOP = { width: 1440, height: 900, scale: 1.5, mobile: false };
 
 /**
  * Die Bilder der Website. `as`: 'anna' (Standard) oder 'kiosk' (Familiengerät);
- * `dark`: Dunkelmodus; `scrollTo`: CSS-Selektor, der vor der Aufnahme nach oben gescrollt wird.
+ * `dark`: Dunkelmodus; `scrollTo`: CSS-Selektor, der vor der Aufnahme nach oben gescrollt wird;
+ * `scrollText`: zur ersten Überschrift mit diesem Text scrollen.
  */
 function shots(info) {
 	return [
@@ -71,6 +72,21 @@ function shots(info) {
 		{ name: 'schule', path: '/schule', size: PHONE },
 		{ name: 'sparen', path: `/sparen?kind=${info.persons.Tom}`, size: PHONE },
 		{ name: 'finanzen', path: '/finanzen', size: DESKTOP },
+		{ name: 'finanzen-konten', path: '/finanzen/konten', size: DESKTOP },
+		{ name: 'finanzen-sparplan', path: `/finanzen/konten/${info.accounts.etf}`, size: DESKTOP },
+		{
+			name: 'finanzen-entnahme',
+			path: `/finanzen/konten/${info.accounts.etf}`,
+			size: DESKTOP,
+			scrollText: 'Entnahmeplan'
+		},
+		{ name: 'finanzen-kredit', path: `/finanzen/kredite/${info.loan}`, size: DESKTOP },
+		{
+			name: 'finanzen-vorsorge',
+			path: `/finanzen/konten/${info.pension.avd}/vorsorge`,
+			size: DESKTOP
+		},
+		{ name: 'finanzen-plan', path: '/finanzen/plan', size: DESKTOP },
 		{ name: 'statistik', path: '/statistik', size: PHONE },
 		{ name: 'dunkel', path: '/kalender?ansicht=monat', size: PHONE, dark: true },
 		{ name: 'querformat', path: '/kalender', size: LANDSCAPE },
@@ -280,6 +296,16 @@ try {
 		await page.send('Page.navigate', { url: `${ORIGIN}${shot.path}` });
 		await loaded;
 		await sleep(1200);
+		if (shot.scrollText) {
+			// Zur ersten Überschrift mit diesem Text scrollen (etwas Luft darüber lassen).
+			await page.send('Runtime.evaluate', {
+				expression: `(() => {
+					const h = [...document.querySelectorAll('h1,h2,h3')].find((e) => e.textContent.includes(${JSON.stringify(shot.scrollText)}));
+					if (h) scrollTo(0, h.getBoundingClientRect().top + scrollY - 90);
+				})()`
+			});
+			await sleep(400);
+		}
 		if (shot.scrollTo) {
 			await page.send('Runtime.evaluate', {
 				expression: `document.querySelector(${JSON.stringify(shot.scrollTo)})?.scrollIntoView()`
