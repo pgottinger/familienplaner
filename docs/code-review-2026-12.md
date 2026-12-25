@@ -43,11 +43,12 @@ Neue Issues: [#105](https://github.com/pgottinger/familienplaner/issues/105) Off
 - `src/routes/(app)/einkauf/[id]/+page.svelte:155, 182, 200, 242, 390`: Scheitert `enqueue()` (IndexedDB voll oder weg), ist der Submit schon abgebrochen; der `catch` setzt nur `storageUnavailable`. Die erste Aktion danach fehlt.
 - **Vorschlag:** eigener Status `error` (erneut senden statt löschen), im `catch` über die Form Action nachholen; Tests in `sync.spec.ts` und (mit #71) für `sync-core.ts`.
 
-### W-2 Personenverwaltung steckt in den Routen → #107
+### W-2 Personenverwaltung steckt in den Routen – behoben
 
 - Personen werden direkt in Routen geschrieben: `einstellungen/personen/neu/+page.server.ts:25`, `einstellungen/personen/[id]/+page.server.ts:60, 74, 92`, `konto/+page.server.ts:21, 42`, `einrichtung/+page.server.ts:36`. Das widerspricht der Architektur (Fachlogik in `src/lib/server/<bereich>/`), die Regeln („mindestens ein Admin“, `[id]/+page.server.ts:51` und `:89`) sind nur über den Smoke-Test abgesichert.
 - **Löschen einer Person verschiebt die Rotation:** `chore_person` fällt per Kaskade weg, `rotationIndex` rechnet mit der kleineren Zahl weiter (`src/lib/server/chores/index.ts:152-156`) – bei allen Reihum-Aufgaben ist ab sofort jemand anderes dran; eine Reihum-Aufgabe kann mit einer Person übrig bleiben.
 - Nach Ändern oder Löschen einer Person gibt es kein `publish(...)`; andere Geräte zeigen alte Namen und Farben bis zum Neuladen.
+- **Behoben in #107:** Alle Schreibzugriffe auf `person` liegen in `src/lib/server/auth/persons.ts` (`createFirstPerson`, `createPerson`, `updatePerson`, `deletePerson`, `resetPin`, `changePin`, `setPersonTheme`) mit Modultests in `persons.spec.ts`; die Admin-Regeln stehen nur noch dort. Nach Anlegen, Ändern und Löschen wird das Topic `persons` gemeldet, `live()` lädt dann jede offene Seite neu. Beim Löschen bleibt die Einteilung der Wochenaufgaben (`src/lib/server/chores/remove-person.ts`, in derselben Transaktion): Wer dran ist, bleibt dran; war es die gelöschte Person, die nächste in der Reihenfolge; Reihum mit einer übrigen Person wird „fest“, ohne Person „offen“ (Tests in `remove-person.spec.ts`).
 
 ### W-3 `calendar/index.ts` ohne Tests → #109
 
@@ -105,6 +106,8 @@ Neue Issues: [#105](https://github.com/pgottinger/familienplaner/issues/105) Off
 ### V-8 `update.sh` sichert vor dem Build → #110
 
 `scripts/update.sh:120-135` sichert die Datenbank, bevor mehrere Minuten gebaut wird (Zeile 172); die App nimmt währenddessen Änderungen an, die ein Zurückrollen (`rollback`, Zeile 151) verwirft. Sicherung direkt vor dem Neustart verkleinert das Fenster. In `docs/betrieb.md` Abschnitt 4 ist das jetzt erwähnt.
+
+- **Behoben in #110:** `update.sh` baut zuerst, hält dann die App an und sichert direkt vor dem Neustart; Zurückrollen mit falschem `docker`/`sudo` geprüft (Änderungen aus der Build-Zeit bleiben erhalten). Reihenfolge und verbleibendes Verlustfenster in `docs/betrieb.md` Abschnitt 4.
 
 ## 5. Direkt behoben
 

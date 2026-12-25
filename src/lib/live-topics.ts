@@ -6,7 +6,9 @@ export const LIVE_TOPICS = [
 	'meals',
 	'chores',
 	'finance',
-	'school'
+	'school',
+	/** Personen angelegt, geändert oder gelöscht; `live()` hört immer mit und lädt dann alles neu. */
+	'persons'
 ] as const;
 
 /** Bereiche, deren Meldungen nur Eltern bekommen (Issue #114); der SSE-Endpunkt filtert sie. */

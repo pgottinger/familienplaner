@@ -24,7 +24,6 @@ import {
 } from '#lib/server/auth/index.ts';
 import { themeColorMeta } from '#lib/theme.ts';
 import { needsActor } from '#lib/kiosk.ts';
-import { DEVICE_BLOCKED_MESSAGE, isSchoolDeviceBlocked } from '#lib/server/school/access.ts';
 
 /**
  * Sicherheits-Header für jede Antwort der App (docs/sicherheit.md). Die Content Security
@@ -140,12 +139,6 @@ export const handle: Handle = async ({ event, resolve }) => {
 			isWrite
 		) {
 			return plainResponse(403, 'Am Familiengerät nicht möglich');
-		}
-
-		// Schule (Issue #66, E-5): Pläne bearbeiten und Noten gehen am Gerät nicht. Ansehen
-		// des Stundenplans bleibt erlaubt; Seitenaufrufe sperrt `requireEditor` in den Routen.
-		if (isSchoolDeviceBlocked(routeId) && isWrite) {
-			return plainResponse(403, DEVICE_BLOCKED_MESSAGE);
 		}
 
 		// Wer gerade etwas tut („Wer bist du?“): gilt nur für genau diese eine Änderung.

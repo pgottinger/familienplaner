@@ -104,7 +104,7 @@ flowchart TB
         dbmod["db/index.ts + schema.ts<br/>Drizzle, Migrationen"]
     end
 
-    shared["Gemeinsame reine Logik (Client + Server)<br/>src/lib/calendar, chores, meals, school, score, shopping/ops.ts, theme.ts"]
+    shared["Gemeinsame reine Logik (Client + Server)<br/>src/lib/calendar, chores, meals, school, score, shopping/ops.ts, theme.ts, url.ts"]
 
     pages --> clientlib
     pages -- "HTTP: Seiten, __data.json, Form Actions" --> hooks
@@ -355,7 +355,7 @@ sequenceDiagram
 - **Server:** `publish()` aus `src/lib/server/events.ts` nach jeder erfolgreichen Änderung. Der Bus ist ein `EventEmitter` im Prozess – das genügt, weil die App als einzelner Prozess läuft.
 - **Endpunkt** `src/routes/api/events/+server.ts`: Filter nach `topic`, `retry: 3000`, Kommentarzeile alle 25 s gegen Proxy-Timeouts, `x-accel-buffering: no`. Caddy reicht mit `flush_interval -1` sofort durch.
 - **Client:** `live('<topic>')` aus `src/lib/live.svelte.ts` im Komponenten-Skript; im `load` `depends('live:<topic>')`. Mehrere Ereignisse in 150 ms ergeben ein Neuladen. Beim Zurückkehren in die App (`visibilitychange`) wird ohnehin neu geladen, weil Ereignisse verpasst sein können.
-- **Topics** (`src/lib/live-topics.ts`): `todos`, `shopping`, `calendar`, `meals`, `chores`, `finance`, `school`. `finance` steht zusätzlich in `PARENT_ONLY_TOPICS`: `/api/events` liefert es nur an Eltern (nie an Kinder oder Familiengeräte), das Ereignis enthält nur das Topic.
+- **Topics** (`src/lib/live-topics.ts`): `todos`, `shopping`, `calendar`, `meals`, `chores`, `finance`, `school`, `persons`. `persons` meldet `src/lib/server/auth/persons.ts` nach Anlegen, Ändern und Löschen einer Person (#107); `live()` hört es auf jeder Seite mit und lädt dann mit `invalidateAll()` alles neu (auch die Kopfzeile), weil Namen, Kürzel und Farben fast überall stehen – ein `depends` ist dafür nicht nötig. `finance` steht zusätzlich in `PARENT_ONLY_TOPICS`: `/api/events` liefert es nur an Eltern (nie an Kinder oder Familiengeräte), das Ereignis enthält nur das Topic.
 
 ## 7. Google-Kalender
 
@@ -480,6 +480,7 @@ Listen sind sortierbar; Einträge innerhalb einer Liste sind nach Fälligkeit so
 
 - Eine Aufgabe fällt einmal pro Zeitraum an (`frequency_unit` × `frequency_count` ab `start_date`). Zeiträume und Rotation sind **reine Funktionen** in `src/lib/chores/periods.ts`.
 - **Zuständigkeit wird aus dem Datum berechnet** (offen, fest oder reihum mit Anker und Wechselintervall) – kein Job, keine vorab erzeugten Zeilen.
+- **Person löschen** (#107, `src/lib/server/chores/remove-person.ts`, in der Transaktion von `deletePerson`): Die Einteilung bleibt. Bei Reihum rückt der Anker auf den Beginn des laufenden Wechsel-Zeitraums und die Stelle auf die Person, die gerade dran ist; war es die gelöschte, die nächste in der Reihenfolge (nach der letzten die erste). Bleibt eine Person, wird die Aufgabe „fest“, bleibt keine, „offen“ (auch bei „fest“).
 - `chore_occurrence` entsteht erst, wenn jemand ein einzelnes Mal übernimmt oder abhakt; das übersteuert die berechnete Zuständigkeit nur für dieses Mal.
 - Auf der Startseite (auch am Familiengerät) stehen die Aufgaben nach Wiederholung sortiert (`sortByFrequency`: täglich, wöchentlich, alle 2 Wochen, monatlich); innerhalb gleicher Wiederholung gilt die eigene Reihenfolge (`chore.position`).
 
@@ -490,8 +491,8 @@ Listen sind sortierbar; Einträge innerhalb einer Liste sind nach Fälligkeit so
 - **Heute oder morgen:** bis 15:00 Uhr Berliner Zeit heute, danach der nächste Werktag (`focus.ts`). `overview` liefert je Kind die nächsten Werktage samt Datum; der Browser wählt den Tag, damit die Anzeige nach 15 Uhr und offline aus dem Seiten-Cache stimmt.
 - **Noten** sind eine einfache Liste je Kind. Das Fach ist eine Kopie des Namens; Vorschläge kommen aus den Fächern der Pläne und schon benutzten Fächern.
 - **Rechte:** Stundenpläne und Noten gibt es nur für Personen mit Rolle Kind; bearbeiten dürfen alle Angemeldeten. Löschen von Änderungen und Noten mit Rückgängig (die Werte kommen vom Browser zurück und werden erneut geprüft).
-- **Seiten** unter `src/routes/(app)/schule/` (Menüpunkt „Schule“, Symbol Buch): `/schule` zeigt den Tag (`?tag=`) oder die Woche (`?ansicht=woche`) eines Kindes (`?kind=`, zuletzt gewähltes Kind im Cookie `fp_schule_kind`), Chips nur für Kinder mit Plan. Bearbeiten unter `/schule/plaene` (alle Kinder mit Plänen), `/schule/neu`, `/schule/plan/[planId]` (gilt ab, Wochenraster je Wochentag `?tag=1…5`) mit `zeitraster`, `faecher[/subjectId]` und `betreuung[/blockId]`; Noten unter `/schule/noten[/id]`. Gemeinsames in `schule/shared.server.ts` (`requireEditor`, `chooseChild`, `notify` mit Topic `school`).
-- **Familiengerät:** Stundenplan nur ansehen. Pläne und Noten sind gesperrt (`isSchoolDeviceBlocked` in `src/lib/server/school/access.ts`): Der Hook weist Änderungen mit 403 ab, `requireEditor` sperrt die Seiten.
+- **Seiten** unter `src/routes/(app)/schule/` (Menüpunkt „Schule“, Symbol Buch): `/schule` zeigt den Tag (`?tag=`) oder die Woche (`?ansicht=woche`) eines Kindes (`?kind=`, zuletzt gewähltes Kind im Cookie `fp_schule_kind`), Chips nur für Kinder mit Plan. Bearbeiten unter `/schule/plaene` (alle Kinder mit Plänen), `/schule/neu`, `/schule/plan/[planId]` (gilt ab, Wochenraster je Wochentag `?tag=1…5`) mit `zeitraster`, `faecher[/subjectId]` und `betreuung[/blockId]`; Noten unter `/schule/noten[/id]`. Änderungen für einen Tag unter `/schule/aenderung/neu` (`?kind=&tag=`; gibt es für den Tag schon eine, öffnet sie sich) und `/schule/aenderung/[id]`; gelöscht wird über die Action `deleteChange` von `/schule` mit Kind und Tag in der Query, dort steht „Rückgängig“ (`restoreChange`). Gemeinsames in `schule/shared.server.ts` (`requirePerson`, `chooseChild`, `dayHref`, `notify` mit Topic `school`).
+- **Familiengerät:** darf im Bereich Schule alles – Stundenplan ansehen, Änderungen für einen Tag, Pläne bearbeiten, Noten ansehen und erfassen –, ohne „Wer bist du?“ (`created_by` dann null). Es gibt keine Sperre im Hook (Entscheidung 25.12.2026, ersetzt E-5).
 
 ### Wertung und Statistik
 
@@ -525,6 +526,7 @@ sequenceDiagram
 - **PIN:** 4–8 Ziffern, gespeichert als `scrypt$N$r$p$salt$hash` (N = 2^14).
 - **Sitzung:** 30 Tage, wird verlängert, wenn weniger als 15 Tage übrig sind. Gespeichert ist nur der SHA-256 des Tokens.
 - **Persönliche Anmeldung am Familiengerät (#94):** Schickt der Browser beim Login ein gültiges Geräte-Cookie mit, wird die Sitzung an das Gerät gebunden (`session.device_id`): 15 Minuten ohne Aktivität, höchstens 1 Stunde (`max_expires_at`, auch Ablauf des Cookies), keine Verlängerung darüber hinaus. Eine normale Sitzung (z. B. von vor dem Update), die zusammen mit einem gültigen Geräte-Cookie kommt, wird dabei ebenso gebunden. Eine gebundene Sitzung gilt nur mit dem Cookie genau dieses Geräts, sonst wird sie beendet. Der Hook prüft deshalb das Geräte-Cookie vor der Sitzung. Als Aktivität zählen nur Änderungen (Nicht-GET), echte Seitenaufrufe unter `(app)` und der „Touch“ `POST /api/sitzung` (`isSessionActivity` in `session.ts`); Datenabrufe (`__data.json`, auch nach Live-Ereignissen) und andere GET-Anfragen wie `/api/events` oder `/healthz` verlängern nicht. Entfernt ein Admin das Gerät, enden diese Sitzungen mit. Danach greift wieder das Geräte-Cookie (Kioskmodus). Im Browser zeigt `DeviceSessionNotice.svelte` den Hinweis unter der Kopfzeile, schickt bei Bedienung (Tippen, Tasten) höchstens einmal pro Minute den Touch und meldet selbst ab, bevor der Server die Sitzung beendet (15 Minuten ab dem letzten Touch, mit einer Minute Puffer für das Schreiben auf dem Server); Konstanten in `src/lib/device-session.ts`. `/logout` entfernt das Gerät nur mit `scope=device` (Gerätemenü), damit ein „Abmelden“ nach abgelaufener Sitzung das Gerät nicht abmeldet.
+- **Personenverwaltung** (`src/lib/server/auth/persons.ts`, #107): Keine Route schreibt direkt in `person`. `createFirstPerson` (Einrichtung), `createPerson`, `updatePerson`, `deletePerson` (Einstellungen → Personen, mit den Admin-Regeln und Live-Meldung `persons`; beim Löschen bleibt die Einteilung der Wochenaufgaben, siehe Wochenaufgaben), `resetPin` (hebt die Sperre auf, beendet die Sitzungen der Person), `changePin` (eigene PIN nur mit alter PIN über `checkPersonPin`, beendet die anderen Sitzungen), `setPersonTheme`, `findPerson`/`listPersons` (ohne PIN-Hash).
 - **Ersteinrichtung:** `/einrichtung` legt die erste Person als Admin mit Rolle Eltern an, solange es keine gibt. Alles unter `/einstellungen` (Personen, Geräte, Google Kalender, Status) ist nur für Admins (`einstellungen/+layout.server.ts`, dazu `requireAdmin()` aus `admin.ts` in jedem `load` und jeder Action); Darstellung und PIN ändert jede Person unter `/konto`.
 
 ### Rollen Eltern/Kind (Issue #114)
@@ -560,7 +562,7 @@ Ein Tablet in der Küche ist **ohne Person** angemeldet, über das Cookie `devic
 | Daten im Browser-Cache | `cache-control: private, no-store` für HTML; beim Abmelden Offline-Daten löschen |
 | Container | läuft als Nutzer `node`, Dateisystem schreibgeschützt (außer `/data`, `/tmp`), keine Capabilities; keine Geheimnisse als Datei im Container (Google-Schlüssel in der Datenbank) |
 | Geheimnisse | `.env` nicht im Repository; Google-Schlüssel nur in der Datenbank (`app_setting`); Geheimnissuche in der CI |
-| Eingeschleuster Code (XSS) | Svelte maskiert Ausgaben, kein `{@html}`, Content Security Policy und Sicherheits-Header |
+| Eingeschleuster Code (XSS) | Svelte maskiert Ausgaben, kein `{@html}`, Links aus Daten nur http(s) (`isWebUrl` in `src/lib/url.ts`), Content Security Policy und Sicherheits-Header |
 
 Das vollständige Konzept mit Bedrohungen, Betrieb, Lieferkette und Regeln für neue Features: [Sicherheitskonzept](sicherheit.md).
 
@@ -595,7 +597,7 @@ flowchart TB
 - **Image** (`Dockerfile`): mehrstufig auf `node:24-slim` (glibc, damit die vorgebauten `better-sqlite3`-Binaries passen). `npm ci --ignore-scripts`, Build, nur Produktions-Abhängigkeiten im Laufzeit-Image. Migrationen liegen in `/app/drizzle`.
 - **Konfiguration** über `.env`: `ORIGIN` (öffentliche Adresse, wichtig für die CSRF-Prüfung), optional `APP_PORT`, `COMPOSE_PROFILES=lan` und `LAN_IP`; `DATABASE_URL` setzt das Dockerfile. Der Google Kalender wird in der App eingerichtet (`app_setting`), nicht in `.env`.
 - **Healthcheck:** `/healthz` führt `select 1` aus; Docker prüft alle 30 s.
-- **Updates:** `scripts/update.sh` (Sicherung, Build mit aktuellem Basis-Image, Healthcheck, automatisches Zurückrollen); Migrationen laufen beim Start. Status: `scripts/status.sh`; dasselbe für Admins in der App unter Einstellungen → Status (`src/lib/server/status/`), die Punkte vom Pi liest sie aus `data/host-status.json`, das `status.sh` bei jedem Lauf schreibt. Logs sind auf 3 × 10 MB begrenzt (SD-Karte). Betrieb im Alltag: [Betriebskonzept](betrieb.md).
+- **Updates:** `scripts/update.sh` (Build mit aktuellem Basis-Image, Sicherung bei angehaltener App, Healthcheck, automatisches Zurückrollen); Migrationen laufen beim Start. Status: `scripts/status.sh`; dasselbe für Admins in der App unter Einstellungen → Status (`src/lib/server/status/`), die Punkte vom Pi liest sie aus `data/host-status.json`, das `status.sh` bei jedem Lauf schreibt. Logs sind auf 3 × 10 MB begrenzt (SD-Karte). Betrieb im Alltag: [Betriebskonzept](betrieb.md).
 - **Backup:** konsistente Kopie per `sqlite3 .backup`, dann restic auf das NAS – Details in [setup.md](setup.md#7-backups-und-sd-karten-schutz).
 
 ## 13. Build, Tests und CI

@@ -25,7 +25,7 @@ Der Familienplaner ist ein Familiendienst auf einem Raspberry Pi, betrieben von 
 | Ziel | Wert | Wie erreicht |
 | --- | --- | --- |
 | **Verfügbarkeit** | im Alltag erreichbar (morgens, nachmittags, abends); Ausfälle von einigen Stunden sind verkraftbar | Docker-Neustart, Healthcheck, Zurückrollen bei Updates; Einkauf funktioniert auch offline |
-| **Datenverlust höchstens** (RPO) | 24 Stunden; bei Updates 0 | tägliches Backup, Sicherung vor jedem Update; Offline-Änderungen bleiben auf den Handys, bis sie übertragen sind |
+| **Datenverlust höchstens** (RPO) | 24 Stunden; bei Updates 0 | tägliches Backup, Sicherung bei angehaltener App direkt vor dem Neustart jedes Updates; Offline-Änderungen bleiben auf den Handys, bis sie übertragen sind |
 | **Wiederherstellung** (RTO) | fehlerhaftes Update: 15 Minuten · defekte Datenbank: 1 Stunde · defekter Pi: 1 Tag | `scripts/update.sh` rollt automatisch zurück · Wiederherstellung aus Backup · Neuaufbau nach [Einrichtung](setup.md) |
 | **Aktualität** | Sicherheitsupdates spätestens nach einem Monat eingespielt | monatliches Update mit neuem Basis-Image, automatische OS-Updates |
 | **Aufwand** | unter einer Stunde im Monat | Skripte für Update und Status, feste Termine (Abschnitt 3) |
@@ -86,9 +86,9 @@ Die manuellen Termine am besten als wiederkehrende Termine in den Familienkalend
 flowchart LR
     pr["Pull Request<br/>CI grün"] --> main["main auf GitHub"]
     main --> upd["Pi: scripts/update.sh"]
-    upd --> backup["Sicherung der DB<br/>backups/"]
-    backup --> build["Bauen mit<br/>aktuellem Basis-Image"]
-    build --> start["Starten,<br/>/healthz abwarten"]
+    upd --> build["Bauen mit<br/>aktuellem Basis-Image"]
+    build --> backup["App anhalten,<br/>DB sichern nach backups/"]
+    backup --> start["Starten,<br/>/healthz abwarten"]
     start -- "gesund" --> ok["fertig,<br/>am Handy prüfen"]
     start -- "nicht gesund" --> rb["automatisch zurück:<br/>Code, Image, Datenbank"]
 ```
@@ -108,11 +108,13 @@ scripts/update.sh --rebuild   # ohne neuen Code: Sicherheitsupdates des Basis-Im
 Das Skript
 
 1. prüft Voraussetzungen und den Arbeitsstand, holt `origin/main` und zeigt die neuen Commits,
-2. sichert die Datenbank nach `backups/` (geprüft mit `integrity_check`, die letzten 10 bleiben),
-3. merkt sich das laufende Image als `familienplaner:vorher`,
-4. aktualisiert den Code (nur Fast-Forward) und baut mit `--pull` (aktuelles `node:24-slim`),
-5. startet und wartet bis zu 2 Minuten auf `/healthz`,
-6. **rollt automatisch zurück**, wenn die App nicht gesund wird: alter Code, altes Image, Datenbank aus der Sicherung. Ein fehlgeschlagener Build ändert nichts an der laufenden Version. Weil die Sicherung vor dem Bauen entsteht, gehen beim Zurückrollen Änderungen verloren, die während des Builds gemacht wurden (einige Minuten; Verbesserung: #110).
+2. merkt sich das laufende Image als `familienplaner:vorher`,
+3. aktualisiert den Code (nur Fast-Forward) und baut mit `--pull` (aktuelles `node:24-slim`) – die bisherige Version läuft währenddessen weiter,
+4. hält die App an und sichert die Datenbank nach `backups/` (geprüft mit `integrity_check`, die letzten 10 bleiben),
+5. startet die neue Version und wartet bis zu 2 Minuten auf `/healthz`,
+6. **rollt automatisch zurück**, wenn die App nicht gesund wird: alter Code, altes Image, Datenbank aus der Sicherung. Ein fehlgeschlagener Build ändert nichts an der laufenden Version; schlägt die Sicherung fehl, startet wieder die bisherige Version.
+
+**Reihenfolge und Verlustfenster (Issue #110):** Gesichert wird erst nach dem Build und bei angehaltener App. Was während des Builds (auf dem Pi einige Minuten) geändert wird, steckt damit in der Sicherung und übersteht ein Zurückrollen. Die App wird angehalten, weil die Sicherung sonst nur der Stand einige Sekunden vor dem Neustart wäre – Änderungen dazwischen gingen beim Zurückrollen verloren; angehalten wird der Container beim Neustart ohnehin, die Auszeit wächst nur um die Sicherung selbst (wenige Sekunden). Verloren gehen beim Zurückrollen nur noch Änderungen, die die **neue Version** zwischen Start und Zurückrollen angenommen hat (höchstens die 2 Minuten bis zum Abbruch, praktisch nichts, weil sie nicht gesund ist). Während der Auszeit schlagen Anfragen fehl; der Einkauf hält Änderungen offline fest und überträgt sie später.
 
 Danach die App am Handy öffnen und kurz prüfen. Neue Migrationen laufen beim Start automatisch.
 

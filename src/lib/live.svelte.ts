@@ -1,4 +1,4 @@
-import { invalidate } from '$app/navigation';
+import { invalidate, invalidateAll } from '$app/navigation';
 import type { LiveTopic } from './live-topics.ts';
 
 /**
@@ -10,18 +10,30 @@ import type { LiveTopic } from './live-topics.ts';
  *   live('shopping');
  *
  * und im zugehörigen `load`: `depends('live:shopping')`.
+ *
+ * Personenänderungen (Topic `persons`) hört jede Seite mit: Namen, Kürzel und Farben stehen
+ * fast überall (auch in der Kopfzeile), deshalb lädt dann die ganze Seite neu.
  */
 export function live(...topics: LiveTopic[]): void {
 	$effect(() => {
-		const query = topics.map((t) => `topic=${encodeURIComponent(t)}`).join('&');
+		const all: LiveTopic[] = topics.includes('persons') ? topics : [...topics, 'persons'];
+		const query = all.map((t) => `topic=${encodeURIComponent(t)}`).join('&');
 		const source = new EventSource(`/api/events?${query}`);
 		let pending: ReturnType<typeof setTimeout> | undefined;
+		// Gesammelte Topics bis zum Neuladen (kein reaktiver Zustand, daher ein einfaches Array).
+		let changed: LiveTopic[] = [];
 
 		source.onmessage = (message) => {
 			const event = JSON.parse(String(message.data)) as { topic: LiveTopic };
+			if (!changed.includes(event.topic)) changed.push(event.topic);
 			// Mehrere schnelle Änderungen zu einem Neuladen zusammenfassen.
 			clearTimeout(pending);
-			pending = setTimeout(() => void invalidate(`live:${event.topic}`), 150);
+			pending = setTimeout(() => {
+				const reload = changed;
+				changed = [];
+				if (reload.includes('persons')) void invalidateAll();
+				else for (const t of reload) void invalidate(`live:${t}`);
+			}, 150);
 		};
 
 		// Nach Rückkehr aus dem Hintergrund (Handy entsperrt) sofort aktualisieren,

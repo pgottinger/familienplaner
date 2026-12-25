@@ -27,7 +27,7 @@ Dazu kommen **zwei mittlere Befunde** rund um Admin-Rechte: Eine persönliche An
 | --- | --- | --- |
 | hoch | 1 | TM-01 (behoben in #93) |
 | mittel | 2 | TM-02, TM-03 |
-| niedrig | 8 | TM-04 bis TM-11 |
+| niedrig | 8 | TM-04 bis TM-11 (TM-07 behoben in #99) |
 
 Empfohlene Reihenfolge: TM-01 sofort (kleine Änderung in `checkPersonPin`, dazu Issue #58; erledigt), dann TM-02 und TM-03, danach die niedrigen nach Gelegenheit.
 
@@ -137,7 +137,7 @@ Legende: ✅ wirksam umgesetzt · ⚠️ Befund (siehe Abschnitt 7) · ➖ akzep
 | T | Daten anderer Personen ändern (IDOR) | ✅ in der Familie bewusst keine privaten Daten; eigene Einstellungen (Theme, PIN) nutzen `locals.person.id`; ✅ Wertung: fremde Erledigungen nur die Person selbst oder Eltern zurücknehmen (TM-06, #98) |
 | T | SQL-Injection | ✅ ausschließlich Drizzle bzw. `sql`-Template |
 | R | Abstreiten, wer etwas abgehakt/zurückgenommen hat | ✅ fremde Erledigungen nehmen nur die Person selbst oder Eltern zurück, Offline-Zeitpunkte höchstens 14 Tage zurück (TM-06, #98); ➖ Rücknahme selbst wird nicht protokolliert |
-| I | XSS über Inhalte (Rezepte, Google-Termine) | ✅ kein `{@html}`, CSP mit Nonce; Rezept-Links mit `isWebUrl`; ⚠️ **TM-07** Google-Link ungeprüft |
+| I | XSS über Inhalte (Rezepte, Google-Termine) | ✅ kein `{@html}`, CSP mit Nonce; Rezept- und Google-Links mit `isWebUrl` (`src/lib/url.ts`; TM-07, behoben in #99) |
 | I | Personenliste auf der Login-Seite ohne Anmeldung | ➖ im Tailnet gewollt; im Heimnetz ⚠️ **TM-10** |
 | I | Persönliche Seiten im HTTP-Cache | ✅ `cache-control: private, no-store`, `Clear-Site-Data` beim Abmelden |
 | D | Große Anfragen | ✅ Body-Limit 512 KB, höchstens 500 Sync-Operationen |
@@ -203,7 +203,7 @@ Neuer Akteur für diese Grenze: ein neugieriges Kind **mit eigener Anmeldung** (
 | STRIDE | Bedrohung | Bewertung |
 | --- | --- | --- |
 | S | Fremder nutzt den Dienstkonto-Schlüssel | ✅ Schlüssel nur in der Datenbank auf dem Pi (und im verschlüsselten Backup), hochladen nur Admins, nie an den Browser; Scope `calendar.events`, nur ein freigegebener Kalender; Vorfall-Ablauf vorhanden |
-| T | Manipulierte Termine (z. B. von anderen Kalender-Berechtigten) | ✅ Ausgabe maskiert, Termin-IDs per `encodeURIComponent`; ⚠️ **TM-07** `htmlLink` |
+| T | Manipulierte Termine (z. B. von anderen Kalender-Berechtigten) | ✅ Ausgabe maskiert, Termin-IDs per `encodeURIComponent`; `htmlLink` nur http(s) (TM-07, behoben in #99) |
 | I | Schlüssel in Logs/Fehlermeldungen | ✅ `google.ts` übernimmt den Inhalt nie in Meldungen |
 | D | Google nicht erreichbar | ✅ Zeitlimit 15 s, Fehlerstatus in der App, Cache in SQLite |
 | – | SSRF über Nutzereingaben | ✅ der Server ruft nur Google auf; Rezept-Links werden nicht abgerufen |
@@ -239,7 +239,7 @@ Neuer Akteur für diese Grenze: ein neugieriges Kind **mit eigener Anmeldung** (
 | TM-04 (#96) | „Wer bist du?“ übernimmt das Admin-Flag der gewählten Person – **behoben in #96** | E | niedrig | `src/lib/server/auth/devices.ts:113-116`, `src/hooks.server.ts:85, 96-98` | `actorPerson` liefert immer `isAdmin: false`; Test |
 | TM-05 (#97) | Kiosk-Regel prüft den rohen statt den dekodierten Pfad | T | niedrig | `src/lib/kiosk.ts:62-64`, `src/hooks.server.ts:106` | Entscheidung über `event.route.id` statt `url.pathname`; Test mit kodiertem Pfad |
 | TM-06 (#98) | Wertung: fremde Erledigungen spurlos zurücknehmbar, Zeitpunkte rückdatierbar – **behoben in #98** | T, R | niedrig | `src/lib/server/chores/index.ts:591-594, 622-626`, `src/lib/server/todos/items.ts:193-194`, `src/lib/server/shopping/sync.ts:114, 167` | Rücknahme protokollieren oder einschränken; Untergrenze für `at` |
-| TM-07 (#99) | Google-Link (`htmlLink`) ohne Protokollprüfung | T, I | niedrig | `src/lib/server/calendar/sync.ts:104`, `src/lib/components/CalendarEventDetails.svelte:150`, `src/routes/(app)/kalender/termin/[id]/bearbeiten/+page.svelte:99` | Beim Abgleich mit `isWebUrl` prüfen (Regel aus sicherheit.md) |
+| TM-07 (#99) | Google-Link (`htmlLink`) ohne Protokollprüfung – **behoben in #99** | T, I | niedrig | `src/lib/server/calendar/sync.ts:104`, `src/lib/components/CalendarEventDetails.svelte:150`, `src/routes/(app)/kalender/termin/[id]/bearbeiten/+page.svelte:99` | Beim Abgleich mit `isWebUrl` prüfen (Regel aus sicherheit.md) |
 | TM-08 (#100) | PIN-Hashes in Datenbank-Kopien in Minuten knackbar; lokale Sicherungen offen lesbar | I | niedrig | `src/lib/server/auth/pin.ts:4, 11`, `scripts/update.sh:121-126`, `docs/sicherheit.md` Abschnitt 2 | Doku korrigieren, `backups/` nur für den Nutzer, optional Pepper aus `.env` |
 | TM-09 (#101) | `lan-cert.sh` per root-Crontab führt vom Nutzer änderbaren Code als root aus | E | niedrig | `docs/setup.md:299`, `scripts/lan-cert.sh:18-21, 25-27` | Keine Repo-Skripte als root; sudoers-Regel nur für genau `tailscale cert` oder root-eigenes Skript |
 | TM-10 (#102) | Heimnetz-Zugang macht Login und Personenliste für jedes WLAN-Gerät erreichbar | S, I | niedrig | `docker-compose.yml:55`, `docs/setup.md:245, 308`, `src/routes/login/+page.server.ts:21-26` | Nur mit getrenntem Gäste-/IoT-WLAN nutzen; erst nach TM-01; ggf. Caddy auf bekannte Adressen begrenzen |
@@ -344,6 +344,8 @@ Der Vorfall-Ablauf „Handy verloren“ ([sicherheit.md, Abschnitt 8](sicherheit
 **Schweregrad niedrig:** Wahrscheinlichkeit sehr niedrig, Auswirkung niedrig (CSP als zweite Linie). Abweichung zwischen Regel und Code.
 
 **Empfehlung:** `isWebUrl` in ein gemeinsames Modul verschieben und beim Kalender-Abgleich anwenden (sonst `null`); Test.
+
+**Behoben in #99:** `isWebUrl` und `webUrlOrNull` liegen jetzt in `src/lib/url.ts` (rein, auf Client und Server nutzbar; Tests in `url.spec.ts`). Der Abgleich übernimmt `htmlLink` nur als http(s)-Adresse, sonst `null` (`toRow` in `calendar/sync.ts`; Test in `sync.spec.ts`). Zusätzlich prüfen die Ausgabestellen selbst, damit auch ältere Cache-Zeilen und der live aus Google gelesene Termin abgedeckt sind: `CalendarEventDetails.svelte`, `kalender/termin/[id]/bearbeiten/+page.server.ts` (Link aus dem Cache und aus `getEditableEvent`) und die Rezeptquelle in `essen/rezepte/[id]/+page.svelte`. Der Befund bleibt zur Nachvollziehbarkeit stehen.
 
 ### TM-08 PIN-Hashes in Datenbank-Kopien in Minuten knackbar; lokale Sicherungen offen lesbar (niedrig) – #100
 
