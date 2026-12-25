@@ -2,19 +2,36 @@ import { error, fail, redirect } from '@sveltejs/kit';
 import { db } from '#lib/server/db/index.ts';
 import {
 	createItem,
+	fillSuccessorDefaults,
+	getItem,
 	getVersion,
 	listItems,
 	listVersions,
 	parseItemForm,
 	readItemValues,
+	replaceItem,
+	successorValues,
 	type ItemValues
 } from '#lib/server/finance/index.ts';
+import { isUuid } from '#lib/server/finance/parse.ts';
 import { itemFormOptions, notifyFinance, requireFinance } from '../../../shared.server.ts';
 import type { Actions, PageServerLoad, RequestEvent } from './$types';
 
-/** Version aus `?version=`, sonst die, die jetzt gilt. */
+/**
+ * Vorgänger aus `?nachfolger=<id>` (Nachfolger anlegen, z. B. neues Gehalt), null ohne
+ * Parameter; unbekannt → 404.
+ */
+function predecessor(url: URL) {
+	const id = url.searchParams.get('nachfolger');
+	if (id === null) return null;
+	const item = isUuid(id) ? getItem(db, id) : null;
+	if (!item) error(404, 'Posten nicht gefunden');
+	return item;
+}
+
+/** Version aus `?version=` (beim Nachfolger die des Vorgängers), sonst die, die jetzt gilt. */
 function versionFor(url: URL) {
-	const id = url.searchParams.get('version');
+	const id = predecessor(url)?.planId ?? url.searchParams.get('version');
 	const versions = listVersions(db);
 	return (
 		versions.find((v) => v.id === id) ??
@@ -46,6 +63,18 @@ export const load: PageServerLoad = (event) => {
 		options.categories.find((c) => c.stage === 'other')?.id ??
 		options.categories[0]?.id ??
 		'';
+	const before = predecessor(event.url);
+	if (before) {
+		const successor = successorValues(before, version);
+		return {
+			version: { id: version.id, name: version.name, locked: version.state.locked },
+			created: null,
+			predecessor: { id: before.id, name: before.name },
+			values: successor.values,
+			defaults: successor.defaults,
+			...options
+		};
+	}
 	const created = event.url.searchParams.get('angelegt');
 	const values: ItemValues = {
 		kind: last?.kind ?? 'expense',
@@ -70,7 +99,9 @@ export const load: PageServerLoad = (event) => {
 	return {
 		version: { id: version.id, name: version.name, locked: version.state.locked },
 		created: (created && items.find((i) => i.id === created)?.name) || null,
+		predecessor: null,
 		values,
+		defaults: null,
 		...options
 	};
 };
@@ -83,7 +114,12 @@ async function create(event: RequestEvent, next: boolean) {
 	const actor = requireFinance(event);
 	const version = versionFor(event.url);
 	if (!version || !getVersion(db, version.id)) error(404, 'Version nicht gefunden');
-	const values = readItemValues(await event.request.formData());
+	const before = predecessor(event.url);
+	const read = readItemValues(await event.request.formData());
+	// Leere Beträge beim Nachfolger = die bisherigen (grau im Feld).
+	const values = before
+		? fillSuccessorDefaults(read, successorValues(before, version).defaults)
+		: read;
 	const options = itemFormOptions();
 	const { fields, errors } = parseItemForm(
 		values,
@@ -91,7 +127,14 @@ async function create(event: RequestEvent, next: boolean) {
 		options.accounts.map((a) => a.id),
 		options.loans.map((l) => l.id)
 	);
-	if (!fields) return fail(400, { values, errors });
+	if (!fields) return fail(400, { values: read, errors });
+	if (before) {
+		// Nachfolger: alten Posten an derselben Stelle ersetzen, zurück zur Version.
+		const replaced = replaceItem(db, before.id, fields, actor);
+		if (!replaced.ok) return fail(409, { values: read, errors: { form: replaced.error } });
+		notifyFinance();
+		redirect(303, `/finanzen/plan?version=${version.id}`);
+	}
 	const result = createItem(db, version.id, fields, actor);
 	if (!result.ok) return fail(409, { values, errors: { form: result.error } });
 	notifyFinance();
