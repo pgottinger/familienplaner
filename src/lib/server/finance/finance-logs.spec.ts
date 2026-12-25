@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { dataPagePath, isOfflinePage } from '#lib/shopping/sw-rules.ts';
 
 /**
  * Quelltext-Prüfungen für die Finanzen (Issue #114, Kommentar 3/4): Logs ohne Beträge,
@@ -40,16 +41,19 @@ describe('Logs der Finanzen', () => {
 
 describe('Service Worker', () => {
 	it('cacht keine Finanzseiten (nur /, /einkauf und Einkaufslisten)', () => {
+		for (const path of ['/finanzen', '/finanzen/sparen', '/finanzen/kredite/1']) {
+			expect(isOfflinePage(path), path).toBe(false);
+			expect(isOfflinePage(dataPagePath(`${path}/__data.json`) ?? ''), path).toBe(false);
+		}
 		const sw = Object.values(
-			import.meta.glob<string>('/src/service-worker/index.ts', {
+			import.meta.glob<string>(['/src/service-worker/index.ts', '/src/lib/shopping/sw-rules.ts'], {
 				query: '?raw',
 				import: 'default',
 				eager: true
 			})
-		)[0];
-		expect(sw).toContain(
-			"const isOfflinePage = (path: string) => path === '/' || path === '/einkauf' || LIST_PAGE.test(path);"
 		);
-		expect(sw).not.toMatch(/finanzen/i);
+		expect(sw).toHaveLength(2);
+		// Die Seiten-Auswahl liegt getestet in sw-rules.ts (Issue #71) und nennt Finanzen nirgends.
+		for (const code of sw) expect(code).not.toMatch(/finanzen/i);
 	});
 });

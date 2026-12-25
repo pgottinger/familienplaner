@@ -39,7 +39,36 @@ export interface RetryInfo {
 /** Operation in der Warteschlange, ggf. mit bisherigen Fehlversuchen. */
 export type OutboxEntry = SyncOp & { retry?: RetryInfo };
 
-type StoredOp = OutboxEntry & { seq?: number };
+/** Gespeicherte Zeile: mit fortlaufender Nummer (Schlüssel, gibt die Reihenfolge vor). */
+export type StoredOp = OutboxEntry & { seq?: number };
+
+// Reine Entscheidungen der Hülle (ohne IndexedDB testbar, Issue #71).
+
+/** Gespeicherte Zeile → Operation (ohne die interne Nummer). */
+export function fromStored(row: StoredOp): OutboxEntry {
+	const op = { ...row };
+	delete op.seq;
+	return op;
+}
+
+/**
+ * Was `outboxSettle` mit einer Zeile macht: erledigte löschen, bei den übrigen
+ * neue Fehlversuche speichern, sonst unverändert lassen.
+ */
+export function settleRow(
+	row: StoredOp,
+	remove: ReadonlySet<string>,
+	retry: ReadonlyMap<string, RetryInfo>
+): { action: 'delete' } | { action: 'update'; row: StoredOp } | { action: 'keep' } {
+	if (remove.has(row.id)) return { action: 'delete' };
+	const info = retry.get(row.id);
+	if (info) return { action: 'update', row: { ...row, retry: info } };
+	return { action: 'keep' };
+}
+
+/** Ersetzt `next` den gespeicherten Stand? Neuerer (oder gleich alter) Stand gewinnt. */
+export const isNewerSnapshot = (current: ListSnapshot | undefined, next: ListSnapshot) =>
+	!current || current.loadedAt <= next.loadedAt;
 
 let dbPromise: Promise<IDBDatabase> | null = null;
 
@@ -105,11 +134,7 @@ export async function outboxAdd(op: SyncOp): Promise<void> {
 export async function outboxAll(): Promise<OutboxEntry[]> {
 	const { store: s } = await store(OUTBOX, 'readonly');
 	const rows = await request(s.getAll() as IDBRequest<StoredOp[]>);
-	return rows.map((row) => {
-		const op = { ...row };
-		delete op.seq;
-		return op;
-	});
+	return rows.map(fromStored);
 }
 
 /**
@@ -127,10 +152,9 @@ export async function outboxSettle(
 	req.onsuccess = () => {
 		const cursor = req.result;
 		if (!cursor) return;
-		const row = cursor.value as StoredOp;
-		const info = retry.get(row.id);
-		if (wanted.has(row.id)) cursor.delete();
-		else if (info) cursor.update({ ...row, retry: info });
+		const decision = settleRow(cursor.value as StoredOp, wanted, retry);
+		if (decision.action === 'delete') cursor.delete();
+		else if (decision.action === 'update') cursor.update(decision.row);
 		cursor.continue();
 	};
 	await done(tx);
@@ -145,7 +169,7 @@ export async function snapshotGet<T>(listId: string): Promise<ListSnapshot<T> | 
 export async function snapshotPut(snapshot: ListSnapshot): Promise<void> {
 	const { tx, store: s } = await store(SNAPSHOTS, 'readwrite');
 	const current = await request(s.get(snapshot.listId) as IDBRequest<ListSnapshot | undefined>);
-	if (!current || current.loadedAt <= snapshot.loadedAt) s.put(snapshot);
+	if (isNewerSnapshot(current, snapshot)) s.put(snapshot);
 	await done(tx);
 }
 

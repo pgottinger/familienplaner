@@ -164,6 +164,123 @@ describe('flushOutbox: Verbindung und Anmeldung', () => {
 	});
 });
 
+describe('flushOutbox: Reihenfolge und Stapel (Issue #71)', () => {
+	it('sendet die Warteschlange in Reihenfolge in Stapeln zu 100 und leert sie danach', async () => {
+		const ops = Array.from({ length: 250 }, op);
+		outbox.push(...ops);
+		answer = respond({});
+		const outcome = await flushOutbox();
+		expect(outcome).toMatchObject({ status: 'done', sent: 250, listIds: [L] });
+		expect(sent.map((s) => s.ops.length)).toEqual([100, 100, 50]);
+		expect(sent.flatMap((s) => s.ops.map((o) => o.id))).toEqual(ops.map((o) => o.id));
+		expect(outbox).toEqual([]);
+	});
+
+	it('löscht einen Stapel erst nach der Antwort des Servers', async () => {
+		const ops = Array.from({ length: 150 }, op);
+		outbox.push(...ops);
+		const waiting: number[] = [];
+		answer = (batch) => {
+			// Beim Senden liegt der Stapel noch vollständig in der Warteschlange.
+			waiting.push(outbox.length);
+			return respond({})(batch);
+		};
+		await flushOutbox();
+		expect(waiting).toEqual([150, 50]);
+	});
+
+	it('Netzfehler mitten im Abgleich: gesendete Stapel sind erledigt, der Rest bleibt in Reihenfolge', async () => {
+		const ops = Array.from({ length: 150 }, op);
+		outbox.push(...ops);
+		let calls = 0;
+		vi.stubGlobal('fetch', (_url: string, init: RequestInit) => {
+			if (++calls > 1) return Promise.reject(new TypeError('Failed to fetch'));
+			const body = JSON.parse(init.body as string) as { ops: SyncOp[] };
+			return Promise.resolve(respond({})(body.ops));
+		});
+		const outcome = await flushOutbox();
+		expect(outcome).toMatchObject({ status: 'offline', sent: 100 });
+		expect(outbox).toEqual(ops.slice(100));
+	});
+
+	it('Server antwortet nicht: nach 15 Sekunden abbrechen, offline, nichts entfernt', async () => {
+		vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'] });
+		vi.setSystemTime(NOW);
+		const a = op();
+		outbox.push(a);
+		vi.stubGlobal(
+			'fetch',
+			(_url: string, init: RequestInit) =>
+				new Promise((_resolve, reject) => {
+					init.signal?.addEventListener('abort', () => reject(new DOMException('', 'AbortError')));
+				})
+		);
+		const pending = flushOutbox();
+		await vi.advanceTimersByTimeAsync(14_999);
+		let settled = false;
+		void pending.then(() => (settled = true));
+		await Promise.resolve();
+		expect(settled).toBe(false);
+		await vi.advanceTimersByTimeAsync(1);
+		expect((await pending).status).toBe('offline');
+		expect(outbox).toEqual([a]);
+	});
+
+	it('kommen beim Senden ständig neue Operationen hinzu, endet der Lauf nach 20 Runden', async () => {
+		outbox.push(op());
+		answer = (batch) => {
+			outbox.push(op());
+			return respond({})(batch);
+		};
+		const outcome = await flushOutbox();
+		expect(sent).toHaveLength(20);
+		expect(outcome).toMatchObject({ status: 'done', sent: 20 });
+		expect(outbox).toHaveLength(1);
+	});
+});
+
+describe('flushOutbox: nur ein Lauf gleichzeitig', () => {
+	it('gleichzeitige Aufrufe teilen sich einen Lauf und senden nur einmal', async () => {
+		const a = op();
+		outbox.push(a);
+		answer = respond({});
+		const first = flushOutbox();
+		const second = flushOutbox();
+		expect(second).toBe(first);
+		expect(await second).toMatchObject({ status: 'done', sent: 1 });
+		expect(sent).toHaveLength(1);
+	});
+
+	it('nach dem Ende startet der nächste Aufruf einen neuen Lauf, auch nach einem Fehler', async () => {
+		const a = op();
+		outbox.push(a);
+		vi.stubGlobal('fetch', () => Promise.reject(new TypeError('Failed to fetch')));
+		const first = flushOutbox();
+		expect((await first).status).toBe('offline');
+
+		vi.stubGlobal('fetch', (_url: string, init: RequestInit) => {
+			const body = JSON.parse(init.body as string) as { ops: SyncOp[] };
+			return Promise.resolve(respond({})(body.ops));
+		});
+		const second = flushOutbox();
+		expect(second).not.toBe(first);
+		expect((await second).status).toBe('done');
+		expect(outbox).toEqual([]);
+	});
+
+	it('eine unbrauchbare Antwort lässt die Warteschlange liegen und blockiert spätere Läufe nicht', async () => {
+		const a = op();
+		outbox.push(a);
+		answer = () => Response.json({});
+		await expect(flushOutbox()).rejects.toThrow();
+		expect(outbox).toEqual([a]);
+
+		answer = respond({});
+		expect((await flushOutbox()).status).toBe('done');
+		expect(outbox).toEqual([]);
+	});
+});
+
 describe('Fehlversuche', () => {
 	it('zählt hoch und merkt den ersten Fehlversuch', () => {
 		const first = nextRetry(undefined, NOW);
