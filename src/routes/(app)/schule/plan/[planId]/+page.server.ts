@@ -13,13 +13,13 @@ import { formString } from '#lib/server/auth/persons.ts';
 import { planWeekday } from '#lib/school/day.ts';
 import { focusDate } from '#lib/school/focus.ts';
 import { isDate } from '#lib/school/time.ts';
-import { findPlan, notify, planChild, requireEditor } from '../../shared.server.ts';
+import { findPlan, notify, planChild, requirePerson } from '../../shared.server.ts';
 import type { Actions, PageServerLoad } from './$types';
 
 /** Plan bearbeiten (Bild 4): Gültigkeit, Verweise auf Raster/Fächer/Betreuung, ein Wochentag. */
 export const load: PageServerLoad = ({ locals, params, url, depends }) => {
 	depends('live:school');
-	requireEditor(locals);
+	requirePerson(locals);
 	const plan = planDetail(db, findPlan(params.planId).id)!;
 	const child = planChild(plan.personId);
 	const summary = listPlans(db, child.id).find((p) => p.id === plan.id)!;
@@ -38,7 +38,7 @@ export const load: PageServerLoad = ({ locals, params, url, depends }) => {
 
 export const actions: Actions = {
 	validFrom: async ({ request, locals, params }) => {
-		const me = requireEditor(locals);
+		const me = requirePerson(locals);
 		const plan = findPlan(params.planId);
 		const validFrom = formString(await request.formData(), 'validFrom');
 		if (!isDate(validFrom))
@@ -51,7 +51,7 @@ export const actions: Actions = {
 
 	/** Eine Stunde setzen oder leeren (Chip-Tipp bzw. Auswahlfeld ohne JavaScript). */
 	lesson: async ({ request, locals, params }) => {
-		const me = requireEditor(locals);
+		const me = requirePerson(locals);
 		const plan = findPlan(params.planId);
 		const lesson = parseLessonForm(await request.formData());
 		if (!lesson) return fail(400, { lessonError: 'Ungültige Stunde.' });
@@ -62,7 +62,7 @@ export const actions: Actions = {
 	},
 
 	delete: ({ locals, params }) => {
-		const me = requireEditor(locals);
+		const me = requirePerson(locals);
 		const plan = findPlan(params.planId);
 		deletePlan(db, plan.id);
 		notify(me);

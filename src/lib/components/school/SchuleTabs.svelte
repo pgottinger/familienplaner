@@ -1,4 +1,4 @@
-<!-- Unterpunkte im Bereich Schule: Stundenplan und Noten (am Familiengerät nicht gezeigt). -->
+<!-- Unterpunkte im Bereich Schule: Stundenplan und Noten. -->
 <script lang="ts">
 	import { resolve } from '$app/paths';
 

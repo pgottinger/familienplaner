@@ -3,7 +3,13 @@
  * unter /schule. Läuft auch im Browser.
  */
 import { addDays, mondayOf, weekdayMon } from '../chores/periods.ts';
-import type { SchoolDay } from './day.ts';
+import {
+	CHANGE_KIND_LABELS,
+	planWeekday,
+	type DayChange,
+	type PlanData,
+	type SchoolDay
+} from './day.ts';
 
 /** Montag bis Freitag der Woche, in der `date` liegt (Samstag/Sonntag: dieselbe Woche). */
 export function schoolWeek(date: string): string[] {
@@ -73,4 +79,50 @@ export function planState(
 	if (validFrom > today) return 'future';
 	if (validTo && validTo < today) return 'past';
 	return 'current';
+}
+
+/**
+ * Kurzer Text zu einer Änderung, z. B. „Stunden fallen aus: 5., 6. Stunde“, „Schluss früher:
+ * um 11:30“, „Schulfrei: Pädagogischer Tag“, jeweils mit Notiz.
+ */
+export function changeSummary(change: DayChange): string {
+	const detail =
+		change.kind === 'cancel' && change.periods.length > 0
+			? `${change.periods.map((p) => `${p}.`).join(', ')} Stunde`
+			: change.kind === 'end_early' && change.endTime
+				? `um ${shortTime(change.endTime)}`
+				: change.kind === 'off' && change.reason
+					? change.reason
+					: '';
+	return [CHANGE_KIND_LABELS[change.kind] + (detail ? `: ${detail}` : ''), change.note]
+		.filter(Boolean)
+		.join(' · ');
+}
+
+export interface PeriodOption {
+	number: number;
+	start: string;
+	end: string;
+	/** Fach in dieser Stunde am Wochentag, sonst null (Freistunde). */
+	subject: string | null;
+}
+
+/**
+ * Stunden zur Auswahl bei „Stunden fallen aus“: das Zeitraster des am Tag gültigen Plans mit
+ * dem Fach dieses Wochentags. Ferien und Feiertage spielen keine Rolle, weil eine Änderung
+ * auch vorab für einen solchen Tag eingetragen werden kann.
+ */
+export function periodOptions(plan: PlanData | null, date: string): PeriodOption[] {
+	if (!plan) return [];
+	const weekday = planWeekday(date);
+	const subjects = new Map(plan.subjects.map((s) => [s.id, s.name]));
+	return plan.periods.map((p) => {
+		const lesson = plan.lessons.find((l) => l.weekday === weekday && l.period === p.number);
+		return {
+			number: p.number,
+			start: p.start,
+			end: p.end,
+			subject: lesson ? (subjects.get(lesson.subjectId) ?? null) : null
+		};
+	});
 }

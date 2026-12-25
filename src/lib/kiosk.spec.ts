@@ -47,6 +47,8 @@ const NO_ACTOR_CASES: [string | null, string, string][] = [
 	['/(app)/statistik/einkauf', 'amount', '/statistik/einkauf?/amount'],
 	['/(app)/schule/noten', 'add', '/schule/noten?/add'],
 	['/(app)/schule/plan/[planId]', 'lesson', `/schule/plan/${ID}?/lesson`],
+	['/(app)/schule/aenderung/neu', 'default', '/schule/aenderung/neu'],
+	['/(app)/schule/plan/[planId]/faecher', 'add', `/schule/plan/${ID}/faecher?/add`],
 	['/(app)/finanzen', 'default', '/finanzen'],
 	['/(app)/einstellungen/geraete', 'setup', '/einstellungen/geraete?/setup'],
 	['/logout', 'default', '/logout'],

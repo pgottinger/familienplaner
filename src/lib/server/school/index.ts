@@ -29,7 +29,6 @@ export * from './parse.ts';
 export * from './plans.ts';
 export * from './changes.ts';
 export * from './grades.ts';
-export * from './access.ts';
 
 export interface SchoolChild {
 	id: string;

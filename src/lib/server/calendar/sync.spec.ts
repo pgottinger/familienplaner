@@ -93,6 +93,28 @@ describe('Kalender-Abgleich', () => {
 		expect(FUTURE_DAYS).toBeGreaterThan(365);
 	});
 
+	it('übernimmt den Google-Link nur als http(s)-Adresse, sonst null (TM-07)', async () => {
+		const link = 'https://www.google.com/calendar/event?eid=abc';
+		const api = fakeApi({
+			items: [
+				ev('ok', '2026-12-12', { htmlLink: link }),
+				ev('js', '2026-12-12', { htmlLink: 'javascript:alert(1)' }),
+				ev('data', '2026-12-12', { htmlLink: 'data:text/html,<b>x</b>' }),
+				ev('ohne', '2026-12-12')
+			],
+			nextSyncToken: 'tok1'
+		});
+		await syncCalendar(db, CAL, api.listEvents, NOW);
+		const links = Object.fromEntries(
+			db
+				.select({ id: calendarEvent.id, htmlLink: calendarEvent.htmlLink })
+				.from(calendarEvent)
+				.all()
+				.map((r) => [r.id, r.htmlLink])
+		);
+		expect(links).toEqual({ ok: link, js: null, data: null, ohne: null });
+	});
+
 	it('inkrementell: Token, Änderungen, Absagen (auch ganze Serien), Paginierung', async () => {
 		await syncCalendar(
 			db,
