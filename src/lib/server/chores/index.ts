@@ -8,6 +8,7 @@ import type { Db } from '../auth/db-type.ts';
 import { formString } from '../auth/persons.ts';
 import { logChoreDone, unlogChoreDone } from '../score/log.ts';
 import { CHORE_POINTS_MAX, CHORE_POINTS_MIN, POINTS } from '../../score/points.ts';
+import { mayUndoFor, toActor, type ActorRef, type ChangeResult } from '../../score/undo.ts';
 import { listPersonRefs, type PersonRef } from '../todos/items.ts';
 import {
 	addDays,
@@ -611,57 +612,77 @@ function upsert(
 
 /**
  * Hakt ein Mal ab oder öffnet es wieder (Zielzustand statt Umschalten, siehe Todos).
- * Gibt false zurück, wenn Aufgabe oder Zeitraum nicht passen.
+ * Wieder öffnen darf nur, wer abgehakt hat, oder ein Elternteil (TM-06, `mayUndoFor`);
+ * sonst `forbidden` und nichts ändert sich. `not-found`, wenn Aufgabe oder Zeitraum
+ * nicht passen.
  */
 export function setOccurrenceDone(
 	db: Db,
 	choreId: string,
 	start: string,
 	done: boolean,
-	personId: string,
+	actor: ActorRef,
 	now: Date = new Date()
-): boolean {
+): ChangeResult {
 	const c = db.select().from(chore).where(eq(chore.id, choreId)).get();
-	if (!c || !validStart(c, start)) return false;
-	db.transaction((tx) => {
-		if (!done) {
-			upsert(tx, choreId, start, { doneAt: null, doneBy: null });
-			unlogChoreDone(tx, choreId, start);
-			return;
-		}
-		// Schon erledigt? Dann bleibt, wer es zuerst abgehakt hat.
+	if (!c || !validStart(c, start)) return 'not-found';
+	const personId = toActor(actor).id;
+	return db.transaction((tx): ChangeResult => {
 		const already = tx
-			.select({ doneAt: choreOccurrence.doneAt, takenBy: choreOccurrence.takenBy })
+			.select({
+				doneAt: choreOccurrence.doneAt,
+				doneBy: choreOccurrence.doneBy,
+				takenBy: choreOccurrence.takenBy
+			})
 			.from(choreOccurrence)
 			.where(and(eq(choreOccurrence.choreId, choreId), eq(choreOccurrence.periodStart, start)))
 			.get();
-		if (already?.doneAt) return;
+		if (!done) {
+			if (!already?.doneAt) return 'ok';
+			if (!mayUndoFor(already.doneBy, actor)) return 'forbidden';
+			upsert(tx, choreId, start, { doneAt: null, doneBy: null });
+			unlogChoreDone(tx, choreId, start);
+			return 'ok';
+		}
+		// Schon erledigt? Dann bleibt, wer es zuerst abgehakt hat.
+		if (already?.doneAt) return 'ok';
 		upsert(tx, choreId, start, { doneAt: now, doneBy: personId });
 		logChoreDone(
 			tx,
 			{ choreId, period: start, title: c.name, points: c.points, personId, at: now },
 			already?.takenBy === personId
 		);
+		return 'ok';
 	});
-	return true;
 }
 
-/** Übernimmt ein Mal (`personId`) oder gibt es zurück (`null`). */
+/**
+ * Übernimmt ein Mal (`taken`) oder gibt es ab. Abgeben darf nur, wer übernommen hat,
+ * oder ein Elternteil (TM-06); sonst `forbidden`.
+ */
 export function setOccurrenceTaken(
 	db: Db,
 	choreId: string,
 	start: string,
-	personId: string | null
-): boolean {
+	taken: boolean,
+	actor: ActorRef
+): ChangeResult {
 	const c = db.select().from(chore).where(eq(chore.id, choreId)).get();
-	if (!c || !validStart(c, start)) return false;
-	if (personId === null) {
-		db.update(choreOccurrence)
-			.set({ takenBy: null })
-			.where(and(eq(choreOccurrence.choreId, choreId), eq(choreOccurrence.periodStart, start)))
-			.run();
-	} else {
-		upsert(db, choreId, start, { takenBy: personId });
+	if (!c || !validStart(c, start)) return 'not-found';
+	if (taken) {
+		upsert(db, choreId, start, { takenBy: toActor(actor).id });
+		return 'ok';
 	}
-	return true;
+	return db.transaction((tx): ChangeResult => {
+		const where = and(eq(choreOccurrence.choreId, choreId), eq(choreOccurrence.periodStart, start));
+		const row = tx
+			.select({ takenBy: choreOccurrence.takenBy })
+			.from(choreOccurrence)
+			.where(where)
+			.get();
+		if (!row?.takenBy) return 'ok';
+		if (!mayUndoFor(row.takenBy, actor)) return 'forbidden';
+		tx.update(choreOccurrence).set({ takenBy: null }).where(where).run();
+		return 'ok';
+	});
 }

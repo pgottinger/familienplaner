@@ -46,6 +46,8 @@ Klasse `ui-empty` (gestrichelter Rahmen, zentriert): eine Zeile, *was* fehlt, op
 
 Erledigte Einträge stehen **unter** den offenen in einem aufklappbaren Abschnitt (`<details>` mit Pfeil und `ui-section-title`, z. B. „Erledigt (n)“, „Im Wagen (n)“) mit einer Sammelaktion darunter („Erledigte löschen“, „Einkauf abschließen“). Er startet zugeklappt – außer „Im Wagen“, den man im Laden braucht.
 
+**Fremde Erledigungen** (TM-06, Issue #98): Was jemand anderes erledigt hat, öffnen nur diese Person und Eltern wieder. Für alle anderen ist der Abhak-Kreis gesperrt – blass, `disabled`, der Grund im `title` und im `aria-label` („Erledigt von Ben – wieder öffnen können nur Ben und Eltern“); ein reiner Textknopf „Wieder öffnen“ (Aufgabenseite) entfällt, weil „erledigt von …“ ohnehin dasteht. Der Kreis bleibt sichtbar, damit der Zustand erkennbar ist. Am Familiengerät ist nichts gesperrt (wer tippt, steht erst nach „Wer bist du?“ fest); dort meldet der Server den Fehler als `ui-alert-error`.
+
 ## Bearbeiten
 
 | Eintrag hat … | Bearbeiten |

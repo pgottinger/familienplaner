@@ -47,6 +47,9 @@
 <div
 	class="mx-auto max-w-xl space-y-8 lg:grid lg:max-w-6xl lg:grid-cols-2 lg:items-start lg:gap-8 lg:space-y-0"
 >
+	{#if form?.toggleError}
+		<p role="alert" class="ui-alert-error lg:col-span-2">{form.toggleError}</p>
+	{/if}
 	<section class="space-y-3" aria-labelledby="mine-heading">
 		<h2 id="mine-heading" class="text-xl font-bold">
 			Meine Todos
@@ -62,6 +65,7 @@
 						href={resolve('/(app)/todos/[id]/[itemId]', { id: item.listId, itemId: item.id })}
 						context={item.listName}
 						highlightOverdue
+						viewer={data}
 					/>
 				{/each}
 			</ul>

@@ -21,7 +21,7 @@
 	import { groupUpcoming } from '#lib/calendar/upcoming.ts';
 	import type { PageProps } from './$types';
 
-	let { data }: PageProps = $props();
+	let { data, form }: PageProps = $props();
 
 	live('todos', 'shopping', 'calendar', 'meals', 'chores');
 
@@ -103,6 +103,13 @@
 			Offline – Stand von {loadedTime}. Nur die Einkaufslisten gehen ohne Verbindung, Änderungen
 			werden später übertragen.
 		</span>
+	</p>
+{/if}
+
+{#if form?.toggleError || form?.choreError}
+	<!-- z. B. fremde Erledigung wieder öffnen (TM-06) -->
+	<p role="alert" class="mx-auto mb-4 max-w-xl ui-alert-error lg:max-w-none">
+		{form.toggleError ?? form.choreError}
 	</p>
 {/if}
 
@@ -230,6 +237,7 @@
 								href={resolve('/(app)/todos/[id]/[itemId]', { id: item.listId, itemId: item.id })}
 								context={item.listName}
 								highlightOverdue
+								viewer={data}
 							/>
 						{/each}
 					</ul>

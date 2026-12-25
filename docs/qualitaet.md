@@ -125,7 +125,7 @@ Der CI-Job „Docker-Image“ baut das Image für `linux/arm64` und `linux/amd64
 | Essensplan, Rezepte | Zutaten-Parser | `meals.spec.ts` | Seiten | Ziehen im Plan |
 | Wochenaufgaben | Zeiträume, Rotation | `chores.spec.ts` | Seiten | – |
 | Schule (Issue #66) | Schultag mit Ferien, Feiertagen, Änderungen und Mitnehmen, Umschaltung 15 Uhr (Sommer-/Winterzeit, Mitternacht), Uhrzeiten, Noten, Kürzel, Kontrast der Fachfarben (`src/lib/school/*.spec.ts`) | Pläne, Kopie, Zeitraster, Fächer, Bezüge zwischen Plänen, Grenzen, Änderungen und Noten mit Rückgängig, Übersicht (`server/school/*.spec.ts`) | – | – |
-| Wertung, Statistik | Punkte | `score.spec.ts`, `stats.spec.ts` | Seiten | Diagramme |
+| Wertung, Statistik | Punkte, wer fremde Erledigungen zurücknehmen darf, Grenze für Zeitpunkte vom Gerät (`undo.spec.ts`, TM-06) | `score.spec.ts`, `stats.spec.ts`, Rücknahme in `chores.spec.ts`/`todos.spec.ts`, Rückdatierung in `sync.spec.ts` | Seiten, Kind öffnet fremdes Todo → 403, Eltern dürfen | Diagramme |
 | Hilfe | – | `help.spec.ts` (jede Seite hat ein Thema) | – | Popover |
 | Finanzen (Issue #114) | Geld, Monate, Kaskade, Liquidität, Soll-Kurve, Tilgungsplan, Zulagen (`src/lib/finance/*.spec.ts`, Referenzwerte der Mockups bzw. einer Python-Nachrechnung, T-130 bis T-142, T-150 bis T-160) | Konten, Versionen, Posten, Stände, Sparpläne, Kredite, Fördermodelle und Verträge (T-185), Freigabe, Protokoll, Export (`server/finance/*.spec.ts`), Zugriff (`finance-guard.spec.ts`), Logs (`finance-logs.spec.ts`) | Kind/Gerät 403, Freigabe, Live-Filter, Export, Kredit anlegen bis Tilgungsplan, Vorlage bis Beitragsjahr mit Rückgängig | Test-DB aus `finance-fixture.mjs` |
 | Live-Abgleich | – | – | SSE nach Änderung | zwei Geräte |

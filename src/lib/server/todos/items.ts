@@ -4,6 +4,7 @@ import { person, todoItem, todoItemAssignee, todoList } from '../db/schema';
 import type { Db } from '../auth/db-type';
 import { formString } from '../auth/persons';
 import { logTodoDone, unlogTodoDone } from '../score/log.ts';
+import { mayUndoFor, toActor, type ActorRef, type ChangeResult } from '../../score/undo.ts';
 import { daysBetween, dueInfo, isValidDate, type DueInfo } from './dates';
 
 export const TITLE_MAX = 200;
@@ -38,6 +39,8 @@ export interface ItemView {
 	done: boolean;
 	/** Name der Person, die abgehakt hat (null, wenn offen oder Person gelöscht). */
 	doneByName: string | null;
+	/** ID der Person, die abgehakt hat (null, wenn offen oder Person gelöscht). */
+	doneById: string | null;
 }
 
 /** Personen für Auswahl und Anzeige (ohne PIN-Daten), Reihenfolge wie in den Einstellungen. */
@@ -167,15 +170,24 @@ export function moveItem(db: Db, itemId: string, targetListId: string): void {
  * Hakt ab (`done = true`, setzt doneAt/doneBy) oder öffnet wieder.
  * Bewusst ein Zielzustand statt „umschalten“: zwei Geräte, die gleichzeitig abhaken,
  * öffnen den Eintrag so nicht versehentlich wieder.
+ * Wieder öffnen darf nur, wer abgehakt hat, oder ein Elternteil (TM-06, `mayUndoFor`);
+ * sonst `forbidden` und nichts ändert sich.
  */
 export function setDone(
 	db: Db,
 	itemId: string,
 	done: boolean,
-	personId: string,
+	actor: ActorRef,
 	now: Date = new Date()
-): void {
-	db.transaction((tx) => {
+): ChangeResult {
+	const personId = toActor(actor).id;
+	return db.transaction((tx): ChangeResult => {
+		const row = tx
+			.select({ doneAt: todoItem.doneAt, doneBy: todoItem.doneBy })
+			.from(todoItem)
+			.where(eq(todoItem.id, itemId))
+			.get();
+		if (!row) return 'not-found';
 		if (done) {
 			const changed = tx
 				.update(todoItem)
@@ -191,10 +203,13 @@ export function setDone(
 					.get();
 				logTodoDone(tx, { id: itemId, ...changed, listName: list?.name ?? '' }, personId, now);
 			}
-		} else {
-			tx.update(todoItem).set({ doneAt: null, doneBy: null }).where(eq(todoItem.id, itemId)).run();
-			unlogTodoDone(tx, itemId);
+			return 'ok';
 		}
+		if (!row.doneAt) return 'ok';
+		if (!mayUndoFor(row.doneBy, actor)) return 'forbidden';
+		tx.update(todoItem).set({ doneAt: null, doneBy: null }).where(eq(todoItem.id, itemId)).run();
+		unlogTodoDone(tx, itemId);
+		return 'ok';
 	});
 }
 
@@ -291,7 +306,8 @@ const itemColumns = {
 	note: todoItem.note,
 	dueDate: todoItem.dueDate,
 	doneAt: todoItem.doneAt,
-	doneByName: doneByPerson.name
+	doneByName: doneByPerson.name,
+	doneById: doneByPerson.id
 };
 
 type ItemRow = {
@@ -302,6 +318,7 @@ type ItemRow = {
 	dueDate: string | null;
 	doneAt: Date | null;
 	doneByName: string | null;
+	doneById: string | null;
 };
 
 /** Sortierung offener Einträge: Fälligkeit (ohne Datum zuletzt), dann Position. */
@@ -345,7 +362,8 @@ function toViews(db: Db, rows: ItemRow[], today: string): ItemView[] {
 		due: r.dueDate && !r.doneAt ? dueInfo(r.dueDate, today) : null,
 		assignees: assignees.get(r.id) ?? [],
 		done: r.doneAt !== null,
-		doneByName: r.doneAt ? r.doneByName : null
+		doneByName: r.doneAt ? r.doneByName : null,
+		doneById: r.doneAt ? r.doneById : null
 	}));
 }
 
