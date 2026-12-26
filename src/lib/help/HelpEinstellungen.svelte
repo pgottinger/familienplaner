@@ -168,9 +168,9 @@
 		</li>
 		<li>
 			<strong>Pi</strong> sieht die App nicht selbst (Container, Updates, Alter des Images, Backup,
-			Zertifikat fürs Heimnetz). Diese Punkte schreibt <code>scripts/status.sh</code> bei jedem Lauf mit
-			– täglich um 7 Uhr per Cron oder wenn du es auf dem Pi startest. Darüber steht, von wann der Stand
-			ist.
+			automatische Sicherheitsupdates, Zertifikat fürs Heimnetz). Diese Punkte schreibt
+			<code>scripts/status.sh</code> bei jedem Lauf mit – täglich um 7 Uhr per Cron oder wenn du es auf
+			dem Pi startest. Darüber steht, von wann der Stand ist.
 		</li>
 		<li>
 			<strong>Neu prüfen</strong> aktualisiert die Punkte der App; den Stand vom Pi aktualisiert nur

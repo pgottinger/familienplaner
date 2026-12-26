@@ -181,6 +181,21 @@ else
 	ok "Speicher" "${used} % belegt"
 fi
 
+# Automatische Sicherheitsupdates des Betriebssystems (docs/setup.md, Schritt 1). Ohne apt
+# (z. B. auf dem Entwicklungs-Mac) entfällt der Punkt. "0" oder leer heißt: ausgeschaltet.
+if command -v apt-config >/dev/null 2>&1; then
+	apt_value() { apt-config dump --format '%v%n' "APT::Periodic::$1" 2>/dev/null | tail -n 1; }
+	lists=$(apt_value Update-Package-Lists)
+	upgrade=$(apt_value Unattended-Upgrade)
+	if [ "$(dpkg-query -W -f '${db:Status-Status}' unattended-upgrades 2>/dev/null)" != installed ]; then
+		warn "OS-Updates" "unattended-upgrades fehlt – keine automatischen Sicherheitsupdates (docs/setup.md, Schritt 1)"
+	elif [ "${lists:-0}" = 0 ] || [ "${upgrade:-0}" = 0 ]; then
+		warn "OS-Updates" "ausgeschaltet – sudo dpkg-reconfigure -plow unattended-upgrades („Ja“ wählen)"
+	else
+		ok "OS-Updates" "Sicherheitsupdates automatisch eingeschaltet"
+	fi
+fi
+
 if [ -f caddy/certs/site.crt ]; then
 	end=$(openssl x509 -enddate -noout -in caddy/certs/site.crt | cut -d= -f2)
 	if openssl x509 -checkend $((14 * 86400)) -noout -in caddy/certs/site.crt >/dev/null; then

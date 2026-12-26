@@ -66,7 +66,7 @@ Auf demselben Pi laufen weitere Dienste (Pi-hole, Home Assistant, evcc, Portaine
 | täglich (5 Minuten nach dem Start, dann alle 24 Stunden) | Anhänge aufräumen: abgelaufene Fotos, gelöschte nach der Zeit für „Rückgängig“, verwaiste Dateien, Zeilen ohne Datei (Issue #67) | App (`attachments/cleanup.ts`), Log `[anhaenge]` | ✅ |
 | täglich 03:30 | Backup auf das NAS | Cron, [setup.md 7.2](setup.md#72-tägliches-backup-mit-restic) | ✅ |
 | täglich | Betriebsstatus prüfen, bei Warnung melden | Cron mit `scripts/status.sh --quiet` ([Abschnitt 5](#5-überwachung)) | ✅ (nach Einrichtung) |
-| täglich | Sicherheitsupdates des Betriebssystems | unattended-upgrades ([setup.md, Schritt 1](setup.md#1-pi-prüfen-und-vorbereiten)) | ✅ |
+| täglich | Sicherheitsupdates des Betriebssystems | unattended-upgrades ([setup.md, Schritt 1](setup.md#1-pi-prüfen-und-vorbereiten)); `status.sh` warnt, wenn sie fehlen oder ausgeschaltet sind | ✅ (nach Einrichtung) |
 | wöchentlich (Mo) | Zertifikat für den Heimnetz-Zugang erneuern | Cron, `scripts/lan-cert.sh` | ✅ |
 | wöchentlich (Mo) | Dependabot-PRs prüfen und mergen | GitHub, nach [Qualität](qualitaet.md#9-checklisten-für-typische-änderungen) | – |
 | nach jedem Merge, mindestens monatlich | Update einspielen, auch das Basis-Image | `scripts/update.sh` bzw. `scripts/update.sh --rebuild` | – |
@@ -163,11 +163,11 @@ Danach den Fehler als Issue erfassen und über einen normalen PR beheben; das n�
 scripts/status.sh
 ```
 
-prüft: App antwortet (`/healthz`), Container läuft und ist gesund, Neustarts, Code- und Image-Stand (neue Commits auf `main`, Image älter als 35 Tage), Größe der Datenbank, Anhänge (Anzahl und Platz, Warnung ab 1 GB, `ATTACHMENTS_WARN_MB`), Kalender-Abgleich (Fehler, älter als 30 Minuten), letztes Backup (älter als 26 Stunden oder Fehler im Log), Speicherplatz (ab 85 %), Ablauf des Heimnetz-Zertifikats (unter 14 Tagen). Warnungen erscheinen mit ⚠️ und einem Hinweis, was zu tun ist; das Skript endet dann mit 1.
+prüft: App antwortet (`/healthz`), Container läuft und ist gesund, Neustarts, Code- und Image-Stand (neue Commits auf `main`, Image älter als 35 Tage), Größe der Datenbank, Anhänge (Anzahl und Platz, Warnung ab 1 GB, `ATTACHMENTS_WARN_MB`), Kalender-Abgleich (Fehler, älter als 30 Minuten), letztes Backup (älter als 26 Stunden oder Fehler im Log), Speicherplatz (ab 85 %), automatische Sicherheitsupdates des Betriebssystems (`unattended-upgrades` installiert und eingeschaltet), Ablauf des Heimnetz-Zertifikats (unter 14 Tagen). Warnungen erscheinen mit ⚠️ und einem Hinweis, was zu tun ist; das Skript endet dann mit 1.
 
 ### Statusseite in der App
 
-Dieselben Punkte zeigt die App Admins unter **Einstellungen → Status** (Issue #125), auch vom Handy aus. Was der Container selbst sieht, prüft die Seite bei jedem Öffnen: App (Laufzeit, Arbeitsspeicher), Größe der Datenbank, Kalender-Abgleich, Anhänge (Anzahl und Platz, Warnung ab 1 GB), Speicherplatz im Datenordner. Was nur auf dem Pi sichtbar ist (Container und Neustarts, Version und Updates, Alter des Images, Backup, Heimnetz-Zertifikat), schreibt `status.sh` bei **jedem** Lauf nach `data/host-status.json`; die Seite zeigt diesen Stand mit Zeitpunkt. Der Container bekommt dafür keine zusätzlichen Rechte (kein Docker-Socket, kein Zugriff auf Repo oder Logs). Ist der Stand älter als 26 Stunden, warnt die Seite – dann läuft der Status-Cron nicht. Kann `status.sh` die Datei nicht schreiben, warnt es selbst („Statusseite“). Die Übersicht der Einstellungen zeigt die Zahl der Warnungen.
+Dieselben Punkte zeigt die App Admins unter **Einstellungen → Status** (Issue #125), auch vom Handy aus. Was der Container selbst sieht, prüft die Seite bei jedem Öffnen: App (Laufzeit, Arbeitsspeicher), Größe der Datenbank, Kalender-Abgleich, Anhänge (Anzahl und Platz, Warnung ab 1 GB), Speicherplatz im Datenordner. Was nur auf dem Pi sichtbar ist (Container und Neustarts, Version und Updates, Alter des Images, Backup, automatische Sicherheitsupdates, Heimnetz-Zertifikat), schreibt `status.sh` bei **jedem** Lauf nach `data/host-status.json`; die Seite zeigt diesen Stand mit Zeitpunkt. Der Container bekommt dafür keine zusätzlichen Rechte (kein Docker-Socket, kein Zugriff auf Repo oder Logs). Ist der Stand älter als 26 Stunden, warnt die Seite – dann läuft der Status-Cron nicht. Kann `status.sh` die Datei nicht schreiben, warnt es selbst („Statusseite“). Die Übersicht der Einstellungen zeigt die Zahl der Warnungen.
 
 ### Täglich automatisch
 
@@ -270,6 +270,7 @@ Für Probleme bei der Einrichtung (DNS, Zertifikate, Tailscale) siehe [Fehlersuc
 | Foto-Upload meldet „Die Datei ist zu groß“ oder bricht ab | `BODY_SIZE_LIMIT` im Container (`sudo docker compose exec familienplaner env`) | steht im `Dockerfile` (6M); nach einem eigenen Build fehlt er evtl. – Image neu bauen |
 | Vorschaubilder fehlen, Logs zeigen `[anhaenge]`-Fehler | `ls -l data/anhaenge`, Rechte (UID 1000) | Rechte korrigieren (`sudo chown -R 1000:1000 data/anhaenge`); Zeilen ohne Datei entfernt das tägliche Aufräumen |
 | `scripts/status.sh` warnt bei Anhängen (über 1 GB) | Einstellungen → Anhänge | Frist verkürzen; „Behalten“-Fotos prüfen. Hart begrenzt sind Anhänge auf 2 GB |
+| `scripts/status.sh` warnt bei „OS-Updates“ | `apt-config dump \| grep Periodic` | `sudo apt install -y unattended-upgrades`, dann `sudo dpkg-reconfigure -plow unattended-upgrades` und „Ja“ wählen |
 
 Nach jeder größeren Störung: kurz als Issue festhalten (Ursache, Behebung) und, wenn sinnvoll, dieses Dokument oder `status.sh` ergänzen.
 
