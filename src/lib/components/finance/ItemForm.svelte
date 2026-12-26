@@ -11,6 +11,7 @@
 	import { roundDiv } from '#lib/finance/money.ts';
 	import { MONTH_NAMES } from '#lib/finance/months.ts';
 	import { STAGE_LABELS, type Stage } from '#lib/finance/plan.ts';
+	import MonthInput from '#lib/components/MonthInput.svelte';
 
 	interface Values {
 		kind: string;
@@ -317,27 +318,21 @@
 		<div class="grid grid-cols-2 gap-3">
 			<div>
 				<label for="item-from" class="ui-label">Gültig ab</label>
-				<input
+				<MonthInput
 					id="item-from"
 					name="validFrom"
-					type="month"
 					value={values.validFrom}
-					placeholder="JJJJ-MM"
-					class="ui-input"
-					aria-describedby={err('validFrom')}
+					describedby={err('validFrom')}
 				/>
 				{@render fieldError('validFrom')}
 			</div>
 			<div>
 				<label for="item-to" class="ui-label">Gültig bis</label>
-				<input
+				<MonthInput
 					id="item-to"
 					name="validTo"
-					type="month"
 					value={values.validTo}
-					placeholder="JJJJ-MM"
-					class="ui-input"
-					aria-describedby={err('validTo')}
+					describedby={err('validTo')}
 				/>
 				{@render fieldError('validTo')}
 			</div>

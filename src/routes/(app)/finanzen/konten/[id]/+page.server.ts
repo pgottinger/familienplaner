@@ -5,6 +5,7 @@ import {
 	deleteBalance,
 	getAccount,
 	lastClosedMonth,
+	listDeposits,
 	loadAccountSavings,
 	loadPensionView,
 	restoreBalance,
@@ -50,6 +51,7 @@ export const load: PageServerLoad = (event) => {
 	const line = (curve: TargetPoint[], month: string) =>
 		curve.find((p) => p.month === month)?.cents ??
 		(curve.length && s.latest?.month === month ? s.latest.balanceCents : null);
+	const upcoming = listDeposits(db, a.id).filter((d) => d.month >= thisMonth);
 	const owner = a.ownerPersonId
 		? (ownerOptions().find((p) => p.id === a.ownerPersonId)?.name ?? '')
 		: 'gemeinsam';
@@ -92,6 +94,10 @@ export const load: PageServerLoad = (event) => {
 			fromMonth: current.fromMonth,
 			sections: s.sectionCount
 		},
+		/** Nächste Einmalzahlung ab dem laufenden Monat und wie viele danach noch kommen. */
+		deposits: upcoming.length
+			? { month: upcoming[0].month, cents: upcoming[0].amountCents, more: upcoming.length - 1 }
+			: null,
 		/** Vermögenswirksame Leistungen (Issue #175): undefined = andere Art, null = ohne Beginn. */
 		vl:
 			a.kind === 'vl'

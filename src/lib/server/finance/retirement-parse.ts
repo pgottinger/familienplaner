@@ -6,6 +6,7 @@
 import { INCOME_TAXES, type IncomeTax } from '../../finance/deductions.ts';
 import { parseEuro } from '../../finance/money.ts';
 import { isMonth } from '../../finance/months.ts';
+import { monthField } from '../../month-input.ts';
 import {
 	HOUSINGS,
 	INCOME_KIND_LABELS,
@@ -339,7 +340,9 @@ export type IncomeValues = Record<(typeof INCOME_KEYS)[number], string>;
 /** Einnahme prüfen; die gesetzliche Rente hat eigene Felder (Anwartschaft, Tag des Briefs). */
 export function parseRetirementIncome(form: FormData, personIds: string[]) {
 	const errors: FieldErrors = {};
-	const values = Object.fromEntries(INCOME_KEYS.map((k) => [k, text(form, k)])) as IncomeValues;
+	const values = Object.fromEntries(
+		INCOME_KEYS.map((k) => [k, k === 'fromMonth' ? monthField(form, k) : text(form, k)])
+	) as IncomeValues;
 	const loaded = loadedAt(form, errors);
 	const kind = pick(errors, 'kind', INCOME_KINDS, values.kind);
 	if (!personIds.includes(values.personId)) errors.personId = 'Bitte eine Person wählen.';
@@ -360,7 +363,7 @@ export function parseRetirementIncome(form: FormData, personIds: string[]) {
 	if (values.statedOn && !isDate(values.statedOn)) errors.statedOn = 'Bitte ein Datum wählen.';
 	else if (statutory && !values.statedOn) errors.statedOn = 'Bitte das Datum des Briefs eintragen.';
 	if (!statutory && values.fromMonth && !isMonth(values.fromMonth)) {
-		errors.fromMonth = 'Bitte einen Monat wie 2049-04 eingeben.';
+		errors.fromMonth = 'Bitte Monat und Jahr wählen.';
 	}
 	const fields: RetirementIncomeFields = {
 		personId: values.personId,

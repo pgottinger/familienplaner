@@ -143,6 +143,8 @@ Danach die App am Handy öffnen und kurz prüfen. Neue Migrationen laufen beim S
 
 **Release-Notiz Steuern und Kassenbeiträge (Issue #153, Stufe 3, Migration `0032_rente_regelwerte`):** Additiv: neue Tabelle `fin_retirement_rule`, neue Spalten `fin_retirement.joint_tax` (Standard: gemeinsam) und `reform` (aus) sowie `fin_retirement_income.tax` (leer). **Das Ergebnis ändert sich:** Statt der pauschalen Prozentsätze rechnet die App Steuern und Beiträge je Einnahme; die alten Prozentsätze bleiben gespeichert, zählen aber nicht mehr. **Nach dem Update:** unter Finanzen → Rente → Einstellungen Krankenversicherung und Steuererklärung prüfen, bei privaten Renten die Besteuerung, unter Abzüge → Regelwerte den Zusatzbeitrag der eigenen Kasse eintragen. Ein Zurückrollen ohne Datenbank ist ungefährlich: Der alte Code rechnet wieder pauschal. Kein Hintergrundjob, keine neue Umgebungsvariable, kein neuer Check in `status.sh`.
 
+**Release-Notiz Einmalzahlungen in Depots (Migration `0033_depot_einmalzahlungen`):** Additiv: neue Tabelle `fin_savings_deposit`. Nach einem Zurückrollen ohne Datenbank fehlen die Einmalzahlungen im Soll, die Daten bleiben erhalten.
+
 ### Von Hand zurückrollen
 
 Fällt ein Fehler erst später auf (die App ist gesund, aber eine Funktion falsch):

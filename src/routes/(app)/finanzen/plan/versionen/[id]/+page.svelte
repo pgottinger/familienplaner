@@ -7,6 +7,7 @@
 	import { live } from '#lib/live.svelte.ts';
 	import { monthShort } from '#lib/finance/months.ts';
 	import type { PageProps } from './$types';
+	import MonthInput from '#lib/components/MonthInput.svelte';
 
 	let { data, form }: PageProps = $props();
 	live('finance');
@@ -63,15 +64,7 @@
 			</div>
 			<div>
 				<label for="v-from" class="ui-label">Gilt ab</label>
-				<input
-					id="v-from"
-					name="validFrom"
-					type="month"
-					value={values.validFrom}
-					required
-					placeholder="JJJJ-MM"
-					class="ui-input"
-				/>
+				<MonthInput id="v-from" name="validFrom" value={values.validFrom} required />
 				{#if errors.validFrom}<p class="mt-1 ui-field-error">{errors.validFrom}</p>{/if}
 			</div>
 			<input type="hidden" name="loadedMainAccountIds" value={v.mainAccountIds.join(',')} />

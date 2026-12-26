@@ -42,6 +42,7 @@ import { listCategories } from './categories.ts';
 import { itemsByPlan, listAllItems, listVersions, type FinItem } from './plans.ts';
 import { balancesByAccount } from './balances.ts';
 import { buildAccountSavings, loadInflows, type AccountSavings } from './savings-view.ts';
+import { listDeposits, type Deposit } from './deposits.ts';
 import { sectionsByAccount } from './savings-plans.ts';
 import { buildPlanView, type PlanView } from './view.ts';
 import { writeXlsx, type Cell, type Sheet } from './xlsx/xlsx.ts';
@@ -83,6 +84,8 @@ export interface ExportData {
 	persons: Map<string, string>;
 	/** Monatsstände und Sparpläne je Konto (Stufe 2), in Kontenreihenfolge. */
 	savings: AccountSavings[];
+	/** Einmalzahlungen in Depots, nach Monat. */
+	deposits: Deposit[];
 	/** Kredite fertig gerechnet (Stufe 3). */
 	loans: LoanView[];
 	/** Fördermodelle mit Fassungen und Verträge fertig gerechnet (Stufe 4). */
@@ -545,6 +548,27 @@ function savingsPlansSheet(savings: AccountSavings[]): Sheet {
 		}
 	}
 	return { name: 'Sparpläne', rows, widths: [22, 12, 14, 14, 16, 12, 14, 12, 18, 18] };
+}
+
+/** Einmalzahlungen in Depots, je Konto nach Monat. */
+function depositsSheet(deposits: Deposit[], accounts: { id: string; name: string }[]): Sheet {
+	return {
+		name: 'Einmalzahlungen',
+		widths: [22, 12, 14, 50],
+		rows: [
+			['Konto', 'Monat', 'Betrag', 'Kommentar'].map(head),
+			...accounts.flatMap((a) =>
+				deposits
+					.filter((d) => d.accountId === a.id)
+					.map((d): Cell[] => [
+						a.name,
+						{ date: `${d.month}-01` },
+						{ euro: d.amountCents },
+						d.comment || null
+					])
+			)
+		]
+	};
 }
 
 const rate = (milli: number): Cell => ({ pct: milli / 100_000, precise: true });
@@ -1052,6 +1076,7 @@ export function exportSheets(data: ExportData): Sheet[] {
 		balanceMatrixSheet(data.savings),
 		balancesSheet(data.savings),
 		savingsPlansSheet(data.savings),
+		...(data.deposits.length ? [depositsSheet(data.deposits, data.accounts)] : []),
 		...(data.loans.length
 			? [
 					loansSheet(data.loans, names),
@@ -1098,6 +1123,7 @@ export function loadExportData(db: Db, persons: Map<string, string>, now = new D
 		audit: listAudit(db, -1),
 		persons,
 		savings,
+		deposits: listDeposits(db),
 		loans: loadLoanViews(db, now),
 		models: listSubsidyModels(db),
 		pensions: loadPensionViews(db, now, plan),

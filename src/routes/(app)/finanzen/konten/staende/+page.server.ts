@@ -1,6 +1,7 @@
 import { fail } from '@sveltejs/kit';
 import { db } from '#lib/server/db/index.ts';
 import {
+	depositInflows,
 	lastClosedMonth,
 	latestEntryMonth,
 	loadSavings,
@@ -29,6 +30,7 @@ export const load: PageServerLoad = (event) => {
 		requested && isMonth(requested) && requested <= latest && requested >= `${MIN_YEAR}-01`
 			? requested
 			: lastClosedMonth(now);
+	const deposits = depositInflows(db);
 	const savings = loadSavings(db, now).filter((s) => !s.account.archivedAt);
 	return {
 		month,
@@ -38,10 +40,10 @@ export const load: PageServerLoad = (event) => {
 			const b = s.balances.find((x) => x.month === month);
 			const prev = s.balances.find((x) => x.month === addMonths(month, -1));
 			const section = sectionAt(s.sections, month);
+			const due = !!section && maskHas(section.rateMonths, Number(month.slice(5, 7)) - 1);
+			// Rate des Sparplans und Einmalzahlungen des Monats.
 			const rate =
-				section && maskHas(section.rateMonths, Number(month.slice(5, 7)) - 1)
-					? section.rateCents
-					: null;
+				(due ? section.rateCents : 0) + (deposits.get(s.account.id)?.get(month) ?? 0) || null;
 			return {
 				id: s.account.id,
 				name: s.account.name,
@@ -52,7 +54,7 @@ export const load: PageServerLoad = (event) => {
 				values: {
 					accountId: s.account.id,
 					balance: b ? euroInput(b.balanceCents) : '',
-					// „davon eingezahlt“ vorbelegt mit der Rate des Sparplans (E-11).
+					// „davon eingezahlt“ vorbelegt mit Rate und Einmalzahlungen (E-11).
 					contribution:
 						b?.contributionCents != null
 							? euroInput(b.contributionCents)

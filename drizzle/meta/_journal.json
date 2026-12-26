@@ -232,6 +232,13 @@
       "when": 1798307172466,
       "tag": "0032_rente_regelwerte",
       "breakpoints": true
+    },
+    {
+      "idx": 33,
+      "version": "6",
+      "when": 1798308178698,
+      "tag": "0033_depot_einmalzahlungen",
+      "breakpoints": true
     }
   ]
 }

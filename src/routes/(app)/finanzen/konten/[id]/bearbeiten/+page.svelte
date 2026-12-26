@@ -8,8 +8,12 @@
 
 	let { data, form }: PageProps = $props();
 
-	/** Folgen des Löschens (US-21): Ein Sparplan geht mit (E1). */
-	const consequences = $derived(data.sectionCount ? 'dem Sparplan' : '');
+	/** Folgen des Löschens (US-21): Sparplan und Einmalzahlungen gehen mit (E1). */
+	const consequences = $derived(
+		[data.sectionCount && 'dem Sparplan', data.depositCount && 'den Einmalzahlungen']
+			.filter(Boolean)
+			.join(' und ')
+	);
 </script>
 
 <svelte:head>

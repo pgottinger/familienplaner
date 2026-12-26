@@ -3,6 +3,7 @@
 	import { enhance } from '$app/forms';
 	import { ACCOUNT_KIND_LABELS, ACCOUNT_KINDS } from '#lib/finance/accounts.ts';
 	import { CHURCH_TAX_RATES, PARTIAL_EXEMPTIONS } from '#lib/finance/savings.ts';
+	import MonthInput from '#lib/components/MonthInput.svelte';
 
 	interface Props {
 		values: {
@@ -271,26 +272,22 @@
 			<p class="ui-hint">Sechs Jahre sparen, ein Jahr Ruhezeit, dann auszahlbar.</p>
 			<div>
 				<label for="acc-vl-start" class="ui-label">Erste Rate (Vertragsbeginn)</label>
-				<input
+				<MonthInput
 					id="acc-vl-start"
 					name="vlStart"
-					type="month"
 					value={values.vlStart}
-					class="ui-input"
-					aria-describedby={err('vlStart') ?? 'acc-vl-start-hint'}
+					describedby={err('vlStart') ?? 'acc-vl-start-hint'}
 				/>
 				<p id="acc-vl-start-hint" class="mt-1 ui-hint">leer = Beginn des Sparplans</p>
 				{@render fieldError('vlStart')}
 			</div>
 			<div>
 				<label for="acc-vl-available" class="ui-label">Auszahlbar ab (optional)</label>
-				<input
+				<MonthInput
 					id="acc-vl-available"
 					name="vlAvailable"
-					type="month"
 					value={values.vlAvailable}
-					class="ui-input"
-					aria-describedby={err('vlAvailable') ?? 'acc-vl-available-hint'}
+					describedby={err('vlAvailable') ?? 'acc-vl-available-hint'}
 				/>
 				<p id="acc-vl-available-hint" class="mt-1 ui-hint">
 					leer = sieben Jahre nach der ersten Rate; sonst laut Vertrag

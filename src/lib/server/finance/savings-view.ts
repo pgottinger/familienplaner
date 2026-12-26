@@ -6,6 +6,7 @@
 import type { Db } from '../auth/db-type.ts';
 import { addMonths, monthOfDate } from '../../finance/months.ts';
 import {
+	addInflows,
 	deviation,
 	FORECAST_YEARS,
 	forecastEnd,
@@ -32,6 +33,7 @@ import {
 } from '../../finance/withdrawal.ts';
 import { vlDates, vlSections, type VlDates } from '../../finance/vl.ts';
 import { listAccounts, type Account } from './accounts.ts';
+import { depositInflows } from './deposits.ts';
 import { balancesByAccount, listBalances, type Balance } from './balances.ts';
 import { calendarYear, loadSubsidyInflows, type PlanData } from './pension-view.ts';
 import { listSections, sectionsByAccount, type Section } from './savings-plans.ts';
@@ -60,7 +62,7 @@ export interface AccountSavings {
 	 * fürs Diagramm); leer ohne Sparplan und bei archivierten Konten.
 	 */
 	forecast: TargetPoint[];
-	/** Zulagen der Altersvorsorge, die ins Soll eingehen (Monat → Cent); leer ohne Vertrag. */
+	/** Weitere Einzahlungen im Soll (Monat → Cent): Zulagen und Einmalzahlungen; sonst leer. */
 	inflows: ExtraInflows;
 	/**
 	 * Fortschreibung vom neuesten Stand bis zum Ende der Prognose mit der angenommenen Rendite
@@ -138,11 +140,17 @@ export function buildAccountSavings(
 }
 
 /**
- * Zulagen der Altersvorsorge fürs Soll (Konto → Monat → Cent), so weit, wie Soll, Ziel und
- * Prognose rechnen (bis zu {@link FORECAST_YEARS} Jahre voraus).
+ * Weitere Einzahlungen fürs Soll (Konto → Monat → Cent): Zulagen der Altersvorsorge, so weit,
+ * wie Soll, Ziel und Prognose rechnen (bis zu {@link FORECAST_YEARS} Jahre voraus), und
+ * Einmalzahlungen in Depots.
  */
-export function loadInflows(db: Db, now: Date, plan?: PlanData) {
-	return loadSubsidyInflows(db, now, calendarYear(now) + FORECAST_YEARS + 1, plan);
+export function loadInflows(db: Db, now: Date, plan?: PlanData): Map<string, ExtraInflows> {
+	const subsidies = loadSubsidyInflows(db, now, calendarYear(now) + FORECAST_YEARS + 1, plan);
+	const out = new Map<string, ExtraInflows>(subsidies);
+	for (const [id, deposits] of depositInflows(db)) {
+		out.set(id, addInflows(out.get(id), deposits));
+	}
+	return out;
 }
 
 /** Alle Konten (archivierte eingeschlossen) in Spaltenreihenfolge. */

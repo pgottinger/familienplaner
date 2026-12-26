@@ -174,6 +174,16 @@ export const HELP_TOPICS: Record<string, HelpTopic> = {
 		key: 'sparplan',
 		title: 'Abschnitt bearbeiten'
 	},
+	'/(app)/finanzen/konten/[id]/sparplan/einmalzahlung/neu': {
+		area: 'finanzen',
+		key: 'sparplan',
+		title: 'Neue Einmalzahlung'
+	},
+	'/(app)/finanzen/konten/[id]/sparplan/einmalzahlung/[zid]': {
+		area: 'finanzen',
+		key: 'sparplan',
+		title: 'Einmalzahlung bearbeiten'
+	},
 	'/(app)/finanzen/konten/[id]/vorsorge': {
 		area: 'finanzen',
 		key: 'vorsorge',

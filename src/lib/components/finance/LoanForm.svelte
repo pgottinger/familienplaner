@@ -5,6 +5,7 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
 	import { CONVENTION_LABELS, LOAN_CONVENTIONS } from '#lib/finance/loan.ts';
+	import MonthInput from '#lib/components/MonthInput.svelte';
 
 	interface Props {
 		values: {
@@ -118,14 +119,12 @@
 		<div class="grid grid-cols-2 gap-3">
 			<div>
 				<label for="loan-first" class="ui-label">Erste Rate</label>
-				<input
+				<MonthInput
 					id="loan-first"
 					name="firstPaymentMonth"
-					type="month"
 					value={values.firstPaymentMonth}
 					required
-					class="ui-input"
-					aria-describedby={err('firstPaymentMonth')}
+					describedby={err('firstPaymentMonth')}
 				/>
 				{@render fieldError('firstPaymentMonth')}
 			</div>
@@ -197,13 +196,11 @@
 		<div class="grid grid-cols-2 gap-3">
 			<div>
 				<label for="loan-fixed" class="ui-label">Zinsbindung bis</label>
-				<input
+				<MonthInput
 					id="loan-fixed"
 					name="fixedUntil"
-					type="month"
 					value={values.fixedUntil}
-					class="ui-input"
-					aria-describedby={err('fixedUntil')}
+					describedby={err('fixedUntil')}
 				/>
 				{@render fieldError('fixedUntil')}
 			</div>

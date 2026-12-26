@@ -2,10 +2,14 @@ import { error, fail } from '@sveltejs/kit';
 import { db } from '#lib/server/db/index.ts';
 import {
 	accountVl,
+	deleteDeposit,
 	deleteSection,
 	getAccount,
+	getDeposit,
 	getSection,
+	listDeposits,
 	listSections,
+	restoreDeposit,
 	restoreSection
 } from '#lib/server/finance/index.ts';
 import { isUuid } from '#lib/server/finance/parse.ts';
@@ -28,7 +32,7 @@ export const load: PageServerLoad = (event) => {
 	const sections = listSections(db, a.id);
 	const vl = accountVl(a, sections);
 	return {
-		account: { id: a.id, name: a.name },
+		account: { id: a.id, name: a.name, depot: a.kind === 'depot' },
 		vl: vl && {
 			lastRate: addMonths(vl.restFrom, -1),
 			restFrom: vl.restFrom,
@@ -45,7 +49,15 @@ export const load: PageServerLoad = (event) => {
 				targetCents: s.targetCents,
 				targetMonth: s.targetMonth
 			}))
-			.reverse()
+			.reverse(),
+		/** Einmalzahlungen (nur Depots), nach Monat; vor dem ersten Abschnitt zählen sie nicht. */
+		deposits: listDeposits(db, a.id).map((d) => ({
+			id: d.id,
+			month: d.month,
+			amountCents: d.amountCents,
+			comment: d.comment,
+			beforePlan: sections.length > 0 && d.month < sections[0].fromMonth
+		}))
 	};
 };
 
@@ -74,6 +86,32 @@ export const actions: Actions = {
 		const result = restoreSection(db, token, a.id, actor);
 		if (!result.ok) return fail(409, { sectionError: result.error });
 		notifyFinance();
-		return { restored: true };
+		return { restored: 'Abschnitt' };
+	},
+	/** Einmalzahlung sofort löschen, mit „Rückgängig“. Kommt von ihrer Seite. */
+	deleteDeposit: async (event) => {
+		const actor = requireFinance(event);
+		const a = account(event.params.id);
+		const id = formId(await event.request.formData(), 'id');
+		const deposit = id && isUuid(id) ? getDeposit(db, id) : null;
+		if (!deposit || deposit.accountId !== a.id) {
+			return fail(400, { sectionError: 'Einmalzahlung nicht gefunden.' });
+		}
+		const result = deleteDeposit(db, deposit.id, actor);
+		if (!result.ok) return fail(409, { sectionError: result.error });
+		notifyFinance();
+		return { deletedDeposit: { label: result.label, token: result.token } };
+	},
+	restoreDeposit: async (event) => {
+		const actor = requireFinance(event);
+		const a = account(event.params.id);
+		const token = formId(await event.request.formData(), 'token');
+		if (!token || !isUuid(token)) {
+			return fail(400, { sectionError: 'Wiederherstellen nicht möglich.' });
+		}
+		const result = restoreDeposit(db, token, a.id, actor);
+		if (!result.ok) return fail(409, { sectionError: result.error });
+		notifyFinance();
+		return { restored: 'Einmalzahlung' };
 	}
 };
