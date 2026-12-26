@@ -283,6 +283,11 @@ export const HELP_TOPICS: Record<string, HelpTopic> = {
 		key: 'renteregeln',
 		title: 'Regelwerte'
 	},
+	'/(app)/finanzen/rente/frueher': {
+		area: 'finanzen',
+		key: 'rentefrueher',
+		title: 'Früher in Rente'
+	},
 	'/(app)/finanzen/rente/bedarf': {
 		area: 'finanzen',
 		key: 'rentebedarf',

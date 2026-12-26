@@ -850,6 +850,7 @@ try {
 		['POST', '/finanzen/rente/einstellungen'],
 		['POST', '/finanzen/rente/bedarf?/saveExtra'],
 		['GET', '/finanzen/rente/abzuege/__data.json'],
+		['GET', '/finanzen/rente/frueher/__data.json'],
 		['POST', '/finanzen/rente/regelwerte?/reform'],
 		['POST', '/finanzen/rente/regelwerte/2027'],
 		['POST', '/finanzen/rente/einnahmen/neu?/save'],
@@ -1576,6 +1577,15 @@ try {
 		const restore = await request(`${path}?/restore`, { form: { token } });
 		expect(restore.status === 200, `Rückgängig: Status ${restore.status}`);
 		expect((await request(`${path}/2099`)).status === 404, 'Beliebiges Jahr geht');
+	});
+	await check('Rente', 'Früher in Rente: Vergleich und früher aufhören', async () => {
+		const html = await (
+			await request('/finanzen/rente/frueher?aufhoeren=65&rente=67&wer=niemand')
+		).text();
+		expect(html.includes('Abschlag 14,4 %'), 'Abschlag mit 63 fehlt');
+		expect(html.includes('euer Plan'), 'Plan ist nicht markiert');
+		expect(html.includes('Bedarf, 24 Monate'), 'Zeit bis zur Rente fehlt');
+		expect(html.includes('Aus dem Vermögen nötig'), 'Summe fehlt');
 	});
 	await check('Rente', 'Bedarf: Posten anlegen, löschen und mit „Rückgängig“ zurück', async () => {
 		const path = '/finanzen/rente/bedarf';

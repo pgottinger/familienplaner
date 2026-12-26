@@ -4,7 +4,7 @@ import { finRetirement, finRetirementRule, person } from '../db/schema.ts';
 import { createTestDb } from '../db/test-db.ts';
 import type { Db } from '../auth/db-type.ts';
 import { ALL_MONTHS } from '../../finance/months.ts';
-import { itemKey, withdrawal } from '../../finance/retirement.ts';
+import { itemKey, NO_WHAT_IF, withdrawal } from '../../finance/retirement.ts';
 import { BUILT_IN_RULES, type RetirementRules } from '../../finance/retirement-rules.ts';
 import { projectCurve } from '../../finance/savings.ts';
 import { createSection } from './savings-plans.ts';
@@ -52,6 +52,7 @@ import {
 	type RetirementPersonFields,
 	type RetirementSettingsFields
 } from './retirement-parse.ts';
+import { loadEarlyRetirement } from './early-retirement.ts';
 import {
 	deleteRuleVersion,
 	listRuleVersions,
@@ -65,8 +66,10 @@ import {
 	type RuleVersionFields
 } from './retirement-rules.ts';
 import {
+	calculate,
 	loadRetirement,
 	loadRetirementScenarios,
+	loadSource,
 	planCosts,
 	salarySuggestions
 } from './retirement-view.ts';
@@ -1283,5 +1286,179 @@ describe('Regelwerte (Stufe 3)', () => {
 		expect(v.incomes[0].adjustment).toBeCloseTo(-0.044);
 		setReform(db, false, anna, NOW);
 		expect(loadRetirement(db, NOW)!.persons[0].standardMonth).toBe('2051-09');
+	});
+});
+
+describe('Früher in Rente (Stufe 3)', () => {
+	const load = (query = '') => loadEarlyRetirement(db, NOW, new URLSearchParams(query))!;
+	const statutory = (cents: number, reachedCents = cents) =>
+		saveRetirementIncome(
+			db,
+			null,
+			incomeFields({
+				kind: 'statutory',
+				amountCents: cents,
+				reachedCents,
+				statedOn: '2026-05-12'
+			}),
+			null,
+			anna,
+			NOW
+		);
+	const need = (amountCents: number) =>
+		saveRetirementExtra(db, null, { name: 'Leben', amountCents }, anna, NOW);
+	const both = (ben67: Parameters<typeof personFields>[2] = {}) => [
+		personFields(anna.id, '1984-08-14'),
+		personFields(ben.id, '1984-08-14', ben67)
+	];
+	const kv = Math.round(131_833 * 0.205);
+
+	it('ohne Einstellungen gibt es keinen Vergleich', () => {
+		expect(loadEarlyRetirement(db, NOW)).toBeNull();
+	});
+
+	it('vergleicht 63 bis 68 mit Abschlag und Zuschlag und markiert den Plan', () => {
+		setup();
+		statutory(100_000);
+		const r = load();
+		expect(r.rows.map((x) => [x.age, x.planned, x.adjustments[0].value.toFixed(3)])).toEqual([
+			[63, false, '-0.144'],
+			[64, false, '-0.108'],
+			[65, false, '-0.072'],
+			[66, false, '-0.036'],
+			[67, true, '0.000'],
+			[68, false, '0.060']
+		]);
+		const saldos = r.rows.map((x) => x.middleCents);
+		expect(saldos).toEqual([...saldos].sort((a, b) => a - b));
+		expect(saldos[4]).toBe(loadRetirement(db, NOW)!.main.saldoCents);
+		// Der Entwurf gilt nicht, der Hinweis steht trotzdem da.
+		expect(r.rows[0].tooEarly).toEqual([{ name: 'Anna', earliestYears: 64, draft: true }]);
+		expect(r.rows[1].tooEarly).toEqual([]);
+		expect(r).toMatchObject({ cuts: [0.003], standardMonths: [804], working: [{ name: 'Anna' }] });
+	});
+
+	it('mit Reformentwurf gelten höherer Abschlag und spätere Grenze', () => {
+		setup();
+		setReform(db, true, anna, NOW);
+		const r = load();
+		expect(r).toMatchObject({ cuts: [0.004], standardMonths: [815], reform: true });
+		expect(r.rows[0].tooEarly).toEqual([{ name: 'Anna', earliestYears: 64, draft: true }]);
+	});
+
+	it('nur eine Person früher: Die andere bleibt beim Plan', () => {
+		setup({}, both({ retireAgeMonths: 66 * 12 }));
+		statutory(100_000);
+		const all = load();
+		expect(all.rows[0]).toMatchObject({ age: null, planned: true });
+		expect(all.rows).toHaveLength(7);
+		const one = load(`wer=${ben.id}`);
+		expect(one.personId).toBe(ben.id);
+		expect(one.rows.find((x) => x.planned)?.age).toBe(66);
+		expect(one.rows[0].adjustments.map((a) => a.name)).toEqual(['Ben']);
+		// Anna bekommt ihre Rente unverändert, Ben hat keine.
+		expect(new Set(one.rows.slice(0, 5).map((x) => x.middleCents)).size).toBe(1);
+		expect(load('wer=unbekannt').personId).toBeNull();
+	});
+
+	it('früher aufhören: Bedarf und eigene Krankenversicherung kommen aus dem Vermögen', () => {
+		const tg = account('Tagesgeld', { kind: 'savings' });
+		balance(tg, 20_000_000);
+		setup();
+		statutory(200_000, 100_000);
+		need(200_000);
+		const r = load('aufhoeren=65&rente=67');
+		const total = 24 * (200_000 + kv);
+		expect(r).toMatchObject({ stop: 65, pension: 67 });
+		expect(r.gap).toMatchObject({
+			months: 24,
+			needCents: 24 * 200_000,
+			healthCents: 24 * kv,
+			savingCents: 0,
+			incomeCents: 0,
+			totalCents: total,
+			uncoveredCents: 0,
+			salaryMissing: []
+		});
+		// Weniger Beitragsjahre und weniger Vermögen als geplant
+		const planned = loadRetirement(db, NOW)!.main.saldoCents!;
+		expect(r.gap!.saldoCents).toBeLessThan(planned - total / 336);
+	});
+
+	it('Sparraten enden mit der Arbeit, das Geld wächst bis zur Rente weiter', () => {
+		const etf = account('ETF');
+		balance(etf, 10_000_000);
+		createSection(
+			db,
+			etf,
+			{
+				fromMonth: '2026-01',
+				startBalanceCents: null,
+				rateCents: 10_000,
+				rateMonths: ALL_MONTHS,
+				returnMilliPct: 5000,
+				targetCents: null,
+				targetMonth: null
+			},
+			anna,
+			NOW
+		);
+		setup();
+		const run = (stopYears: number | null) =>
+			calculate(loadSource(db, NOW)!, 'middle', { ...NO_WHAT_IF, stopYears });
+		const [plan, early] = [run(null), run(65)];
+		const lost = plan.assets[0].nominalCents - early.assets[0].nominalCents;
+		// 24 Raten zu 100 € samt Zinsen
+		expect(lost).toBeGreaterThan(240_000);
+		expect(lost).toBeLessThan(260_000);
+		expect(early.wealth.every((p) => p.cents >= 0)).toBe(true);
+		expect(plan.gap).toBeNull();
+	});
+
+	it('reicht das Vermögen nicht, steht dabei, wie viel fehlt; der Notgroschen bleibt', () => {
+		const tg = account('Tagesgeld', { kind: 'savings' });
+		balance(tg, 1_500_000);
+		setup({ reserveCents: 1_000_000 });
+		need(200_000);
+		const { gap } = load('aufhoeren=66&rente=67');
+		expect(gap!.uncoveredCents).toBe(12 * (200_000 + kv) - 500_000);
+	});
+
+	it('arbeitet die andere Person weiter, zählt ihr Gehalt; fehlt es, steht das dabei', () => {
+		setup({}, both({ salaryCents: 250_000 }));
+		need(200_000);
+		const query = `wer=${anna.id}&aufhoeren=65&rente=67`;
+		expect(load(query).gap).toMatchObject({
+			// Nur was gebraucht wird: Der Rest des Gehalts gleicht andere Monate nicht aus.
+			incomeCents: 24 * (200_000 + kv),
+			totalCents: 0,
+			salaryMissing: []
+		});
+		const loaded = getRetirementSettings(db)!.updatedAt.getTime();
+		saveRetirementSettings(db, { settings: FLAT, persons: both() }, loaded, [], anna, LATER);
+		expect(load(query).gap).toMatchObject({ incomeCents: 0, salaryMissing: ['Ben'] });
+	});
+
+	it('privat Versicherte zahlen ihren Beitrag ohne Zuschuss', () => {
+		setup({}, [
+			personFields(anna.id, '1984-08-14', {
+				insurance: 'private',
+				insuranceCents: 80_000,
+				insuranceSubsidyCents: 10_000,
+				insuranceGrowthMilliPct: 0
+			})
+		]);
+		expect(load('aufhoeren=66&rente=67').gap!.healthCents).toBe(12 * 80_000);
+	});
+
+	it('Aufhören nach dem Rentenbeginn wird nicht gerechnet, Unsinn fällt auf den Plan zurück', () => {
+		setup();
+		expect(load('aufhoeren=68&rente=65').gap).toBeNull();
+		expect(load('aufhoeren=x&rente=200')).toMatchObject({ stop: 65, pension: 67 });
+	});
+
+	it('sind alle in Rente, bleibt die Auswahl leer', () => {
+		setup({}, [personFields(anna.id, '1950-01-02')]);
+		expect(load()).toMatchObject({ working: [], rows: [], stop: null, pension: null, gap: null });
 	});
 });
