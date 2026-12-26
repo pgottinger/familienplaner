@@ -3,7 +3,7 @@
  * enthalten **nie Beträge** (E-16) – nur Person, Zeitpunkt, Aktion und Objekt.
  * Rollenwechsel (Stufe 0), Konten, Kategorien, Versionen, Posten, Export und Freigabe
  * (Stufe 1), Monatsstände und Sparpläne (Stufe 2), Kredite (Stufe 3), Fördermodelle, Verträge
- * und Beitragsjahre der Altersvorsorge (Stufe 4).
+ * und Beitragsjahre der Altersvorsorge (Stufe 4), Rentenrechnung (Issue #153).
  */
 import { desc } from 'drizzle-orm';
 import { finAudit } from '../db/schema.ts';
@@ -45,6 +45,7 @@ export type AuditEntity =
 	| 'subsidy_rule'
 	| 'pension'
 	| 'pension_year'
+	| 'retirement'
 	| 'export'
 	| 'session';
 

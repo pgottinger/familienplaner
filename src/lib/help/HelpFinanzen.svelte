@@ -643,6 +643,116 @@
 		<li>Ein Abschnitt beginnt nach der ersten Rate; je Monat gibt es höchstens einen.</li>
 		<li>Löschen geht sofort; auf der Liste lässt es sich 8 Sekunden rückgängig machen.</li>
 	</ul>
+{:else if key === 'rente'}
+	<p>
+		Reicht das Geld in der Rente? Die App vergleicht euren Bedarf aus dem Jahresplan mit Renten,
+		Depots und Sparkonten.
+	</p>
+	<ul>
+		<li>
+			Oben steht, wie viel im Monat fehlt oder übrig bleibt, wenn alle in Rente sind, gerundet auf
+			10 €. <strong>Heutige Kaufkraft</strong> heißt: Die Beträge lassen sich direkt mit euren heutigen
+			Ausgaben vergleichen. „Euro von …“ zeigt dieselbe Rechnung in den höheren Preisen des Rentenjahres.
+		</li>
+		<li>
+			<strong>Zeitplan:</strong> Ein neuer Abschnitt beginnt, wenn jemand in Rente geht, eine Rente dazukommt
+			oder ein Posten im Bedarf endet. Jede Zeile zeigt den Saldo ihres ersten Monats. Arbeitet eine Person
+			noch, zählt ihr Nettogehalt aus den Einstellungen mit; laufende Sparraten sind abgezogen.
+		</li>
+		<li>
+			Depots und Sparkonten werden ab dem Monat ausgezahlt, in dem auch die letzte Person in Rente
+			geht. Der Betrag steigt jedes Jahr mit der Inflation.
+		</li>
+		<li>
+			Das Ergebnis ist eine <strong>grobe Schätzung</strong>. Inflation, Rendite und Gesetze kennt
+			heute niemand für Jahrzehnte im Voraus; Steuern und Krankenversicherung stecken in pauschalen
+			Abzügen, Steuern auf Erträge während der Sparzeit fehlen. Schaut einmal im Jahr nach, ob die
+			Richtung stimmt. Die App ersetzt keine Renten-, Steuer- oder Anlageberatung.
+		</li>
+	</ul>
+{:else if key === 'renteeinstellungen'}
+	<ul>
+		<li>
+			<strong>Rente mit:</strong> Die Rente beginnt im Monat nach dem Geburtstag. Wer vor der Regelaltersgrenze
+			geht, bekommt 0,3 % Abschlag je Monat und sammelt weniger Beiträge; wer länger arbeitet, 0,5 % Zuschlag
+			je Monat. Ob die gesetzliche Rente so früh möglich ist, prüft die App nicht (meist frühestens mit
+			63 und 35 Versicherungsjahren). Eine Person ohne Geburtsdatum zählt nicht mit.
+		</li>
+		<li>
+			<strong>Krankenversicherung:</strong> Bei „privat“ zählt der Beitrag nach Abzug des Zuschusses als
+			eigener Posten im Bedarf und steigt mit einem eigenen Satz. Dann bei den pauschalen Abzügen nur
+			noch die Steuern ansetzen. Für gesetzlich Versicherte steckt der Beitrag in den pauschalen Abzügen;
+			„freiwillig gesetzlich“ kostet meist mehr, dort die Abzüge höher ansetzen.
+		</li>
+		<li>
+			<strong>Verzehr:</strong> Das Vermögen ist aufgebraucht, wenn die jüngste Person das gewählte
+			Alter erreicht. <strong>Kein Verzehr:</strong> Ihr nehmt nur die Erträge über der Inflation. Der
+			Notgroschen bleibt immer übrig.
+		</li>
+		<li>
+			<strong>Wohnen:</strong> Nur bei „mit laufendem Kredit“ zählen Kreditraten, die in die Rente reichen,
+			zum Bedarf. Bei Miete steigt die Miete mit einem eigenen Satz.
+		</li>
+		<li>
+			<strong>Rendite bis zur Rente</strong> gilt für Depots und Altersvorsorge. Tagesgeld, Festgeld und
+			Bausparen rechnen mit der Rendite aus ihrem Sparplan. Ab der Rente gilt für alles die Rendite in
+			der Rente.
+		</li>
+	</ul>
+{:else if key === 'rentebedarf'}
+	<ul>
+		<li>
+			Grundlage ist die Version des Plans, die jetzt gilt. Bei der ersten Einrichtung ordnet die App
+			jeden Posten zu: Sparraten, Umbuchungen, Kredite, die vorher enden, und Kosten der Kategorie
+			„Kinder“ entfallen, der Rest bleibt.
+		</li>
+		<li>
+			Ein Tipp auf einen Posten öffnet die Zuordnung: <strong>bleibt</strong>,
+			<strong>entfällt</strong>, ein anderer Betrag oder wieder der Vorschlag der App.
+		</li>
+		<li>
+			Kommt später ein Posten in den Plan, steht er gelb unter „noch nicht zugeordnet“ und zählt
+			erst mit, wenn ihr ihn zuordnet. Die Zuordnung hängt am Namen und gilt auch in neuen Versionen
+			des Plans.
+		</li>
+		<li>
+			Unter <strong>Kommt dazu</strong> stehen Kosten, die es im Plan nicht gibt, z. B. mehr Reisen oder
+			Gesundheit. Instandhaltung, Miete und private Krankenversicherung kommen aus den Einstellungen.
+		</li>
+	</ul>
+{:else if key === 'renteeinnahmen'}
+	<ul>
+		<li>
+			Alle Beträge im Monat vor Abzügen und in heutiger Kaufkraft. Eine Betriebsrente von 420 € ab
+			2049 ist deshalb hier weniger wert.
+		</li>
+		<li>
+			<strong>Aus euren Konten:</strong> Stand, Sparrate und Zulagen kommen aus den Konten. Das Häkchen
+			links bestimmt, ob ein Konto für die Rente zählt; Konten der Kinder zählen von sich aus nicht. Altersvorsorgekonten
+			werden einzeln ausgezahlt, Depots und Sparkonten gemeinsam.
+		</li>
+		<li>
+			<strong>Pauschale Abzüge</strong> stehen für Steuern, Kranken- und Pflegeversicherung. Die Vorgaben
+			sind Schätzwerte.
+		</li>
+	</ul>
+{:else if key === 'renteeinnahme'}
+	<ul>
+		<li>
+			<strong>Gesetzliche Rente:</strong> Die Renteninformation kommt einmal im Jahr per Post. Ihr braucht
+			das Datum und zwei Beträge aus dem Kasten: die bislang erreichte Anwartschaft und die Rente bei
+			weiteren Beiträgen wie in den letzten fünf Jahren. Die Beträge mit Rentenanpassung nicht nehmen.
+		</li>
+		<li>
+			<strong>Betriebsrente und private Rente:</strong> den garantierten oder vorsichtig geschätzten Betrag
+			aus der Standmitteilung eintragen. Solche Beträge gelten fast immer in Euro des Jahres, in dem die
+			Zahlung beginnt.
+		</li>
+		<li>
+			Eine <strong>einmalige</strong> Auszahlung geht ins Vermögen und wird mit ihm nach und nach ausgezahlt.
+		</li>
+		<li>Löschen geht sofort; auf der Liste lässt es sich 8 Sekunden rückgängig machen.</li>
+	</ul>
 {:else if key === 'kategorien'}
 	<ul>
 		<li>
@@ -657,8 +767,8 @@
 		<li>
 			<strong>Als Excel herunterladen</strong> erzeugt eine Datei mit allen Versionen im Aufbau der bisherigen
 			Tabelle, den Monatsständen mit Kommentaren, Soll und Abweichung, den Sparplänen und je Kredit Eckdaten,
-			Sondertilgungen und Tilgungsplan sowie den Fördermodellen und Zulagen je Beitragsjahr der Altersvorsorge,
-			nur mit Werten (keine Formeln). Sie wird nicht auf dem Server gespeichert.
+			Sondertilgungen und Tilgungsplan sowie den Fördermodellen und Zulagen je Beitragsjahr der Altersvorsorge
+			und der Rentenrechnung, nur mit Werten (keine Formeln). Sie wird nicht auf dem Server gespeichert.
 		</li>
 		<li>Die Datei landet im Download-Ordner des Geräts – dort gut aufbewahren oder löschen.</li>
 		<li>

@@ -1230,6 +1230,132 @@ export type FinPensionChild = typeof finPensionChild.$inferSelect;
 export type FinPensionYear = typeof finPensionYear.$inferSelect;
 
 // ---------------------------------------------------------------------------
+// Rente (Issue #153, Stufe 1): Einstellungen, Personen, Einnahmen und Zuordnung der
+// Plan-Posten. Bedarf, Vermögen, Entnahme und Saldo werden in src/lib/finance/retirement.ts
+// berechnet, nie gespeichert.
+
+/**
+ * Gemeinsame Einstellungen (R-2, R-4) und Annahmen, höchstens eine Zeile (`id` = `main`).
+ * Prozentwerte im Jahr in Tausendstel Prozent, Abzüge in Basispunkten.
+ */
+export const finRetirement = sqliteTable('fin_retirement', {
+	id: text('id').primaryKey(),
+	/** Verzehr (true) oder kein Verzehr: Dann bleibt die Kaufkraft des Vermögens erhalten. */
+	consume: integer('consume', { mode: 'boolean' }).notNull().default(true),
+	/** Verzehr bis zu diesem Alter der jüngsten Person. */
+	consumeUntilAge: integer('consume_until_age').notNull().default(95),
+	/** Notgroschen: bleibt vom frei verfügbaren Vermögen übrig, in heutiger Kaufkraft. */
+	reserveCents: integer('reserve_cents').notNull().default(0),
+	/** owned = Eigenheim abbezahlt, loan = mit laufendem Kredit, rent = Miete. */
+	housing: text('housing').notNull().default('owned'),
+	maintenanceCents: integer('maintenance_cents').notNull().default(0),
+	rentCents: integer('rent_cents').notNull().default(0),
+	rentGrowthMilliPct: integer('rent_growth_milli_pct').notNull().default(2000),
+	inflationMilliPct: integer('inflation_milli_pct').notNull().default(2000),
+	/** Jährliche Anpassung der gesetzlichen Renten. */
+	pensionGrowthMilliPct: integer('pension_growth_milli_pct').notNull().default(2000),
+	/** Rendite von Depots und Altersvorsorge bis zur Rente und des Vermögens in der Rente. */
+	returnBeforeMilliPct: integer('return_before_milli_pct').notNull().default(5000),
+	returnAfterMilliPct: integer('return_after_milli_pct').notNull().default(3000),
+	/** Pauschale Abzüge für Steuern, Kranken- und Pflegeversicherung je Einnahme. */
+	deductStatutoryBp: integer('deduct_statutory_bp').notNull().default(2000),
+	deductCompanyBp: integer('deduct_company_bp').notNull().default(2500),
+	deductPrivateBp: integer('deduct_private_bp').notNull().default(1500),
+	deductPensionBp: integer('deduct_pension_bp').notNull().default(1500),
+	deductAssetsBp: integer('deduct_assets_bp').notNull().default(1000),
+	updatedBy: text('updated_by').references(() => person.id, { onDelete: 'set null' }),
+	updatedAt: integer('updated_at', { mode: 'timestamp_ms' }).notNull()
+});
+
+/**
+ * Elternteil in der Rentenrechnung (R-1, R-3). Das Geburtsdatum steht wie beim
+ * Vorsorgevertrag nur im Finanzbereich, nicht an `person` (T-5).
+ */
+export const finRetirementPerson = sqliteTable('fin_retirement_person', {
+	personId: text('person_id')
+		.primaryKey()
+		.references(() => person.id, { onDelete: 'cascade' }),
+	birthDate: text('birth_date').notNull(),
+	/** Alter beim gewünschten Rentenbeginn in Monaten (67 Jahre = 804). */
+	retireAgeMonths: integer('retire_age_months').notNull(),
+	/** statutory = pflichtversichert (KVdR), voluntary = freiwillig gesetzlich, private = privat. */
+	insurance: text('insurance').notNull().default('statutory'),
+	/** Nur privat: Monatsbeitrag heute, Zuschuss der Rentenversicherung, Steigerung im Jahr. */
+	insuranceCents: integer('insurance_cents').notNull().default(0),
+	insuranceSubsidyCents: integer('insurance_subsidy_cents').notNull().default(0),
+	insuranceGrowthMilliPct: integer('insurance_growth_milli_pct').notNull().default(4000),
+	/** Nettogehalt für die Übergangszeit, in der erst ein Elternteil in Rente ist; leer = unbekannt. */
+	salaryCents: integer('salary_cents')
+});
+
+/** Rente oder andere Einnahme einer Person; Depots und Konten kommen aus `fin_account`. */
+export const finRetirementIncome = sqliteTable(
+	'fin_retirement_income',
+	{
+		id: text('id')
+			.primaryKey()
+			.$defaultFn(() => crypto.randomUUID()),
+		personId: text('person_id')
+			.notNull()
+			.references(() => person.id, { onDelete: 'cascade' }),
+		/** statutory (höchstens eine je Person), company, private, other. */
+		kind: text('kind').notNull(),
+		name: text('name').notNull(),
+		/** Betrag im Monat; gesetzliche Rente: bei weiteren Beiträgen bis zur Regelaltersgrenze. */
+		amountCents: integer('amount_cents').notNull(),
+		/** Nur gesetzliche Rente: bisher erreichte Anwartschaft. */
+		reachedCents: integer('reached_cents'),
+		/** Tag der Renteninformation bzw. Standmitteilung `YYYY-MM-DD`. */
+		statedOn: text('stated_on'),
+		/** today = in heutiger Kaufkraft, start = in Euro des Jahres, in dem die Zahlung beginnt. */
+		valueBasis: text('value_basis').notNull().default('today'),
+		/** monthly = Rente, once = einmalige Auszahlung (geht ins Vermögen). */
+		payout: text('payout').notNull().default('monthly'),
+		/** Erster Monat `YYYY-MM`; leer = mit dem Rentenbeginn der Person. */
+		fromMonth: text('from_month'),
+		/** Steigerung im Jahr nach Beginn. */
+		growthMilliPct: integer('growth_milli_pct').notNull().default(0),
+		note: text('note').notNull().default(''),
+		updatedBy: text('updated_by').references(() => person.id, { onDelete: 'set null' }),
+		updatedAt: integer('updated_at', { mode: 'timestamp_ms' }).notNull()
+	},
+	(t) => [index('fin_retirement_income_person_idx').on(t.personId)]
+);
+
+/**
+ * Zuordnung eines Plan-Postens. Schlüssel ist der Name in Kleinbuchstaben: So übersteht die
+ * Zuordnung neue Versionen des Plans. Ohne Zeile gilt ein Posten als „noch nicht zugeordnet“.
+ */
+export const finRetirementItem = sqliteTable('fin_retirement_item', {
+	key: text('key').primaryKey(),
+	/** auto = Vorschlag der App, keep = bleibt, amount = anderer Betrag, drop = entfällt. */
+	mode: text('mode').notNull(),
+	amountCents: integer('amount_cents'),
+	updatedBy: text('updated_by').references(() => person.id, { onDelete: 'set null' }),
+	updatedAt: integer('updated_at', { mode: 'timestamp_ms' }).notNull()
+});
+
+/** Zusätzlicher Bedarf, den es im Plan nicht gibt (z. B. Reisen, Gesundheit). */
+export const finRetirementExtra = sqliteTable('fin_retirement_extra', {
+	id: text('id')
+		.primaryKey()
+		.$defaultFn(() => crypto.randomUUID()),
+	name: text('name').notNull(),
+	amountCents: integer('amount_cents').notNull(),
+	position: real('position').notNull(),
+	updatedBy: text('updated_by').references(() => person.id, { onDelete: 'set null' }),
+	updatedAt: integer('updated_at', { mode: 'timestamp_ms' }).notNull()
+});
+
+/** Ausnahme von der Regel, welche Konten für die Rente zählen (Schalter auf „Einnahmen“). */
+export const finRetirementAccount = sqliteTable('fin_retirement_account', {
+	accountId: text('account_id')
+		.primaryKey()
+		.references(() => finAccount.id, { onDelete: 'cascade' }),
+	included: integer('included', { mode: 'boolean' }).notNull()
+});
+
+// ---------------------------------------------------------------------------
 // Issue #66: Schule (Stundenplan und Noten)
 // ---------------------------------------------------------------------------
 

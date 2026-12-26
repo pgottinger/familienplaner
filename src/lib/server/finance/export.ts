@@ -1,7 +1,7 @@
 /**
  * Excel-Export der Finanzen (Issue #114, US-8, US-19; Stufe 1: Plan, Stufe 2: Stände und
- * Sparpläne, Stufe 3: Kredite, Stufe 4: Fördermodelle und Altersvorsorge). Die Datei entsteht
- * im Speicher beim Herunterladen und wird nicht gespeichert. Nur Werte (E-15): Summen
+ * Sparpläne, Stufe 3: Kredite, Stufe 4: Fördermodelle und Altersvorsorge; Rente
+ * aus Issue #153). Die Datei entsteht im Speicher beim Herunterladen und wird nicht gespeichert. Nur Werte (E-15): Summen
  * kommen aus derselben Rechnung wie die Seiten (`view.ts`, `loan-view.ts`, T-197).
  */
 import type { Db } from '../auth/db-type.ts';
@@ -27,6 +27,8 @@ import { RHYTHM_LABELS, rhythmOf } from '../../finance/savings.ts';
 import { CONVENTION_LABELS, SPECIAL_KIND_LABELS } from '../../finance/loan.ts';
 import { describeParams } from '../../finance/subsidy.ts';
 import { listSubsidyModels, type SubsidyModel } from './pension.ts';
+import { INCOME_KIND_LABELS } from '../../finance/retirement.ts';
+import { loadRetirement, type RetirementView } from './retirement-view.ts';
 import { loadPensionViews, type PensionView } from './pension-view.ts';
 import { loadLoanViews, type LoanView } from './loan-view.ts';
 import { listAccounts, type Account } from './accounts.ts';
@@ -81,6 +83,8 @@ export interface ExportData {
 	/** Fördermodelle mit Fassungen und Verträge fertig gerechnet (Stufe 4). */
 	models: SubsidyModel[];
 	pensions: PensionView[];
+	/** Rentenrechnung (Issue #153), null ohne Einstellungen. */
+	retirement: RetirementView | null;
 }
 
 function accountsSheet(data: ExportData): Sheet {
@@ -849,6 +853,67 @@ function subsidiesSheet(views: PensionView[]): Sheet {
 }
 
 /** Alle Blätter der Datei (Stufe 1 bis 4). */
+/**
+ * Blatt „Rente“ (Issue #153): Personen, Zeitabschnitte, Bedarf und Einnahmen im Monat in
+ * heutiger Kaufkraft, dieselbe Rechnung wie die Seite.
+ */
+function retirementSheet(v: RetirementView): Sheet {
+	const names = new Map(v.persons.map((p) => [p.personId, p.name]));
+	const s = v.settings;
+	return {
+		name: 'Rente',
+		widths: [40, 16, 16, 16, 16, 16, 30],
+		freezeCols: 1,
+		rows: [
+			[section('Alle Beträge im Monat in heutiger Kaufkraft')],
+			[],
+			['Person', 'Geburtsdatum', 'Rente ab'].map(head),
+			...v.persons.map((p): Cell[] => [p.name, { date: p.birthDate }, monthShort(p.start)]),
+			[],
+			['Annahme im Jahr', 'Wert'].map(head),
+			['Inflation', { pct: s.inflationMilliPct / 100_000 }],
+			['Renten steigen um', { pct: s.pensionGrowthMilliPct / 100_000 }],
+			['Rendite bis zur Rente', { pct: s.returnBeforeMilliPct / 100_000 }],
+			['Rendite in der Rente', { pct: s.returnAfterMilliPct / 100_000 }],
+			[],
+			['Zeitabschnitt', 'Bedarf', 'Einnahmen', 'Gehalt', 'Sparraten', 'Saldo'].map(head),
+			...v.phases.map((p): Cell[] => [
+				p.to ? `${monthShort(p.from)} bis ${monthShort(p.to)}` : `ab ${monthShort(p.from)}`,
+				{ euro: p.needCents },
+				{ euro: p.incomeCents },
+				euro(p.salaryCents),
+				euro(p.savingCents),
+				p.saldoCents === null ? null : { euro: p.saldoCents }
+			]),
+			[],
+			[`Einnahmen ab ${monthShort(v.main.from)}`, 'vor Abzügen', 'nach Abzügen'].map(head),
+			...v.main.incomes.map((i): Cell[] => [i.label, { euro: i.grossCents }, { euro: i.netCents }]),
+			[],
+			['Rente laut Mitteilung', 'Betrag', 'Person', 'Art', 'Stand'].map(head),
+			...v.incomes.map(({ row }): Cell[] => [
+				row.name,
+				{ euro: row.amountCents },
+				names.get(row.personId) ?? '',
+				INCOME_KIND_LABELS[row.kind],
+				row.statedOn ? { date: row.statedOn } : null
+			]),
+			[],
+			['Bedarf', 'heute im Plan', 'in der Rente', 'Kategorie', '', '', 'Grund'].map(head),
+			...v.lines.map((l): Cell[] => [
+				l.name,
+				{ euro: l.todayCents },
+				l.state === 'open' ? 'offen' : { euro: l.cents },
+				l.category,
+				null,
+				null,
+				l.reason
+			]),
+			...v.settingCosts.map((c): Cell[] => [c.name, null, { euro: c.cents }]),
+			...v.extras.map((e): Cell[] => [e.name, null, { euro: e.amountCents }])
+		]
+	};
+}
+
 export function exportSheets(data: ExportData): Sheet[] {
 	const names = new Map(data.accounts.map((a) => [a.id, a.name]));
 	const views = [...data.views].sort((a, b) =>
@@ -930,6 +995,7 @@ export function exportSheets(data: ExportData): Sheet[] {
 				]
 			: []),
 		...(data.models.length ? [modelsSheet(data.models)] : []),
+		...(data.retirement ? [retirementSheet(data.retirement)] : []),
 		...(data.pensions.length
 			? [pensionsSheet(data.pensions, data.persons), subsidiesSheet(data.pensions)]
 			: []),
@@ -969,7 +1035,8 @@ export function loadExportData(db: Db, persons: Map<string, string>, now = new D
 		savings,
 		loans: loadLoanViews(db, now),
 		models: listSubsidyModels(db),
-		pensions: loadPensionViews(db, now, plan)
+		pensions: loadPensionViews(db, now, plan),
+		retirement: loadRetirement(db, now)
 	};
 }
 
