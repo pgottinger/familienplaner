@@ -10,7 +10,7 @@ import { getCalendarStatus, type CalendarStatus } from '../calendar/index.ts';
  *
  * Was der Container selbst sieht (App, Datenbank, Kalender, Anhänge, Speicherplatz), prüft die App
  * bei jedem Aufruf. Was nur auf dem Pi sichtbar ist (Container, Updates, Image, Backup,
- * Zertifikat), schreibt `scripts/status.sh` bei jedem Lauf nach `data/host-status.json`;
+ * Sicherheitsupdates des Betriebssystems, Zertifikat), schreibt `scripts/status.sh` bei jedem Lauf nach `data/host-status.json`;
  * die Seite zeigt diesen Stand mit Zeitpunkt.
  */
 

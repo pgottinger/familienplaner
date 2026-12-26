@@ -170,7 +170,7 @@ Die Schritte stehen in der [Einrichtung](setup.md); hier die Grundsätze.
   - Ports nur an `127.0.0.1` bzw. die LAN-IP gebunden.
 - **Geheimnisse:** `.env`, `caddy/certs/`, `backup.env` und `.restic-password` nur auf dem Pi im Repo-Verzeichnis, Rechte `600`, nie eingecheckt (`.gitignore`, Geheimnissuche) und nicht im Docker-Image (`.dockerignore`). `backup.env` und `.restic-password` sind bewusst nicht in `.env`, weil diese Datei in den App-Container gelangt. Wer die Datenbank liest, hat auch den Google-Schlüssel (`app_setting`) und kann die PINs durchprobieren – deshalb gehören Datenbank-Kopien (`data/`, `backups/`, Testkopien) wie Geheimnisse behandelt. `update.sh` legt `backups/` mit Rechten `700` und die Sicherungen mit `600` an, `backup.sh` arbeitet mit `umask 077` (TM-08, #100). Das restic-Passwort zusätzlich offline aufbewahren.
 - **Updates:**
-  - Pi-Betriebssystem automatisch (unattended-upgrades), Tailscale mit `--auto-update`.
+  - Pi-Betriebssystem automatisch (unattended-upgrades; `scripts/status.sh` warnt, wenn es fehlt oder ausgeschaltet ist), Tailscale mit `--auto-update`.
   - App: `scripts/update.sh`, monatlich `scripts/update.sh --rebuild` – baut mit aktuellem Basis-Image `node:24-slim` und holt damit dessen Sicherheitsupdates ([Betriebskonzept](betrieb.md#4-updates-einspielen-und-zurückrollen)).
   - Caddy-Image: `sudo docker compose pull caddy` beim Update.
 - **Backups:** täglich mit restic, verschlüsselt, auf das NAS; Wiederherstellung einmal im Jahr probeweise.
