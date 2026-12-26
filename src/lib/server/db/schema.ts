@@ -1244,6 +1244,9 @@ export const finRetirement = sqliteTable('fin_retirement', {
 	consume: integer('consume', { mode: 'boolean' }).notNull().default(true),
 	/** Verzehr bis zu diesem Alter der jüngsten Person. */
 	consumeUntilAge: integer('consume_until_age').notNull().default(95),
+	/** Eigene Einstellung für Altersvorsorgekonten; Alter null = wie `consumeUntilAge`. */
+	pensionConsume: integer('pension_consume', { mode: 'boolean' }).notNull().default(true),
+	pensionUntilAge: integer('pension_until_age'),
 	/** Notgroschen: bleibt vom frei verfügbaren Vermögen übrig, in heutiger Kaufkraft. */
 	reserveCents: integer('reserve_cents').notNull().default(0),
 	/** owned = Eigenheim abbezahlt, loan = mit laufendem Kredit, rent = Miete. */

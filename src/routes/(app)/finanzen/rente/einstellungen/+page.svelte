@@ -156,15 +156,15 @@
 			</fieldset>
 		{/each}
 
-		<fieldset class="space-y-3 ui-card">
-			<legend class="float-left mb-1 w-full text-lg font-semibold">Vermögen</legend>
+		<fieldset class="group space-y-3 ui-card">
+			<legend class="float-left mb-1 w-full text-lg font-semibold">Depots und Sparkonten</legend>
 			<div class="clear-both space-y-3">
 				{@render option(
 					'consume',
 					'yes',
 					values.consume,
 					'Verzehr',
-					'Das Vermögen wird nach und nach aufgebraucht.'
+					'Das Geld wird nach und nach aufgebraucht.'
 				)}
 				{@render option(
 					'consume',
@@ -175,13 +175,44 @@
 				)}
 				{#if errors.consume}<p class="ui-field-error">{errors.consume}</p>{/if}
 			</div>
-			{@render field(
-				'consumeUntilAge',
-				'Reicht bis Alter (jüngste Person)',
-				values.consumeUntilAge,
-				`${data.consumeUntil ? `Bis ${monthShort(data.consumeUntil)}. ` : ''}Altersvorsorgekonten werden immer bis zu diesem Alter ausgezahlt.`
-			)}
+			<div class="hidden group-has-[[value=yes]:checked]:block">
+				{@render field(
+					'consumeUntilAge',
+					'Reicht bis Alter (jüngste Person)',
+					values.consumeUntilAge,
+					data.consumeUntil ? `Bis ${monthShort(data.consumeUntil)}.` : ''
+				)}
+			</div>
 			{@render field('reserve', 'Notgroschen, bleibt immer übrig (€)', values.reserve)}
+		</fieldset>
+
+		<fieldset class="group space-y-3 ui-card">
+			<legend class="float-left mb-1 w-full text-lg font-semibold">Altersvorsorgekonten</legend>
+			<div class="clear-both space-y-3">
+				{@render option(
+					'pensionConsume',
+					'yes',
+					values.pensionConsume,
+					'Verzehr',
+					'Das Geld wird nach und nach aufgebraucht.'
+				)}
+				{@render option(
+					'pensionConsume',
+					'no',
+					values.pensionConsume,
+					'Kein Verzehr',
+					'Ihr nehmt nur die Erträge über der Inflation. Die Kaufkraft bleibt erhalten.'
+				)}
+				{#if errors.pensionConsume}<p class="ui-field-error">{errors.pensionConsume}</p>{/if}
+			</div>
+			<div class="hidden group-has-[[value=yes]:checked]:block">
+				{@render field(
+					'pensionUntilAge',
+					'Reicht bis Alter (jüngste Person)',
+					values.pensionUntilAge,
+					data.pensionUntil ? `Bis ${monthShort(data.pensionUntil)}.` : ''
+				)}
+			</div>
 		</fieldset>
 
 		<fieldset class="group space-y-3 ui-card">
@@ -226,7 +257,7 @@
 			<div class="clear-both grid grid-cols-2 items-end gap-3">
 				{@render field('inflation', 'Inflation (%)', values.inflation)}
 				{@render field('pensionGrowth', 'Renten steigen um (%)', values.pensionGrowth)}
-				{@render field('returnBefore', 'Rendite bis zur Rente (%)', values.returnBefore)}
+				{@render field('returnBefore', 'Rendite ohne Sparplan (%)', values.returnBefore)}
 				{@render field('returnAfter', 'Rendite in der Rente (%)', values.returnAfter)}
 			</div>
 		</fieldset>

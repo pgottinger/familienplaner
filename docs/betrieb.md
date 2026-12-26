@@ -135,6 +135,8 @@ Danach die App am Handy öffnen und kurz prüfen. Neue Migrationen laufen beim S
 
 **Release-Notiz Rente (Issue #153, Stufe 1, Migration `0028_rente`):** Additiv: nur neue Tabellen `fin_retirement`, `fin_retirement_person`, `fin_retirement_income`, `fin_retirement_item`, `fin_retirement_extra`, `fin_retirement_account`; bestehende Tabellen bleiben unverändert. **Nach dem Update:** unter Finanzen → Rente → Einrichten Geburtsdaten und Annahmen eintragen, danach die Renteninformationen und den Bedarf prüfen. Ein Zurückrollen ohne Datenbank ist ungefährlich: Der alte Code fasst die Tabellen nicht an; nur ein Löschen einer Person oder eines Kontos entfernt die zugehörigen Zeilen mit (`cascade`). Kein Hintergrundjob (alles wird beim Aufruf berechnet), keine neue Umgebungsvariable, kein neuer Check in `status.sh`.
 
+**Release-Notiz Entnahme je Konto (Issue #153, Migration `0029_rente_entnahme`):** Additiv: zwei neue Spalten in `fin_retirement`. Die bisherige Einstellung bleibt, Altersvorsorgekonten rechnen zunächst weiter mit Verzehr bis zum selben Alter. **Das Ergebnis kann sich ändern:** Depots und Altersvorsorge wachsen jetzt mit der Rendite aus ihrem Sparplan statt mit der gemeinsamen Annahme.
+
 ### Von Hand zurückrollen
 
 Fällt ein Fehler erst später auf (die App ist gesund, aber eine Funktion falsch):

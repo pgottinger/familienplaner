@@ -4,7 +4,9 @@ import { person } from '../db/schema.ts';
 import { createTestDb } from '../db/test-db.ts';
 import type { Db } from '../auth/db-type.ts';
 import { ALL_MONTHS } from '../../finance/months.ts';
-import { itemKey } from '../../finance/retirement.ts';
+import { itemKey, withdrawal } from '../../finance/retirement.ts';
+import { projectCurve } from '../../finance/savings.ts';
+import { createSection } from './savings-plans.ts';
 import { createAccount, deleteAccount } from './accounts.ts';
 import { listAudit } from './audit.ts';
 import { saveBalances } from './balances.ts';
@@ -457,6 +459,100 @@ describe('Rente berechnen', () => {
 		expect(v.assetsDrawCents).toBe(0);
 	});
 
+	/** Zwei Konten mit bekanntem Stand; Sparplan nur mit Rendite, ohne Rate. */
+	function pots() {
+		account('Giro', { kind: 'giro' });
+		const etf = account('ETF');
+		const tg = account('Tagesgeld', { kind: 'savings' });
+		const av = account('AV-Depot', { kind: 'pension' });
+		balance(etf, 3_360_000);
+		balance(tg, 672_000);
+		balance(av, 6_720_000);
+		return { etf, tg, av };
+	}
+
+	it('jedes Konto hat eine eigene Entnahme, der Notgroschen kommt zuerst vom Sparkonto', () => {
+		pots();
+		setup({ reserveCents: 1_008_000 });
+		const v = loadRetirement(db, NOW)!;
+		expect(
+			new Map(v.draws.map((d) => [d.name, [d.reserveCents, d.drawCents, d.flatCents]]))
+		).toEqual(
+			new Map([
+				['AV-Depot', [0, 20_000, 20_000]],
+				['Tagesgeld', [672_000, 0, 0]],
+				['ETF', [336_000, 9_000, 9_000]]
+			])
+		);
+		expect(v.assetsDrawCents).toBe(9_000);
+		expect(v.main.incomes.map((i) => i.label).sort()).toEqual(['AV-Depot', 'ETF']);
+	});
+
+	it('Altersvorsorge ist getrennt einstellbar und endet sichtbar, wenn sie kürzer reicht', () => {
+		pots();
+		setup({ consume: false, returnAfterMilliPct: 3000, pensionUntilAge: 85 });
+		const v = loadRetirement(db, NOW)!;
+		// ETF ohne Verzehr, ohne Inflation: nur der Ertrag; AV-Depot 18 Jahre aufgebraucht
+		const draw = new Map(v.draws.map((d) => [d.name, d.drawCents]));
+		expect(draw.get('ETF')).toBe(withdrawal(3_360_000, 3000, 0, null));
+		expect(draw.get('AV-Depot')).toBe(withdrawal(6_720_000, 3000, 0, 216));
+		expect(v.phases.map((p) => [p.from, p.to])).toEqual([
+			['2051-09', '2069-08'],
+			['2069-09', null]
+		]);
+		expect(v.phases[1].incomes.some((i) => i.label === 'AV-Depot')).toBe(false);
+	});
+
+	it('beide ohne Verzehr: kein Ende im Zeitplan', () => {
+		pots();
+		setup({ consume: false, pensionConsume: false, returnAfterMilliPct: 3000 });
+		const v = loadRetirement(db, NOW)!;
+		expect(v.phases).toHaveLength(1);
+		expect(v.draws.find((d) => d.name === 'AV-Depot')?.drawCents).toBe(
+			withdrawal(6_720_000, 3000, 0, null)
+		);
+	});
+
+	it('ohne Inflationsausgleich ist die Entnahme am Anfang höher, der Saldo bleibt gleich', () => {
+		pots();
+		setup({ consume: false, returnAfterMilliPct: 3000, inflationMilliPct: 2000 });
+		const v = loadRetirement(db, NOW)!;
+		const etf = v.draws.find((d) => d.name === 'ETF')!;
+		const asset = v.assets.find((a) => a.name === 'ETF')!;
+		expect(etf.drawCents).toBe(withdrawal(asset.capitalCents, 3000, 2000, null));
+		expect(etf.flatCents).toBe(withdrawal(asset.capitalCents, 3000, 0, null));
+		expect(etf.flatCents).toBeGreaterThan(etf.drawCents * 2);
+		expect(asset.nominalCents).toBeGreaterThan(asset.capitalCents);
+		expect(v.main.incomes.find((i) => i.label === 'ETF')?.grossCents).toBe(etf.drawCents);
+	});
+
+	it('mit Sparplan gilt dessen Rendite, sonst die aus den Einstellungen', () => {
+		const { etf } = pots();
+		const section = {
+			fromMonth: '2026-01',
+			startCents: null,
+			rateCents: 0,
+			rateMonths: ALL_MONTHS,
+			returnMilliPct: 7000,
+			targetCents: null,
+			targetMonth: null
+		};
+		expect(createSection(db, etf, { ...section, startBalanceCents: null }, anna, NOW).ok).toBe(
+			true
+		);
+		setup({ returnBeforeMilliPct: 5000 });
+		const v = loadRetirement(db, NOW)!;
+		expect(new Map(v.assets.map((a) => [a.name, a.returnMilliPct]))).toEqual(
+			new Map([
+				['ETF', 7000],
+				['Tagesgeld', 0],
+				['AV-Depot', 5000]
+			])
+		);
+		const curve = projectCurve([section], { month: '2026-11', cents: 3_360_000 }, '2051-08');
+		expect(v.assets.find((a) => a.name === 'ETF')?.nominalCents).toBe(curve.at(-1)?.cents);
+	});
+
 	it('Konten von Kindern zählen nicht, abgewählte auch nicht, Giro nie', () => {
 		account('ETF Tom', { ownerPersonId: tom.id });
 		const etf = account('ETF Eltern');
@@ -516,7 +612,9 @@ describe('Rente berechnen', () => {
 		);
 		const v = loadRetirement(db, NOW)!;
 		expect(v.assetsCents).toBe(3_360_000);
-		expect(v.main.incomes).toMatchObject([{ id: 'assets', grossCents: 10_000 }]);
+		expect(v.main.incomes).toMatchObject([
+			{ label: 'Betriebsrente', group: 'assets', grossCents: 10_000 }
+		]);
 	});
 
 	it('Miete und private Krankenversicherung nach Zuschuss kommen aus den Einstellungen', () => {
@@ -583,6 +681,7 @@ describe('Formulare', () => {
 		form({
 			consume: 'yes',
 			consumeUntilAge: '95',
+			pensionConsume: 'no',
 			reserve: '10.000',
 			housing: 'owned',
 			inflation: '2,0',
@@ -599,6 +698,8 @@ describe('Formulare', () => {
 		expect(r.loaded).toBe(5);
 		expect(r.fields?.settings).toMatchObject({
 			consume: true,
+			pensionConsume: false,
+			pensionUntilAge: 95,
 			reserveCents: 1_000_000,
 			inflationMilliPct: 2000,
 			returnBeforeMilliPct: 5000
@@ -627,8 +728,9 @@ describe('Formulare', () => {
 	it('Einstellungen: Fehler stehen am Feld', () => {
 		const r = parseRetirementSettings(
 			settingsForm({
-				consume: 'x',
+				consume: 'yes',
 				consumeUntilAge: '40',
+				pensionConsume: 'x',
 				reserve: '-5',
 				maintenance: 'viel',
 				inflation: '99',
@@ -641,11 +743,11 @@ describe('Formulare', () => {
 		expect(r.fields).toBeNull();
 		expect(Object.keys(r.errors).sort()).toEqual([
 			'birthDate-a',
-			'consume',
 			'consumeUntilAge',
 			'form',
 			'inflation',
 			'maintenance',
+			'pensionConsume',
 			'reserve',
 			'retireYears-a'
 		]);

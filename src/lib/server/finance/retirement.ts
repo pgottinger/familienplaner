@@ -67,6 +67,8 @@ export interface RetirementPersonRow extends RetirementPersonFields {
 export const DEFAULT_SETTINGS: RetirementSettingsFields = {
 	consume: true,
 	consumeUntilAge: 95,
+	pensionConsume: true,
+	pensionUntilAge: 95,
 	reserveCents: 0,
 	housing: 'owned',
 	maintenanceCents: 0,
@@ -84,6 +86,8 @@ export function getRetirementSettings(db: Db): RetirementSettings | null {
 	return {
 		consume: r.consume,
 		consumeUntilAge: r.consumeUntilAge,
+		pensionConsume: r.pensionConsume,
+		pensionUntilAge: r.pensionUntilAge ?? r.consumeUntilAge,
 		reserveCents: r.reserveCents,
 		housing: oneOf<Housing>(HOUSINGS, r.housing, 'owned'),
 		maintenanceCents: r.maintenanceCents,
