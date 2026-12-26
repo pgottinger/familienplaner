@@ -1,10 +1,11 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { eq } from 'drizzle-orm';
-import { finRetirement, person } from '../db/schema.ts';
+import { finRetirement, finRetirementRule, person } from '../db/schema.ts';
 import { createTestDb } from '../db/test-db.ts';
 import type { Db } from '../auth/db-type.ts';
 import { ALL_MONTHS } from '../../finance/months.ts';
 import { itemKey, withdrawal } from '../../finance/retirement.ts';
+import { BUILT_IN_RULES, type RetirementRules } from '../../finance/retirement-rules.ts';
 import { projectCurve } from '../../finance/savings.ts';
 import { createSection } from './savings-plans.ts';
 import { createAccount, deleteAccount } from './accounts.ts';
@@ -36,14 +37,12 @@ import {
 	listRetirementPersons,
 	restoreRetirementExtra,
 	restoreRetirementIncome,
-	saveDeductions,
 	saveRetirementExtra,
 	saveRetirementIncome,
 	saveRetirementSettings,
 	setRetirementAccount
 } from './retirement.ts';
 import {
-	parseDeductions,
 	parseItemRule,
 	parseRetirementExtra,
 	parseRetirementIncome,
@@ -53,6 +52,18 @@ import {
 	type RetirementPersonFields,
 	type RetirementSettingsFields
 } from './retirement-parse.ts';
+import {
+	deleteRuleVersion,
+	listRuleVersions,
+	markRulesChecked,
+	parseRuleVersion,
+	restoreRuleVersion,
+	ruleFormValues,
+	ruleVersionFor,
+	saveRuleVersion,
+	setReform,
+	type RuleVersionFields
+} from './retirement-rules.ts';
 import {
 	loadRetirement,
 	loadRetirementScenarios,
@@ -114,6 +125,7 @@ const incomeFields = (extra: Partial<RetirementIncomeFields> = {}): RetirementIn
 	payout: 'monthly',
 	fromMonth: null,
 	growthMilliPct: 0,
+	tax: null,
 	note: '',
 	...extra
 });
@@ -190,7 +202,8 @@ describe('Einstellungen speichern', () => {
 		expect(r).toEqual({ ok: true, id: 'main' });
 		expect(getRetirementSettings(db)).toMatchObject({
 			...FLAT,
-			deductions: { statutory: 2000, company: 2500, private: 1500, pension: 1500, assets: 1000 }
+			jointTax: true,
+			reform: false
 		});
 		expect([...listItemRules(db)].map(([k, v]) => [k, v.mode])).toEqual([
 			['strom', 'auto'],
@@ -226,15 +239,6 @@ describe('Einstellungen speichern', () => {
 			field: 'form'
 		});
 		expect(saveRetirementSettings(db, again, T - 1, [], anna, LATER).ok).toBe(false);
-	});
-
-	it('speichert pauschale Abzüge nur mit Einstellungen und aktuellem Stand', () => {
-		const d = { statutory: 1800, company: 0, private: 0, pension: 0, assets: 0 };
-		expect(saveDeductions(db, d, null, anna, NOW).ok).toBe(false);
-		setup();
-		expect(saveDeductions(db, d, T - 1, anna, LATER).ok).toBe(false);
-		expect(saveDeductions(db, d, T, anna, LATER).ok).toBe(true);
-		expect(getRetirementSettings(db)?.deductions).toEqual(d);
 	});
 
 	it('beim Löschen einer Person verschwinden ihre Angaben und Einnahmen', () => {
@@ -445,9 +449,14 @@ describe('Rente berechnen', () => {
 		// Bis Anna 95 ist: 09/2051 bis 08/2079 = 336 Monate
 		expect(v.consumeUntil).toBe('2079-08');
 		expect(v.assetsDrawCents).toBe(Math.round(6_840_000 / 336));
-		// Betriebsrente 400 € − 25 %, Entnahme − 10 %
-		expect(v.main.incomeCents).toBe(30_000 + 18_321);
-		expect(v.main.saldoCents).toBe(48_321 - 60_000);
+		// Betriebsrente 400 €: 17,5 % auf 202,25 € über dem Freibetrag (2026: 197,75 €) und 3,6 %
+		// Pflege auf alles. Steuern fallen nicht an: Alles bleibt unter dem Grundfreibetrag, und
+		// ohne Rendite gibt es keine Gewinne.
+		const health = Math.round((40_000 - 19_775) * 0.175);
+		const net = 40_000 - health - 1_440 + Math.round(6_840_000 / 336);
+		expect(v.rules.fromYear).toBe(2026);
+		expect(v.main.incomeCents).toBe(net);
+		expect(v.main.saldoCents).toBe(net - 60_000);
 	});
 
 	it('ohne Verzehr und ohne Ertrag über der Inflation gibt es keine Entnahme', () => {
@@ -752,13 +761,13 @@ describe('Szenarien und Ausprobieren', () => {
 		setup();
 		const before = getRetirementSettings(db);
 		const all = tryOut('sparen=200');
-		// 01/2027 bis 08/2051 = 296 Raten, Entnahme über 336 Monate, 10 % Abzug
+		// 01/2027 bis 08/2051 = 296 Raten, Entnahme über 336 Monate, keine Gewinne
 		expect(all.middle.wealthCents).toBe(296 * 20_000);
 		const draw = Math.round((296 * 20_000) / 336);
 		expect(all.middle.main.incomes).toMatchObject([
 			{ id: 'whatif', label: '200 € mehr sparen', grossCents: draw }
 		]);
-		expect(all.middle.main.saldoCents).toBe(Math.round(draw * 0.9));
+		expect(all.middle.main.saldoCents).toBe(draw);
 		expect(all.planned.main.saldoCents).toBe(0);
 		expect(getRetirementSettings(db)).toEqual(before);
 		expect(loadRetirement(db, NOW)!.main.saldoCents).toBe(0);
@@ -1012,14 +1021,6 @@ describe('Formulare', () => {
 			'name'
 		);
 	});
-
-	it('pauschale Abzüge bis 60 %, leer heißt 0', () => {
-		expect(parseDeductions(form({ statutory: '19,5', loaded: '7' }))).toMatchObject({
-			loaded: 7,
-			fields: { statutory: 1950, company: 0 }
-		});
-		expect(parseDeductions(form({ assets: '61' })).errors).toHaveProperty('assets');
-	});
 });
 
 describe('Vermögenswirksame Leistungen in der Rente (Issue #175)', () => {
@@ -1048,5 +1049,239 @@ describe('Vermögenswirksame Leistungen in der Rente (Issue #175)', () => {
 		const reserved = new Map(loadRetirement(db, NOW)!.draws.map((d) => [d.name, d.reserveCents]));
 		expect(reserved.get('Tagesgeld')).toBe(100_000);
 		expect(reserved.get('VL')).toBe(0);
+	});
+});
+
+describe('Abzüge in der Gesamtrechnung (Stufe 3)', () => {
+	const section = {
+		fromMonth: '2026-01',
+		startCents: null,
+		startBalanceCents: null,
+		rateCents: 0,
+		rateMonths: ALL_MONTHS,
+		returnMilliPct: 0,
+		targetCents: null,
+		targetMonth: null
+	};
+
+	it('aus einem Depot ist nur der Gewinn steuerpflichtig, mit dem Einstand aus dem Sparplan', () => {
+		const etf = account('ETF');
+		balance(etf, 100_000_000);
+		// Laut Sparplan sind 11/2026 erst 11 × 10.000 € eingezahlt: 89 % sind Gewinn.
+		createSection(db, etf, { ...section, rateCents: 1_000_000 }, anna, NOW);
+		setup();
+		const v = loadRetirement(db, NOW)!;
+		const asset = v.assets.find((a) => a.id === etf)!;
+		expect(asset.gainShare).toBeCloseTo(1 - (11 + 297) / (100 + 297), 5);
+		const draw = v.main.incomes.find((i) => i.id === etf)!;
+		const gain = draw.grossCents * asset.gainShare * 0.7; // Aktienfonds: 30 % frei
+		const liable = gain - 100_000 / 12;
+		expect(draw.deduction.capitalTaxCents).toBeCloseTo(liable * 0.26375, -1);
+		expect(draw.deduction.taxCents).toBe(0);
+	});
+
+	it('ohne Sparplan zählt nur der Zuwachs ab heute als Gewinn, Sparkonten haben keinen', () => {
+		const etf = account('ETF');
+		const tg = account('Tagesgeld', { kind: 'savings' });
+		balance(etf, 1_000_000);
+		balance(tg, 1_000_000);
+		createSection(db, tg, { ...section, returnMilliPct: 2000 }, anna, NOW);
+		setup({ returnBeforeMilliPct: 5000 });
+		const v = loadRetirement(db, NOW)!;
+		const share = new Map(v.assets.map((a) => [a.name, a.gainShare]));
+		expect(share.get('Tagesgeld')).toBe(0);
+		const { nominalCents } = v.assets.find((a) => a.id === etf)!;
+		expect(share.get('ETF')).toBeCloseTo(1 - 1_000_000 / nominalCents, 6);
+	});
+
+	it('ein Sparplan vor dem ersten Stand rechnet mit seinen Einzahlungen', () => {
+		const etf = account('ETF');
+		createSection(db, etf, { ...section, rateCents: 10_000, returnMilliPct: 5000 }, anna, NOW);
+		setup();
+		const a = loadRetirement(db, NOW)!.assets.find((x) => x.id === etf)!;
+		expect(a.gainShare).toBeCloseTo(1 - (308 * 10_000) / a.nominalCents, 6);
+	});
+
+	it('eine einmalige Auszahlung hat erst Gewinne, wenn sie bis zur Rente angelegt bleibt', () => {
+		setup({ returnBeforeMilliPct: 5000 });
+		const once = (name: string, fromMonth: string | null) =>
+			saveRetirementIncome(
+				db,
+				null,
+				incomeFields({ name, payout: 'once', amountCents: 50_000_000, fromMonth }),
+				null,
+				anna,
+				NOW
+			);
+		once('Früh', '2041-09');
+		once('Rentenbeginn', null);
+		const tax = new Map(
+			loadRetirement(db, NOW)!.main.incomes.map((i) => [i.label, i.deduction.capitalTaxCents])
+		);
+		expect(tax.get('Früh')).toBeGreaterThan(0);
+		expect(tax.get('Rentenbeginn')).toBe(0);
+	});
+
+	it('mehr sparen beim Ausprobieren: Rendite darauf ist Gewinn', () => {
+		setup({ returnBeforeMilliPct: 6000 });
+		const v = loadRetirementScenarios(db, NOW, new URLSearchParams('sparen=200'))!.middle;
+		expect(v.main.incomes[0].deduction.capitalTaxCents).toBeGreaterThan(0);
+	});
+
+	it('jede Rente hat eine übliche Besteuerung, die sich ändern lässt', () => {
+		setup();
+		const add = (extra: Partial<RetirementIncomeFields>) =>
+			saveRetirementIncome(db, null, incomeFields(extra), null, anna, NOW);
+		add({ kind: 'statutory', name: 'Rente', reachedCents: 40_000, statedOn: '2026-05-12' });
+		add({ kind: 'private', name: 'Privat' });
+		add({ kind: 'private', name: 'Basisrente', tax: 'cohort' });
+		add({ kind: 'company', name: 'Betrieb' });
+		add({ kind: 'other', name: 'Frei', tax: 'free' });
+		const taxes = loadRetirement(db, NOW)!.incomes.map((i) => [
+			i.row.name,
+			i.tax,
+			i.taxShareMilliPct
+		]);
+		// Beginn 2051 mit 67: 96,5 % steuerpflichtig, Ertragsanteil 17 %
+		expect(taxes).toEqual([
+			['Rente', 'cohort', 96_500],
+			['Betrieb', 'full', 100_000],
+			['Basisrente', 'cohort', 96_500],
+			['Privat', 'yield', 17_000],
+			['Frei', 'free', 0]
+		]);
+	});
+
+	it('getrennte Steuererklärungen kosten bei ungleichen Renten mehr als eine gemeinsame', () => {
+		const both = [personFields(anna.id, '1984-08-14'), personFields(ben.id, '1984-08-14')];
+		setup({ jointTax: false }, both);
+		saveRetirementIncome(db, null, incomeFields({ amountCents: 400_000 }), null, anna, NOW);
+		const tax = () => loadRetirement(db, NOW)!.main.incomes[0].deduction.taxCents;
+		const separate = tax();
+		const loaded = getRetirementSettings(db)!.updatedAt.getTime();
+		saveRetirementSettings(db, { settings: FLAT, persons: both }, loaded, [], anna, LATER);
+		expect(tax()).toBeLessThan(separate);
+	});
+});
+
+describe('Regelwerte (Stufe 3)', () => {
+	const version = (year: number) => listRuleVersions(db).find((v) => v.fromYear === year)!;
+	const fields = (change: Partial<RetirementRules> = {}): RuleVersionFields => {
+		const v = version(2027);
+		return { ...v, rules: { ...v.rules, ...change } };
+	};
+
+	it('ohne eigene Fassung gelten die mitgelieferten des laufenden Jahres', () => {
+		const list = listRuleVersions(db);
+		expect(list.map((v) => [v.fromYear, v.updatedAt, v.builtIn])).toEqual([
+			[2026, null, true],
+			[2027, null, true]
+		]);
+		expect([2020, 2026, 2027, 2030].map((y) => ruleVersionFor(list, y).fromYear)).toEqual([
+			2026, 2026, 2027, 2027
+		]);
+	});
+
+	it('eigene Werte ersetzen die mitgelieferten, Löschen und Rückgängig stellen um', () => {
+		expect(saveRuleVersion(db, 2027, fields({ care: 4_000 }), null, anna, NOW).ok).toBe(true);
+		expect(version(2027)).toMatchObject({ rules: { care: 4_000 }, updatedAt: NOW });
+		expect(saveRuleVersion(db, 2027, fields(), null, anna, LATER)).toMatchObject({
+			ok: false,
+			field: 'form'
+		});
+		expect(saveRuleVersion(db, 2027, fields({ care: 4_100 }), T, anna, LATER).ok).toBe(true);
+		const d = deleteRuleVersion(db, 2027, anna, LATER);
+		if (!d.ok) throw new Error(d.error);
+		expect(version(2027).rules.care).toBe(3_600);
+		expect(restoreRuleVersion(db, d.token, ben, LATER).ok).toBe(false);
+		expect(restoreRuleVersion(db, d.token, anna, LATER).ok).toBe(true);
+		expect(version(2027).rules.care).toBe(4_100);
+		expect(deleteRuleVersion(db, 2026, anna, NOW).ok).toBe(false);
+	});
+
+	it('Rückgängig überschreibt keine neu angelegte Fassung', () => {
+		saveRuleVersion(db, 2027, fields({ care: 4_000 }), null, anna, NOW);
+		const d = deleteRuleVersion(db, 2027, anna, NOW);
+		if (!d.ok) throw new Error(d.error);
+		saveRuleVersion(db, 2027, fields({ care: 5_000 }), null, anna, NOW);
+		expect(restoreRuleVersion(db, d.token, anna, NOW).ok).toBe(false);
+		expect(version(2027).rules.care).toBe(5_000);
+	});
+
+	it('neue Fassungen gibt es nur für das Jahr nach der neuesten', () => {
+		expect(saveRuleVersion(db, 2030, fields(), null, anna, NOW).ok).toBe(false);
+		expect(saveRuleVersion(db, 2028, fields(), null, anna, NOW).ok).toBe(true);
+		expect(version(2028).builtIn).toBe(false);
+	});
+
+	it('als geprüft vermerken nennt Tag und Person und ändert keine Werte', () => {
+		expect(markRulesChecked(db, 2026, null, anna, NOW).ok).toBe(true);
+		expect(version(2026)).toMatchObject({ checkedOn: '2026-12-18', checkedBy: 'Anna' });
+		expect(version(2026).rules).toEqual(BUILT_IN_RULES[0].rules);
+		expect(markRulesChecked(db, 2040, null, anna, NOW).ok).toBe(false);
+	});
+
+	it('beschädigte Werte rechnen nicht, stattdessen die mitgelieferte Fassung', () => {
+		saveRuleVersion(db, 2027, fields({ care: 4_000 }), null, anna, NOW);
+		db.update(finRetirementRule).set({ params: '{"care":1}' }).run();
+		expect(version(2027)).toMatchObject({ broken: true, rules: { care: 3_600 } });
+		expect(markRulesChecked(db, 2027, T, anna, NOW).ok).toBe(false);
+	});
+
+	it('das Formular liest seine eigenen Werte unverändert wieder ein', () => {
+		const r = parseRuleVersion(form(ruleFormValues(version(2027))));
+		expect(r.errors).toEqual({});
+		expect(r.fields).toMatchObject({
+			rules: BUILT_IN_RULES[1].rules,
+			sources: BUILT_IN_RULES[1].sources,
+			checkedOn: null
+		});
+	});
+
+	it('das Formular meldet Fehler am Feld', () => {
+		const bad = (extra: Record<string, string>) =>
+			parseRuleVersion(form({ ...ruleFormValues(version(2027)), ...extra }));
+		const r = bad({
+			care: 'viel',
+			ceiling: '1',
+			minBase: 'x',
+			taxableYear: '27,5',
+			sourceTax: 'javascript:alert(1)',
+			sourceHealth: `https://${'x'.repeat(500)}`,
+			checkedOn: 'gestern',
+			note: 'x'.repeat(1001)
+		});
+		expect(r.fields).toBeNull();
+		expect(Object.keys(r.errors).sort()).toEqual([
+			'care',
+			'ceiling',
+			'checkedOn',
+			'minBase',
+			'note',
+			'sourceHealth',
+			'sourceTax',
+			'taxableYear'
+		]);
+		expect(bad({ zone2End: '12.000' }).errors).toHaveProperty('zone2End');
+	});
+
+	it('der Reformentwurf verschiebt die Altersgrenze und lässt sich wieder ausschalten', () => {
+		expect(setReform(db, true, anna, NOW).ok).toBe(false);
+		setup();
+		const income = incomeFields({
+			kind: 'statutory',
+			amountCents: 100_000,
+			reachedCents: 100_000,
+			statedOn: '2026-05-12'
+		});
+		saveRetirementIncome(db, null, income, null, anna, NOW);
+		expect(loadRetirement(db, NOW)!.incomes[0].adjustment).toBeCloseTo(0);
+		setReform(db, true, anna, NOW);
+		const v = loadRetirement(db, NOW)!;
+		// Jahrgang 1984: 19 × 0,6 = 11 Monate später, je Monat 0,4 % Abschlag
+		expect(v.persons[0].standardMonth).toBe('2052-08');
+		expect(v.incomes[0].adjustment).toBeCloseTo(-0.044);
+		setReform(db, false, anna, NOW);
+		expect(loadRetirement(db, NOW)!.persons[0].standardMonth).toBe('2051-09');
 	});
 });

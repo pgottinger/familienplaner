@@ -1,8 +1,9 @@
 /**
  * Formulare der Rentenrechnung prüfen (Issue #153): Einstellungen mit Personen, Einnahme,
- * zusätzlicher Bedarf, Zuordnung eines Postens und pauschale Abzüge. Wie in `parse.ts` werden
+ * zusätzlicher Bedarf und Zuordnung eines Postens. Wie in `parse.ts` werden
  * Fehler je Feld gesammelt; gespeichert wird nur, wenn alles stimmt.
  */
+import { INCOME_TAXES, type IncomeTax } from '../../finance/deductions.ts';
 import { parseEuro } from '../../finance/money.ts';
 import { isMonth } from '../../finance/months.ts';
 import {
@@ -103,6 +104,8 @@ export interface RetirementSettingsFields extends Assumptions {
 	maintenanceCents: number;
 	rentCents: number;
 	rentGrowthMilliPct: number;
+	/** Gemeinsame Steuererklärung; zählt nur bei zwei Personen. */
+	jointTax: boolean;
 	/** Annahmen neben dem mittleren Szenario (das sind die Werte aus {@link Assumptions}). */
 	scenarios: Record<OuterScenario, Assumptions>;
 }
@@ -128,6 +131,7 @@ const SETTING_KEYS = [
 	'maintenance',
 	'rent',
 	'rentGrowth',
+	'jointTax',
 	'inflation',
 	'pensionGrowth',
 	'returnBefore',
@@ -222,6 +226,8 @@ export function parseRetirementSettings(form: FormData, personIds: string[]) {
 	const consume = pick(errors, 'consume', ['yes', 'no'] as const, values.consume) === 'yes';
 	const pensionConsume =
 		pick(errors, 'pensionConsume', ['yes', 'no'] as const, values.pensionConsume) === 'yes';
+	const jointTax =
+		pick(errors, 'jointTax', ['yes', 'no'] as const, values.jointTax || 'yes') === 'yes';
 	const housing = pick(errors, 'housing', HOUSINGS, values.housing);
 	const middle: Assumptions = {
 		inflationMilliPct: pct(errors, 'inflation', values.inflation),
@@ -251,6 +257,7 @@ export function parseRetirementSettings(form: FormData, personIds: string[]) {
 		maintenanceCents: euro(housing === 'rent' ? hidden : errors, 'maintenance', values.maintenance),
 		rentCents: euro(housing === 'rent' ? errors : hidden, 'rent', values.rent),
 		rentGrowthMilliPct: pct(housing === 'rent' ? errors : hidden, 'rentGrowth', values.rentGrowth),
+		jointTax,
 		...middle,
 		scenarios: parseScenarios(errors, values, middle)
 	};
@@ -308,6 +315,8 @@ export interface RetirementIncomeFields {
 	payout: 'monthly' | 'once';
 	fromMonth: string | null;
 	growthMilliPct: number;
+	/** Besteuerung; null = üblich für die Art. */
+	tax: IncomeTax | null;
 	note: string;
 }
 
@@ -322,6 +331,7 @@ const INCOME_KEYS = [
 	'payout',
 	'fromMonth',
 	'growth',
+	'tax',
 	'note'
 ] as const;
 export type IncomeValues = Record<(typeof INCOME_KEYS)[number], string>;
@@ -367,6 +377,7 @@ export function parseRetirementIncome(form: FormData, personIds: string[]) {
 			: pick(errors, 'payout', ['monthly', 'once'] as const, values.payout),
 		fromMonth: statutory ? null : values.fromMonth || null,
 		growthMilliPct: statutory ? 0 : pct(errors, 'growth', values.growth),
+		tax: statutory || !values.tax ? null : pick(errors, 'tax', INCOME_TAXES, values.tax),
 		note: values.note
 	};
 	return { values, errors, loaded, fields: Object.keys(errors).length ? null : fields };
@@ -404,24 +415,4 @@ export function parseRetirementExtra(form: FormData) {
 		errors,
 		fields: Object.keys(errors).length ? null : { name: values.name, amountCents }
 	};
-}
-
-// ---------------------------------------------------------------------------
-// Pauschale Abzüge
-
-export const DEDUCTION_KEYS = ['statutory', 'company', 'private', 'pension', 'assets'] as const;
-export type DeductionKey = (typeof DEDUCTION_KEYS)[number];
-
-export function parseDeductions(form: FormData) {
-	const errors: FieldErrors = {};
-	const values = {} as Record<DeductionKey, string>;
-	const fields = {} as Record<DeductionKey, number>;
-	for (const key of DEDUCTION_KEYS) {
-		values[key] = text(form, key);
-		const r = parsePct(values[key] || '0', 2, 60);
-		if (r.ok) fields[key] = r.value;
-		else errors[key] = r.error;
-	}
-	const loaded = loadedAt(form, errors);
-	return { values, errors, loaded, fields: Object.keys(errors).length ? null : fields };
 }

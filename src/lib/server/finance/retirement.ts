@@ -5,6 +5,7 @@
  * Protokoll, **ohne Beträge** (E-16).
  */
 import { and, asc, count, eq, max, ne, notInArray } from 'drizzle-orm';
+import { INCOME_TAXES } from '../../finance/deductions.ts';
 import {
 	HOUSINGS,
 	INCOME_KINDS,
@@ -31,7 +32,6 @@ import type { Db } from '../auth/db-type.ts';
 import { writeAudit, type Actor, type AuditAction } from './audit.ts';
 import {
 	RETIREMENT_LIMITS,
-	type DeductionKey,
 	type RetirementIncomeFields,
 	type RetirementPersonFields,
 	type RetirementSettingsFields
@@ -56,7 +56,8 @@ function audit(db: Db, actor: Actor, action: AuditAction, id: string, label: str
 // Einstellungen und Personen
 
 export interface RetirementSettings extends RetirementSettingsFields {
-	deductions: Record<DeductionKey, number>;
+	/** Entwurf der Rentenreform mitrechnen (Schalter bei den Regelwerten). */
+	reform: boolean;
 	updatedAt: Date;
 }
 
@@ -81,6 +82,7 @@ export const DEFAULT_SETTINGS: RetirementSettingsFields = {
 	maintenanceCents: 0,
 	rentCents: 0,
 	rentGrowthMilliPct: 2000,
+	jointTax: true,
 	...DEFAULT_ASSUMPTIONS,
 	scenarios: suggestScenarios(DEFAULT_ASSUMPTIONS)
 };
@@ -99,6 +101,7 @@ export function getRetirementSettings(db: Db): RetirementSettings | null {
 		maintenanceCents: r.maintenanceCents,
 		rentCents: r.rentCents,
 		rentGrowthMilliPct: r.rentGrowthMilliPct,
+		jointTax: r.jointTax,
 		inflationMilliPct: r.inflationMilliPct,
 		pensionGrowthMilliPct: r.pensionGrowthMilliPct,
 		returnBeforeMilliPct: r.returnBeforeMilliPct,
@@ -122,13 +125,7 @@ export function getRetirementSettings(db: Db): RetirementSettings | null {
 					r.optimisticReturnAfterMilliPct ?? suggested.optimistic.returnAfterMilliPct
 			}
 		},
-		deductions: {
-			statutory: r.deductStatutoryBp,
-			company: r.deductCompanyBp,
-			private: r.deductPrivateBp,
-			pension: r.deductPensionBp,
-			assets: r.deductAssetsBp
-		},
+		reform: r.reform,
 		updatedAt: r.updatedAt
 	};
 }
@@ -210,35 +207,6 @@ export function saveRetirementSettings(
 	});
 }
 
-/** Pauschale Abzüge in Basispunkten. */
-export function saveDeductions(
-	db: Db,
-	d: Record<DeductionKey, number>,
-	loaded: number | null,
-	actor: Actor,
-	now = new Date()
-): RetirementResult {
-	return db.transaction((tx): RetirementResult => {
-		const old = getRetirementSettings(tx);
-		if (!old) return { ok: false, error: 'Bitte zuerst die Einstellungen speichern.' };
-		if (old.updatedAt.getTime() !== loaded) return { ok: false, field: 'form', error: STALE };
-		tx.update(finRetirement)
-			.set({
-				deductStatutoryBp: d.statutory,
-				deductCompanyBp: d.company,
-				deductPrivateBp: d.private,
-				deductPensionBp: d.pension,
-				deductAssetsBp: d.assets,
-				updatedBy: actor.id,
-				updatedAt: now
-			})
-			.where(eq(finRetirement.id, ID))
-			.run();
-		audit(tx, actor, 'update', ID, 'Rente: pauschale Abzüge geändert', now);
-		return { ok: true, id: ID };
-	});
-}
-
 // ---------------------------------------------------------------------------
 // Einnahmen
 
@@ -257,7 +225,8 @@ export function listRetirementIncomes(db: Db): RetirementIncomeRow[] {
 			...r,
 			kind: oneOf<IncomeKind>(INCOME_KINDS, r.kind, 'other'),
 			valueBasis: oneOf(['today', 'start'] as const, r.valueBasis, 'today'),
-			payout: oneOf(['monthly', 'once'] as const, r.payout, 'monthly')
+			payout: oneOf(['monthly', 'once'] as const, r.payout, 'monthly'),
+			tax: INCOME_TAXES.find((t) => t === r.tax) ?? null
 		}))
 		.sort((a, b) => INCOME_KINDS.indexOf(a.kind) - INCOME_KINDS.indexOf(b.kind));
 }

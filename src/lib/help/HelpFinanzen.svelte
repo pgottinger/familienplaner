@@ -695,9 +695,9 @@
 		</li>
 		<li>
 			Das Ergebnis ist eine <strong>grobe Schätzung</strong>. Inflation, Rendite und Gesetze kennt
-			heute niemand für Jahrzehnte im Voraus; Steuern und Krankenversicherung stecken in pauschalen
-			Abzügen, Steuern auf Erträge während der Sparzeit fehlen. Schaut einmal im Jahr nach, ob die
-			Richtung stimmt. Die App ersetzt keine Renten-, Steuer- oder Anlageberatung.
+			heute niemand für Jahrzehnte im Voraus; Steuern und Kassenbeiträge sind vereinfacht nach den
+			heutigen Regeln gerechnet, Steuern auf Erträge während der Sparzeit fehlen. Schaut einmal im
+			Jahr nach, ob die Richtung stimmt. Die App ersetzt keine Renten-, Steuer- oder Anlageberatung.
 		</li>
 	</ul>
 {:else if key === 'renteeinstellungen'}
@@ -706,13 +706,17 @@
 			<strong>Rente mit:</strong> Die Rente beginnt im Monat nach dem Geburtstag. Wer vor der Regelaltersgrenze
 			geht, bekommt 0,3 % Abschlag je Monat und sammelt weniger Beiträge; wer länger arbeitet, 0,5 % Zuschlag
 			je Monat. Ob die gesetzliche Rente so früh möglich ist, prüft die App nicht (meist frühestens mit
-			63 und 35 Versicherungsjahren). Eine Person ohne Geburtsdatum zählt nicht mit.
+			63 und 35 Versicherungsjahren, siehe Regelwerte). Eine Person ohne Geburtsdatum zählt nicht mit.
 		</li>
 		<li>
 			<strong>Krankenversicherung:</strong> Bei „privat“ zählt der Beitrag nach Abzug des Zuschusses als
-			eigener Posten im Bedarf und steigt mit einem eigenen Satz. Dann bei den pauschalen Abzügen nur
-			noch die Steuern ansetzen. Für gesetzlich Versicherte steckt der Beitrag in den pauschalen Abzügen;
-			„freiwillig gesetzlich“ kostet meist mehr, dort die Abzüge höher ansetzen.
+			eigener Posten im Bedarf und steigt mit einem eigenen Satz. Für gesetzlich Versicherte rechnet die
+			App die Beiträge aus und zieht sie von den Einnahmen ab. Freiwillig Versicherte zahlen auch auf
+			private Renten, Miete und Gewinne aus Depots.
+		</li>
+		<li>
+			<strong>Steuererklärung:</strong> „Gemeinsam“ rechnet mit dem Splittingtarif, das gilt nur für Verheiratete
+			und eingetragene Lebenspartner.
 		</li>
 		<li>
 			<strong>Verzehr:</strong> Das Geld ist aufgebraucht, wenn die jüngste Person das gewählte
@@ -741,6 +745,61 @@
 			Feld übernimmt wieder den Vorschlag. Liegt die „Rendite ohne Sparplan“ vorsichtig 2 Punkte unter
 			„mittel“, rechnen auch Depots und Altersvorsorge mit Sparplan 2 Punkte unter ihrer Rendite. Zinsen
 			auf Sparkonten bleiben gleich. Vorsichtig heißt nicht schlimmster Fall.
+		</li>
+	</ul>
+{:else if key === 'renteabzuege'}
+	<ul>
+		<li>
+			Die Seite zeigt den ersten Monat, in dem alle in Rente sind, im mittleren Szenario und in
+			heutiger Kaufkraft.
+		</li>
+		<li>
+			<strong>Gesetzliche Rente:</strong> Die Hälfte der Krankenversicherung trägt die Rentenversicherung,
+			die Pflegeversicherung zahlt ihr allein. Je später die Rente beginnt, desto mehr davon ist steuerpflichtig,
+			ab 2058 alles.
+		</li>
+		<li>
+			<strong>Betriebsrente:</strong> Auf den Teil über dem Freibetrag zahlen Pflichtversicherte den ganzen
+			Beitrag zur Krankenversicherung. Den Freibetrag gibt es nicht für freiwillig Versicherte.
+		</li>
+		<li>
+			<strong>Depots:</strong> Steuern fallen nur auf Gewinne an. Wie viel Gewinn in einer Entnahme steckt,
+			schätzt die App aus dem Sparplan. Ohne Sparplan gilt der heutige Stand als eingezahlt, die Steuer
+			ist dann eher zu niedrig.
+		</li>
+		<li>
+			<strong>Einkommensteuer:</strong> Sie wird für alle Einnahmen zusammen gerechnet und dann verteilt.
+			Freibeträge und Grenzen steigen in der Rechnung mit der Inflation. Arbeitet eine Person noch, schätzt
+			die App ihr Einkommen aus dem Nettogehalt.
+		</li>
+		<li>
+			Nicht dabei sind Kirchensteuer, Altersentlastungsbetrag und Sonderfälle. Die Rechnung nimmt
+			an, dass ihr Kinder habt (kein Zuschlag in der Pflegeversicherung). Sie ersetzt keine
+			Steuerberatung.
+		</li>
+	</ul>
+{:else if key === 'renteregeln'}
+	<ul>
+		<li>
+			Beiträge, Freibeträge und Steuersätze ändern sich fast jedes Jahr. Die App bringt Werte mit;
+			gerechnet wird mit der Fassung, die im laufenden Jahr gilt, auch für die ferne Zukunft.
+		</li>
+		<li>
+			<strong>Einmal im Jahr prüfen:</strong> Quelle öffnen, vergleichen und „Heute geprüft“ antippen
+			oder die Werte bearbeiten. „Fassung ab …“ legt das nächste Jahr als Kopie an.
+		</li>
+		<li>
+			Eigene Werte ersetzen die mitgelieferten desselben Jahres. Löschen stellt die mitgelieferten
+			wieder her und lässt sich 8 Sekunden rückgängig machen.
+		</li>
+		<li>
+			<strong>Zusatzbeitrag:</strong> Vorbelegt ist der Durchschnitt aller Kassen. Genauer wird es mit
+			dem Satz eurer Kasse.
+		</li>
+		<li>
+			<strong>Entwurf der Rentenreform:</strong> Der Schalter rechnet überall mit dem Entwurf, bis ihr
+			ihn wieder ausschaltet. Wie stark die Altersgrenze steigt, ist eine Schätzung; Ausnahmen beim Vertrauensschutz
+			fehlen. Beschlossen ist noch nichts.
 		</li>
 	</ul>
 {:else if key === 'rentebedarf'}
@@ -781,8 +840,7 @@
 			zum Vergleich, vor Steuern.
 		</li>
 		<li>
-			<strong>Pauschale Abzüge</strong> stehen für Steuern, Kranken- und Pflegeversicherung. Die Vorgaben
-			sind Schätzwerte.
+			<strong>Nach Abzügen</strong> öffnet Steuern, Kranken- und Pflegeversicherung je Einnahme.
 		</li>
 	</ul>
 {:else if key === 'renteeinnahme'}
@@ -799,6 +857,12 @@
 		</li>
 		<li>
 			Eine <strong>einmalige</strong> Auszahlung geht ins Vermögen und wird mit ihm nach und nach ausgezahlt.
+			Bitte den Betrag nach Steuern und Kassenbeiträgen eintragen, die App zieht davon nichts ab.
+		</li>
+		<li>
+			<strong>Besteuerung:</strong> Betriebsrenten und Riester sind voll steuerpflichtig, private Rentenversicherungen
+			ohne Förderung nur mit einem kleinen Ertragsanteil, eine Basisrente (Rürup) wie die gesetzliche
+			Rente. Im Zweifel steht es in der Standmitteilung.
 		</li>
 		<li>Löschen geht sofort; auf der Liste lässt es sich 8 Sekunden rückgängig machen.</li>
 	</ul>

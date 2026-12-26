@@ -263,6 +263,23 @@
 			</div>
 		</fieldset>
 
+		{#if data.persons.length > 1}
+			<fieldset class="space-y-3 ui-card">
+				<legend class="float-left mb-1 w-full text-lg font-semibold">Steuererklärung</legend>
+				<div class="clear-both space-y-3">
+					{@render option(
+						'jointTax',
+						'yes',
+						values.jointTax,
+						'Gemeinsam',
+						'Verheiratet oder in Lebenspartnerschaft, mit Splittingtarif.'
+					)}
+					{@render option('jointTax', 'no', values.jointTax, 'Getrennt', 'Jede Person für sich.')}
+					{#if errors.jointTax}<p class="ui-field-error">{errors.jointTax}</p>{/if}
+				</div>
+			</fieldset>
+		{/if}
+
 		<fieldset class="space-y-3 ui-card">
 			<legend class="float-left mb-1 w-full text-lg font-semibold">Annahmen im Jahr</legend>
 			<div

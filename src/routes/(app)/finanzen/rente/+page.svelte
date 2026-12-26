@@ -300,7 +300,11 @@
 							</p>
 						{/if}
 					</div>
-					<p class="ui-alert-warning">Grobe Schätzung mit pauschalen Abzügen.</p>
+					<p class="ui-alert-warning">
+						Grobe Schätzung mit den Regeln von {r.rulesYear}{r.reform
+							? ' und dem Entwurf der Rentenreform'
+							: ''}.
+					</p>
 				</section>
 
 				{#if r.wealth}
@@ -504,6 +508,12 @@
 						'Einnahmen',
 						`${r.pensions} ${r.pensions === 1 ? 'Rente' : 'Renten'}, ${r.accounts} ${r.accounts === 1 ? 'Konto' : 'Konten'}`,
 						euro(r.incomeCents)
+					)}
+					{@render row(
+						resolve('/(app)/finanzen/rente/abzuege'),
+						'Abzüge',
+						'Krankenversicherung, Pflege, Steuern',
+						euro(-r.deductedCents)
 					)}
 					{@render row(
 						resolve('/(app)/finanzen/rente/einstellungen'),

@@ -1,6 +1,7 @@
 import { fail, redirect } from '@sveltejs/kit';
 import { db } from '#lib/server/db/index.ts';
 import {
+	DEFAULT_TAX,
 	parseRetirementIncome,
 	saveRetirementIncome,
 	type IncomeValues
@@ -30,6 +31,7 @@ export const load: PageServerLoad = (event) => {
 		payout: 'monthly',
 		fromMonth: '',
 		growth: '0',
+		tax: DEFAULT_TAX[kind],
 		note: ''
 	};
 	return { persons, values };

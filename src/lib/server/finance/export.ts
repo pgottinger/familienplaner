@@ -909,8 +909,24 @@ function retirementSheet(all: RetirementScenarios): Sheet {
 				p.saldoCents === null ? null : { euro: p.saldoCents }
 			]),
 			[],
-			[`Einnahmen ab ${monthShort(v.main.from)}`, 'vor Abzügen', 'nach Abzügen'].map(head),
-			...v.main.incomes.map((i): Cell[] => [i.label, { euro: i.grossCents }, { euro: i.netCents }]),
+			[
+				`Einnahmen ab ${monthShort(v.main.from)}`,
+				'vor Abzügen',
+				'nach Abzügen',
+				'Krankenversicherung',
+				'Pflegeversicherung',
+				'Einkommensteuer',
+				`Abgeltungsteuer (Regeln von ${v.rules.fromYear})`
+			].map(head),
+			...v.main.incomes.map((i): Cell[] => [
+				i.label,
+				{ euro: i.grossCents },
+				{ euro: i.netCents },
+				{ euro: i.deduction.healthCents },
+				{ euro: i.deduction.careCents },
+				{ euro: i.deduction.taxCents },
+				{ euro: i.deduction.capitalTaxCents }
+			]),
 			[],
 			[
 				'Entnahme vor Abzügen',

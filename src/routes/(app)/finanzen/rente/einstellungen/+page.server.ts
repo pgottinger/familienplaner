@@ -40,6 +40,7 @@ export const load: PageServerLoad = (event) => {
 		maintenance: euroOrEmpty(s.maintenanceCents),
 		rent: euroOrEmpty(s.rentCents),
 		rentGrowth: pctText(s.rentGrowthMilliPct, 3),
+		jointTax: s.jointTax ? 'yes' : 'no',
 		inflation: pctText(s.inflationMilliPct, 3),
 		pensionGrowth: pctText(s.pensionGrowthMilliPct, 3),
 		returnBefore: pctText(s.returnBeforeMilliPct, 3),

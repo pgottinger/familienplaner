@@ -13,6 +13,7 @@ export * from './pension-view.ts';
 export * from './plans.ts';
 export * from './retirement.ts';
 export * from './retirement-parse.ts';
+export * from './retirement-rules.ts';
 export * from './retirement-view.ts';
 export * from './savings-plans.ts';
 export * from './savings-view.ts';

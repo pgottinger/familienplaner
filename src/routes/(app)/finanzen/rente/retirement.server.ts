@@ -6,6 +6,7 @@ import { redirect } from '@sveltejs/kit';
 import { db } from '#lib/server/db/index.ts';
 import { listPersons } from '#lib/server/auth/index.ts';
 import {
+	DEFAULT_TAX,
 	loadRetirement,
 	type IncomeValues,
 	type RetirementIncomeRow,
@@ -43,6 +44,7 @@ export function incomeValues(r: RetirementIncomeRow): IncomeValues {
 		payout: r.payout,
 		fromMonth: r.fromMonth ?? '',
 		growth: pctText(r.growthMilliPct, 3),
+		tax: r.tax ?? DEFAULT_TAX[r.kind],
 		note: r.note
 	};
 }

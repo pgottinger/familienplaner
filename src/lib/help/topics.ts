@@ -268,6 +268,21 @@ export const HELP_TOPICS: Record<string, HelpTopic> = {
 		key: 'renteeinstellungen',
 		title: 'Einstellungen der Rente'
 	},
+	'/(app)/finanzen/rente/abzuege': {
+		area: 'finanzen',
+		key: 'renteabzuege',
+		title: 'Abzüge'
+	},
+	'/(app)/finanzen/rente/regelwerte': {
+		area: 'finanzen',
+		key: 'renteregeln',
+		title: 'Regelwerte'
+	},
+	'/(app)/finanzen/rente/regelwerte/[jahr]': {
+		area: 'finanzen',
+		key: 'renteregeln',
+		title: 'Regelwerte'
+	},
 	'/(app)/finanzen/rente/bedarf': {
 		area: 'finanzen',
 		key: 'rentebedarf',

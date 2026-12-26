@@ -849,6 +849,9 @@ try {
 		['GET', '/finanzen/rente/__data.json'],
 		['POST', '/finanzen/rente/einstellungen'],
 		['POST', '/finanzen/rente/bedarf?/saveExtra'],
+		['GET', '/finanzen/rente/abzuege/__data.json'],
+		['POST', '/finanzen/rente/regelwerte?/reform'],
+		['POST', '/finanzen/rente/regelwerte/2027'],
 		['POST', '/finanzen/rente/einnahmen/neu?/save'],
 		['POST', '/api/finanzen/aktiv']
 	]) {
@@ -1552,6 +1555,28 @@ try {
 		expect(planned.includes('09/2051'), 'Rentenbeginn hat sich geändert');
 		expect(!planned.includes('Ausprobiert'), 'Ausprobiertes ist hängen geblieben');
 	});
+	await check('Rente', 'Abzüge und Regelwerte: ändern, löschen und Rückgängig', async () => {
+		const deductions = await (await request('/finanzen/rente/abzuege')).text();
+		expect(deductions.includes('halber Beitrag, 8,75 %'), 'Krankenversicherung fehlt');
+		expect(deductions.includes('Regeln von'), 'Hinweis auf die Regelwerte fehlt');
+		const path = '/finanzen/rente/regelwerte';
+		const page = await (await request(`${path}/2027`)).text();
+		const form = Object.fromEntries(
+			[...page.matchAll(/<input[^>]*>/g)]
+				.map(([tag]) => [/ name="([^"]+)"/.exec(tag)?.[1], / value="([^"]*)"/.exec(tag)?.[1] ?? ''])
+				.filter(([name]) => name)
+		);
+		const save = await request(`${path}/2027`, { form: { ...form, care: '3,7', note: '' } });
+		expect(save.status === 303, `Speichern: Status ${save.status}`);
+		const changed = await (await request(`${path}?jahr=2027`)).text();
+		expect(changed.includes('3,7 %'), 'Geänderter Wert fehlt');
+		const del = await (await request(`${path}?/delete`, { form: { year: '2027' } })).text();
+		const token = /name="token" value="([0-9a-f-]{36})"/.exec(del)?.[1];
+		expect(token, 'Rückgängig fehlt');
+		const restore = await request(`${path}?/restore`, { form: { token } });
+		expect(restore.status === 200, `Rückgängig: Status ${restore.status}`);
+		expect((await request(`${path}/2099`)).status === 404, 'Beliebiges Jahr geht');
+	});
 	await check('Rente', 'Bedarf: Posten anlegen, löschen und mit „Rückgängig“ zurück', async () => {
 		const path = '/finanzen/rente/bedarf';
 		const add = await request(`${path}?/saveExtra`, {
@@ -1673,6 +1698,7 @@ try {
 		'/finanzen/kredite/[id]/sondertilgungen/neu': `${loan}/sondertilgungen/neu`,
 		'/finanzen/plan/posten/[id]': `/finanzen/plan/posten/${ids.planItem}`,
 		'/finanzen/rente/einnahmen/[id]': `/finanzen/rente/einnahmen/${ids.retirementIncome}`,
+		'/finanzen/rente/regelwerte/[jahr]': '/finanzen/rente/regelwerte/2027',
 		'/finanzen/plan/versionen/[id]': `/finanzen/plan/versionen/${ids.version}`,
 		// Ohne Google-Kalender (Smoke-Test) leitet die Seite auf den Kalender um.
 		'/kalender/termin/[id]/bearbeiten': {
