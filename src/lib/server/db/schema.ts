@@ -1276,12 +1276,16 @@ export const finRetirement = sqliteTable('fin_retirement', {
 	optimisticPensionGrowthMilliPct: integer('optimistic_pension_growth_milli_pct'),
 	optimisticReturnBeforeMilliPct: integer('optimistic_return_before_milli_pct'),
 	optimisticReturnAfterMilliPct: integer('optimistic_return_after_milli_pct'),
-	/** Pauschale Abzüge für Steuern, Kranken- und Pflegeversicherung je Einnahme. */
+	/** Pauschale Abzüge aus Stufe 1; seit Stufe 3 ungenutzt (bleiben für ein Zurückrollen). */
 	deductStatutoryBp: integer('deduct_statutory_bp').notNull().default(2000),
 	deductCompanyBp: integer('deduct_company_bp').notNull().default(2500),
 	deductPrivateBp: integer('deduct_private_bp').notNull().default(1500),
 	deductPensionBp: integer('deduct_pension_bp').notNull().default(1500),
 	deductAssetsBp: integer('deduct_assets_bp').notNull().default(1000),
+	/** Gemeinsame Steuererklärung (Splittingtarif). */
+	jointTax: integer('joint_tax', { mode: 'boolean' }).notNull().default(true),
+	/** Entwurf der Rentenreform probeweise mitrechnen. */
+	reform: integer('reform', { mode: 'boolean' }).notNull().default(false),
 	updatedBy: text('updated_by').references(() => person.id, { onDelete: 'set null' }),
 	updatedAt: integer('updated_at', { mode: 'timestamp_ms' }).notNull()
 });
@@ -1334,6 +1338,8 @@ export const finRetirementIncome = sqliteTable(
 		fromMonth: text('from_month'),
 		/** Steigerung im Jahr nach Beginn. */
 		growthMilliPct: integer('growth_milli_pct').notNull().default(0),
+		/** Besteuerung (cohort, yield, full, free); null = üblich für die Art. */
+		tax: text('tax'),
 		note: text('note').notNull().default(''),
 		updatedBy: text('updated_by').references(() => person.id, { onDelete: 'set null' }),
 		updatedAt: integer('updated_at', { mode: 'timestamp_ms' }).notNull()
@@ -1362,6 +1368,24 @@ export const finRetirementExtra = sqliteTable('fin_retirement_extra', {
 	name: text('name').notNull(),
 	amountCents: integer('amount_cents').notNull(),
 	position: real('position').notNull(),
+	updatedBy: text('updated_by').references(() => person.id, { onDelete: 'set null' }),
+	updatedAt: integer('updated_at', { mode: 'timestamp_ms' }).notNull()
+});
+
+/**
+ * Eigene oder geprüfte Fassung der Regelwerte ab einem Jahr (Stufe 3). Ohne Zeile gilt die
+ * mitgelieferte Fassung aus `src/lib/finance/retirement-rules.ts`. `params` ist JSON (Typ
+ * `RetirementRules`, geprüft durch `readRules`).
+ */
+export const finRetirementRule = sqliteTable('fin_retirement_rule', {
+	fromYear: integer('from_year').primaryKey(),
+	params: text('params').notNull(),
+	sourcePension: text('source_pension').notNull().default(''),
+	sourceHealth: text('source_health').notNull().default(''),
+	sourceTax: text('source_tax').notNull().default(''),
+	note: text('note').notNull().default(''),
+	/** Tag der letzten Prüfung `YYYY-MM-DD`. */
+	checkedOn: text('checked_on'),
 	updatedBy: text('updated_by').references(() => person.id, { onDelete: 'set null' }),
 	updatedAt: integer('updated_at', { mode: 'timestamp_ms' }).notNull()
 });

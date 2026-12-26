@@ -5,6 +5,7 @@
  */
 import type { Db } from '../auth/db-type.ts';
 import type { AccountKind } from '../../finance/accounts.ts';
+import type { IncomeTax } from '../../finance/deductions.ts';
 import { formatEuro } from '../../finance/money.ts';
 import { addMonths, ALL_MONTHS, monthOfDate, monthRange } from '../../finance/months.ts';
 import { isActive, itemAmount, monthlyShare, plannedInflow } from '../../finance/plan.ts';
@@ -22,7 +23,6 @@ import {
 	remainingCapital,
 	reserveShares,
 	retirementSpan,
-	standardAgeMonths,
 	statutoryPension,
 	toReal,
 	wealthMonths,
@@ -36,6 +36,16 @@ import {
 	type Scenario,
 	type WhatIf
 } from '../../finance/retirement.ts';
+import {
+	ageLimits,
+	monthlyAdjustment,
+	standardMonthOf,
+	taxableShare,
+	yieldShare,
+	type AgeLimits,
+	type RetirementRules
+} from '../../finance/retirement-rules.ts';
+import { plannedContributions } from '../../finance/withdrawal.ts';
 import {
 	plannedRates,
 	projectCurve,
@@ -61,6 +71,7 @@ import {
 	type RetirementPersonRow,
 	type RetirementSettings
 } from './retirement.ts';
+import { listRuleVersions, ruleVersionFor, type RuleVersion } from './retirement-rules.ts';
 import { loadSavings, type AccountSavings } from './savings-view.ts';
 
 /** Kontoarten, die als Vermögen für die Rente in Frage kommen. */
@@ -82,6 +93,8 @@ export const STATEMENT_MAX_MONTHS = 18;
 export interface PersonView extends RetirementPersonRow {
 	start: string;
 	standardMonth: string;
+	/** Regelaltersgrenze und frühester Beginn nach den Regelwerten. */
+	limits: AgeLimits;
 }
 
 export interface IncomeView {
@@ -92,6 +105,9 @@ export interface IncomeView {
 	grossCents: number;
 	/** Abschlag oder Zuschlag der gesetzlichen Rente, sonst 0. */
 	adjustment: number;
+	/** Besteuerung und steuerpflichtiger Anteil in Tausendstel Prozent. */
+	tax: IncomeTax;
+	taxShareMilliPct: number;
 	/** Renteninformation älter als {@link STATEMENT_MAX_MONTHS} Monate. */
 	outdated: boolean;
 }
@@ -109,6 +125,8 @@ export interface AssetView {
 	returnMilliPct: number;
 	/** Laufende Sparrate im Monat (Plan oder Sparplan), nominal. */
 	rateCents: number;
+	/** Anteil der Kursgewinne am Vermögen bei Rentenbeginn (0 bis 1), nur Depots. */
+	gainShare: number;
 }
 
 /** Entnahme aus einem Konto oder einer einmaligen Auszahlung. */
@@ -180,6 +198,8 @@ export interface RetirementView {
 	loans: LoanEndView[];
 	phases: Phase[];
 	main: Phase;
+	/** Regelwerte, mit denen die Abzüge gerechnet sind. */
+	rules: RuleVersion;
 }
 
 /** Schlüssel und Namen aller Posten des geltenden Plans (für die erste Einrichtung). */
@@ -241,7 +261,9 @@ export function salarySuggestions(
 function personViews(
 	rows: RetirementPersonRow[],
 	now: string,
-	ageYears: number | null
+	ageYears: number | null,
+	rules: RetirementRules,
+	reform: boolean
 ): PersonView[] {
 	return rows.map((p) => {
 		const planned = monthAtAge(p.birthDate, p.retireAgeMonths);
@@ -250,7 +272,8 @@ function personViews(
 			...p,
 			retireAgeMonths,
 			start: monthAtAge(p.birthDate, retireAgeMonths),
-			standardMonth: monthAtAge(p.birthDate, standardAgeMonths(Number(p.birthDate.slice(0, 4))))
+			standardMonth: standardMonthOf(p.birthDate, rules, reform),
+			limits: ageLimits(p.birthDate, rules, reform)
 		};
 	});
 }
@@ -271,6 +294,7 @@ function extraSavings(rateCents: number, now: string, to: string, returnMilliPct
 	const byMonth = new Map(curve.map((p) => [p.month, p.cents]));
 	return {
 		cents: curve.at(-1)?.cents ?? 0,
+		paidCents: rateCents * curve.length,
 		centsAt: (month: string) => byMonth.get(month) ?? 0
 	};
 }
@@ -282,6 +306,8 @@ interface Projection {
 	centsAt: (month: string) => number;
 	rateAt: (month: string) => number;
 	returnMilliPct: number;
+	/** Eingezahltes Geld am Ende von `to` (Einstand). */
+	paidCents: number;
 }
 
 /**
@@ -291,6 +317,9 @@ interface Projection {
  * rechnen mit der aus den Einstellungen, andere Konten ohne Sparplan ohne Zinsen. `shift`
  * verschiebt die Rendite aus Sparplänen von Depots und Altersvorsorge um den Abstand des
  * Szenarios zum mittleren (nicht unter 0); Zinsen auf Sparkonten bleiben gleich.
+ *
+ * Einstand: Einzahlungen laut Sparplan bis zum letzten Stand, höchstens dieser Stand, dazu alles
+ * danach. Ohne Sparplan bis dahin ist der Wertzuwachs unbekannt, dann zählt der ganze Stand.
  */
 function projectAccount(
 	s: AccountSavings,
@@ -317,19 +346,31 @@ function projectAccount(
 		: invested
 			? returnBefore
 			: 0;
-	const done = (curve: { month: string; cents: number }[], before: number): Projection => {
+	const done = (
+		curve: { month: string; cents: number; rate: number; extra: number }[],
+		before: number,
+		paidBefore: number
+	): Projection => {
 		const byMonth = new Map(curve.map((p) => [p.month, p.cents]));
 		return {
 			cents: curve.at(-1)?.cents ?? before,
 			centsAt: (month) => byMonth.get(month) ?? before,
 			rateAt,
-			returnMilliPct
+			returnMilliPct,
+			paidCents: paidBefore + curve.reduce((sum, p) => sum + p.rate + p.extra, 0)
 		};
 	};
 	const latest = s.latest ? { month: s.latest.month, cents: s.latest.balanceCents } : null;
-	if (hasPlan && !latest) return done(targetCurve(own, to, s.inflows), 0);
+	if (hasPlan && !latest) {
+		return {
+			...done(targetCurve(own, to, s.inflows), 0, 0),
+			paidCents: plannedContributions(own, to, s.inflows)
+		};
+	}
 	const from = latest ?? { month: addMonths(now, -1), cents: 0 };
-	if (to <= from.month) return done([], from.cents);
+	const planned = hasPlan ? plannedContributions(own, from.month, s.inflows) : 0;
+	const paid = planned > 0 ? Math.min(planned, from.cents) : from.cents;
+	if (to <= from.month) return done([], from.cents, paid);
 	const months = monthRange(addMonths(from.month, 1), to);
 	const extras = new Map(s.inflows);
 	let sections: SavingsSection[] = own;
@@ -347,14 +388,37 @@ function projectAccount(
 		];
 		inflow(months).forEach((c, k) => extras.set(months[k], (extras.get(months[k]) ?? 0) + c));
 	}
-	return done(projectCurve(sections, from, to, extras), from.cents);
+	return done(projectCurve(sections, from, to, extras), from.cents, paid);
+}
+
+/** Übliche Besteuerung je Art: private Renten mit dem Ertragsanteil, alles andere ganz. */
+export const DEFAULT_TAX: Record<RetirementIncomeRow['kind'], IncomeTax> = {
+	statutory: 'cohort',
+	company: 'full',
+	private: 'yield',
+	other: 'full'
+};
+
+function taxOf(row: RetirementIncomeRow, birthDate: string, from: string, r: RetirementRules) {
+	const tax = row.tax ?? DEFAULT_TAX[row.kind];
+	const age = Math.floor(monthsBetween(monthAtAge(birthDate, 0), from) / 12);
+	const taxShareMilliPct =
+		tax === 'cohort'
+			? taxableShare(Number(from.slice(0, 4)), r)
+			: tax === 'yield'
+				? yieldShare(Math.max(0, age))
+				: tax === 'full'
+					? 100_000
+					: 0;
+	return { tax, taxShareMilliPct };
 }
 
 function incomeView(
 	row: RetirementIncomeRow,
 	p: PersonView,
 	settings: RetirementSettings,
-	now: string
+	now: string,
+	rules: RetirementRules
 ): IncomeView {
 	const inflation = settings.inflationMilliPct;
 	if (row.kind === 'statutory') {
@@ -364,7 +428,8 @@ function incomeView(
 			reachedCents: row.reachedCents ?? row.amountCents,
 			statedMonth: stated,
 			standardMonth: p.standardMonth,
-			startMonth: p.start
+			startMonth: p.start,
+			...monthlyAdjustment(p.birthDate, p.start, rules, settings.reform)
 		});
 		const nominal =
 			r.cents * growth(settings.pensionGrowthMilliPct, monthsBetween(stated, p.start));
@@ -373,6 +438,7 @@ function incomeView(
 			from: p.start,
 			grossCents: Math.round(toReal(nominal, p.start, now, inflation)),
 			adjustment: r.adjustment,
+			...taxOf(row, p.birthDate, p.start, rules),
 			outdated: monthsBetween(stated, now) > STATEMENT_MAX_MONTHS
 		};
 	}
@@ -384,6 +450,7 @@ function incomeView(
 			row.valueBasis === 'today' ? row.amountCents : toReal(row.amountCents, from, now, inflation)
 		),
 		adjustment: 0,
+		...taxOf(row, p.birthDate, from, rules),
 		outdated: false
 	};
 }
@@ -415,6 +482,7 @@ function loadSource(db: Db, date: Date) {
 		rules: listItemRules(db),
 		extras: listRetirementExtras(db),
 		incomeRows: listRetirementIncomes(db),
+		ruleVersion: ruleVersionFor(listRuleVersions(db), Number(monthOfDate(date).slice(0, 4))),
 		roles: new Map(listPersons(db).map((p) => [p.id, p])),
 		choices: listAccountChoices(db),
 		savings: loadSavings(db, date, plan).filter(
@@ -464,10 +532,11 @@ export function loadRetirementScenarios(
 function calculate(source: RetirementSource, scenario: Scenario, whatIf: WhatIf): RetirementView {
 	const { now, plan, loanViews, planName, extras } = source;
 	const saved = source.settings;
+	const { rules } = source.ruleVersion;
 	const settings: RetirementSettings =
 		scenario === 'middle' ? saved : { ...saved, ...saved.scenarios[scenario] };
 	const shift = settings.returnBeforeMilliPct - saved.returnBeforeMilliPct;
-	const persons = personViews(source.persons, now, whatIf.ageYears);
+	const persons = personViews(source.persons, now, whatIf.ageYears, rules, saved.reform);
 	const inflation = settings.inflationMilliPct;
 	const { first, last } = retirementSpan(persons);
 	const youngest = persons.map((p) => p.birthDate).sort()[persons.length - 1];
@@ -522,7 +591,7 @@ function calculate(source: RetirementSource, scenario: Scenario, whatIf: WhatIf)
 	const byPerson = new Map(persons.map((p) => [p.personId, p]));
 	const incomes = source.incomeRows.flatMap((row) => {
 		const p = byPerson.get(row.personId);
-		return p ? [incomeView(row, p, settings, now)] : [];
+		return p ? [incomeView(row, p, settings, now, rules)] : [];
 	});
 
 	// Vermögen
@@ -542,9 +611,17 @@ function calculate(source: RetirementSource, scenario: Scenario, whatIf: WhatIf)
 			capitalCents: Math.round(Math.max(0, toReal(r.cents, drawFrom, now, inflation))),
 			nominalCents: Math.max(0, r.cents),
 			returnMilliPct: r.returnMilliPct,
-			rateCents: r.rateAt(now) || r.rateAt(addMonths(now, 1))
+			rateCents: r.rateAt(now) || r.rateAt(addMonths(now, 1)),
+			gainShare:
+				s.account.kind === 'depot' && r.cents > 0 ? Math.max(0, 1 - r.paidCents / r.cents) : 0
 		};
-		return { view, rateAt: r.rateAt, centsAt: r.centsAt };
+		return {
+			view,
+			rateAt: r.rateAt,
+			centsAt: r.centsAt,
+			ownerPersonId: s.account.ownerPersonId,
+			exemptionBp: s.account.kind === 'depot' ? s.account.partialExemptionBp : 0
+		};
 	});
 	const counted = projected.filter((p) => p.view.included);
 	// Der Notgroschen kommt zuerst von Sparkonten, dann von Depots und Auszahlungen.
@@ -672,7 +749,10 @@ function calculate(source: RetirementSource, scenario: Scenario, whatIf: WhatIf)
 			grossCents: i.grossCents,
 			growthMilliPct:
 				i.row.kind === 'statutory' ? settings.pensionGrowthMilliPct : i.row.growthMilliPct,
-			deductBp: settings.deductions[i.row.kind === 'other' ? 'private' : i.row.kind]
+			tax: i.tax,
+			taxShareMilliPct: i.taxShareMilliPct,
+			gainShare: 0,
+			exemptionBp: 0
 		}));
 	// Reicht ein Teil des Vermögens kürzer als der andere, endet seine Entnahme sichtbar im Zeitplan.
 	const ends = {
@@ -686,25 +766,48 @@ function calculate(source: RetirementSource, scenario: Scenario, whatIf: WhatIf)
 		if (!own || !paying.has(other)) return null;
 		return ends[other] === null || own < ends[other] ? own : null;
 	};
+	const accounts = new Map(projected.map((p) => [p.view.id, p]));
+	/** Anteil der Gewinne am Topf bei Beginn der Entnahme; Zinsen auf Sparkonten sind versteuert. */
+	const gainOf = (id: string): number => {
+		const account = accounts.get(id);
+		if (account) return account.view.gainShare;
+		if (id === 'whatif' && extra?.cents) return Math.max(0, 1 - extra.paidCents / extra.cents);
+		const lump = incomes.find((i) => i.row.id === id);
+		const since = lump ? monthsBetween(lump.from, drawFrom) : 0;
+		return since > 0 ? Math.max(0, 1 - 1 / growth(settings.returnBeforeMilliPct, since)) : 0;
+	};
 	for (const d of draws.filter((x) => x.drawCents > 0)) {
+		const owner = accounts.get(d.id)?.ownerPersonId ?? null;
 		list.push({
 			id: d.id,
-			personId: null,
+			personId: owner && byPerson.has(owner) ? owner : null,
 			label: d.name,
 			group: d.group,
 			from: drawFrom,
 			until: untilOf(d.group),
 			grossCents: d.drawCents,
 			growthMilliPct: null,
-			deductBp: settings.deductions[d.group === 'assets' ? 'assets' : 'pension']
+			// Geförderte Altersvorsorge ist ganz steuerpflichtig, aus Depots nur der Gewinn.
+			tax: d.group === 'pension_account' ? 'full' : 'capital',
+			taxShareMilliPct: 100_000,
+			gainShare: d.group === 'pension_account' ? 0 : gainOf(d.id),
+			exemptionBp: accounts.get(d.id)?.exemptionBp ?? 0
 		});
 	}
 	const result = phases({
 		now,
 		inflation,
-		persons: persons.map((p) => ({ ...p, id: p.personId })),
+		persons: persons.map((p) => ({
+			...p,
+			id: p.personId,
+			premiumCents: p.insuranceCents - p.insuranceSubsidyCents,
+			premiumGrowthMilliPct: p.insuranceGrowthMilliPct
+		})),
 		incomes: list,
 		costs,
+		rules,
+		jointTax: settings.jointTax,
+		returnAfterMilliPct: settings.returnAfterMilliPct,
 		savingAt: (m) =>
 			counted.reduce((s, p) => s + p.rateAt(m), 0) + (m > now ? whatIf.extraCents : 0)
 	});
@@ -737,6 +840,7 @@ function calculate(source: RetirementSource, scenario: Scenario, whatIf: WhatIf)
 			residualCents: v.plan.rows.findLast((r) => r.month < last)?.residual ?? 0
 		})),
 		phases: result,
-		main: mainPhase(result)
+		main: mainPhase(result),
+		rules: source.ruleVersion
 	};
 }

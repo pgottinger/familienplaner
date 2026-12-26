@@ -1,4 +1,4 @@
-<!-- Einnahmen in der Rente (Issue #153): Renten je Person, Vermögen aus den Konten, Abzüge. -->
+<!-- Einnahmen in der Rente (Issue #153): Renten je Person und Vermögen aus den Konten. -->
 <script lang="ts">
 	import { enhance } from '$app/forms';
 	import { resolve } from '$app/paths';
@@ -17,9 +17,6 @@
 	const whole = (cents: number) => formatEuro(cents, { whole: true });
 	/** Vermögen in Jahrzehnten: auf 1.000 € gerundet. */
 	const rough = (cents: number) => whole(Math.round(cents / 100_000) * 100_000);
-	const failed = $derived(form && 'deductions' in form ? form.deductions : null);
-	const deductValues = $derived<Record<string, string>>(failed?.values ?? data.deductions.values);
-	const deductErrors = $derived<Record<string, string>>(failed?.errors ?? {});
 	const outdated = $derived(
 		data.persons.flatMap((p) =>
 			p.incomes
@@ -27,13 +24,6 @@
 				.map((i) => ({ id: i.id, name: p.name, year: i.statedOn!.slice(0, 4) }))
 		)
 	);
-	const DEDUCTIONS = [
-		['statutory', 'Gesetzliche Rente'],
-		['company', 'Betriebsrente'],
-		['private', 'Private und sonstige'],
-		['pension', 'Altersvorsorgekonten'],
-		['assets', 'Depots, Sparkonten']
-	] as const;
 
 	function detail(i: Income): string {
 		const notes: string[] = [];
@@ -226,39 +216,23 @@
 		</p>
 	{/if}
 
-	<form
-		method="POST"
-		action="?/deductions"
-		class="space-y-3 ui-card"
-		use:enhance={() =>
-			async ({ update }) =>
-				update({ reset: false })}
-	>
-		<h3 class="font-semibold">Pauschale Abzüge</h3>
-		<p class="ui-hint">Für Steuern, Kranken- und Pflegeversicherung.</p>
-		<input type="hidden" name="loaded" value={failed?.loaded ?? data.deductions.loaded} />
-		{#if deductErrors.form}<p role="alert" class="ui-alert-error">{deductErrors.form}</p>{/if}
-		<div class="grid grid-cols-2 items-end gap-3">
-			{#each DEDUCTIONS as [key, label] (key)}
-				<div>
-					<label for="deduct-{key}" class="ui-label">{label} (%)</label>
-					<input
-						id="deduct-{key}"
-						name={key}
-						value={deductValues[key]}
-						inputmode="decimal"
-						autocomplete="off"
-						class="ui-input text-right tabular-nums"
-						aria-describedby={deductErrors[key] ? `deduct-${key}-error` : undefined}
-					/>
-					{#if deductErrors[key]}
-						<p id="deduct-{key}-error" class="mt-1 ui-field-error">{deductErrors[key]}</p>
-					{/if}
-				</div>
-			{/each}
-		</div>
-		<button type="submit" class="ui-btn-secondary">Abzüge speichern</button>
-	</form>
+	<ul class="ui-list">
+		<li>
+			<a
+				href={resolve('/(app)/finanzen/rente/abzuege')}
+				class="flex min-h-14 items-center gap-3 px-4 py-2.5"
+			>
+				<span class="min-w-0 flex-1">
+					<span class="block font-medium">Nach Abzügen</span>
+					<span class="block text-sm text-slate-600 dark:text-slate-400">
+						Krankenversicherung, Pflege, Steuern
+					</span>
+				</span>
+				<span class="font-semibold whitespace-nowrap tabular-nums">{whole(data.netCents)}</span>
+				<Icon name="chevronRight" class="size-4 text-slate-400" />
+			</a>
+		</li>
+	</ul>
 </div>
 
 {#if form && 'saved' in form}

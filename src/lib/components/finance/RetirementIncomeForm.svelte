@@ -133,6 +133,12 @@
 				['start', 'in Euro bei Beginn der Zahlung'],
 				['today', 'in heutiger Kaufkraft']
 			])}
+			{@render select('tax', 'Besteuerung', [
+				['full', 'voll steuerpflichtig (Betriebsrente, Riester)'],
+				['yield', 'nur Ertragsanteil (private Rente)'],
+				['cohort', 'wie gesetzliche Rente (Basisrente)'],
+				['free', 'steuerfrei']
+			])}
 			<div class="grid grid-cols-2 items-end gap-3">
 				<div>
 					<label for="income-fromMonth" class="ui-label">Ab Monat (leer = Rentenbeginn)</label>

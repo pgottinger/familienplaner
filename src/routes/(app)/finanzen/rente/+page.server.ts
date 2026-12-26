@@ -47,7 +47,15 @@ export const load: PageServerLoad = (event) => {
 			saldo: verdict(price(main.saldoCents ?? 0)),
 			needCents: price(main.needCents),
 			incomeCents: price(main.incomeCents),
-			incomes: main.incomes.map((i) => ({ ...i, netCents: price(i.netCents) })),
+			incomes: main.incomes.map((i) => ({
+				id: i.id,
+				label: i.label,
+				group: i.group,
+				netCents: price(i.netCents)
+			})),
+			deductedCents: price(main.incomes.reduce((s, i) => s + i.grossCents - i.netCents, 0)),
+			rulesYear: v.rules.fromYear,
+			reform: v.settings.reform,
 			scenarios: SCENARIOS.map((key) => {
 				const x = all[key];
 				return {

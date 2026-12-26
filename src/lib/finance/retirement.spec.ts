@@ -27,6 +27,7 @@ import {
 	type PlanCost,
 	type RetirementInput
 } from './retirement.ts';
+import { BUILT_IN_RULES } from './retirement-rules.ts';
 
 /** Issue #153, Stufen 1 und 2. Referenzwerte aus einer Python-Nachrechnung; nur erfundene Daten. */
 
@@ -102,7 +103,9 @@ describe('Gesetzliche Rente', () => {
 		amountCents: 148_000,
 		reachedCents: 69_000,
 		statedMonth: '2026-05',
-		standardMonth: '2051-09'
+		standardMonth: '2051-09',
+		cut: 0.003,
+		bonus: 0.005
 	};
 
 	it('zur Regelaltersgrenze gilt der Wert aus dem Brief', () => {
@@ -277,6 +280,9 @@ describe('Notgroschen', () => {
 });
 
 describe('Zeitabschnitte', () => {
+	// Privat versichert und steuerfrei: keine Abzüge, die Zahlen lassen sich von Hand rechnen.
+	const insured = { insurance: 'private' as const, premiumCents: 0, premiumGrowthMilliPct: 0 };
+	const untaxed = { tax: 'free' as const, taxShareMilliPct: 0, gainShare: 0, exemptionBp: 0 };
 	const input: RetirementInput = {
 		now: '2026-12',
 		inflation: 0,
@@ -286,9 +292,17 @@ describe('Zeitabschnitte', () => {
 				name: 'Anna',
 				birthDate: '1984-08-14',
 				start: '2051-09',
-				salaryCents: 352_000
+				salaryCents: 352_000,
+				...insured
 			},
-			{ id: 'b', name: 'Ben', birthDate: '1982-03-03', start: '2049-04', salaryCents: null }
+			{
+				id: 'b',
+				name: 'Ben',
+				birthDate: '1982-03-03',
+				start: '2049-04',
+				salaryCents: null,
+				...insured
+			}
 		],
 		incomes: [
 			{
@@ -299,7 +313,7 @@ describe('Zeitabschnitte', () => {
 				from: '2049-04',
 				grossCents: 104_000,
 				growthMilliPct: null,
-				deductBp: 2000
+				...untaxed
 			},
 			{
 				id: 'ga',
@@ -309,25 +323,53 @@ describe('Zeitabschnitte', () => {
 				from: '2051-09',
 				grossCents: 148_000,
 				growthMilliPct: null,
-				deductBp: 2000
+				...untaxed
 			}
 		],
 		costs: [
 			{ cents: 200_000, growthMilliPct: null, from: null, until: null },
 			{ cents: 50_000, growthMilliPct: null, from: null, until: '2055-12' }
 		],
-		savingAt: () => 40_000
+		savingAt: () => 40_000,
+		rules: BUILT_IN_RULES.at(-1)!.rules,
+		jointTax: true,
+		returnAfterMilliPct: 3000
 	};
 
 	it('Übergang mit Gehalt und Sparrate, dann beide in Rente, dann ohne Kredit', () => {
 		const list = phases(input);
 		expect(list.map((p) => [p.from, p.to, p.kind, p.needCents, p.saldoCents])).toEqual([
-			['2049-04', '2051-08', 'transition', 250_000, 83_200 + 352_000 - 250_000 - 40_000],
-			['2051-09', '2055-12', 'retired', 250_000, 83_200 + 118_400 - 250_000],
-			['2056-01', null, 'retired', 200_000, 83_200 + 118_400 - 200_000]
+			['2049-04', '2051-08', 'transition', 250_000, 104_000 + 352_000 - 250_000 - 40_000],
+			['2051-09', '2055-12', 'retired', 250_000, 252_000 - 250_000],
+			['2056-01', null, 'retired', 200_000, 252_000 - 200_000]
 		]);
 		expect(list[0]).toMatchObject({ retired: ['Ben'], working: ['Anna'] });
 		expect(mainPhase(list).from).toBe('2051-09');
+	});
+
+	it('der steuerfreie Teil der Rente bleibt in Euro gleich, die Steuer steigt also mit der Zeit', () => {
+		const list = phases({
+			...input,
+			inflation: 2000,
+			persons: [input.persons[1]],
+			incomes: [
+				{ ...input.incomes[0], grossCents: 300_000, tax: 'cohort', taxShareMilliPct: 84_000 }
+			],
+			costs: [{ cents: 1, growthMilliPct: null, from: null, until: '2069-03' }]
+		});
+		const [first, later] = list.map((p) => p.incomes[0]);
+		expect(later.grossCents).toBe(first.grossCents);
+		expect(later.deduction.taxCents).toBeGreaterThan(first.deduction.taxCents + 1_000);
+	});
+
+	it('private Beiträge mindern die Steuer erst ab der Rente der Person', () => {
+		const taxed = (premiumCents: number, start: string) =>
+			phases({
+				...input,
+				persons: [{ ...input.persons[1], start, premiumCents }],
+				incomes: [{ ...input.incomes[0], grossCents: 300_000, tax: 'full' }]
+			})[0].incomes[0].deduction.taxCents;
+		expect(taxed(50_000, '2049-04')).toBeLessThan(taxed(0, '2049-04'));
 	});
 
 	it('ohne Gehalt der arbeitenden Person bleibt der Saldo der Übergangszeit offen', () => {
@@ -342,7 +384,7 @@ describe('Zeitabschnitte', () => {
 			...input,
 			inflation: 2000,
 			persons: [input.persons[1]],
-			incomes: [{ ...input.incomes[0], growthMilliPct: 0, deductBp: 0 }],
+			incomes: [{ ...input.incomes[0], growthMilliPct: 0 }],
 			costs: [{ cents: 1, growthMilliPct: null, from: null, until: '2059-03' }]
 		});
 		expect(list[0].incomeCents).toBe(104_000);

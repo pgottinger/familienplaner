@@ -225,6 +225,13 @@
       "when": 1798305323496,
       "tag": "0031_rente_szenarien",
       "breakpoints": true
+    },
+    {
+      "idx": 32,
+      "version": "6",
+      "when": 1798307172466,
+      "tag": "0032_rente_regelwerte",
+      "breakpoints": true
     }
   ]
 }

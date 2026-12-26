@@ -422,6 +422,7 @@ export function seedRetirementFixture(
 		payout: 'monthly' as const,
 		fromMonth: null,
 		growthMilliPct: 0,
+		tax: null,
 		note: ''
 	};
 	const statutory = { ...income, kind: 'statutory' as const, name: 'Gesetzliche Rente' };

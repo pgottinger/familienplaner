@@ -2,17 +2,15 @@ import { fail } from '@sveltejs/kit';
 import { db } from '#lib/server/db/index.ts';
 import {
 	deletedRetirementLabel,
-	parseDeductions,
 	restoreRetirementIncome,
-	saveDeductions,
 	setRetirementAccount
 } from '#lib/server/finance/index.ts';
 import { isUuid } from '#lib/server/finance/parse.ts';
 import { formId, notifyFinance, requireFinance } from '../../shared.server.ts';
-import { pctText, viewOrSetup } from '../retirement.server.ts';
+import { viewOrSetup } from '../retirement.server.ts';
 import type { Actions, PageServerLoad } from './$types';
 
-/** Einnahmen in der Rente (Issue #153): Renten je Person, Konten und pauschale Abzüge. */
+/** Einnahmen in der Rente (Issue #153): Renten je Person und Konten. */
 export const load: PageServerLoad = (event) => {
 	const actor = requireFinance(event);
 	event.depends('live:finance');
@@ -20,7 +18,6 @@ export const load: PageServerLoad = (event) => {
 	const token = event.url.searchParams.get('geloescht');
 	const label =
 		token && isUuid(token) ? deletedRetirementLabel(db, 'retirement_income', token, actor) : null;
-	const d = v.settings.deductions;
 	return {
 		deleted: token && label !== null ? { token, label } : null,
 		last: v.last,
@@ -60,16 +57,7 @@ export const load: PageServerLoad = (event) => {
 				flatCents: draws.reduce((s, d) => s + d.flatCents, 0)
 			};
 		}),
-		deductions: {
-			loaded: String(v.settings.updatedAt.getTime()),
-			values: {
-				statutory: pctText(d.statutory, 2),
-				company: pctText(d.company, 2),
-				private: pctText(d.private, 2),
-				pension: pctText(d.pension, 2),
-				assets: pctText(d.assets, 2)
-			}
-		}
+		netCents: v.main.incomeCents
 	};
 };
 
@@ -80,17 +68,6 @@ export const actions: Actions = {
 		const id = formId(form, 'id') ?? '';
 		const result = setRetirementAccount(db, id, formId(form, 'included') === 'yes', actor);
 		if (!result.ok) return fail(409, { listError: result.error });
-		notifyFinance();
-		return { saved: 'Gespeichert.' };
-	},
-	deductions: async (event) => {
-		const actor = requireFinance(event);
-		const { values, errors, loaded, fields } = parseDeductions(await event.request.formData());
-		if (!fields) return fail(400, { deductions: { values, errors, loaded } });
-		const result = saveDeductions(db, fields, loaded, actor);
-		if (!result.ok) {
-			return fail(409, { deductions: { values, errors: { form: result.error }, loaded } });
-		}
 		notifyFinance();
 		return { saved: 'Gespeichert.' };
 	},

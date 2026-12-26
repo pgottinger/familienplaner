@@ -1,6 +1,6 @@
 /**
- * Rentenrechnung (Issue #153, Stufen 1 und 2): Rentenbeginn, Bedarf, Einnahmen, Vermögen mit
- * steigender Entnahme und Saldo je Zeitabschnitt. Rein und deterministisch.
+ * Rentenrechnung (Issue #153): Rentenbeginn, Bedarf, Einnahmen, Vermögen mit steigender
+ * Entnahme und Saldo je Zeitabschnitt. Abzüge rechnet `deductions.ts`. Rein und deterministisch.
  *
  * Alle Ergebnisse sind ganze Cent im Monat **in heutiger Kaufkraft** (Monat `now`). Anders als
  * bei Sparplan und Kredit wird dazwischen mit Gleitkommazahlen gerechnet: Es ist eine
@@ -15,7 +15,15 @@
  *   Kein Verzehr: Entnommen wird nur der Ertrag über der Inflation. Beides ist für
  *   Altersvorsorgekonten getrennt von Depots und Sparkonten einstellbar.
  */
+import {
+	deductions,
+	deductionSum,
+	NO_DEDUCTION,
+	type Deduction,
+	type TaxKind
+} from './deductions.ts';
 import { addMonths } from './months.ts';
+import type { RetirementRules } from './retirement-rules.ts';
 
 export const HOUSINGS = ['owned', 'loan', 'rent'] as const;
 export type Housing = (typeof HOUSINGS)[number];
@@ -99,7 +107,7 @@ export function growth(milliPct: number, months: number): number {
 	return (1 + milliPct / 100_000) ** (months / 12);
 }
 
-/** Regelaltersgrenze in Monaten nach Geburtsjahr (§ 235 SGB VI, Stand 2026). */
+/** Regelaltersgrenze in Monaten nach Geburtsjahr (§ 235 SGB VI); ab 1964 gelten die Regelwerte. */
 export function standardAgeMonths(birthYear: number): number {
 	if (birthYear < 1947) return 65 * 12;
 	if (birthYear <= 1958) return 65 * 12 + (birthYear - 1946);
@@ -125,10 +133,6 @@ export function ageLabel(ageMonths: number): string {
 // ---------------------------------------------------------------------------
 // Gesetzliche Rente
 
-/** Abschlag je Monat vor und Zuschlag je Monat nach der Regelaltersgrenze (§ 77 SGB VI). */
-export const EARLY_CUT_PER_MONTH = 0.003;
-export const LATE_BONUS_PER_MONTH = 0.005;
-
 export interface StatutoryInput {
 	/** Rente bei weiteren Beiträgen bis zur Regelaltersgrenze. */
 	amountCents: number;
@@ -138,6 +142,10 @@ export interface StatutoryInput {
 	statedMonth: string;
 	standardMonth: string;
 	startMonth: string;
+	/** Abschlag je Monat vor der Regelaltersgrenze als Anteil, z. B. 0,003. */
+	cut: number;
+	/** Zuschlag je Monat danach. */
+	bonus: number;
 }
 
 export interface StatutoryResult {
@@ -157,7 +165,7 @@ export function statutoryPension(p: StatutoryInput): StatutoryResult {
 	const earned =
 		span > 0 ? p.reachedCents + ((p.amountCents - p.reachedCents) * worked) / span : p.amountCents;
 	const shift = monthsBetween(p.standardMonth, p.startMonth);
-	const adjustment = shift < 0 ? shift * EARLY_CUT_PER_MONTH : shift * LATE_BONUS_PER_MONTH;
+	const adjustment = shift < 0 ? shift * p.cut : shift * p.bonus;
 	return { cents: Math.round(Math.max(0, earned * (1 + adjustment))), adjustment };
 }
 
@@ -384,6 +392,10 @@ export interface RetirementPerson {
 	start: string;
 	/** Netto im Monat bis zur Rente, null = unbekannt. */
 	salaryCents: number | null;
+	insurance: Insurance;
+	/** Nur privat: Beitrag nach Zuschuss heute und Steigerung im Jahr. */
+	premiumCents: number;
+	premiumGrowthMilliPct: number;
 }
 
 export interface RetirementIncome {
@@ -399,7 +411,12 @@ export interface RetirementIncome {
 	grossCents: number;
 	/** Steigerung im Jahr nach Beginn; null = wie die Inflation. */
 	growthMilliPct: number | null;
-	deductBp: number;
+	tax: TaxKind;
+	/** Steuerpflichtiger Anteil bzw. Ertragsanteil in Tausendstel Prozent (cohort, yield). */
+	taxShareMilliPct: number;
+	/** capital: Anteil der Gewinne an der ersten Entnahme (0 bis 1) und Teilfreistellung. */
+	gainShare: number;
+	exemptionBp: number;
 }
 
 export interface RetirementInput {
@@ -410,6 +427,11 @@ export interface RetirementInput {
 	costs: NeedCost[];
 	/** Sparraten je Monat (nominal), die vor der Rente der letzten Person noch laufen. */
 	savingAt: (month: string) => number;
+	rules: RetirementRules;
+	/** Gemeinsame Steuererklärung. */
+	jointTax: boolean;
+	/** Rendite in der Rente: Damit wächst der Gewinnanteil der Entnahmen. */
+	returnAfterMilliPct: number;
 }
 
 export interface IncomeShare {
@@ -418,6 +440,11 @@ export interface IncomeShare {
 	group: RetirementIncome['group'];
 	grossCents: number;
 	netCents: number;
+	deduction: Deduction;
+	personId: string | null;
+	from: string;
+	tax: TaxKind;
+	taxShareMilliPct: number;
 }
 
 export interface Phase {
@@ -443,22 +470,57 @@ export function retirementSpan(persons: { start: string }[]): { first: string; l
 	return { first: starts[0], last: starts[starts.length - 1] };
 }
 
+/**
+ * Einnahmen eines Monats mit Abzügen. Der steuerfreie Teil der gesetzlichen Rente bleibt in
+ * Euro gleich; der Gewinnanteil einer Entnahme steigt, weil das Restvermögen weiter wächst.
+ */
 function sharesAt(input: RetirementInput, month: string): IncomeShare[] {
-	return input.incomes
+	const active = input.incomes
 		.filter((i) => i.from <= month && (!i.until || month <= i.until))
 		.map((i) => {
 			const t = monthsBetween(i.from, month);
-			const g =
-				i.growthMilliPct === null ? 1 : growth(i.growthMilliPct, t) / growth(input.inflation, t);
-			const grossCents = Math.round(i.grossCents * g);
-			return {
-				id: i.id,
-				label: i.label,
-				group: i.group,
-				grossCents,
-				netCents: Math.round((grossCents * (10_000 - i.deductBp)) / 10_000)
-			};
+			const prices = growth(input.inflation, t);
+			const g = i.growthMilliPct === null ? 1 : growth(i.growthMilliPct, t) / prices;
+			const freeCents = (i.grossCents * (100_000 - i.taxShareMilliPct)) / 100_000 / prices;
+			const gainShare = 1 - (1 - i.gainShare) / growth(input.returnAfterMilliPct, t);
+			return { ...i, grossCents: Math.round(i.grossCents * g), freeCents, gainShare };
 		});
+	const deducted = deductions(
+		input.persons.map((p) => {
+			const t = monthsBetween(input.now, month);
+			const g = growth(p.premiumGrowthMilliPct, t) / growth(input.inflation, t);
+			const retired = p.start <= month;
+			return {
+				id: p.id,
+				insurance: p.insurance,
+				retired,
+				premiumCents: retired && p.insurance === 'private' ? Math.max(0, p.premiumCents * g) : 0,
+				salaryCents: retired ? null : (p.salaryCents ?? 0)
+			};
+		}),
+		active.map((i) => ({
+			...i,
+			kind: i.group === 'statutory' || i.group === 'company' ? i.group : 'other',
+			yieldMilliPct: i.taxShareMilliPct
+		})),
+		input.rules,
+		input.jointTax && input.persons.length === 2
+	);
+	return active.map((i) => {
+		const deduction = deducted.get(i.id) ?? NO_DEDUCTION;
+		return {
+			id: i.id,
+			label: i.label,
+			group: i.group,
+			grossCents: i.grossCents,
+			netCents: i.grossCents - deductionSum(deduction),
+			deduction,
+			personId: i.personId,
+			from: i.from,
+			tax: i.tax,
+			taxShareMilliPct: i.taxShareMilliPct
+		};
+	});
 }
 
 /**
