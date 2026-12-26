@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "53d9ebfb-4ba8-45d9-a875-f8d94eb4d5e4",
+  "id": "5465fa2f-a26c-4850-b323-aeca2a78028d",
   "prevId": "62ac468f-d7e1-48e8-bd63-895ecd34608e",
   "tables": {
     "activity": {
@@ -1099,20 +1099,6 @@
           "notNull": true,
           "autoincrement": false,
           "default": 0
-        },
-        "vl_start_month": {
-          "name": "vl_start_month",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
-        "vl_available_from": {
-          "name": "vl_available_from",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
         },
         "archived_at": {
           "name": "archived_at",
@@ -2704,6 +2690,21 @@
           "notNull": true,
           "autoincrement": false,
           "default": 95
+        },
+        "pension_consume": {
+          "name": "pension_consume",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": true
+        },
+        "pension_until_age": {
+          "name": "pension_until_age",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
         },
         "reserve_cents": {
           "name": "reserve_cents",

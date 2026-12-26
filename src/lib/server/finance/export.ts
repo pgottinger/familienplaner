@@ -878,7 +878,7 @@ function retirementSheet(v: RetirementView): Sheet {
 			['Annahme im Jahr', 'Wert'].map(head),
 			['Inflation', { pct: s.inflationMilliPct / 100_000 }],
 			['Renten steigen um', { pct: s.pensionGrowthMilliPct / 100_000 }],
-			['Rendite bis zur Rente', { pct: s.returnBeforeMilliPct / 100_000 }],
+			['Rendite ohne Sparplan', { pct: s.returnBeforeMilliPct / 100_000 }],
 			['Rendite in der Rente', { pct: s.returnAfterMilliPct / 100_000 }],
 			[],
 			['Zeitabschnitt', 'Bedarf', 'Einnahmen', 'Gehalt', 'Sparraten', 'Saldo'].map(head),
@@ -893,6 +893,26 @@ function retirementSheet(v: RetirementView): Sheet {
 			[],
 			[`Einnahmen ab ${monthShort(v.main.from)}`, 'vor Abzügen', 'nach Abzügen'].map(head),
 			...v.main.incomes.map((i): Cell[] => [i.label, { euro: i.grossCents }, { euro: i.netCents }]),
+			[],
+			[
+				'Entnahme vor Abzügen',
+				'im Monat',
+				'ohne Inflationsausgleich',
+				'Vermögen heute wert',
+				'Vermögen dann',
+				'Rendite'
+			].map(head),
+			...v.draws.map((d): Cell[] => {
+				const a = v.assets.find((x) => x.id === d.id);
+				return [
+					d.name,
+					{ euro: d.drawCents },
+					{ euro: d.flatCents },
+					a ? { euro: a.capitalCents } : null,
+					a ? { euro: a.nominalCents } : null,
+					a ? { pct: a.returnMilliPct / 100_000 } : null
+				];
+			}),
 			[],
 			['Rente laut Mitteilung', 'Betrag', 'Person', 'Art', 'Stand'].map(head),
 			...v.incomes.map(({ row }): Cell[] => [

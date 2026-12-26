@@ -33,6 +33,7 @@ export const load: PageServerLoad = (event) => {
 			before: v.first > v.now ? addMonths(v.first, -1) : null,
 			phases: v.phases.map((p, i) => {
 				const known = new Set(v.phases[i - 1]?.incomes.map((x) => x.id));
+				const still = new Set(p.incomes.map((x) => x.id));
 				return {
 					from: p.from,
 					to: p.to,
@@ -43,6 +44,9 @@ export const load: PageServerLoad = (event) => {
 					needCents: p.needCents,
 					needBefore: v.phases[i - 1]?.needCents ?? null,
 					added: i ? p.incomes.filter((x) => !known.has(x.id)).map((x) => x.label) : [],
+					ended: (v.phases[i - 1]?.incomes ?? [])
+						.filter((x) => !still.has(x.id))
+						.map((x) => x.label),
 					saldo: p.saldoCents === null ? null : verdict(p.saldoCents)
 				};
 			}),

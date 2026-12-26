@@ -33,6 +33,8 @@ export const load: PageServerLoad = (event) => {
 	const values: Record<SettingKey, string> = {
 		consume: s.consume ? 'yes' : 'no',
 		consumeUntilAge: String(s.consumeUntilAge),
+		pensionConsume: s.pensionConsume ? 'yes' : 'no',
+		pensionUntilAge: String(s.pensionUntilAge),
 		reserve: euroOrEmpty(s.reserveCents),
 		housing: s.housing,
 		maintenance: euroOrEmpty(s.maintenanceCents),
@@ -72,7 +74,8 @@ export const load: PageServerLoad = (event) => {
 			return { ...p, start: v?.start ?? null, standardMonth: v?.standardMonth ?? null };
 		}),
 		loans: view?.loans.map((l) => ({ name: l.name, end: l.end })) ?? [],
-		consumeUntil: view?.consumeUntil ?? null
+		consumeUntil: view?.consumeUntil ?? null,
+		pensionUntil: view?.pensionUntil ?? null
 	};
 };
 

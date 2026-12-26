@@ -10,6 +10,7 @@ import {
 	monthsBetween,
 	needAt,
 	needLines,
+	reserveShares,
 	oneOf,
 	phases,
 	standardAgeMonths,
@@ -260,6 +261,13 @@ describe('Entnahme', () => {
 		expect(withdrawal(0, 3000, 2000, 336)).toBe(0);
 		expect(withdrawal(-5, 3000, 2000, null)).toBe(0);
 		expect(withdrawal(10_000, 3000, 2000, 0)).toBe(0);
+	});
+});
+
+describe('Notgroschen', () => {
+	it('kommt der Reihe nach von den Konten und nie von leeren', () => {
+		expect(reserveShares([500, -5, 1000], 800)).toEqual([500, 0, 300]);
+		expect(reserveShares([100], 800)).toEqual([100]);
 	});
 });
 

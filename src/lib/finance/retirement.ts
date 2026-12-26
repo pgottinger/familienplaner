@@ -12,8 +12,8 @@
  *   Monat am Monatsanfang derselbe Betrag in heutiger Kaufkraft entnommen (nominal steigt er
  *   also mit der Inflation), der Rest verzinst sich mit der Rendite in der Rente.
  * - Verzehr: Das Vermögen ist aufgebraucht, wenn die jüngste Person das Zielalter erreicht.
- *   Kein Verzehr: Entnommen wird nur der Ertrag über der Inflation. Altersvorsorgekonten
- *   werden immer bis zum Zielalter ausgezahlt.
+ *   Kein Verzehr: Entnommen wird nur der Ertrag über der Inflation. Beides ist für
+ *   Altersvorsorgekonten getrennt von Depots und Sparkonten einstellbar.
  */
 import { addMonths } from './months.ts';
 
@@ -288,6 +288,19 @@ export function withdrawal(
 	return Math.round(capitalCents * annuity);
 }
 
+/**
+ * Notgroschen auf Konten verteilen: zuerst das erste Konto, dann das nächste. Ergebnis ist der
+ * zurückgelegte Teil je Konto.
+ */
+export function reserveShares(capitals: number[], reserveCents: number): number[] {
+	let rest = reserveCents;
+	return capitals.map((c) => {
+		const share = Math.min(Math.max(0, c), rest);
+		rest -= share;
+		return share;
+	});
+}
+
 // ---------------------------------------------------------------------------
 // Ergebnis
 
@@ -308,6 +321,8 @@ export interface RetirementIncome {
 	/** Farbe und Gruppe im Diagramm. */
 	group: IncomeKind | 'pension_account' | 'assets';
 	from: string;
+	/** Letzter Monat, wenn das Vermögen vorher aufgebraucht ist; sonst null. */
+	until?: string | null;
 	/** Brutto im ersten Monat in heutiger Kaufkraft. */
 	grossCents: number;
 	/** Steigerung im Jahr nach Beginn; null = wie die Inflation. */
@@ -358,7 +373,7 @@ export function retirementSpan(persons: { start: string }[]): { first: string; l
 
 function sharesAt(input: RetirementInput, month: string): IncomeShare[] {
 	return input.incomes
-		.filter((i) => i.from <= month)
+		.filter((i) => i.from <= month && (!i.until || month <= i.until))
 		.map((i) => {
 			const t = monthsBetween(i.from, month);
 			const g =
@@ -376,7 +391,7 @@ function sharesAt(input: RetirementInput, month: string): IncomeShare[] {
 
 /**
  * Zeitabschnitte ab der ersten Rente. Ein neuer Abschnitt beginnt, wenn jemand in Rente geht,
- * eine Einnahme dazukommt oder ein Posten im Bedarf endet. Jeder zeigt die Werte seines
+ * eine Einnahme dazukommt oder aufgebraucht ist oder ein Posten im Bedarf endet. Jeder zeigt die Werte seines
  * **ersten** Monats.
  */
 export function phases(input: RetirementInput): Phase[] {
@@ -389,7 +404,10 @@ export function phases(input: RetirementInput): Phase[] {
 		if (m && m > first) starts.add(m);
 	};
 	input.persons.forEach((p) => add(p.start));
-	input.incomes.forEach((i) => add(i.from));
+	input.incomes.forEach((i) => {
+		add(i.from);
+		add(i.until ? addMonths(i.until, 1) : null);
+	});
 	input.costs.forEach((c) => {
 		add(c.from);
 		add(c.until && addMonths(c.until, 1));

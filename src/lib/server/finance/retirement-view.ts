@@ -15,6 +15,7 @@ import {
 	needAt,
 	needLines,
 	phases,
+	reserveShares,
 	retirementSpan,
 	standardAgeMonths,
 	statutoryPension,
@@ -29,6 +30,8 @@ import {
 import {
 	plannedRates,
 	projectCurve,
+	sectionAt,
+	sortSections,
 	targetCurve,
 	type SavingsSection
 } from '../../finance/savings.ts';
@@ -87,10 +90,26 @@ export interface AssetView {
 	kind: AccountKind;
 	ownerName: string | null;
 	included: boolean;
-	/** Vermögen, wenn die letzte Person in Rente geht. */
+	/** Vermögen, wenn die letzte Person in Rente geht: heutige Kaufkraft und Euro des Jahres. */
 	capitalCents: number;
+	nominalCents: number;
+	/** Rendite, mit der das Konto bis dahin wächst (Sparplan, sonst Einstellungen). */
+	returnMilliPct: number;
 	/** Laufende Sparrate im Monat (Plan oder Sparplan), nominal. */
 	rateCents: number;
+}
+
+/** Entnahme aus einem Konto oder einer einmaligen Auszahlung. */
+export interface DrawView {
+	id: string;
+	name: string;
+	group: 'assets' | 'pension_account';
+	/** Davon bleibt als Notgroschen übrig. */
+	reserveCents: number;
+	/** Monatlich, steigt mit der Inflation. */
+	drawCents: number;
+	/** Monatlich, wenn der Betrag nie steigt (ohne Inflationsausgleich); nur zum Vergleich. */
+	flatCents: number;
 }
 
 export interface LoanEndView {
@@ -116,6 +135,8 @@ export interface RetirementView {
 	last: string;
 	/** Bis zu diesem Monat reicht das Vermögen beim Verzehr (einschließlich). */
 	consumeUntil: string;
+	/** Dasselbe für Altersvorsorgekonten. */
+	pensionUntil: string;
 	planName: string | null;
 	lines: NeedLine[];
 	extras: RetirementExtra[];
@@ -128,7 +149,7 @@ export interface RetirementView {
 	/** Frei verfügbares Vermögen bei Rentenbeginn (ohne Altersvorsorge und Notgroschen). */
 	assetsCents: number;
 	assetsDrawCents: number;
-	pensionDraws: Map<string, number>;
+	draws: DrawView[];
 	loans: LoanEndView[];
 	phases: Phase[];
 	main: Phase;
@@ -191,10 +212,7 @@ export function salarySuggestions(
 
 /** So viel ändert sich am Saldo, wenn alle Renditen 1 % im Jahr niedriger sind. */
 export function lowerReturnEffect(db: Db, view: RetirementView, date = new Date()): number {
-	const low = loadRetirement(db, date, (s) => ({
-		returnBeforeMilliPct: Math.max(0, s.returnBeforeMilliPct - 1000),
-		returnAfterMilliPct: Math.max(0, s.returnAfterMilliPct - 1000)
-	}));
+	const low = loadRetirement(db, date, 1000);
 	return (low?.main.saldoCents ?? 0) - (view.main.saldoCents ?? 0);
 }
 
@@ -208,17 +226,18 @@ function personViews(rows: RetirementPersonRow[]): PersonView[] {
 
 /**
  * Vermögen eines Kontos (nominal) am Ende von `to`: ab dem letzten Stand mit den Raten des
- * Sparplans bzw. ohne Sparplan mit den Eingängen laut Plan, dazu erwartete Zulagen. Depots und
- * Altersvorsorge rechnen mit der Rendite aus den Einstellungen, andere Konten mit der ihres
- * Sparplans.
+ * Sparplans bzw. ohne Sparplan mit den Eingängen laut Plan, dazu erwartete Zulagen. Es gilt die
+ * Rendite des Sparplans (wie auf der Kontoseite); Depots und Altersvorsorge ohne Sparplan
+ * rechnen mit der aus den Einstellungen, andere Konten ohne Sparplan ohne Zinsen.
  */
 function projectAccount(
 	s: AccountSavings,
 	plan: PlanData,
 	now: string,
 	to: string,
-	returnBefore: number
-): { cents: number; rateAt: (month: string) => number } {
+	returnBefore: number,
+	lower: (milliPct: number) => number
+): { cents: number; rateAt: (month: string) => number; returnMilliPct: number } {
 	const invested = s.account.kind === 'depot' || s.account.kind === 'pension';
 	// Vermögenswirksame Leistungen: ab der Ruhezeit keine Eingänge mehr (Issue #175).
 	const inflow = (months: string[]) =>
@@ -228,18 +247,20 @@ function projectAccount(
 	const hasPlan = s.sections.length > 0;
 	const rateAt = (month: string) =>
 		hasPlan ? plannedRates(s.sections, [month]).totalCents : inflow([month])[0];
+	const own = s.sections.map((x) => ({ ...x, returnMilliPct: lower(x.returnMilliPct) }));
+	const returnMilliPct = hasPlan
+		? (sectionAt(own, now) ?? sortSections(own)[0]).returnMilliPct
+		: invested
+			? returnBefore
+			: 0;
+	const done = (cents: number) => ({ cents, rateAt, returnMilliPct });
 	const latest = s.latest ? { month: s.latest.month, cents: s.latest.balanceCents } : null;
-	if (hasPlan && !latest) {
-		const sections = invested
-			? s.sections.map((x) => ({ ...x, returnMilliPct: returnBefore }))
-			: s.sections;
-		return { cents: targetCurve(sections, to, s.inflows).at(-1)?.cents ?? 0, rateAt };
-	}
+	if (hasPlan && !latest) return done(targetCurve(own, to, s.inflows).at(-1)?.cents ?? 0);
 	const from = latest ?? { month: addMonths(now, -1), cents: 0 };
-	if (to <= from.month) return { cents: from.cents, rateAt };
+	if (to <= from.month) return done(from.cents);
 	const months = monthRange(addMonths(from.month, 1), to);
 	const extras = new Map(s.inflows);
-	let sections: SavingsSection[] = s.sections;
+	let sections: SavingsSection[] = own;
 	if (!hasPlan) {
 		sections = [
 			{
@@ -247,15 +268,14 @@ function projectAccount(
 				startCents: null,
 				rateCents: 0,
 				rateMonths: 0,
-				returnMilliPct: 0,
+				returnMilliPct,
 				targetCents: null,
 				targetMonth: null
 			}
 		];
 		inflow(months).forEach((c, k) => extras.set(months[k], (extras.get(months[k]) ?? 0) + c));
 	}
-	const curve = projectCurve(sections, from, to, extras, null, invested ? returnBefore : null);
-	return { cents: curve.at(-1)?.cents ?? from.cents, rateAt };
+	return done(projectCurve(sections, from, to, extras).at(-1)?.cents ?? from.cents);
 }
 
 function incomeView(
@@ -304,23 +324,30 @@ function lumpAt(i: IncomeView, drawFrom: string, s: RetirementSettings): number 
 }
 
 /**
- * Rente berechnen; null, solange Einstellungen oder Personen fehlen. `change` rechnet mit
- * anderen Annahmen, ohne sie zu speichern.
+ * Rente berechnen; null, solange Einstellungen oder Personen fehlen. `lowerMilliPct` rechnet
+ * mit entsprechend niedrigeren Renditen (nie unter 0), ohne etwas zu speichern.
  */
 export function loadRetirement(
 	db: Db,
 	date = new Date(),
-	change: (s: RetirementSettings) => Partial<RetirementSettings> = () => ({})
+	lowerMilliPct = 0
 ): RetirementView | null {
 	const saved = getRetirementSettings(db);
-	const settings = saved && { ...saved, ...change(saved) };
+	const lower = (pct: number) => (lowerMilliPct ? Math.max(0, pct - lowerMilliPct) : pct);
+	const settings = saved && {
+		...saved,
+		returnBeforeMilliPct: lower(saved.returnBeforeMilliPct),
+		returnAfterMilliPct: lower(saved.returnAfterMilliPct)
+	};
 	const persons = personViews(listRetirementPersons(db));
 	if (!settings || !persons.length) return null;
 	const now = monthOfDate(date);
 	const inflation = settings.inflationMilliPct;
 	const { first, last } = retirementSpan(persons);
 	const youngest = persons.map((p) => p.birthDate).sort()[persons.length - 1];
-	const consumeUntil = addMonths(monthAtAge(youngest, settings.consumeUntilAge * 12), -1);
+	const untilAge = (years: number) => addMonths(monthAtAge(youngest, years * 12), -1);
+	const consumeUntil = untilAge(settings.consumeUntilAge);
+	const pensionUntil = untilAge(settings.pensionUntilAge);
 
 	// Bedarf
 	const loanViews = loadLoanViews(db, date);
@@ -386,7 +413,7 @@ export function loadRetirement(
 		.filter((s) => !s.account.archivedAt && ASSET_KINDS.includes(s.account.kind))
 		.map((s) => {
 			const owner = s.account.ownerPersonId ? roles.get(s.account.ownerPersonId) : undefined;
-			const r = projectAccount(s, plan, now, end, settings.returnBeforeMilliPct);
+			const r = projectAccount(s, plan, now, end, settings.returnBeforeMilliPct, lower);
 			const view: AssetView = {
 				id: s.account.id,
 				name: s.account.name,
@@ -394,30 +421,62 @@ export function loadRetirement(
 				ownerName: owner?.name ?? null,
 				included: choices.get(s.account.id) ?? owner?.role !== 'child',
 				capitalCents: Math.round(Math.max(0, toReal(r.cents, drawFrom, now, inflation))),
+				nominalCents: Math.max(0, r.cents),
+				returnMilliPct: r.returnMilliPct,
 				rateCents: r.rateAt(now) || r.rateAt(addMonths(now, 1))
 			};
 			return { view, rateAt: r.rateAt };
 		});
 	const counted = projected.filter((p) => p.view.included);
-	const free = counted.filter((p) => p.view.kind !== 'pension').map((p) => p.view);
-	const lumps = incomes.filter((i) => i.row.payout === 'once');
-	const assetsCents = Math.round(
-		Math.max(
-			0,
-			free.reduce((s, a) => s + a.capitalCents, 0) +
-				lumps.reduce((s, i) => s + lumpAt(i, drawFrom, settings), 0) -
-				settings.reserveCents
-		)
+	// Der Notgroschen kommt zuerst von Sparkonten, dann von Depots und Auszahlungen.
+	const reserveOrder: AccountKind[] = ['savings', 'fixed', 'building_savings', 'vl', 'depot'];
+	const free = counted
+		.filter((p) => p.view.kind !== 'pension')
+		.map(({ view }) => ({
+			id: view.id,
+			name: view.name,
+			kind: view.kind,
+			cents: view.capitalCents
+		}))
+		.sort((a, b) => reserveOrder.indexOf(a.kind) - reserveOrder.indexOf(b.kind));
+	const pots = [
+		...free,
+		...incomes
+			.filter((i) => i.row.payout === 'once')
+			.map((i) => ({ id: i.row.id, name: i.row.name, cents: lumpAt(i, drawFrom, settings) }))
+	];
+	const reserved = reserveShares(
+		pots.map((p) => p.cents),
+		settings.reserveCents
 	);
-	const months = monthsBetween(drawFrom, consumeUntil) + 1;
-	const draw = (cents: number, consume: boolean) =>
-		withdrawal(cents, settings.returnAfterMilliPct, inflation, consume ? months : null);
-	const assetsDrawCents = draw(assetsCents, settings.consume);
-	const pensionDraws = new Map(
-		counted
+	const assetsCents = Math.round(pots.reduce((s, p, k) => s + p.cents - reserved[k], 0));
+	const drawOf = (
+		pot: { id: string; name: string; cents: number },
+		group: DrawView['group'],
+		reserveCents: number
+	): DrawView => {
+		const [consume, until] =
+			group === 'assets'
+				? [settings.consume, consumeUntil]
+				: [settings.pensionConsume, pensionUntil];
+		const months = consume ? Math.max(0, monthsBetween(drawFrom, until) + 1) : null;
+		const at = (rise: number) =>
+			withdrawal(pot.cents - reserveCents, settings.returnAfterMilliPct, rise, months);
+		return {
+			id: pot.id,
+			name: pot.name,
+			group,
+			reserveCents: Math.round(reserveCents),
+			drawCents: at(inflation),
+			flatCents: at(0)
+		};
+	};
+	const draws = [
+		...counted
 			.filter((p) => p.view.kind === 'pension')
-			.map((p) => [p.view.id, draw(p.view.capitalCents, true)])
-	);
+			.map(({ view }) => drawOf({ ...view, cents: view.capitalCents }, 'pension_account', 0)),
+		...pots.map((p, k) => drawOf(p, 'assets', reserved[k]))
+	];
 
 	// Ergebnis
 	const several = persons.length > 1;
@@ -434,31 +493,31 @@ export function loadRetirement(
 				i.row.kind === 'statutory' ? settings.pensionGrowthMilliPct : i.row.growthMilliPct,
 			deductBp: settings.deductions[i.row.kind === 'other' ? 'private' : i.row.kind]
 		}));
-	const asset = (id: string, label: string, group: RetirementIncome['group'], cents: number) => {
-		if (cents <= 0) return;
-		list.push({
-			id,
-			personId: null,
-			label,
-			group,
-			from: drawFrom,
-			grossCents: cents,
-			growthMilliPct: null,
-			deductBp: settings.deductions[group === 'assets' ? 'assets' : 'pension']
-		});
+	// Reicht ein Teil des Vermögens kürzer als der andere, endet seine Entnahme sichtbar im Zeitplan.
+	const ends = {
+		assets: settings.consume ? consumeUntil : null,
+		pension_account: settings.pensionConsume ? pensionUntil : null
 	};
-	for (const { view } of counted) {
-		if (view.kind === 'pension') {
-			asset(view.id, view.name, 'pension_account', pensionDraws.get(view.id) ?? 0);
-		}
+	const paying = new Set(draws.filter((d) => d.drawCents > 0).map((d) => d.group));
+	const untilOf = (group: DrawView['group']): string | null => {
+		const other = group === 'assets' ? 'pension_account' : 'assets';
+		const own = ends[group];
+		if (!own || !paying.has(other)) return null;
+		return ends[other] === null || own < ends[other] ? own : null;
+	};
+	for (const d of draws.filter((x) => x.drawCents > 0)) {
+		list.push({
+			id: d.id,
+			personId: null,
+			label: d.name,
+			group: d.group,
+			from: drawFrom,
+			until: untilOf(d.group),
+			grossCents: d.drawCents,
+			growthMilliPct: null,
+			deductBp: settings.deductions[d.group === 'assets' ? 'assets' : 'pension']
+		});
 	}
-	const names = free.filter((a) => a.capitalCents > 0).map((a) => a.name);
-	asset(
-		'assets',
-		names.length && names.length <= 2 ? names.join(' und ') : 'Depots und Sparkonten',
-		'assets',
-		assetsDrawCents
-	);
 	const result = phases({
 		now,
 		inflation,
@@ -474,6 +533,7 @@ export function loadRetirement(
 		first,
 		last,
 		consumeUntil,
+		pensionUntil,
 		planName,
 		lines,
 		extras,
@@ -482,8 +542,8 @@ export function loadRetirement(
 		incomes,
 		assets: projected.map((p) => p.view),
 		assetsCents,
-		assetsDrawCents,
-		pensionDraws,
+		assetsDrawCents: draws.filter((d) => d.group === 'assets').reduce((s, d) => s + d.drawCents, 0),
+		draws,
 		loans: loanViews.map((v) => ({
 			name: v.loan.name,
 			end: v.plan.ok ? (v.plan.rows.at(-1)?.month ?? null) : null,
