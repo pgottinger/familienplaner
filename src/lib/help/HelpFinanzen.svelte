@@ -660,8 +660,8 @@
 			noch, zählt ihr Nettogehalt aus den Einstellungen mit; laufende Sparraten sind abgezogen.
 		</li>
 		<li>
-			Depots und Sparkonten werden ab dem Monat ausgezahlt, in dem auch die letzte Person in Rente
-			geht. Der Betrag steigt jedes Jahr mit der Inflation.
+			Depots, Sparkonten und Altersvorsorge werden ab dem Monat ausgezahlt, in dem auch die letzte
+			Person in Rente geht. Der Betrag steigt jedes Jahr mit der Inflation.
 		</li>
 		<li>
 			Das Ergebnis ist eine <strong>grobe Schätzung</strong>. Inflation, Rendite und Gesetze kennt
@@ -685,17 +685,25 @@
 			„freiwillig gesetzlich“ kostet meist mehr, dort die Abzüge höher ansetzen.
 		</li>
 		<li>
-			<strong>Verzehr:</strong> Das Vermögen ist aufgebraucht, wenn die jüngste Person das gewählte
-			Alter erreicht. <strong>Kein Verzehr:</strong> Ihr nehmt nur die Erträge über der Inflation. Der
-			Notgroschen bleibt immer übrig.
+			<strong>Verzehr:</strong> Das Geld ist aufgebraucht, wenn die jüngste Person das gewählte
+			Alter erreicht.
+			<strong>Kein Verzehr:</strong> Ihr nehmt nur die Erträge über der Inflation. Bei 3 % Rendite und
+			2 % Inflation ist das etwa 1 % im Jahr; dafür behält das Vermögen seine Kaufkraft, und die Entnahme
+			steigt mit den Preisen. Der Notgroschen bleibt immer übrig, zuerst auf den Sparkonten.
+		</li>
+		<li>
+			<strong>Altersvorsorgekonten</strong> haben eine eigene Einstellung. Welche Auszahlung euer Vertrag
+			erlaubt, prüft die App nicht.
 		</li>
 		<li>
 			<strong>Wohnen:</strong> Nur bei „mit laufendem Kredit“ zählen Kreditraten, die in die Rente reichen,
 			zum Bedarf. Bei Miete steigt die Miete mit einem eigenen Satz.
 		</li>
 		<li>
-			<strong>Rendite bis zur Rente</strong> gilt für Depots und Altersvorsorge. Tagesgeld, Festgeld und
-			Bausparen rechnen mit der Rendite aus ihrem Sparplan. Ab der Rente gilt für alles die Rendite in
+			Bis zur Rente wächst jedes Konto mit der Rendite aus seinem Sparplan. <strong>
+				Rendite ohne Sparplan
+			</strong>
+			gilt nur für Depots und Altersvorsorge ohne Sparplan. Ab der Rente gilt für alles die Rendite in
 			der Rente.
 		</li>
 	</ul>
@@ -727,9 +735,14 @@
 			2049 ist deshalb hier weniger wert.
 		</li>
 		<li>
-			<strong>Aus euren Konten:</strong> Stand, Sparrate und Zulagen kommen aus den Konten. Das Häkchen
-			links bestimmt, ob ein Konto für die Rente zählt; Konten der Kinder zählen von sich aus nicht. Altersvorsorgekonten
-			werden einzeln ausgezahlt, Depots und Sparkonten gemeinsam.
+			<strong>Konten:</strong> Stand, Sparrate, Rendite und Zulagen kommen aus den Konten. Das Häkchen
+			links bestimmt, ob ein Konto für die Rente zählt; Konten der Kinder zählen von sich aus nicht.
+		</li>
+		<li>
+			Neben jedem Konto steht die monatliche Entnahme. Sie steigt jedes Jahr mit den Preisen und
+			zählt im Ergebnis. <strong>Ohne Inflationsausgleich</strong> ist der höhere Betrag, den viele Entnahmerechner
+			im Internet nennen: Er bleibt immer gleich und ist deshalb jedes Jahr weniger wert. Er dient nur
+			zum Vergleich, vor Steuern.
 		</li>
 		<li>
 			<strong>Pauschale Abzüge</strong> stehen für Steuern, Kranken- und Pflegeversicherung. Die Vorgaben

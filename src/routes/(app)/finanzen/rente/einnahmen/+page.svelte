@@ -7,6 +7,7 @@
 	import Toast from '#lib/components/Toast.svelte';
 	import { live } from '#lib/live.svelte.ts';
 	import { formatEuro } from '#lib/finance/money.ts';
+	import { formatMilliPct } from '#lib/finance/savings.ts';
 	import { monthShort } from '#lib/finance/months.ts';
 	import type { PageProps } from './$types';
 
@@ -51,6 +52,13 @@
 <svelte:head>
 	<title>Einnahmen · Rente · Finanzen · Familienplaner</title>
 </svelte:head>
+
+{#snippet flat(cents: number)}
+	<p class="flex justify-between gap-3">
+		<span>ohne Inflationsausgleich</span>
+		<span class="whitespace-nowrap tabular-nums">{whole(cents)}</span>
+	</p>
+{/snippet}
 
 <div class="mx-auto max-w-xl space-y-4">
 	<div>
@@ -116,72 +124,107 @@
 		</section>
 	{/each}
 
-	<section class="space-y-2">
-		<h3 class="ui-section-title">Aus euren Konten</h3>
-		{#if data.assets.length}
-			<ul class="ui-list">
-				{#each data.assets as a (a.id)}
-					<li class="flex min-h-14 items-center gap-2 py-1.5 pr-4 pl-2">
-						<form method="POST" action="?/account" use:enhance>
-							<input type="hidden" name="id" value={a.id} />
-							<input type="hidden" name="included" value={a.included ? 'no' : 'yes'} />
-							<button
-								type="submit"
-								aria-pressed={a.included}
-								aria-label="{a.name} zählt mit"
-								class="flex size-11 items-center justify-center rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800"
-							>
-								<span
-									class={[
-										'flex size-6 items-center justify-center rounded border',
-										a.included
-											? 'border-teal-700 bg-teal-700 text-white'
-											: 'border-slate-400 dark:border-slate-500'
-									]}
+	{#each data.groups as g (g.key)}
+		{#if g.accounts.length || g.lumps.length}
+			<section class="space-y-2">
+				<h3 class="ui-section-title">
+					{g.key === 'assets' ? 'Depots und Sparkonten' : 'Altersvorsorgekonten'}
+				</h3>
+				<ul class="ui-list">
+					{#each g.accounts as a (a.id)}
+						<li class="flex min-h-14 items-start gap-2 py-2 pr-4 pl-2">
+							<form method="POST" action="?/account" use:enhance>
+								<input type="hidden" name="id" value={a.id} />
+								<input type="hidden" name="included" value={a.included ? 'no' : 'yes'} />
+								<button
+									type="submit"
+									aria-pressed={a.included}
+									aria-label="{a.name} zählt mit"
+									class="flex size-11 items-center justify-center rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800"
 								>
-									{#if a.included}<Icon name="check" class="size-4" />{/if}
+									<span
+										class={[
+											'flex size-6 items-center justify-center rounded border',
+											a.included
+												? 'border-teal-700 bg-teal-700 text-white'
+												: 'border-slate-400 dark:border-slate-500'
+										]}
+									>
+										{#if a.included}<Icon name="check" class="size-4" />{/if}
+									</span>
+								</button>
+							</form>
+							<div class="min-w-0 flex-1">
+								<p class="flex justify-between gap-3 font-medium">
+									<span class="min-w-0 break-words">{a.name}</span>
+									{#if a.draw}
+										<span class="font-semibold whitespace-nowrap tabular-nums">
+											{whole(a.draw.drawCents)}
+										</span>
+									{/if}
+								</p>
+								<div class="text-sm text-slate-600 dark:text-slate-400">
+									{#if a.draw}
+										{@render flat(a.draw.flatCents)}
+										<p>
+											<span class="whitespace-nowrap">
+												{data.last.slice(0, 4)} etwa {rough(a.nominalCents)},
+											</span>
+											<span class="whitespace-nowrap">heute wert {rough(a.capitalCents)}</span>
+										</p>
+										<p>
+											{a.rateCents ? `${whole(a.rateCents)} im Monat, ` : ''}Rendite {formatMilliPct(
+												a.returnMilliPct
+											)}
+										</p>
+										{#if a.draw.reserveCents}
+											<p>{whole(a.draw.reserveCents)} bleiben als Notgroschen</p>
+										{/if}
+									{:else}
+										<p>zählt nicht mit{a.ownerName ? `, gehört ${a.ownerName}` : ''}</p>
+									{/if}
+								</div>
+							</div>
+						</li>
+					{/each}
+					{#each g.lumps as d (d.id)}
+						<li class="px-4 py-2.5">
+							<p class="flex justify-between gap-3 font-medium">
+								<span class="min-w-0 break-words">{d.name} (einmalige Auszahlung)</span>
+								<span class="font-semibold whitespace-nowrap tabular-nums">
+									{whole(d.drawCents)}
 								</span>
-							</button>
-						</form>
-						<span class="min-w-0 flex-1">
-							<span class="block font-medium break-words">{a.name}</span>
-							<span class="block text-sm text-slate-600 dark:text-slate-400">
-								{#if a.included}
-									{a.rateCents ? `${whole(a.rateCents)} im Monat · ` : ''}{data.last.slice(0, 4)} etwa
-									{rough(a.capitalCents)}
-								{:else}
-									zählt nicht mit{a.ownerName ? `, gehört ${a.ownerName}` : ''}
-								{/if}
-							</span>
-						</span>
-						{#if a.included && a.drawCents !== null}
-							<span class="font-semibold whitespace-nowrap tabular-nums">{whole(a.drawCents)}</span>
-						{/if}
+							</p>
+							<div class="text-sm text-slate-600 dark:text-slate-400">
+								{@render flat(d.flatCents)}
+								{#if d.reserveCents}<p>{whole(d.reserveCents)} bleiben als Notgroschen</p>{/if}
+							</div>
+						</li>
+					{/each}
+					<li class="px-4 py-2.5">
+						<p class="flex justify-between gap-3 font-semibold">
+							<span>Entnahme zusammen</span>
+							<span class="whitespace-nowrap tabular-nums">{whole(g.drawCents)}</span>
+						</p>
+						<div class="text-sm text-slate-600 dark:text-slate-400">
+							{@render flat(g.flatCents)}
+							<p>
+								{g.consume
+									? `Verzehr, reicht bis ${monthShort(g.until)}`
+									: 'Kein Verzehr, nur Erträge über der Inflation'}
+							</p>
+						</div>
 					</li>
-				{/each}
-				<li class="flex min-h-14 items-center gap-3 px-4 py-2">
-					<span class="min-w-0 flex-1">
-						<span class="block font-medium">Entnahme aus Depots und Sparkonten</span>
-						<span class="block text-sm text-slate-600 dark:text-slate-400">
-							aus {rough(data.free.cents)}{data.free.reserveCents
-								? ` nach ${whole(data.free.reserveCents)} Notgroschen`
-								: ''}, {data.free.consume
-								? `reicht bis ${monthShort(data.free.until)}`
-								: 'nur Erträge über der Inflation'}
-						</span>
-					</span>
-					<span class="font-semibold whitespace-nowrap tabular-nums">
-						{whole(data.free.drawCents)}
-					</span>
-				</li>
-			</ul>
-		{:else}
-			<p class="ui-empty">
-				Noch kein Depot oder Sparkonto. Anlegen unter
-				<a href={resolve('/(app)/finanzen/konten')} class="ui-link">Konten</a>.
-			</p>
+				</ul>
+			</section>
 		{/if}
-	</section>
+	{/each}
+	{#if !data.groups.some((g) => g.accounts.length)}
+		<p class="ui-empty">
+			Noch kein Depot oder Sparkonto. Anlegen unter
+			<a href={resolve('/(app)/finanzen/konten')} class="ui-link">Konten</a>.
+		</p>
+	{/if}
 
 	<form
 		method="POST"

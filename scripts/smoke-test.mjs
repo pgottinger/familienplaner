@@ -1508,6 +1508,8 @@ try {
 				loaded: '',
 				consume: 'yes',
 				consumeUntilAge: '95',
+				pensionConsume: 'no',
+				pensionUntilAge: '95',
 				reserve: '',
 				housing: 'owned',
 				inflation: '2',

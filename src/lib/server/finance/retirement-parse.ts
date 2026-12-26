@@ -87,6 +87,8 @@ function pick<T extends string>(
 export interface RetirementSettingsFields {
 	consume: boolean;
 	consumeUntilAge: number;
+	pensionConsume: boolean;
+	pensionUntilAge: number;
 	reserveCents: number;
 	housing: Housing;
 	maintenanceCents: number;
@@ -112,6 +114,8 @@ export interface RetirementPersonFields {
 const SETTING_KEYS = [
 	'consume',
 	'consumeUntilAge',
+	'pensionConsume',
+	'pensionUntilAge',
 	'reserve',
 	'housing',
 	'maintenance',
@@ -156,11 +160,27 @@ export function parseRetirementSettings(form: FormData, personIds: string[]) {
 	const loaded = loadedAt(form, errors);
 	// Ausgeblendete Felder (z. B. Miete beim Eigenheim) blockieren das Speichern nicht.
 	const hidden: FieldErrors = {};
-	const mode = pick(errors, 'consume', ['yes', 'no'] as const, values.consume);
+	const consume = pick(errors, 'consume', ['yes', 'no'] as const, values.consume) === 'yes';
+	const pensionConsume =
+		pick(errors, 'pensionConsume', ['yes', 'no'] as const, values.pensionConsume) === 'yes';
 	const housing = pick(errors, 'housing', HOUSINGS, values.housing);
 	const settings: RetirementSettingsFields = {
-		consume: mode === 'yes',
-		consumeUntilAge: whole(errors, 'consumeUntilAge', values.consumeUntilAge || '95', 75, 110),
+		consume,
+		consumeUntilAge: whole(
+			consume ? errors : hidden,
+			'consumeUntilAge',
+			values.consumeUntilAge || '95',
+			75,
+			110
+		),
+		pensionConsume,
+		pensionUntilAge: whole(
+			pensionConsume ? errors : hidden,
+			'pensionUntilAge',
+			values.pensionUntilAge || '95',
+			75,
+			110
+		),
 		reserveCents: euro(errors, 'reserve', values.reserve),
 		housing,
 		maintenanceCents: euro(housing === 'rent' ? hidden : errors, 'maintenance', values.maintenance),

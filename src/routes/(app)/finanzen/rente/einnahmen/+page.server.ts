@@ -44,14 +44,22 @@ export const load: PageServerLoad = (event) => {
 					outdated: i.outdated
 				}))
 		})),
-		assets: v.assets.map((a) => ({ ...a, drawCents: v.pensionDraws.get(a.id) ?? null })),
-		free: {
-			cents: v.assetsCents,
-			drawCents: v.assetsDrawCents,
-			reserveCents: v.settings.reserveCents,
-			consume: v.settings.consume,
-			until: v.consumeUntil
-		},
+		groups: (['assets', 'pension_account'] as const).map((key) => {
+			const pension = key === 'pension_account';
+			const draws = v.draws.filter((d) => d.group === key);
+			const byId = new Map(draws.map((d) => [d.id, d]));
+			const accounts = v.assets.filter((a) => (a.kind === 'pension') === pension);
+			return {
+				key,
+				consume: pension ? v.settings.pensionConsume : v.settings.consume,
+				until: pension ? v.pensionUntil : v.consumeUntil,
+				accounts: accounts.map((a) => ({ ...a, draw: byId.get(a.id) ?? null })),
+				/** Einmalige Auszahlungen: keine Konten, aber Teil des Vermögens. */
+				lumps: draws.filter((d) => !accounts.some((a) => a.id === d.id)),
+				drawCents: draws.reduce((s, d) => s + d.drawCents, 0),
+				flatCents: draws.reduce((s, d) => s + d.flatCents, 0)
+			};
+		}),
 		deductions: {
 			loaded: String(v.settings.updatedAt.getTime()),
 			values: {

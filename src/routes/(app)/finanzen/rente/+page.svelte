@@ -18,8 +18,12 @@
 		company: ['bg-sky-600 dark:bg-sky-400'],
 		private: ['bg-indigo-600 dark:bg-indigo-400'],
 		other: ['bg-slate-500 dark:bg-slate-400'],
-		pension_account: ['bg-violet-600 dark:bg-violet-400'],
-		assets: ['bg-amber-500 dark:bg-amber-400']
+		pension_account: ['bg-violet-600 dark:bg-violet-400', 'bg-violet-400 dark:bg-violet-600'],
+		assets: [
+			'bg-amber-500 dark:bg-amber-400',
+			'bg-amber-700 dark:bg-amber-600',
+			'bg-yellow-400 dark:bg-yellow-200'
+		]
 	};
 	const parts = $derived(
 		(r?.incomes ?? []).map((i, k, all) => {
@@ -42,6 +46,7 @@
 		if (r?.phases[i - 1]?.kind !== 'retired') {
 			notes.push(r?.persons.length === 1 ? `${r.persons[0]} in Rente` : `${all} in Rente`);
 		} else if (p.added.length) notes.push(`dazu ${and(p.added)}`);
+		if (p.ended.length) notes.push(`${and(p.ended)} aufgebraucht`);
 		if (p.kind === 'retired' && p.needBefore !== null && p.needBefore - p.needCents >= 1000) {
 			notes.push(`Bedarf sinkt auf ${euro(p.needCents)}`);
 		}
