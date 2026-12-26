@@ -1267,6 +1267,15 @@ export const finRetirement = sqliteTable('fin_retirement', {
 	/** Rendite von Depots und Altersvorsorge bis zur Rente und des Vermögens in der Rente. */
 	returnBeforeMilliPct: integer('return_before_milli_pct').notNull().default(5000),
 	returnAfterMilliPct: integer('return_after_milli_pct').notNull().default(3000),
+	/** Szenarien „vorsichtig“ und „optimistisch“ (Stufe 2); null = Vorschlag aus den Werten oben. */
+	cautiousInflationMilliPct: integer('cautious_inflation_milli_pct'),
+	cautiousPensionGrowthMilliPct: integer('cautious_pension_growth_milli_pct'),
+	cautiousReturnBeforeMilliPct: integer('cautious_return_before_milli_pct'),
+	cautiousReturnAfterMilliPct: integer('cautious_return_after_milli_pct'),
+	optimisticInflationMilliPct: integer('optimistic_inflation_milli_pct'),
+	optimisticPensionGrowthMilliPct: integer('optimistic_pension_growth_milli_pct'),
+	optimisticReturnBeforeMilliPct: integer('optimistic_return_before_milli_pct'),
+	optimisticReturnAfterMilliPct: integer('optimistic_return_after_milli_pct'),
 	/** Pauschale Abzüge für Steuern, Kranken- und Pflegeversicherung je Einnahme. */
 	deductStatutoryBp: integer('deduct_statutory_bp').notNull().default(2000),
 	deductCompanyBp: integer('deduct_company_bp').notNull().default(2500),

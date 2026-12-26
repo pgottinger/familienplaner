@@ -5,7 +5,7 @@
 	import { resolve } from '$app/paths';
 	import BackLink from '#lib/components/BackLink.svelte';
 	import { monthShort } from '#lib/finance/months.ts';
-	import { INSURANCE_LABELS, INSURANCES } from '#lib/finance/retirement.ts';
+	import { INSURANCE_LABELS, INSURANCES, SCENARIO_LABELS } from '#lib/finance/retirement.ts';
 	import type { PageProps } from './$types';
 
 	let { data, form }: PageProps = $props();
@@ -14,6 +14,17 @@
 	const errors = $derived<Record<string, string>>(form?.errors ?? {});
 	const loan = $derived(data.loans.find((l) => l.end));
 	const YEARS = Array.from({ length: 21 }, (_, i) => String(55 + i));
+	const COLUMNS = [
+		{ suffix: 'Cautious', name: SCENARIO_LABELS.cautious },
+		{ suffix: '', name: SCENARIO_LABELS.middle },
+		{ suffix: 'Optimistic', name: SCENARIO_LABELS.optimistic }
+	] as const;
+	const RATES = [
+		{ key: 'inflation', label: 'Inflation' },
+		{ key: 'pensionGrowth', label: 'Renten steigen um' },
+		{ key: 'returnBefore', label: 'Rendite ohne Sparplan' },
+		{ key: 'returnAfter', label: 'Rendite in der Rente' }
+	] as const;
 	const MONTHS = Array.from({ length: 12 }, (_, i) => String(i));
 </script>
 
@@ -254,12 +265,40 @@
 
 		<fieldset class="space-y-3 ui-card">
 			<legend class="float-left mb-1 w-full text-lg font-semibold">Annahmen im Jahr</legend>
-			<div class="clear-both grid grid-cols-2 items-end gap-3">
-				{@render field('inflation', 'Inflation (%)', values.inflation)}
-				{@render field('pensionGrowth', 'Renten steigen um (%)', values.pensionGrowth)}
-				{@render field('returnBefore', 'Rendite ohne Sparplan (%)', values.returnBefore)}
-				{@render field('returnAfter', 'Rendite in der Rente (%)', values.returnAfter)}
+			<div
+				class="clear-both grid grid-cols-[minmax(0,1fr)_repeat(3,4.25rem)] items-center gap-2 text-sm"
+			>
+				<span></span>
+				{#each COLUMNS as c (c.suffix)}
+					<span class="text-center text-xs text-slate-600 dark:text-slate-400">{c.name}</span>
+				{/each}
+				{#each RATES as rate (rate.key)}
+					<span>{rate.label}</span>
+					{#each COLUMNS as c (c.suffix)}
+						{@const name = `${rate.key}${c.suffix}` as const}
+						<input
+							id={name}
+							{name}
+							value={values[name]}
+							inputmode="decimal"
+							autocomplete="off"
+							class="ui-input px-2 text-right tabular-nums"
+							aria-label="{rate.label}, {c.name}, in Prozent"
+							aria-invalid={errors[name] ? 'true' : undefined}
+							aria-describedby={errors[name] ? `${name}-error` : undefined}
+						/>
+					{/each}
+					{#each COLUMNS as c (c.suffix)}
+						{@const name = `${rate.key}${c.suffix}`}
+						{#if errors[name]}
+							<p id="{name}-error" class="col-span-4 ui-field-error">
+								{c.name}: {errors[name]}
+							</p>
+						{/if}
+					{/each}
+				{/each}
 			</div>
+			<p class="ui-hint">Alle Werte in Prozent. Das große Ergebnis rechnet mit „mittel“.</p>
 		</fieldset>
 
 		<button type="submit" class="ui-btn-primary w-full">Speichern</button>

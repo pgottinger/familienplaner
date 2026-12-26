@@ -218,6 +218,13 @@
       "when": 1798304330138,
       "tag": "0030_vermoegenswirksame_leistungen",
       "breakpoints": true
+    },
+    {
+      "idx": 31,
+      "version": "6",
+      "when": 1798305323496,
+      "tag": "0031_rente_szenarien",
+      "breakpoints": true
     }
   ]
 }

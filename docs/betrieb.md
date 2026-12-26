@@ -139,6 +139,8 @@ Danach die App am Handy öffnen und kurz prüfen. Neue Migrationen laufen beim S
 
 **Release-Notiz Vermögenswirksame Leistungen (Issue #175, Migration `0030_vermoegenswirksame_leistungen`):** Additiv: neue Spalten `fin_account.vl_start_month` und `vl_available_from` (leer), bestehende Konten bleiben unverändert. **Nach dem Update:** bei VL-Konten unter Bearbeiten die Art „Vermögenswirksame Leistungen“ wählen und den Monat der ersten Rate eintragen. Ein Zurückrollen ohne Datenbank ist ungefährlich: Der alte Code zeigt solche Konten als „Sonstiges“; speichert man sie dort, geht die Art verloren. Kein Hintergrundjob, keine neue Umgebungsvariable, kein neuer Check in `status.sh`.
 
+**Release-Notiz Szenarien der Rente (Issue #153, Stufe 2, Migration `0031_rente_szenarien`):** Additiv: acht leere Spalten in `fin_retirement`. Bestehende Einstellungen sind das mittlere Szenario, das Ergebnis oben bleibt gleich. **Nach dem Update:** unter Finanzen → Rente → Einstellungen die vorgeschlagenen Annahmen für „vorsichtig“ und „optimistisch“ prüfen. Ein Zurückrollen ohne Datenbank ist ungefährlich: Der alte Code ignoriert die Spalten. Kein Hintergrundjob, keine neue Umgebungsvariable, kein neuer Check in `status.sh`.
+
 ### Von Hand zurückrollen
 
 Fällt ein Fehler erst später auf (die App ist gesund, aber eine Funktion falsch):

@@ -13,10 +13,14 @@ import {
 	ITEM_MODES,
 	isBirthDate,
 	itemKey,
+	MAX_RATE_MILLI_PCT,
+	suggestScenarios,
+	type Assumptions,
 	type Housing,
 	type IncomeKind,
 	type Insurance,
-	type ItemMode
+	type ItemMode,
+	type OuterScenario
 } from '../../finance/retirement.ts';
 import { isDate, parsePct, type FieldErrors } from './parse.ts';
 
@@ -52,7 +56,12 @@ function euro(errors: FieldErrors, key: string, value: string, required = false)
 }
 
 /** Prozent im Jahr, 0 bis `max`, in Tausendstel Prozent. */
-function pct(errors: FieldErrors, key: string, value: string, max = 15): number {
+function pct(
+	errors: FieldErrors,
+	key: string,
+	value: string,
+	max = MAX_RATE_MILLI_PCT / 1000
+): number {
 	const r = parsePct(value || '0', 3, max);
 	if (!r.ok) {
 		errors[key] = r.error;
@@ -84,7 +93,7 @@ function pick<T extends string>(
 // ---------------------------------------------------------------------------
 // Einstellungen
 
-export interface RetirementSettingsFields {
+export interface RetirementSettingsFields extends Assumptions {
 	consume: boolean;
 	consumeUntilAge: number;
 	pensionConsume: boolean;
@@ -94,10 +103,8 @@ export interface RetirementSettingsFields {
 	maintenanceCents: number;
 	rentCents: number;
 	rentGrowthMilliPct: number;
-	inflationMilliPct: number;
-	pensionGrowthMilliPct: number;
-	returnBeforeMilliPct: number;
-	returnAfterMilliPct: number;
+	/** Annahmen neben dem mittleren Szenario (das sind die Werte aus {@link Assumptions}). */
+	scenarios: Record<OuterScenario, Assumptions>;
 }
 
 export interface RetirementPersonFields {
@@ -124,7 +131,15 @@ const SETTING_KEYS = [
 	'inflation',
 	'pensionGrowth',
 	'returnBefore',
-	'returnAfter'
+	'returnAfter',
+	'inflationCautious',
+	'pensionGrowthCautious',
+	'returnBeforeCautious',
+	'returnAfterCautious',
+	'inflationOptimistic',
+	'pensionGrowthOptimistic',
+	'returnBeforeOptimistic',
+	'returnAfterOptimistic'
 ] as const;
 const PERSON_KEYS = [
 	'birthDate',
@@ -140,6 +155,50 @@ const PERSON_KEYS = [
 export type SettingKey = (typeof SETTING_KEYS)[number];
 export type PersonKey = (typeof PERSON_KEYS)[number];
 export type PersonValues = Record<PersonKey, string>;
+
+/**
+ * Annahmen für „vorsichtig“ und „optimistisch“; ein leeres Feld übernimmt den Vorschlag. Die
+ * Renditen müssen zur Reihenfolge der Szenarien passen, sonst wäre die Spanne sinnlos.
+ */
+function parseScenarios(
+	errors: FieldErrors,
+	values: Record<SettingKey, string>,
+	middle: Assumptions
+): Record<OuterScenario, Assumptions> {
+	const suggested = suggestScenarios(middle);
+	const read = (suffix: 'Cautious' | 'Optimistic', s: Assumptions): Assumptions => {
+		const rate = (key: SettingKey, fallback: number) =>
+			values[key] ? pct(errors, key, values[key]) : fallback;
+		const yearly = (key: SettingKey, fallback: number, mid: number) => {
+			const v = rate(key, fallback);
+			if (!errors[key] && (suffix === 'Cautious' ? v > mid : v < mid)) {
+				errors[key] =
+					suffix === 'Cautious'
+						? 'Die Rendite „vorsichtig“ darf nicht über „mittel“ liegen.'
+						: 'Die Rendite „optimistisch“ darf nicht unter „mittel“ liegen.';
+			}
+			return v;
+		};
+		return {
+			inflationMilliPct: rate(`inflation${suffix}`, s.inflationMilliPct),
+			pensionGrowthMilliPct: rate(`pensionGrowth${suffix}`, s.pensionGrowthMilliPct),
+			returnBeforeMilliPct: yearly(
+				`returnBefore${suffix}`,
+				s.returnBeforeMilliPct,
+				middle.returnBeforeMilliPct
+			),
+			returnAfterMilliPct: yearly(
+				`returnAfter${suffix}`,
+				s.returnAfterMilliPct,
+				middle.returnAfterMilliPct
+			)
+		};
+	};
+	return {
+		cautious: read('Cautious', suggested.cautious),
+		optimistic: read('Optimistic', suggested.optimistic)
+	};
+}
 
 /**
  * Einstellungen (R-1 bis R-4). Felder je Person heißen `<Feld>-<Personen-ID>`; ohne
@@ -164,6 +223,12 @@ export function parseRetirementSettings(form: FormData, personIds: string[]) {
 	const pensionConsume =
 		pick(errors, 'pensionConsume', ['yes', 'no'] as const, values.pensionConsume) === 'yes';
 	const housing = pick(errors, 'housing', HOUSINGS, values.housing);
+	const middle: Assumptions = {
+		inflationMilliPct: pct(errors, 'inflation', values.inflation),
+		pensionGrowthMilliPct: pct(errors, 'pensionGrowth', values.pensionGrowth),
+		returnBeforeMilliPct: pct(errors, 'returnBefore', values.returnBefore),
+		returnAfterMilliPct: pct(errors, 'returnAfter', values.returnAfter)
+	};
 	const settings: RetirementSettingsFields = {
 		consume,
 		consumeUntilAge: whole(
@@ -186,10 +251,8 @@ export function parseRetirementSettings(form: FormData, personIds: string[]) {
 		maintenanceCents: euro(housing === 'rent' ? hidden : errors, 'maintenance', values.maintenance),
 		rentCents: euro(housing === 'rent' ? errors : hidden, 'rent', values.rent),
 		rentGrowthMilliPct: pct(housing === 'rent' ? errors : hidden, 'rentGrowth', values.rentGrowth),
-		inflationMilliPct: pct(errors, 'inflation', values.inflation),
-		pensionGrowthMilliPct: pct(errors, 'pensionGrowth', values.pensionGrowth),
-		returnBeforeMilliPct: pct(errors, 'returnBefore', values.returnBefore),
-		returnAfterMilliPct: pct(errors, 'returnAfter', values.returnAfter)
+		...middle,
+		scenarios: parseScenarios(errors, values, middle)
 	};
 	const personFields: RetirementPersonFields[] = [];
 	for (const id of personIds) {

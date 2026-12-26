@@ -43,7 +43,15 @@ export const load: PageServerLoad = (event) => {
 		inflation: pctText(s.inflationMilliPct, 3),
 		pensionGrowth: pctText(s.pensionGrowthMilliPct, 3),
 		returnBefore: pctText(s.returnBeforeMilliPct, 3),
-		returnAfter: pctText(s.returnAfterMilliPct, 3)
+		returnAfter: pctText(s.returnAfterMilliPct, 3),
+		inflationCautious: pctText(s.scenarios.cautious.inflationMilliPct, 3),
+		pensionGrowthCautious: pctText(s.scenarios.cautious.pensionGrowthMilliPct, 3),
+		returnBeforeCautious: pctText(s.scenarios.cautious.returnBeforeMilliPct, 3),
+		returnAfterCautious: pctText(s.scenarios.cautious.returnAfterMilliPct, 3),
+		inflationOptimistic: pctText(s.scenarios.optimistic.inflationMilliPct, 3),
+		pensionGrowthOptimistic: pctText(s.scenarios.optimistic.pensionGrowthMilliPct, 3),
+		returnBeforeOptimistic: pctText(s.scenarios.optimistic.returnBeforeMilliPct, 3),
+		returnAfterOptimistic: pctText(s.scenarios.optimistic.returnAfterMilliPct, 3)
 	};
 	const personValues: Record<string, PersonValues> = {};
 	for (const p of persons) {
