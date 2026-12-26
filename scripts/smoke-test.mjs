@@ -903,6 +903,19 @@ try {
 		);
 		expect(res.headers.get('x-frame-options') === 'DENY', 'ohne Sicherheits-Header');
 	});
+	await check(
+		'Oberfläche',
+		'Seitenleiste: eingeklappt je Gerät (Cookie), sonst breit',
+		async () => {
+			const wide = await (await request('/')).text();
+			expect(wide.includes('aria-label="Menü einklappen"'), 'ohne Cookie nicht ausgeklappt');
+			jar.set('fp_seitenleiste', 'schmal');
+			const narrow = await (await request('/')).text();
+			jar.delete('fp_seitenleiste');
+			expect(narrow.includes('aria-label="Menü ausklappen"'), 'mit Cookie nicht eingeklappt');
+			expect(menuLinks(narrow, 'kalender'), 'Menüpunkt Kalender fehlt');
+		}
+	);
 	// Sitzung des Kindes für später aufheben (nicht abmelden): Rollenwechsel muss sofort wirken.
 	const childSession = jar.get('session') ?? '';
 	jar.delete('session');

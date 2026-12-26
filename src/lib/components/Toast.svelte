@@ -58,9 +58,9 @@
 </script>
 
 {#if message && !hidden}
-	<!-- Über der Tab-Leiste (Handy) bzw. unten neben der Seitenleiste (Desktop). -->
+	<!-- Unten, neben der Seitenleiste bzw. über der Leiste des Familiengeräts (Variablen der Hüllen). -->
 	<div
-		class="fixed inset-x-0 bottom-[calc(4.75rem+env(safe-area-inset-bottom))] z-30 flex justify-center px-4 md:bottom-6 md:left-60"
+		class="fixed right-0 bottom-[calc(var(--bottom-bar,0rem)+1.25rem+env(safe-area-inset-bottom))] left-(--sidebar,0px) z-30 flex justify-center px-4"
 	>
 		<div
 			role="status"

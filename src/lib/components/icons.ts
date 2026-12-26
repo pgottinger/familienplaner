@@ -135,8 +135,19 @@ export const icons = {
 		'M16 16h.01'
 	],
 	search: ['M11 19a8 8 0 1 0 0-16 8 8 0 0 0 0 16z', 'm21 21-4.3-4.3'],
-	/** Drei Punkte übereinander – Sammelpunkt „Mehr“ in der Tab-Leiste. */
-	more: ['M12 5h.01', 'M12 12h.01', 'M12 19h.01'],
+	/** Drei Striche – Menü am Handy. */
+	menu: ['M4 6h16', 'M4 12h16', 'M4 18h16'],
+	/** Seitenleiste ein- bzw. ausklappen (Pfeil zeigt, wohin sie sich bewegt). */
+	sidebarClose: [
+		'M3 6a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z',
+		'M9 4v16',
+		'm16 9-3 3 3 3'
+	],
+	sidebarOpen: [
+		'M3 6a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z',
+		'M9 4v16',
+		'm14 9 3 3-3 3'
+	],
 	grip: ['M9 5h.01', 'M9 12h.01', 'M9 19h.01', 'M15 5h.01', 'M15 12h.01', 'M15 19h.01'],
 	thumbUp: [
 		'M7 10v11',

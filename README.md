@@ -151,7 +151,7 @@ Der bestehende Google-Familienkalender bleibt die gemeinsame Quelle – die App 
 ### Als App auf dem Handy
 
 - **Installierbar** auf iPhone und Android (PWA) – mit eigenem Symbol auf dem Startbildschirm, ohne App Store.
-- **Für jedes Format gemacht**: Tab-Leiste auf dem Handy, Seitenleiste auf Tablet und Desktop, kompakte Ansicht im Querformat – praktisch für den Kalender. Große Bildschirme nutzen den Platz: Startseite in mehreren Spalten, Listen mit Seitenleiste, Essensplan als Wochenraster.
+- **Für jedes Format gemacht**: Menü ☰ auf dem Handy, einklappbare Seitenleiste auf Tablet und Desktop, kompakte Ansicht im Querformat – praktisch für den Kalender. Große Bildschirme nutzen den Platz: Startseite in mehreren Spalten, Listen mit Seitenleiste, Essensplan als Wochenraster.
 - **Schnell und sparsam**: kleine Seiten, Bilder und Daten werden zwischengespeichert, die Kernfunktionen laufen auch ohne JavaScript.
 
 ### Privat und sicher

@@ -16,7 +16,7 @@ export interface NavItem {
 		| '/(app)/sparen'
 		| '/(app)/finanzen'
 		| '/(app)/einstellungen';
-	/** Kurzer Name für Tab-Leiste und Seitenleiste. */
+	/** Kurzer Name für das Menü (Handy, Seitenleiste, Familiengerät). */
 	label: string;
 	/** Seitentitel in der Kopfzeile. */
 	title: string;
@@ -34,7 +34,7 @@ export interface NavItem {
 }
 
 /**
- * Hauptnavigation – Reihenfolge = Reihenfolge in Tab-Leiste und Seitenleiste.
+ * Hauptnavigation – Reihenfolge = Reihenfolge im Menü (Handy, Seitenleiste, Familiengerät).
  * Statistik und Einstellungen stehen immer am Schluss; neue Bereiche kommen davor.
  */
 export const navItems: NavItem[] = [
@@ -166,18 +166,6 @@ export function visibleNavItems(
 			(!item.adminOnly || !!person?.isAdmin) &&
 			(!item.parentOnly || (person?.role === 'parent' && !deviceBound))
 	);
-}
-
-/** So viele Punkte zeigt die Tab-Leiste am Handy; der Rest steht unter „Mehr“. */
-export const MAX_TABS = 6;
-
-/**
- * Teilt die Menüpunkte für die Tab-Leiste auf: bis `MAX_TABS` direkt, sonst die ersten
- * `MAX_TABS` plus Sammelpunkt „Mehr“ mit dem Rest.
- */
-export function splitTabs(items: NavItem[]): { tabs: NavItem[]; more: NavItem[] } {
-	if (items.length <= MAX_TABS) return { tabs: items, more: [] };
-	return { tabs: items.slice(0, MAX_TABS), more: items.slice(MAX_TABS) };
 }
 
 /** Ist `href` für den aktuellen Pfad aktiv? Start nur bei exaktem Treffer. */

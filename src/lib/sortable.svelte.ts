@@ -196,8 +196,8 @@ export class Sortable {
 			// Erst nach einer echten Bewegung scrollen – nicht schon beim Anfassen am Rand.
 			const moved = Math.abs(drag.y - drag.startY) > 12;
 			const top = 90;
-			// Am Handy liegt unten die Tab-Leiste.
-			const bottom = window.innerHeight - (window.innerWidth < 768 ? 150 : 90);
+			// 90 px: oben Kopfzeile, unten am Familiengerät die Symbolleiste.
+			const bottom = window.innerHeight - 90;
 			const dy = !moved ? 0 : drag.y < top ? -10 : drag.y > bottom ? 10 : 0;
 			if (dy) {
 				window.scrollBy(0, dy);
