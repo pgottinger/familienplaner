@@ -5,7 +5,7 @@
  * solange ein Feld falsch ist.
  */
 import { parseEuro } from '../../finance/money.ts';
-import { isMonth, maskOf, ALL_MONTHS } from '../../finance/months.ts';
+import { addMonths, isMonth, maskOf, ALL_MONTHS } from '../../finance/months.ts';
 import {
 	CHURCH_TAX_RATES,
 	PARTIAL_EXEMPTIONS,
@@ -23,6 +23,7 @@ import {
 	type Stage
 } from '../../finance/plan.ts';
 import { ACCOUNT_KINDS, type AccountKind } from '../../finance/accounts.ts';
+import { VL_SAVING_MONTHS } from '../../finance/vl.ts';
 import {
 	LOAN_CONVENTIONS,
 	LOAN_PARTS,
@@ -117,6 +118,8 @@ export interface AccountValues {
 	taxAllowance: string;
 	partialExemption: string;
 	churchTax: string;
+	vlStart: string;
+	vlAvailable: string;
 }
 
 export interface AccountFields {
@@ -135,6 +138,9 @@ export interface AccountFields {
 	taxAllowanceCents?: number;
 	partialExemptionBp?: number;
 	churchTaxBp?: number;
+	/** Vermögenswirksame Leistungen (nur Art `vl`), sonst wie bei den Steuern. */
+	vlStartMonth?: string | null;
+	vlAvailableFrom?: string | null;
 }
 
 /** Auswahl aus festen Werten: leer = nicht gesendet (null), unbekannt = false. */
@@ -163,7 +169,9 @@ export function parseAccountForm(
 		buffer: text(form, 'buffer'),
 		taxAllowance: text(form, 'taxAllowance'),
 		partialExemption: text(form, 'partialExemption'),
-		churchTax: text(form, 'churchTax')
+		churchTax: text(form, 'churchTax'),
+		vlStart: text(form, 'vlStart'),
+		vlAvailable: text(form, 'vlAvailable')
 	};
 	const errors: FieldErrors = {};
 	checkText(errors, 'name', values.name, LIMITS.accountName, true);
@@ -192,6 +200,17 @@ export function parseAccountForm(
 	if (exemption === false) errors.partialExemption = 'Bitte eine Teilfreistellung wählen.';
 	const church = choice(values.churchTax, CHURCH_TAX_RATES);
 	if (church === false) errors.churchTax = 'Bitte einen Kirchensteuersatz wählen.';
+	// Vermögenswirksame Leistungen: Felder nur bei dieser Art; leer = aus dem Sparplan gerechnet.
+	if (values.vlStart && !isMonth(values.vlStart)) errors.vlStart = 'Bitte einen Monat wählen.';
+	if (values.vlAvailable && !isMonth(values.vlAvailable)) {
+		errors.vlAvailable = 'Bitte einen Monat wählen.';
+	} else if (
+		values.vlAvailable &&
+		isMonth(values.vlStart) &&
+		values.vlAvailable < addMonths(values.vlStart, VL_SAVING_MONTHS)
+	) {
+		errors.vlAvailable = 'Frühestens sechs Jahre nach Vertragsbeginn.';
+	}
 	if (Object.keys(errors).length > 0 || !start.ok || !buffer.ok) {
 		return { values, fields: null, errors };
 	}
@@ -214,7 +233,9 @@ export function parseAccountForm(
 				taxAllowanceCents: allowance?.ok ? allowance.cents : 0
 			}),
 			...(typeof exemption === 'number' && { partialExemptionBp: exemption }),
-			...(typeof church === 'number' && { churchTaxBp: church })
+			...(typeof church === 'number' && { churchTaxBp: church }),
+			...(form.has('vlStart') && { vlStartMonth: values.vlStart || null }),
+			...(form.has('vlAvailable') && { vlAvailableFrom: values.vlAvailable || null })
 		}
 	};
 }

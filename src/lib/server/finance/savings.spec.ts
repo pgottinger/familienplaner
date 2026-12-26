@@ -939,3 +939,75 @@ describe('Steuern am Depot (Freistellungsauftrag, Ansicht „mit Steuern“)', (
 		expect(accountWithdrawal({ ...s, target: null })).toMatchObject({ hasEnd: false, plan: null });
 	});
 });
+
+describe('Vermögenswirksame Leistungen (Issue #175)', () => {
+	const vlForm = (extra: [string, string][]) =>
+		parseAccountForm(form([['name', 'VL'], ['kind', 'vl'], ...extra]), []);
+
+	function vlAccount(extra: Partial<AccountFields> = {}) {
+		const r = createAccount(db, accountFields('VL', { kind: 'vl', ...extra }), anna, NOW);
+		if (!r.ok) throw new Error(r.error);
+		return r.id;
+	}
+	const rates = sectionFields({ startBalanceCents: 0, rateCents: 4000, returnMilliPct: 0 });
+	const load = (id: string) => loadAccountSavings(db, getAccount(db, id)!, NOW);
+
+	it('Formular: beide Monate, leer wird null, ohne die Felder bleibt der bisherige Wert', () => {
+		const both = [
+			['vlStart', '2024-01'],
+			['vlAvailable', '2031-01']
+		] as [string, string][];
+		expect(vlForm(both).fields).toMatchObject({
+			kind: 'vl',
+			vlStartMonth: '2024-01',
+			vlAvailableFrom: '2031-01'
+		});
+		const empty = vlForm([
+			['vlStart', ''],
+			['vlAvailable', '']
+		]);
+		expect(empty.fields).toMatchObject({ vlStartMonth: null, vlAvailableFrom: null });
+		expect(vlForm([]).fields).not.toHaveProperty('vlStartMonth');
+	});
+
+	it('Formular: kein Monat und eine Auszahlung vor dem Ende der Sparphase werden abgelehnt', () => {
+		const available = (month: string) =>
+			vlForm([
+				['vlStart', '2024-04'],
+				['vlAvailable', month]
+			]);
+		expect(available('2030-03').errors).toHaveProperty('vlAvailable');
+		expect(available('2030-04').errors).toEqual({});
+		expect(available('bald').errors).toHaveProperty('vlAvailable');
+		expect(vlForm([['vlStart', '2024-13']]).errors).toHaveProperty('vlStart');
+	});
+
+	it('das Soll wächst nur sechs Jahre, die Prognose reicht bis zum Ende der Ruhezeit', () => {
+		const a = vlAccount();
+		createSection(db, a, rates, anna, NOW);
+		const s = load(a);
+		expect(s.vl).toEqual({ start: '2025-01', restFrom: '2031-01', availableFrom: '2032-01' });
+		expect(s.sectionCount).toBe(1);
+		expect(s.forecast.at(-1)).toMatchObject({ month: '2031-12', cents: 72 * 4000 });
+		expect(s.target).toMatchObject({ targetMonth: '2031-12', sollAtTarget: 72 * 4000 });
+		// Gespeichert bleibt nur der eigene Abschnitt.
+		expect(listSections(db, a)).toHaveLength(1);
+	});
+
+	it('ein laufender Vertrag zählt ab der ersten Rate, nicht ab dem Sparplan', () => {
+		const a = vlAccount({ vlStartMonth: '2021-01', vlAvailableFrom: '2028-01' });
+		createSection(db, a, { ...rates, fromMonth: '2026-11', startBalanceCents: 280_000 }, anna, NOW);
+		saveBalances(db, '2026-11', [row(a, 284_000)], anna, NOW);
+		const s = load(a);
+		// Nur noch November und Dezember 2026 mit Rate, danach ruht der Vertrag.
+		expect(s.target).toMatchObject({ targetMonth: '2027-12', sollAtTarget: 288_000 });
+		expect(s.projection.find((p) => p.month === '2027-12')!.cents).toBe(288_000);
+	});
+
+	it('andere Kontoarten behalten ihre Raten, auch mit einem früheren Vertragsbeginn', () => {
+		const a = vlAccount({ kind: 'savings', vlStartMonth: '2010-01' });
+		createSection(db, a, rates, anna, NOW);
+		expect(load(a)).toMatchObject({ vl: null, target: null });
+		expect(load(a).forecast.at(-1)!.rate).toBe(4000);
+	});
+});

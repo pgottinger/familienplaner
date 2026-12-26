@@ -1,6 +1,7 @@
 import { error, fail } from '@sveltejs/kit';
 import { db } from '#lib/server/db/index.ts';
 import {
+	accountVl,
 	deleteSection,
 	getAccount,
 	getSection,
@@ -8,6 +9,7 @@ import {
 	restoreSection
 } from '#lib/server/finance/index.ts';
 import { isUuid } from '#lib/server/finance/parse.ts';
+import { addMonths } from '#lib/finance/months.ts';
 import { RHYTHM_LABELS, rhythmOf } from '#lib/finance/savings.ts';
 import { formId, notifyFinance, requireFinance } from '../../../shared.server.ts';
 import type { Actions, PageServerLoad } from './$types';
@@ -23,9 +25,16 @@ export const load: PageServerLoad = (event) => {
 	requireFinance(event);
 	event.depends('live:finance');
 	const a = account(event.params.id);
+	const sections = listSections(db, a.id);
+	const vl = accountVl(a, sections);
 	return {
 		account: { id: a.id, name: a.name },
-		sections: listSections(db, a.id)
+		vl: vl && {
+			lastRate: addMonths(vl.restFrom, -1),
+			restFrom: vl.restFrom,
+			availableFrom: vl.availableFrom
+		},
+		sections: sections
 			.map((s) => ({
 				id: s.id,
 				fromMonth: s.fromMonth,

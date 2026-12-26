@@ -783,6 +783,13 @@ export const finAccount = sqliteTable('fin_account', {
 	taxAllowanceCents: integer('tax_allowance_cents').notNull().default(0),
 	partialExemptionBp: integer('partial_exemption_bp').notNull().default(3000),
 	churchTaxBp: integer('church_tax_bp').notNull().default(0),
+	/**
+	 * Vermögenswirksame Leistungen (nur Art `vl`, Issue #175): Monat der ersten Rate (null =
+	 * Beginn des Sparplans) und erster Monat der Auszahlung (null = ein Jahr nach der letzten
+	 * Rate), je `YYYY-MM` (src/lib/finance/vl.ts).
+	 */
+	vlStartMonth: text('vl_start_month'),
+	vlAvailableFrom: text('vl_available_from'),
 	archivedAt: integer('archived_at', { mode: 'timestamp_ms' }),
 	createdBy: text('created_by').references(() => person.id, { onDelete: 'set null' }),
 	createdAt: integer('created_at', { mode: 'timestamp_ms' }).notNull(),

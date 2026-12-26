@@ -30,6 +30,7 @@ import {
 	type WithdrawalBasis,
 	type WithdrawalPlan
 } from '../../finance/withdrawal.ts';
+import { vlDates, vlSections, type VlDates } from '../../finance/vl.ts';
 import { listAccounts, type Account } from './accounts.ts';
 import { balancesByAccount, listBalances, type Balance } from './balances.ts';
 import { calendarYear, loadSubsidyInflows, type PlanData } from './pension-view.ts';
@@ -38,7 +39,12 @@ import { listSections, sectionsByAccount, type Section } from './savings-plans.t
 export interface AccountSavings {
 	account: Account;
 	balances: Balance[];
+	/** Abschnitte, mit denen gerechnet wird; bei VL mit dem Ende der Sparphase ({@link planSections}). */
 	sections: Section[];
+	/** Zahl der selbst angelegten Abschnitte. */
+	sectionCount: number;
+	/** Zeiten des VL-Vertrags; null bei anderen Arten und ohne Vertragsbeginn und Sparplan. */
+	vl: VlDates | null;
 	/** Soll vom Beginn des Sparplans bis zum Ende der Monatsliste. */
 	curve: TargetPoint[];
 	/** Neuester Stand. */
@@ -70,14 +76,28 @@ export function lastClosedMonth(now: Date): string {
 	return addMonths(monthOfDate(now), -1);
 }
 
+/** Zeiten des VL-Vertrags (Issue #175); null bei anderen Arten oder ohne Beginn. */
+export function accountVl(account: Account, sections: Section[]): VlDates | null {
+	if (account.kind !== 'vl') return null;
+	const contract = { startMonth: account.vlStartMonth, availableFrom: account.vlAvailableFrom };
+	return vlDates(contract, sections);
+}
+
+/** Abschnitte, mit denen das Soll rechnet: bei VL ohne Raten ab der Ruhezeit. */
+export function planSections(account: Account, sections: Section[]): Section[] {
+	const vl = accountVl(account, sections);
+	return vl ? vlSections(sections, vl) : sections;
+}
+
 export function buildAccountSavings(
 	account: Account,
 	balances: Balance[],
-	sections: Section[],
+	own: Section[],
 	now: Date,
 	inflows: ExtraInflows = new Map(),
 	tax: TaxSettings | null = null
 ): AccountSavings {
+	const sections = planSections(account, own);
 	const until = lastClosedMonth(now);
 	const range = historyRange(balances, sections, until);
 	const curve = range ? targetCurve(sections, range.to, inflows, tax) : [];
@@ -102,6 +122,8 @@ export function buildAccountSavings(
 		account,
 		balances,
 		sections,
+		sectionCount: own.length,
+		vl: accountVl(account, own),
 		curve,
 		latest,
 		sollAtLatest,

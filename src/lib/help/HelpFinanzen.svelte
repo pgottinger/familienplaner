@@ -326,6 +326,14 @@
 			<strong>Durchschnitt</strong> über die Laufzeit und darunter das erste Jahr.
 		</li>
 		<li>
+			Konten der Art <strong>Vermögenswirksame Leistungen</strong> zeigen die Laufzeit des Vertrags:
+			sechs Jahre <strong>Sparphase</strong>, ein Jahr <strong>Ruhezeit</strong>, danach auszahlbar.
+			Unter Bearbeiten tragt ihr den Monat der ersten Rate ein, wichtig bei einem Vertrag, der schon
+			läuft; ohne Angabe zählt der Beginn des Sparplans. Bei vielen Verträgen endet die Sperrfrist
+			schon am 31. Dezember: Dann bei „Auszahlbar ab“ den Januar danach eintragen. Für einen
+			Folgevertrag legt ihr ein eigenes Konto an.
+		</li>
+		<li>
 			Konten der Art <strong>Altersvorsorge</strong> haben zusätzlich die Zeile „Altersvorsorge“ mit Vertrag,
 			Fördermodell und Zulagen je Beitragsjahr.
 		</li>
@@ -375,6 +383,11 @@
 		<li>
 			Die Rendite ist eine <strong>Annahme</strong> für Depots, keine Prognose. Eine negative Rendite
 			ist möglich.
+		</li>
+		<li>
+			Bei <strong>vermögenswirksamen Leistungen</strong> enden die Raten nach sechs Jahren von selbst,
+			dafür braucht es keinen eigenen Abschnitt. In der Ruhezeit wächst das Soll nur noch um die angenommene
+			Rendite. Ohne eigenes Ziel reicht die Prognose bis zum Monat vor der Auszahlung.
 		</li>
 		<li>
 			Bei einem Konto mit <strong>Altersvorsorge</strong> kommen die Zulagen ins Soll, jeweils im April
@@ -694,9 +707,9 @@
 			zum Bedarf. Bei Miete steigt die Miete mit einem eigenen Satz.
 		</li>
 		<li>
-			<strong>Rendite bis zur Rente</strong> gilt für Depots und Altersvorsorge. Tagesgeld, Festgeld und
-			Bausparen rechnen mit der Rendite aus ihrem Sparplan. Ab der Rente gilt für alles die Rendite in
-			der Rente.
+			<strong>Rendite bis zur Rente</strong> gilt für Depots und Altersvorsorge. Tagesgeld, Festgeld,
+			Bausparen und vermögenswirksame Leistungen rechnen mit der Rendite aus ihrem Sparplan. Ab der Rente
+			gilt für alles die Rendite in der Rente.
 		</li>
 	</ul>
 {:else if key === 'rentebedarf'}

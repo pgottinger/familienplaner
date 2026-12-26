@@ -57,6 +57,7 @@ import {
 	planCosts,
 	salarySuggestions
 } from './retirement-view.ts';
+import { createSection } from './savings-plans.ts';
 
 /** Issue #153, Stufe 1: Rentenrechnung. Nur erfundene Daten. */
 const NOW = new Date('2026-12-18T10:00:00Z');
@@ -736,5 +737,24 @@ describe('Formulare', () => {
 			fields: { statutory: 1950, company: 0 }
 		});
 		expect(parseDeductions(form({ assets: '61' })).errors).toHaveProperty('assets');
+	});
+});
+
+describe('Vermögenswirksame Leistungen in der Rente (Issue #175)', () => {
+	it('zählen als Vermögen, aber nur mit den Raten der Sparphase', () => {
+		setup();
+		const vl = account('VL', { kind: 'vl' });
+		const fields = {
+			fromMonth: '2027-01',
+			startBalanceCents: 0,
+			rateCents: 4000,
+			rateMonths: ALL_MONTHS,
+			returnMilliPct: 0,
+			targetCents: null,
+			targetMonth: null
+		};
+		expect(createSection(db, vl, fields, anna, NOW).ok).toBe(true);
+		const asset = loadRetirement(db, NOW)!.assets.find((a) => a.id === vl)!;
+		expect(asset).toMatchObject({ kind: 'vl', included: true, capitalCents: 72 * 4000 });
 	});
 });

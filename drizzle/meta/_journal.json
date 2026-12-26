@@ -204,6 +204,13 @@
       "when": 1798295855822,
       "tag": "0028_rente",
       "breakpoints": true
+    },
+    {
+      "idx": 29,
+      "version": "6",
+      "when": 1798303998468,
+      "tag": "0029_vermoegenswirksame_leistungen",
+      "breakpoints": true
     }
   ]
 }

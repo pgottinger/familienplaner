@@ -6,6 +6,7 @@ import {
 	getAccount,
 	getBalance,
 	listSections,
+	planSections,
 	loadInflows,
 	parseBalanceForm,
 	saveBalances
@@ -35,7 +36,10 @@ export const load: PageServerLoad = (event) => {
 	const b = getBalance(db, a.id, month);
 	const prev = getBalance(db, a.id, addMonths(month, -1));
 	const inflows = loadInflows(db, new Date()).get(a.id);
-	const soll = targetAt(targetCurve(listSections(db, a.id), month, inflows), month);
+	const soll = targetAt(
+		targetCurve(planSections(a, listSections(db, a.id)), month, inflows),
+		month
+	);
 	return {
 		account: { id: a.id, name: a.name },
 		month,

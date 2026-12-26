@@ -1,6 +1,8 @@
 import { db } from '#lib/server/db/index.ts';
 import { loadSavings, reorderAccount } from '#lib/server/finance/index.ts';
 import { ACCOUNT_KIND_LABELS } from '#lib/finance/accounts.ts';
+import { monthOfDate } from '#lib/finance/months.ts';
+import { vlPhaseText } from '#lib/finance/vl.ts';
 import { formId, notifyFinance, ownerOptions, requireFinance } from '../shared.server.ts';
 import type { Actions, PageServerLoad } from './$types';
 
@@ -11,8 +13,9 @@ import type { Actions, PageServerLoad } from './$types';
 export const load: PageServerLoad = (event) => {
 	requireFinance(event);
 	event.depends('live:finance');
+	const now = new Date();
 	const owners = new Map(ownerOptions().map((p) => [p.id, p.name]));
-	const accounts = loadSavings(db).map(({ account: a, latest, deviation }) => ({
+	const accounts = loadSavings(db, now).map(({ account: a, latest, deviation, vl }) => ({
 		id: a.id,
 		label: a.name,
 		kind: ACCOUNT_KIND_LABELS[a.kind],
@@ -20,6 +23,7 @@ export const load: PageServerLoad = (event) => {
 		owner: a.ownerPersonId ? (owners.get(a.ownerPersonId) ?? '') : 'gemeinsam',
 		isMain: a.isMain,
 		liquidity: a.liquidity,
+		vl: vl && vlPhaseText(vl, monthOfDate(now)),
 		archived: !!a.archivedAt,
 		latest: latest && { month: latest.month, cents: latest.balanceCents },
 		deviation

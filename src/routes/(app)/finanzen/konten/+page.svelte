@@ -36,7 +36,9 @@
 					</span>{/if}
 			</span>
 			<span class="block text-sm text-slate-600 dark:text-slate-400">
-				{[a.kind, a.bank, a.owner].filter(Boolean).join(' · ')}{a.liquidity ? ' · Verlauf' : ''}
+				{[a.kind, a.bank, a.owner].filter(Boolean).join(' · ')}{a.liquidity
+					? ' · Verlauf'
+					: ''}{a.vl ? ` · ${a.vl}` : ''}
 			</span>
 		</span>
 		{#if a.latest}

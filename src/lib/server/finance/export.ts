@@ -88,9 +88,10 @@ export interface ExportData {
 }
 
 function accountsSheet(data: ExportData): Sheet {
+	const vl = new Map(data.savings.map((s) => [s.account.id, s.vl]));
 	return {
 		name: 'Konten',
-		widths: [24, 16, 20, 16, 12, 12, 12, 14, 18, 14, 18, 16, 14, 14, 50],
+		widths: [24, 16, 20, 16, 12, 12, 12, 14, 18, 14, 18, 16, 14, 18, 16, 14, 50],
 		rows: [
 			[
 				'Konto',
@@ -106,6 +107,8 @@ function accountsSheet(data: ExportData): Sheet {
 				'Freistellungsauftrag',
 				'Teilfreistellung',
 				'Kirchensteuer',
+				'VL-Vertragsbeginn',
+				'VL auszahlbar ab',
 				'Archiviert am',
 				'Beschreibung'
 			].map(head),
@@ -124,6 +127,8 @@ function accountsSheet(data: ExportData): Sheet {
 				a.kind === 'depot' ? { euro: a.taxAllowanceCents } : null,
 				a.kind === 'depot' ? { pct: a.partialExemptionBp / 10_000 } : null,
 				a.kind === 'depot' ? { pct: a.churchTaxBp / 10_000 } : null,
+				monthCell(vl.get(a.id)?.start),
+				monthCell(vl.get(a.id)?.availableFrom),
 				a.archivedAt ? { date: berlinDay(a.archivedAt) } : null,
 				a.description
 			])

@@ -12,7 +12,8 @@ import {
 } from '#lib/server/finance/index.ts';
 import { isUuid } from '#lib/server/finance/parse.ts';
 import { ACCOUNT_KIND_LABELS } from '#lib/finance/accounts.ts';
-import { isMonth, monthOfDate } from '#lib/finance/months.ts';
+import { addMonths, isMonth, monthOfDate } from '#lib/finance/months.ts';
+import { vlPhase, vlPhaseText } from '#lib/finance/vl.ts';
 import { toWithdrawalBasis } from '#lib/finance/withdrawal.ts';
 import {
 	formatReturns,
@@ -89,8 +90,21 @@ export const load: PageServerLoad = (event) => {
 			rhythm: RHYTHM_LABELS[rhythmOf(current.rateMonths, current.fromMonth)],
 			returnMilliPct: current.returnMilliPct,
 			fromMonth: current.fromMonth,
-			sections: s.sections.length
+			sections: s.sectionCount
 		},
+		/** Vermögenswirksame Leistungen (Issue #175): undefined = andere Art, null = ohne Beginn. */
+		vl:
+			a.kind === 'vl'
+				? s.vl && {
+						phase: vlPhase(s.vl, thisMonth),
+						text: vlPhaseText(s.vl, thisMonth),
+						start: s.vl.start,
+						lastRate: addMonths(s.vl.restFrom, -1),
+						restFrom: s.vl.restFrom,
+						restTo: addMonths(s.vl.availableFrom, -1),
+						availableFrom: s.vl.availableFrom
+					}
+				: undefined,
 		target: s.target,
 		chartTarget: c.target,
 		tax: tax && {

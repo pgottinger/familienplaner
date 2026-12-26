@@ -135,6 +135,8 @@ Danach die App am Handy öffnen und kurz prüfen. Neue Migrationen laufen beim S
 
 **Release-Notiz Rente (Issue #153, Stufe 1, Migration `0028_rente`):** Additiv: nur neue Tabellen `fin_retirement`, `fin_retirement_person`, `fin_retirement_income`, `fin_retirement_item`, `fin_retirement_extra`, `fin_retirement_account`; bestehende Tabellen bleiben unverändert. **Nach dem Update:** unter Finanzen → Rente → Einrichten Geburtsdaten und Annahmen eintragen, danach die Renteninformationen und den Bedarf prüfen. Ein Zurückrollen ohne Datenbank ist ungefährlich: Der alte Code fasst die Tabellen nicht an; nur ein Löschen einer Person oder eines Kontos entfernt die zugehörigen Zeilen mit (`cascade`). Kein Hintergrundjob (alles wird beim Aufruf berechnet), keine neue Umgebungsvariable, kein neuer Check in `status.sh`.
 
+**Release-Notiz Vermögenswirksame Leistungen (Issue #175, Migration `0029_vermoegenswirksame_leistungen`):** Additiv: neue Spalten `fin_account.vl_start_month` und `vl_available_from` (leer), bestehende Konten bleiben unverändert. **Nach dem Update:** bei VL-Konten unter Bearbeiten die Art „Vermögenswirksame Leistungen“ wählen und den Monat der ersten Rate eintragen. Ein Zurückrollen ohne Datenbank ist ungefährlich: Der alte Code zeigt solche Konten als „Sonstiges“; speichert man sie dort, geht die Art verloren. Kein Hintergrundjob, keine neue Umgebungsvariable, kein neuer Check in `status.sh`.
+
 ### Von Hand zurückrollen
 
 Fällt ein Fehler erst später auf (die App ist gesund, aber eine Funktion falsch):
