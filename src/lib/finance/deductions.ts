@@ -328,6 +328,14 @@ export function describeDeduction(
 	return { hint, lines };
 }
 
+/**
+ * Beitrag im Monat, wenn jemand ohne Einkommen freiwillig gesetzlich versichert ist: ermäßigter
+ * Satz (kein Krankengeld) mit Zusatzbeitrag und Pflege auf die Mindesteinnahmen.
+ */
+export function selfPaidHealth(r: RetirementRules): number {
+	return Math.round((r.minBase * (r.healthReduced + r.healthExtra + r.care)) / 100_000);
+}
+
 /** Abzüge mehrerer Einnahmen zusammen. */
 export function addDeductions(list: Deduction[]): Deduction {
 	return list.reduce(

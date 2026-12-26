@@ -754,6 +754,33 @@
 			auf Sparkonten bleiben gleich. Vorsichtig heißt nicht schlimmster Fall.
 		</li>
 	</ul>
+{:else if key === 'rentefrueher'}
+	<ul>
+		<li>
+			Jede Zeile rechnet alles neu: Abschlag, fehlende Beitragsjahre, kürzere Sparzeit und ein
+			Vermögen, das länger reichen muss. Der Saldo gilt für die Zeit, in der alle in Rente sind.
+		</li>
+		<li>
+			Bei <strong>„nur …“</strong> geht nur diese Person früher, die andere bleibt beim Plan. Beträge
+			und Beginn von Betriebs- und privaten Renten passt die App nicht an die Versicherung an.
+		</li>
+		<li>
+			Ob ihr die 35 Versicherungsjahre habt, prüft die App nicht. Sonderregeln, etwa nach 45
+			Beitragsjahren oder bei Schwerbehinderung, kennt sie nicht.
+		</li>
+		<li>
+			<strong>Früher aufhören, Rente erst später:</strong> In der Zeit dazwischen gibt es weder Gehalt
+			noch gesetzliche Rente. Was fehlt, kommt zuerst von Sparkonten, dann aus Depots; Notgroschen und
+			Altersvorsorge bleiben unberührt. Bleibt in einzelnen Monaten Geld übrig, zählt es nicht mit. Danach
+			zeigt die App, wie es mit dem Rest weitergeht. Steuern auf Verkäufe aus dem Depot in dieser Zeit
+			fehlen in der Rechnung.
+		</li>
+		<li>
+			<strong>Krankenversicherung selbst gezahlt:</strong> Gerechnet ist der Mindestbeitrag für freiwillig
+			gesetzlich Versicherte, bei privat Versicherten der Beitrag ohne Zuschuss. Mit Mieteinnahmen oder
+			Kapitalerträgen kostet es mehr; wer in die Familienversicherung kann, zahlt nichts.
+		</li>
+	</ul>
 {:else if key === 'renteabzuege'}
 	<ul>
 		<li>

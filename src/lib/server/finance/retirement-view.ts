@@ -6,11 +6,14 @@
 import type { Db } from '../auth/db-type.ts';
 import type { AccountKind } from '../../finance/accounts.ts';
 import type { IncomeTax } from '../../finance/deductions.ts';
+import { selfPaidHealth } from '../../finance/deductions.ts';
 import { formatEuro } from '../../finance/money.ts';
 import { addMonths, ALL_MONTHS, monthOfDate, monthRange } from '../../finance/months.ts';
 import { isActive, itemAmount, monthlyShare, plannedInflow } from '../../finance/plan.ts';
 import {
 	ageOptions,
+	coverGap,
+	type GapPot,
 	growth,
 	mainPhase,
 	monthAtAge,
@@ -23,6 +26,8 @@ import {
 	remainingCapital,
 	reserveShares,
 	retirementSpan,
+	sharesAt,
+	startAdjustment,
 	statutoryPension,
 	toReal,
 	wealthMonths,
@@ -33,6 +38,7 @@ import {
 	type Phase,
 	type PlanCost,
 	type RetirementIncome,
+	type RetirementInput,
 	type Scenario,
 	type WhatIf
 } from '../../finance/retirement.ts';
@@ -95,6 +101,27 @@ export interface PersonView extends RetirementPersonRow {
 	standardMonth: string;
 	/** Regelaltersgrenze und frühester Beginn nach den Regelwerten. */
 	limits: AgeLimits;
+	/** Abschlag (negativ) oder Zuschlag der gesetzlichen Rente als Anteil. */
+	adjustment: number;
+	/** Erster Monat ohne Arbeit; vor `start`, wenn die Rente erst später beginnt. */
+	stop: string;
+}
+
+/** Zeit zwischen Aufhören und Rente; Summen in heutiger Kaufkraft. */
+export interface GapView {
+	months: number;
+	needCents: number;
+	/** Selbst gezahlte Kranken- und Pflegeversicherung. */
+	healthCents: number;
+	savingCents: number;
+	/** Gehalt der anderen Person und laufende Renten nach Abzügen, höchstens so viel wie nötig. */
+	incomeCents: number;
+	/** Aus dem Vermögen nötig. */
+	totalCents: number;
+	/** Davon nicht durch Vermögen (ohne Notgroschen und Altersvorsorge) gedeckt. */
+	uncoveredCents: number;
+	/** Wer in der Zeit arbeitet, ohne dass ein Nettogehalt eingetragen ist. */
+	salaryMissing: string[];
 }
 
 export interface IncomeView {
@@ -198,6 +225,8 @@ export interface RetirementView {
 	loans: LoanEndView[];
 	phases: Phase[];
 	main: Phase;
+	/** Nur beim Ausprobieren von „früher aufhören“ (Stufe 3). */
+	gap: GapView | null;
 	/** Regelwerte, mit denen die Abzüge gerechnet sind. */
 	rules: RuleVersion;
 }
@@ -257,22 +286,35 @@ export function salarySuggestions(
 	);
 }
 
-/** Personen mit Rentenbeginn; `ageYears` gilt nur für alle, die noch nicht in Rente sind. */
+/** Personen mit Rentenbeginn; Ausprobiertes gilt nur für alle, die noch nicht in Rente sind. */
 function personViews(
 	rows: RetirementPersonRow[],
 	now: string,
-	ageYears: number | null,
+	whatIf: WhatIf,
 	rules: RetirementRules,
 	reform: boolean
 ): PersonView[] {
 	return rows.map((p) => {
 		const planned = monthAtAge(p.birthDate, p.retireAgeMonths);
-		const retireAgeMonths = ageYears !== null && planned > now ? ageYears * 12 : p.retireAgeMonths;
+		const tried =
+			planned > now && (whatIf.personId === null || whatIf.personId === p.personId) ? whatIf : null;
+		const retireAgeMonths =
+			tried && tried.ageYears !== null ? tried.ageYears * 12 : p.retireAgeMonths;
+		const start = monthAtAge(p.birthDate, retireAgeMonths);
+		const stop =
+			tried && tried.stopYears !== null ? monthAtAge(p.birthDate, tried.stopYears * 12) : start;
+		const standardMonth = standardMonthOf(p.birthDate, rules, reform);
 		return {
 			...p,
 			retireAgeMonths,
-			start: monthAtAge(p.birthDate, retireAgeMonths),
-			standardMonth: standardMonthOf(p.birthDate, rules, reform),
+			start,
+			stop: stop < start ? stop : start,
+			standardMonth,
+			adjustment: startAdjustment(
+				standardMonth,
+				start,
+				monthlyAdjustment(p.birthDate, start, rules, reform)
+			),
 			limits: ageLimits(p.birthDate, rules, reform)
 		};
 	});
@@ -391,6 +433,30 @@ function projectAccount(
 	return done(projectCurve(sections, from, to, extras), from.cents, paid);
 }
 
+/** Wie {@link projectAccount}, aber ab dem Monat `stop` ohne Raten, nur noch mit Rendite. */
+function projectUntil(stop: string, to: string, project: (to: string) => Projection): Projection {
+	const end = addMonths(stop, -1);
+	if (end >= to) return project(to);
+	const p = project(end);
+	const section: SavingsSection = {
+		fromMonth: stop,
+		startCents: null,
+		rateCents: 0,
+		rateMonths: 0,
+		returnMilliPct: p.returnMilliPct,
+		targetCents: null,
+		targetMonth: null
+	};
+	const curve = projectCurve([section], { month: end, cents: p.cents }, to);
+	const byMonth = new Map(curve.map((x) => [x.month, x.cents]));
+	return {
+		...p,
+		cents: curve.at(-1)?.cents ?? p.cents,
+		centsAt: (month) => byMonth.get(month) ?? p.centsAt(month),
+		rateAt: (month) => (month <= end ? p.rateAt(month) : 0)
+	};
+}
+
 /** Übliche Besteuerung je Art: private Renten mit dem Ertragsanteil, alles andere ganz. */
 export const DEFAULT_TAX: Record<RetirementIncomeRow['kind'], IncomeTax> = {
 	statutory: 'cohort',
@@ -429,6 +495,7 @@ function incomeView(
 			statedMonth: stated,
 			standardMonth: p.standardMonth,
 			startMonth: p.start,
+			stopMonth: p.stop,
 			...monthlyAdjustment(p.birthDate, p.start, rules, settings.reform)
 		});
 		const nominal =
@@ -466,7 +533,7 @@ function lumpAt(i: IncomeView, month: string, s: RetirementSettings): number {
 }
 
 /** Alles aus der Datenbank, was für jedes Szenario gleich ist. */
-function loadSource(db: Db, date: Date) {
+export function loadSource(db: Db, date: Date) {
 	const settings = getRetirementSettings(db);
 	const persons = listRetirementPersons(db);
 	if (!settings || !persons.length) return null;
@@ -490,7 +557,7 @@ function loadSource(db: Db, date: Date) {
 		)
 	};
 }
-type RetirementSource = NonNullable<ReturnType<typeof loadSource>>;
+export type RetirementSource = NonNullable<ReturnType<typeof loadSource>>;
 
 /** Rente im mittleren Szenario; null, solange Einstellungen oder Personen fehlen. */
 export function loadRetirement(db: Db, date = new Date()): RetirementView | null {
@@ -528,15 +595,88 @@ export function loadRetirementScenarios(
 	};
 }
 
+interface GapMonth {
+	month: string;
+	needCents: number;
+	healthCents: number;
+	savingCents: number;
+	incomeCents: number;
+	shortCents: number;
+}
+
+/** Monate, in denen jemand nicht mehr arbeitet, aber noch keine Rente bekommt. */
+function gapMonths(input: RetirementInput, persons: PersonView[]): GapMonth[] {
+	const waiting = persons.filter((p) => p.stop < p.start);
+	if (!waiting.length) return [];
+	const { now, inflation, rules } = input;
+	const from = waiting.map((p) => p.stop).sort()[0];
+	const to = addMonths(waiting.map((p) => p.start).sort()[waiting.length - 1], -1);
+	return monthRange(from, to).flatMap((month) => {
+		const idle = waiting.filter((p) => p.stop <= month && month < p.start);
+		if (!idle.length) return [];
+		const t = monthsBetween(now, month);
+		const needCents = needAt(input.costs, month, now, inflation);
+		const healthCents = idle.reduce(
+			(s, p) =>
+				s +
+				(p.insurance === 'private'
+					? Math.round(
+							(p.insuranceCents * growth(p.insuranceGrowthMilliPct, t)) / growth(inflation, t)
+						)
+					: selfPaidHealth(rules)),
+			0
+		);
+		const savingCents = Math.round(toReal(input.savingAt(month), month, now, inflation));
+		const working = persons.filter((p) => month < p.stop);
+		const incomes = sharesAt(
+			{
+				...input,
+				persons: input.persons.map((p) =>
+					idle.some((x) => x.personId === p.id) ? { ...p, salaryCents: 0 } : p
+				)
+			},
+			month
+		);
+		const available =
+			incomes.reduce((s, i) => s + i.netCents, 0) +
+			working.reduce((s, p) => s + (p.salaryCents ?? 0), 0);
+		const costCents = needCents + healthCents + savingCents;
+		// Überschüsse einzelner Monate gleichen andere nicht aus: Es zählt nur, was gebraucht wird.
+		const incomeCents = Math.min(costCents, Math.max(0, available));
+		const shortCents = costCents - incomeCents;
+		return [{ month, needCents, healthCents, savingCents, incomeCents, shortCents }];
+	});
+}
+
+function gapView(months: GapMonth[], uncoveredCents: number, persons: PersonView[]): GapView {
+	const sum = (key: Exclude<keyof GapMonth, 'month'>) => months.reduce((s, m) => s + m[key], 0);
+	return {
+		months: months.length,
+		needCents: sum('needCents'),
+		healthCents: sum('healthCents'),
+		savingCents: sum('savingCents'),
+		incomeCents: sum('incomeCents'),
+		totalCents: sum('shortCents'),
+		uncoveredCents,
+		salaryMissing: persons
+			.filter((p) => p.salaryCents === null && months.some((m) => m.month < p.stop))
+			.map((p) => p.name)
+	};
+}
+
 /** Eine Rechnung für ein Szenario. */
-function calculate(source: RetirementSource, scenario: Scenario, whatIf: WhatIf): RetirementView {
+export function calculate(
+	source: RetirementSource,
+	scenario: Scenario,
+	whatIf: WhatIf
+): RetirementView {
 	const { now, plan, loanViews, planName, extras } = source;
 	const saved = source.settings;
 	const { rules } = source.ruleVersion;
 	const settings: RetirementSettings =
 		scenario === 'middle' ? saved : { ...saved, ...saved.scenarios[scenario] };
 	const shift = settings.returnBeforeMilliPct - saved.returnBeforeMilliPct;
-	const persons = personViews(source.persons, now, whatIf.ageYears, rules, saved.reform);
+	const persons = personViews(source.persons, now, whatIf, rules, saved.reform);
 	const inflation = settings.inflationMilliPct;
 	const { first, last } = retirementSpan(persons);
 	const youngest = persons.map((p) => p.birthDate).sort()[persons.length - 1];
@@ -599,9 +739,12 @@ function calculate(source: RetirementSource, scenario: Scenario, whatIf: WhatIf)
 	// Sind schon alle in Rente, beginnt die Entnahme heute.
 	const drawFrom = last < now ? now : last;
 	const end = addMonths(drawFrom, -1);
+	const lastStop = persons.map((p) => p.stop).sort()[persons.length - 1];
 	const projected = source.savings.map((s) => {
 		const owner = s.account.ownerPersonId ? roles.get(s.account.ownerPersonId) : undefined;
-		const r = projectAccount(s, plan, now, end, settings.returnBeforeMilliPct, shift);
+		const r = projectUntil(lastStop, end, (to) =>
+			projectAccount(s, plan, now, to, settings.returnBeforeMilliPct, shift)
+		);
 		const view: AssetView = {
 			id: s.account.id,
 			name: s.account.name,
@@ -632,29 +775,87 @@ function calculate(source: RetirementSource, scenario: Scenario, whatIf: WhatIf)
 			id: view.id,
 			name: view.name,
 			kind: view.kind,
-			cents: view.capitalCents
+			cents: view.capitalCents,
+			returnMilliPct: view.returnMilliPct,
+			from: null
 		}))
 		.sort((a, b) => reserveOrder.indexOf(a.kind) - reserveOrder.indexOf(b.kind));
 	const extra = extraSavings(whatIf.extraCents, now, end, settings.returnBeforeMilliPct);
-	const pots = [
+	const potList: (GapPot & { id: string; name: string })[] = [
 		...free,
 		...(extra
 			? [
 					{
 						id: 'whatif',
 						name: `${formatEuro(whatIf.extraCents, { whole: true })} mehr sparen`,
-						cents: toReal(extra.cents, drawFrom, now, inflation)
+						cents: toReal(extra.cents, drawFrom, now, inflation),
+						returnMilliPct: settings.returnBeforeMilliPct,
+						from: null
 					}
 				]
 			: []),
 		...incomes
 			.filter((i) => i.row.payout === 'once')
-			.map((i) => ({ id: i.row.id, name: i.row.name, cents: lumpAt(i, drawFrom, settings) }))
+			.map((i) => ({
+				id: i.row.id,
+				name: i.row.name,
+				cents: lumpAt(i, drawFrom, settings),
+				returnMilliPct: settings.returnBeforeMilliPct,
+				from: i.from
+			}))
 	];
 	const reserved = reserveShares(
-		pots.map((p) => p.cents),
+		potList.map((p) => p.cents),
 		settings.reserveCents
 	);
+
+	const several = persons.length > 1;
+	const list: RetirementIncome[] = incomes
+		.filter((i) => i.row.payout === 'monthly')
+		.map((i) => ({
+			id: i.row.id,
+			personId: i.row.personId,
+			label: several ? `${i.row.name} ${byPerson.get(i.row.personId)!.name}` : i.row.name,
+			group: i.row.kind,
+			from: i.from,
+			grossCents: i.grossCents,
+			growthMilliPct:
+				i.row.kind === 'statutory' ? settings.pensionGrowthMilliPct : i.row.growthMilliPct,
+			tax: i.tax,
+			taxShareMilliPct: i.taxShareMilliPct,
+			gainShare: 0,
+			exemptionBp: 0
+		}));
+	const input: RetirementInput = {
+		now,
+		inflation,
+		persons: persons.map((p) => ({
+			...p,
+			id: p.personId,
+			premiumCents: p.insuranceCents - p.insuranceSubsidyCents,
+			premiumGrowthMilliPct: p.insuranceGrowthMilliPct
+		})),
+		incomes: list,
+		costs,
+		rules,
+		jointTax: settings.jointTax,
+		returnAfterMilliPct: settings.returnAfterMilliPct,
+		savingAt: (m) =>
+			counted.reduce((s, p) => s + p.rateAt(m), 0) + (m > now ? whatIf.extraCents : 0)
+	};
+
+	// Früher aufhören: Fehlbeträge bis zur Rente kommen aus dem frei verfügbaren Vermögen.
+	const months = gapMonths(input, persons);
+	const covered = coverGap(
+		potList.map((p, k) => ({ ...p, cents: p.cents - reserved[k] })),
+		months.map((m) => ({ month: m.month, cents: m.shortCents })),
+		drawFrom,
+		inflation
+	);
+	const pots = potList.map((p, k) =>
+		months.length ? { ...p, cents: covered.rest[k] + reserved[k] } : p
+	);
+	const gap = months.length ? gapView(months, covered.uncoveredCents, persons) : null;
 	const assetsCents = Math.round(pots.reduce((s, p, k) => s + p.cents - reserved[k], 0));
 	const monthsOf = (group: DrawView['group']): number | null => {
 		const [consume, until] =
@@ -737,23 +938,6 @@ function calculate(source: RetirementSource, scenario: Scenario, whatIf: WhatIf)
 	if (!returns.length) returns.push(settings.returnBeforeMilliPct);
 
 	// Ergebnis
-	const several = persons.length > 1;
-	const list: RetirementIncome[] = incomes
-		.filter((i) => i.row.payout === 'monthly')
-		.map((i) => ({
-			id: i.row.id,
-			personId: i.row.personId,
-			label: several ? `${i.row.name} ${byPerson.get(i.row.personId)!.name}` : i.row.name,
-			group: i.row.kind,
-			from: i.from,
-			grossCents: i.grossCents,
-			growthMilliPct:
-				i.row.kind === 'statutory' ? settings.pensionGrowthMilliPct : i.row.growthMilliPct,
-			tax: i.tax,
-			taxShareMilliPct: i.taxShareMilliPct,
-			gainShare: 0,
-			exemptionBp: 0
-		}));
 	// Reicht ein Teil des Vermögens kürzer als der andere, endet seine Entnahme sichtbar im Zeitplan.
 	const ends = {
 		assets: settings.consume ? consumeUntil : null,
@@ -794,23 +978,7 @@ function calculate(source: RetirementSource, scenario: Scenario, whatIf: WhatIf)
 			exemptionBp: accounts.get(d.id)?.exemptionBp ?? 0
 		});
 	}
-	const result = phases({
-		now,
-		inflation,
-		persons: persons.map((p) => ({
-			...p,
-			id: p.personId,
-			premiumCents: p.insuranceCents - p.insuranceSubsidyCents,
-			premiumGrowthMilliPct: p.insuranceGrowthMilliPct
-		})),
-		incomes: list,
-		costs,
-		rules,
-		jointTax: settings.jointTax,
-		returnAfterMilliPct: settings.returnAfterMilliPct,
-		savingAt: (m) =>
-			counted.reduce((s, p) => s + p.rateAt(m), 0) + (m > now ? whatIf.extraCents : 0)
-	});
+	const result = phases(input);
 	return {
 		now,
 		settings,
@@ -841,6 +1009,7 @@ function calculate(source: RetirementSource, scenario: Scenario, whatIf: WhatIf)
 		})),
 		phases: result,
 		main: mainPhase(result),
+		gap,
 		rules: source.ruleVersion
 	};
 }

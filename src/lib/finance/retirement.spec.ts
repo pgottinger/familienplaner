@@ -21,6 +21,9 @@ import {
 	suggestItem,
 	suggestScenarios,
 	toReal,
+	saldoShort,
+	coverGap,
+	NO_WHAT_IF,
 	verdict,
 	wealthMonths,
 	withdrawal,
@@ -521,10 +524,66 @@ describe('Was wäre, wenn …?', () => {
 	it('nur Werte aus der Auswahl zählen', () => {
 		const options = ageOptions([anna, ben], '2026-12');
 		const read = (q: string) => parseWhatIf(new URLSearchParams(q), options);
-		expect(read('alter=66&sparen=200')).toEqual({ ageYears: 66, extraCents: 20_000 });
-		const none = { ageYears: null, extraCents: 0 };
+		expect(read('alter=66&sparen=200')).toEqual({
+			...NO_WHAT_IF,
+			ageYears: 66,
+			extraCents: 20_000
+		});
 		for (const q of ['', 'alter=67', 'alter=40&sparen=75', 'alter=x&sparen=-50']) {
-			expect(read(q)).toEqual(none);
+			expect(read(q)).toEqual(NO_WHAT_IF);
 		}
+	});
+});
+
+describe('Früher aufhören (Stufe 3)', () => {
+	const pot = (cents: number, returnMilliPct = 0, from: string | null = null) => ({
+		cents,
+		returnMilliPct,
+		from
+	});
+
+	it('wer vor der Rente aufhört, sammelt nur bis dahin Anwartschaften', () => {
+		const base = {
+			amountCents: 200_000,
+			reachedCents: 100_000,
+			statedMonth: '2030-01',
+			standardMonth: '2040-01',
+			startMonth: '2040-01',
+			cut: 0.003,
+			bonus: 0.005
+		};
+		expect(statutoryPension(base)).toEqual({ cents: 200_000, adjustment: 0 });
+		expect(statutoryPension({ ...base, stopMonth: '2035-01' })).toEqual({
+			cents: 150_000,
+			adjustment: 0
+		});
+	});
+
+	it('zahlt Fehlbeträge aus den Töpfen der Reihe nach', () => {
+		const needs = ['2050-01', '2050-02', '2050-03'].map((month) => ({ month, cents: 100 }));
+		expect(coverGap([pot(250), pot(500)], needs, '2050-04', 0)).toEqual({
+			rest: [0, 450],
+			uncoveredCents: 0
+		});
+		expect(coverGap([pot(250)], needs, '2050-04', 0)).toEqual({ rest: [0], uncoveredCents: 50 });
+	});
+
+	it('früher entnommenes Geld fehlt samt Rendite über der Inflation', () => {
+		const needs = [{ month: '2049-01', cents: 10_000 }];
+		const { rest } = coverGap([pot(100_000, 5_000)], needs, '2050-01', 2_000);
+		expect(rest[0]).toBeCloseTo(100_000 - (10_000 * 1.05) / 1.02);
+	});
+
+	it('eine spätere Auszahlung hilft vorher nicht', () => {
+		const needs = [{ month: '2049-01', cents: 100 }];
+		expect(coverGap([pot(1_000, 0, '2049-02')], needs, '2050-01', 0).uncoveredCents).toBe(100);
+	});
+
+	it('Saldo in Kurzform', () => {
+		expect([-71_000, 0, 55_000].map((roundedCents) => saldoShort({ roundedCents }))).toEqual([
+			'fehlen 710 €',
+			'geht genau auf',
+			'übrig 550 €'
+		]);
 	});
 });

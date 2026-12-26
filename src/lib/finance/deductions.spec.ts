@@ -5,6 +5,7 @@ import {
 	deductionSum,
 	describeDeduction,
 	incomeTax,
+	selfPaidHealth,
 	NO_DEDUCTION,
 	taxableFromSalary,
 	yearlyIncomeTax,
@@ -116,6 +117,10 @@ describe('Kranken- und Pflegeversicherung', () => {
 		expect(r.get('d')).toMatchObject({ healthCents: 8_450, careCents: 1_800 });
 		// Bis zur Beitragsbemessungsgrenze bleiben 6.375 − 2.700 €.
 		expect(r.get('m')!.careCents).toBe(Math.round(367_500 * 0.036));
+	});
+
+	it('ohne Einkommen selbst versichert: 20,5 % der Mindesteinnahmen', () => {
+		expect(selfPaidHealth(R)).toBe(Math.round(137_667 * 0.205));
 	});
 
 	it('Pflichtversicherte zahlen auf private Renten, Miete und Depots nichts', () => {

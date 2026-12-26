@@ -9,7 +9,7 @@
 	import { live } from '#lib/live.svelte.ts';
 	import { formatEuro } from '#lib/finance/money.ts';
 	import { monthShort } from '#lib/finance/months.ts';
-	import { EXTRA_SAVINGS, SCENARIO_LABELS } from '#lib/finance/retirement.ts';
+	import { EXTRA_SAVINGS, saldoShort, SCENARIO_LABELS } from '#lib/finance/retirement.ts';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
@@ -48,13 +48,6 @@
 			: s.roundedCents > 0
 				? `etwa ${euro(s.roundedCents)} übrig`
 				: 'es geht genau auf';
-	/** Kurz für Spanne und Balken: „fehlen 710 €“, „übrig 550 €“. */
-	const shortly = (s: Verdict) =>
-		s.roundedCents < 0
-			? `fehlen ${euro(-s.roundedCents)}`
-			: s.roundedCents > 0
-				? `übrig ${euro(s.roundedCents)}`
-				: 'geht genau auf';
 	const pct = (milli: number) => String(milli / 1000).replace('.', ',');
 
 	type Result = NonNullable<typeof data.result>;
@@ -234,7 +227,7 @@
 						<p class="mt-1 flex flex-wrap gap-x-4 text-sm">
 							{#each r.scenarios.filter((s) => s.key !== 'middle') as s (s.key)}
 								<span class="whitespace-nowrap">
-									{SCENARIO_LABELS[s.key]}: <span class="font-semibold">{shortly(s.saldo)}</span>
+									{SCENARIO_LABELS[s.key]}: <span class="font-semibold">{saldoShort(s.saldo)}</span>
 								</span>
 							{/each}
 						</p>
@@ -426,7 +419,7 @@
 												: 'text-teal-800 dark:text-teal-200'
 										]}
 									>
-										{shortly(s.saldo)}
+										{saldoShort(s.saldo)}
 									</span>
 								</div>
 								<div
@@ -514,6 +507,12 @@
 						'Abzüge',
 						'Krankenversicherung, Pflege, Steuern',
 						euro(-r.deductedCents)
+					)}
+					{@render row(
+						resolve('/(app)/finanzen/rente/frueher'),
+						'Früher in Rente',
+						'Rentenalter vergleichen, früher aufhören',
+						''
 					)}
 					{@render row(
 						resolve('/(app)/finanzen/rente/einstellungen'),

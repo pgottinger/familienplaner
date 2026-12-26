@@ -22,6 +22,7 @@ import {
 	type Deduction,
 	type TaxKind
 } from './deductions.ts';
+import { formatEuro } from './money.ts';
 import { addMonths } from './months.ts';
 import type { RetirementRules } from './retirement-rules.ts';
 
@@ -146,6 +147,8 @@ export interface StatutoryInput {
 	cut: number;
 	/** Zuschlag je Monat danach. */
 	bonus: number;
+	/** Letzter Beitrag im Monat davor, wenn die Arbeit vor der Rente endet; sonst `startMonth`. */
+	stopMonth?: string;
 }
 
 export interface StatutoryResult {
@@ -155,17 +158,26 @@ export interface StatutoryResult {
 	adjustment: number;
 }
 
+/** Abschlag (negativ) oder Zuschlag als Anteil bei Beginn vor oder nach der Regelaltersgrenze. */
+export function startAdjustment(
+	standardMonth: string,
+	startMonth: string,
+	rate: { cut: number; bonus: number }
+): number {
+	const shift = monthsBetween(standardMonth, startMonth);
+	return shift < 0 ? shift * rate.cut : shift * rate.bonus;
+}
+
 /**
  * Rente zum gewünschten Beginn: Zwischen heute und der Regelaltersgrenze wachsen die
  * Anwartschaften gleichmäßig; danach gilt Abschlag oder Zuschlag für immer.
  */
 export function statutoryPension(p: StatutoryInput): StatutoryResult {
 	const span = monthsBetween(p.statedMonth, p.standardMonth);
-	const worked = Math.max(0, monthsBetween(p.statedMonth, p.startMonth));
+	const worked = Math.max(0, monthsBetween(p.statedMonth, p.stopMonth ?? p.startMonth));
 	const earned =
 		span > 0 ? p.reachedCents + ((p.amountCents - p.reachedCents) * worked) / span : p.amountCents;
-	const shift = monthsBetween(p.standardMonth, p.startMonth);
-	const adjustment = shift < 0 ? shift * p.cut : shift * p.bonus;
+	const adjustment = startAdjustment(p.standardMonth, p.startMonth, p);
 	return { cents: Math.round(Math.max(0, earned * (1 + adjustment))), adjustment };
 }
 
@@ -382,6 +394,45 @@ export function reserveShares(capitals: number[], reserveCents: number): number[
 }
 
 // ---------------------------------------------------------------------------
+// Früher aufhören, Rente erst später (Stufe 3)
+
+export interface GapPot {
+	/** Verfügbar bei Beginn der Entnahme, heutige Kaufkraft. */
+	cents: number;
+	returnMilliPct: number;
+	/** Ab diesem Monat ist das Geld da; null = schon heute. */
+	from: string | null;
+}
+
+/**
+ * Fehlbeträge vor der Rente aus dem Vermögen zahlen, die Töpfe der Reihe nach. Was früher
+ * entnommen wird, fehlt später samt Rendite. `rest` ist der Stand bei Beginn der Entnahme,
+ * `uncoveredCents` der Teil der Fehlbeträge, für den das Vermögen nicht reicht.
+ */
+export function coverGap(
+	pots: GapPot[],
+	needs: { month: string; cents: number }[],
+	drawFrom: string,
+	inflation: number
+): { rest: number[]; uncoveredCents: number } {
+	const rest = pots.map((p) => Math.max(0, p.cents));
+	let uncoveredCents = 0;
+	for (const need of needs) {
+		let open = need.cents;
+		const t = monthsBetween(need.month, drawFrom);
+		pots.forEach((p, k) => {
+			if (open <= 0 || (p.from && p.from > need.month)) return;
+			const factor = growth(p.returnMilliPct, t) / growth(inflation, t);
+			const taken = Math.min(open, rest[k] / factor);
+			rest[k] = Math.max(0, rest[k] - taken * factor);
+			open -= taken;
+		});
+		uncoveredCents += open;
+	}
+	return { rest, uncoveredCents: Math.round(uncoveredCents) };
+}
+
+// ---------------------------------------------------------------------------
 // Ergebnis
 
 export interface RetirementPerson {
@@ -474,7 +525,7 @@ export function retirementSpan(persons: { start: string }[]): { first: string; l
  * Einnahmen eines Monats mit Abzügen. Der steuerfreie Teil der gesetzlichen Rente bleibt in
  * Euro gleich; der Gewinnanteil einer Entnahme steigt, weil das Restvermögen weiter wächst.
  */
-function sharesAt(input: RetirementInput, month: string): IncomeShare[] {
+export function sharesAt(input: RetirementInput, month: string): IncomeShare[] {
 	const active = input.incomes
 		.filter((i) => i.from <= month && (!i.until || month <= i.until))
 		.map((i) => {
@@ -596,6 +647,13 @@ export function verdict(saldoCents: number): { tone: 'short' | 'ok'; roundedCent
 	return { tone: rounded < 0 ? 'short' : 'ok', roundedCents: rounded };
 }
 
+/** Saldo kurz: „fehlen 710 €“, „übrig 550 €“. */
+export function saldoShort(s: { roundedCents: number }): string {
+	const amount = formatEuro(Math.abs(s.roundedCents), { whole: true });
+	if (!s.roundedCents) return 'geht genau auf';
+	return `${s.roundedCents < 0 ? 'fehlen' : 'übrig'} ${amount}`;
+}
+
 // ---------------------------------------------------------------------------
 // Was wäre, wenn …? (Stufe 2)
 
@@ -604,9 +662,18 @@ export interface WhatIf {
 	ageYears: number | null;
 	/** So viel wird ab nächstem Monat zusätzlich gespart (nominal, je Monat). */
 	extraCents: number;
+	/** Alter gilt nur für diese Person; null = für alle, die noch arbeiten. */
+	personId: string | null;
+	/** Schon mit diesem Alter aufhören zu arbeiten, die Rente beginnt später; null = gleichzeitig. */
+	stopYears: number | null;
 }
 
-export const NO_WHAT_IF: WhatIf = { ageYears: null, extraCents: 0 };
+export const NO_WHAT_IF: WhatIf = {
+	ageYears: null,
+	extraCents: 0,
+	personId: null,
+	stopYears: null
+};
 /** Auswahl „Mehr sparen im Monat“ in Euro. */
 export const EXTRA_SAVINGS = [50, 100, 200] as const;
 /** Früher gibt es in der Regel keine gesetzliche Rente. */
@@ -647,6 +714,7 @@ export function parseWhatIf(params: URLSearchParams, options: AgeOptions): WhatI
 	const age = Number(params.get('alter'));
 	const extra = Number(params.get('sparen'));
 	return {
+		...NO_WHAT_IF,
 		ageYears: options.ages.includes(age) && age !== options.planned ? age : null,
 		extraCents:
 			options.names.length && (EXTRA_SAVINGS as readonly number[]).includes(extra) ? extra * 100 : 0
