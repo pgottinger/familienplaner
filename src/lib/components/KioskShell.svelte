@@ -86,7 +86,8 @@
 		'flex h-full min-w-10 items-center justify-center rounded-xl px-1.5 transition-colors';
 </script>
 
-<div class="min-h-dvh">
+<!-- `--bottom-bar`: Höhe der Leiste unten, damit Hinweise (Toast) darüber stehen. -->
+<div class="min-h-dvh [--bottom-bar:3.5rem]">
 	<!-- Unten Platz für die Leiste (3.5rem + Home-Indikator) -->
 	<main class="mx-auto max-w-[100rem] pt-4 px-safe pb-[calc(4.5rem+env(safe-area-inset-bottom))]">
 		{@render children()}

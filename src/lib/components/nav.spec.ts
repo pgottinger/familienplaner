@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { MAX_TABS, splitTabs, titleFor, visibleNavItems } from './nav.ts';
+import { titleFor, visibleNavItems } from './nav.ts';
 
 const labels = (items: { label: string }[]) => items.map((i) => i.label);
 
@@ -31,37 +31,6 @@ describe('Hauptmenü', () => {
 		]);
 	});
 
-	it('zeigt am Handy sechs Punkte und den Rest unter „Mehr“', () => {
-		expect(MAX_TABS).toBe(6);
-		const family = splitTabs(visibleNavItems(child));
-		expect(labels(family.tabs)).toEqual([
-			'Start',
-			'Kalender',
-			'Todos',
-			'Einkauf',
-			'Essen',
-			'Aufgaben'
-		]);
-		expect(labels(family.more)).toEqual(['Schule', 'Sparen', 'Statistik']);
-
-		expect(labels(splitTabs(visibleNavItems(parent)).more)).toEqual([
-			'Schule',
-			'Sparen',
-			'Finanzen',
-			'Statistik'
-		]);
-
-		const adminTabs = splitTabs(visibleNavItems(admin));
-		expect(adminTabs.tabs).toHaveLength(6);
-		expect(labels(adminTabs.more)).toEqual([
-			'Schule',
-			'Sparen',
-			'Finanzen',
-			'Statistik',
-			'Einstellungen'
-		]);
-	});
-
 	it('stellt Statistik und Einstellungen immer an den Schluss', () => {
 		expect(labels(visibleNavItems(admin)).slice(-2)).toEqual(['Statistik', 'Einstellungen']);
 		expect(labels(visibleNavItems(parent)).at(-1)).toBe('Statistik');
@@ -77,11 +46,6 @@ describe('Hauptmenü', () => {
 	it('zeigt „Sparen“ allen, auch am Familiengerät (#157)', () => {
 		expect(labels(visibleNavItems(child))).toContain('Sparen');
 		expect(labels(visibleNavItems(null))).toContain('Sparen');
-	});
-
-	it('braucht bei höchstens sechs Punkten kein „Mehr“', () => {
-		const six = visibleNavItems(child).slice(0, 6);
-		expect(splitTabs(six)).toEqual({ tabs: six, more: [] });
 	});
 });
 

@@ -84,10 +84,14 @@
 	<h3>Navigation</h3>
 	<ul>
 		<li>
-			Die Bereiche findest du am Handy unten, auf größeren Bildschirmen links. Am Handy stehen dort
-			sechs Bereiche; die übrigen (z. B. <strong>Statistik</strong>) öffnest du über
-			<strong>Mehr</strong>
-			<Icon name="more" class="inline size-4" />.
+			Am Handy öffnet <Icon name="menu" class="inline size-4" /> oben links das Menü mit allen Bereichen,
+			deinem Konto und <strong>Abmelden</strong>. Ein Tipp daneben schließt es wieder.
+		</li>
+		<li>
+			Auf größeren Bildschirmen steht das Menü links. <strong>Menü einklappen</strong>
+			<Icon name="sidebarClose" class="inline size-4" /> ganz unten lässt nur die Symbole stehen und macht
+			Platz für den Inhalt; <Icon name="sidebarOpen" class="inline size-4" /> klappt es wieder aus. Das
+			Gerät merkt sich deine Wahl.
 		</li>
 		<li>
 			<strong>Einstellungen</strong> (Personen, Familiengeräte, Google Kalender) sehen nur Admins im Menü.

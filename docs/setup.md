@@ -497,7 +497,7 @@ Die JSON-Datei ist ein Passwort: nicht ins Git-Repository legen, nicht per Messe
 
 ### 8.3 In der App eintragen
 
-Als Admin in der App: **Einstellungen** (am Handy unter **Mehr**) → **Google Kalender**.
+Als Admin in der App: **Einstellungen** (am Handy im Menü ☰) → **Google Kalender**.
 
 1. **Kalender-ID** einfügen.
 2. Bei **Schlüsseldatei des Dienstkontos** die heruntergeladene JSON-Datei auswählen.
