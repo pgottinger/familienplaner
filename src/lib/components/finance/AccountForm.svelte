@@ -20,6 +20,8 @@
 			taxAllowance: string;
 			partialExemption: string;
 			churchTax: string;
+			vlStart: string;
+			vlAvailable: string;
 		};
 		errors?: Record<string, string>;
 		persons: { id: string; name: string }[];
@@ -28,7 +30,7 @@
 
 	let { values, errors = {}, persons, submitLabel }: Props = $props();
 	const err = (key: string) => (errors[key] ? `acc-${key}-error` : undefined);
-	// Steuerfelder nur bei der Art Depot (ohne JavaScript nach der gespeicherten Art).
+	// Steuerfelder nur bei der Art Depot, Laufzeit nur bei VL (ohne JavaScript nach der gespeicherten Art).
 	// svelte-ignore state_referenced_locally
 	let kind = $state(values.kind);
 
@@ -260,6 +262,40 @@
 					</select>
 					{@render fieldError('churchTax')}
 				</div>
+			</div>
+		</div>
+	{/if}
+	{#if kind === 'vl'}
+		<div class="space-y-4 ui-card">
+			<h3 class="font-medium">Laufzeit</h3>
+			<p class="ui-hint">Sechs Jahre sparen, ein Jahr Ruhezeit, dann auszahlbar.</p>
+			<div>
+				<label for="acc-vl-start" class="ui-label">Erste Rate (Vertragsbeginn)</label>
+				<input
+					id="acc-vl-start"
+					name="vlStart"
+					type="month"
+					value={values.vlStart}
+					class="ui-input"
+					aria-describedby={err('vlStart') ?? 'acc-vl-start-hint'}
+				/>
+				<p id="acc-vl-start-hint" class="mt-1 ui-hint">leer = Beginn des Sparplans</p>
+				{@render fieldError('vlStart')}
+			</div>
+			<div>
+				<label for="acc-vl-available" class="ui-label">Auszahlbar ab (optional)</label>
+				<input
+					id="acc-vl-available"
+					name="vlAvailable"
+					type="month"
+					value={values.vlAvailable}
+					class="ui-input"
+					aria-describedby={err('vlAvailable') ?? 'acc-vl-available-hint'}
+				/>
+				<p id="acc-vl-available-hint" class="mt-1 ui-hint">
+					leer = sieben Jahre nach der ersten Rate; sonst laut Vertrag
+				</p>
+				{@render fieldError('vlAvailable')}
 			</div>
 		</div>
 	{/if}

@@ -35,7 +35,7 @@ export const load: PageServerLoad = (event) => {
 		? addMonths(lastClosedMonth(new Date()), 1)
 		: latest
 			? addMonths(latest.month, 1)
-			: addMonths(lastClosedMonth(new Date()), 1);
+			: ((a.kind === 'vl' ? a.vlStartMonth : null) ?? addMonths(lastClosedMonth(new Date()), 1));
 	return {
 		account: { id: a.id, name: a.name },
 		first: !last,

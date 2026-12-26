@@ -137,6 +137,8 @@ Danach die App am Handy öffnen und kurz prüfen. Neue Migrationen laufen beim S
 
 **Release-Notiz Entnahme je Konto (Issue #153, Migration `0029_rente_entnahme`):** Additiv: zwei neue Spalten in `fin_retirement`. Die bisherige Einstellung bleibt, Altersvorsorgekonten rechnen zunächst weiter mit Verzehr bis zum selben Alter. **Das Ergebnis kann sich ändern:** Depots und Altersvorsorge wachsen jetzt mit der Rendite aus ihrem Sparplan statt mit der gemeinsamen Annahme.
 
+**Release-Notiz Vermögenswirksame Leistungen (Issue #175, Migration `0030_vermoegenswirksame_leistungen`):** Additiv: neue Spalten `fin_account.vl_start_month` und `vl_available_from` (leer), bestehende Konten bleiben unverändert. **Nach dem Update:** bei VL-Konten unter Bearbeiten die Art „Vermögenswirksame Leistungen“ wählen und den Monat der ersten Rate eintragen. Ein Zurückrollen ohne Datenbank ist ungefährlich: Der alte Code zeigt solche Konten als „Sonstiges“; speichert man sie dort, geht die Art verloren. Kein Hintergrundjob, keine neue Umgebungsvariable, kein neuer Check in `status.sh`.
+
 ### Von Hand zurückrollen
 
 Fällt ein Fehler erst später auf (die App ist gesund, aber eine Funktion falsch):

@@ -5,6 +5,7 @@ export const ACCOUNT_KINDS = [
 	'fixed',
 	'depot',
 	'building_savings',
+	'vl',
 	'pension',
 	'other'
 ] as const;
@@ -17,6 +18,7 @@ export const ACCOUNT_KIND_LABELS: Record<AccountKind, string> = {
 	fixed: 'Festgeld',
 	depot: 'Depot',
 	building_savings: 'Bausparvertrag',
+	vl: 'Vermögenswirksame Leistungen',
 	pension: 'Altersvorsorge',
 	other: 'Sonstiges'
 };

@@ -60,6 +60,7 @@ const ASSET_KINDS: readonly AccountKind[] = [
 	'fixed',
 	'depot',
 	'building_savings',
+	'vl',
 	'pension'
 ];
 
@@ -238,8 +239,11 @@ function projectAccount(
 	lower: (milliPct: number) => number
 ): { cents: number; rateAt: (month: string) => number; returnMilliPct: number } {
 	const invested = s.account.kind === 'depot' || s.account.kind === 'pension';
+	// Vermögenswirksame Leistungen: ab der Ruhezeit keine Eingänge mehr (Issue #175).
 	const inflow = (months: string[]) =>
-		plannedInflow(plan.versions, plan.items, s.account.id, months).perMonth;
+		plannedInflow(plan.versions, plan.items, s.account.id, months).perMonth.map((c, k) =>
+			s.vl && months[k] >= s.vl.restFrom ? 0 : c
+		);
 	const hasPlan = s.sections.length > 0;
 	const rateAt = (month: string) =>
 		hasPlan ? plannedRates(s.sections, [month]).totalCents : inflow([month])[0];
@@ -425,7 +429,7 @@ export function loadRetirement(
 		});
 	const counted = projected.filter((p) => p.view.included);
 	// Der Notgroschen kommt zuerst von Sparkonten, dann von Depots und Auszahlungen.
-	const reserveOrder: AccountKind[] = ['savings', 'fixed', 'building_savings', 'depot'];
+	const reserveOrder: AccountKind[] = ['savings', 'fixed', 'building_savings', 'vl', 'depot'];
 	const free = counted
 		.filter((p) => p.view.kind !== 'pension')
 		.map(({ view }) => ({

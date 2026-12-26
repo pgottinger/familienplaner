@@ -24,7 +24,9 @@ export const load: PageServerLoad = (event) => {
 			buffer: '',
 			taxAllowance: '',
 			partialExemption: '3000',
-			churchTax: '0'
+			churchTax: '0',
+			vlStart: '',
+			vlAvailable: ''
 		}
 	};
 };

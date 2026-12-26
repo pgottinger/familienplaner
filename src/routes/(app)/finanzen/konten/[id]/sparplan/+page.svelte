@@ -50,6 +50,13 @@
 		<p role="alert" class="ui-alert-error">{form.sectionError}</p>
 	{/if}
 
+	{#if data.vl}
+		<p class="ui-hint">
+			Vermögenswirksame Leistungen: Die Raten enden von selbst mit {monthShort(data.vl.lastRate)},
+			auszahlbar ab {monthShort(data.vl.availableFrom)}.
+		</p>
+	{/if}
+
 	{#if data.sections.length === 0}
 		<div class="ui-empty">
 			<p class="font-medium">Noch kein Sparplan</p>
@@ -69,8 +76,9 @@
 						<span class="min-w-0 flex-1">
 							<span class="block font-medium">ab {monthShort(s.fromMonth)}</span>
 							<span class="block text-sm text-slate-600 dark:text-slate-400">
-								{formatEuro(s.rateCents)}
-								{s.rhythm}{s.returnMilliPct
+								{data.vl && s.fromMonth >= data.vl.restFrom
+									? 'Ruhezeit, ohne Rate'
+									: `${formatEuro(s.rateCents)} ${s.rhythm}`}{s.returnMilliPct
 									? ` · ${formatMilliPct(s.returnMilliPct)} p. a.`
 									: ''}{s.startCents !== null ? ` · Start ${formatEuro(s.startCents)}` : ''}
 							</span>

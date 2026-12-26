@@ -211,6 +211,13 @@
       "when": 1798303437978,
       "tag": "0029_rente_entnahme",
       "breakpoints": true
+    },
+    {
+      "idx": 30,
+      "version": "6",
+      "when": 1798304330138,
+      "tag": "0030_vermoegenswirksame_leistungen",
+      "breakpoints": true
     }
   ]
 }

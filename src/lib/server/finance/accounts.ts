@@ -45,6 +45,9 @@ export interface Account {
 	taxAllowanceCents: number;
 	partialExemptionBp: number;
 	churchTaxBp: number;
+	/** Vermögenswirksame Leistungen (nur Art `vl`): Vertragsbeginn und Auszahlung, sonst null. */
+	vlStartMonth: string | null;
+	vlAvailableFrom: string | null;
 	archivedAt: Date | null;
 	createdAt: Date;
 	updatedAt: Date;
@@ -68,6 +71,8 @@ function toAccount(row: typeof finAccount.$inferSelect): Account {
 		taxAllowanceCents: row.taxAllowanceCents,
 		partialExemptionBp: row.partialExemptionBp,
 		churchTaxBp: row.churchTaxBp,
+		vlStartMonth: row.vlStartMonth,
+		vlAvailableFrom: row.vlAvailableFrom,
 		archivedAt: row.archivedAt,
 		createdAt: row.createdAt,
 		updatedAt: row.updatedAt

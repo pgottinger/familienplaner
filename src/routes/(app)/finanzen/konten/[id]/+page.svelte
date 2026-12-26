@@ -446,7 +446,9 @@
 				<span class="min-w-0 flex-1">
 					<span class="block font-medium">Sparplan</span>
 					<span class="block text-sm text-slate-600 dark:text-slate-400">
-						{#if data.plan}
+						{#if data.plan && data.vl && !data.plan.rateCents}
+							Ruhezeit, keine Raten mehr
+						{:else if data.plan}
 							{formatEuro(data.plan.rateCents)}
 							{data.plan.rhythm}{data.plan.returnMilliPct
 								? ` · ${formatMilliPct(data.plan.returnMilliPct)} p. a.`
@@ -484,6 +486,30 @@
 				</span>
 				<Icon name="chevronRight" class="size-5 text-slate-400" />
 			</a>
+
+			{#if data.vl !== undefined}
+				<section class="space-y-2 ui-card" aria-labelledby="vl-titel">
+					<h3 id="vl-titel" class="font-medium">Vermögenswirksame Leistungen</h3>
+					{#if data.vl}
+						<p class="text-sm font-medium text-teal-800 dark:text-teal-200">{data.vl.text}</p>
+						<dl class="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm tabular-nums">
+							<dt class="text-slate-600 dark:text-slate-400">Sparphase</dt>
+							<dd>{monthShort(data.vl.start)} bis {monthShort(data.vl.lastRate)}</dd>
+							{#if data.vl.restFrom < data.vl.availableFrom}
+								<dt class="text-slate-600 dark:text-slate-400">Ruhezeit</dt>
+								<dd>{monthShort(data.vl.restFrom)} bis {monthShort(data.vl.restTo)}</dd>
+							{/if}
+							<dt class="text-slate-600 dark:text-slate-400">Auszahlbar</dt>
+							<dd>ab {monthShort(data.vl.availableFrom)}</dd>
+						</dl>
+					{:else}
+						<p class="text-sm text-slate-600 dark:text-slate-400">
+							Noch ohne Laufzeit – Vertragsbeginn unter Bearbeiten eintragen oder einen Sparplan
+							anlegen.
+						</p>
+					{/if}
+				</section>
+			{/if}
 
 			{#if data.account.pension}
 				<a

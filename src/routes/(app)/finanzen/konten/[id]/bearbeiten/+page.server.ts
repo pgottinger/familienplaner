@@ -46,7 +46,9 @@ export const load: PageServerLoad = (event) => {
 			buffer: euroInput(a.bufferCents),
 			taxAllowance: a.taxAllowanceCents ? euroInput(a.taxAllowanceCents) : '',
 			partialExemption: String(a.partialExemptionBp),
-			churchTax: String(a.churchTaxBp)
+			churchTax: String(a.churchTaxBp),
+			vlStart: a.vlStartMonth ?? '',
+			vlAvailable: a.vlAvailableFrom ?? ''
 		}
 	};
 };
