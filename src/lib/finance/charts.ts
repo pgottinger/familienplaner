@@ -292,3 +292,87 @@ export function withdrawalChart(
 	};
 	return { x, y, yTicks: hi > 0 ? [hi, 0] : [0], ticks, paths, indexAt };
 }
+
+// --- Vermögensverlauf der Rente (Issue #153, Stufe 2) -------------------------
+
+/** Vermögen am Anfang eines Monats je Szenario. */
+export interface WealthRow {
+	month: string;
+	cautious: number;
+	middle: number;
+	optimistic: number;
+}
+
+export interface WealthChart {
+	x: (month: string) => number;
+	y: (cents: number) => number;
+	/** Runde Beträge ab 0. */
+	yTicks: number[];
+	/** Beschriftete Jahre (alle 5 oder 10). */
+	years: number[];
+	paths: Record<'cautious' | 'middle' | 'optimistic', string>;
+	/** Fläche zwischen kleinstem und größtem Szenario. */
+	band: string;
+	/** Reihe zur x-Position (Antippen); null ohne Reihen. */
+	indexAt: (svgX: number) => number | null;
+}
+
+const monthNumber = (m: string) => Number(m.slice(0, 4)) * 12 + Number(m.slice(5, 7)) - 1;
+
+/** Runde Schrittweite (1, 2, 2,5 oder 5 mal Zehnerpotenz) für höchstens `count` Schritte. */
+export function niceStep(max: number, count: number): number {
+	const raw = max / count;
+	const base = 10 ** Math.floor(Math.log10(raw));
+	return base * ([1, 2, 2.5, 5].find((f) => f * base >= raw) ?? 10);
+}
+
+/** Drei Linien mit Spanne; die x-Achse ist nach Monaten geteilt, auch bei ungleichen Abständen. */
+export function wealthChart(rows: WealthRow[], frame: ChartFrame): WealthChart {
+	const { pad, width } = frame;
+	const inner = width - pad.left - pad.right;
+	const hi = Math.max(0, ...rows.flatMap((r) => [r.cautious, r.middle, r.optimistic]));
+	const step = hi > 0 ? niceStep(hi, 4) : 0;
+	const yTicks = step
+		? Array.from({ length: Math.ceil(hi / step - 1e-9) + 1 }, (_, i) => i * step)
+		: [0];
+	const y = scaleY(frame, yTicks[yTicks.length - 1] || 100, 0);
+	const from = rows.length ? monthNumber(rows[0].month) : 0;
+	const span = rows.length ? monthNumber(rows[rows.length - 1].month) - from : 0;
+	const x = (month: string) =>
+		pad.left + (span ? ((monthNumber(month) - from) / span) * inner : inner / 2);
+	const points = (value: (r: WealthRow) => number) =>
+		rows.map((r) => `${x(r.month).toFixed(1)},${y(value(r)).toFixed(1)}`);
+	const line = (value: (r: WealthRow) => number) =>
+		rows.length ? `M${points(value).join('L')}` : '';
+	const top = points((r) => Math.max(r.cautious, r.middle, r.optimistic));
+	const bottom = points((r) => Math.min(r.cautious, r.middle, r.optimistic)).reverse();
+
+	// Jahre, die mit ihrer Beschriftung nicht über den Rand ragen.
+	const every = span > 25 * 12 ? 10 : 5;
+	const years: number[] = [];
+	const firstYear = Math.ceil(from / 12 / every) * every;
+	for (let year = firstYear; rows.length && year * 12 <= from + span; year += every) {
+		const at = x(`${year}-01`);
+		if (at <= width - pad.right - 6) years.push(year);
+	}
+	return {
+		x,
+		y,
+		yTicks,
+		years,
+		paths: {
+			cautious: line((r) => r.cautious),
+			middle: line((r) => r.middle),
+			optimistic: line((r) => r.optimistic)
+		},
+		band: rows.length ? `M${[...top, ...bottom].join('L')}Z` : '',
+		indexAt: (svgX) => {
+			if (!rows.length) return null;
+			let best = 0;
+			rows.forEach((r, i) => {
+				if (Math.abs(x(r.month) - svgX) < Math.abs(x(rows[best].month) - svgX)) best = i;
+			});
+			return best;
+		}
+	};
+}

@@ -1,5 +1,5 @@
 /**
- * Rentenrechnung (Issue #153, Stufe 1): Rentenbeginn, Bedarf, Einnahmen, Vermögen mit
+ * Rentenrechnung (Issue #153, Stufen 1 und 2): Rentenbeginn, Bedarf, Einnahmen, Vermögen mit
  * steigender Entnahme und Saldo je Zeitabschnitt. Rein und deterministisch.
  *
  * Alle Ergebnisse sind ganze Cent im Monat **in heutiger Kaufkraft** (Monat `now`). Anders als
@@ -40,6 +40,49 @@ export type ItemMode = (typeof ITEM_MODES)[number];
 /** Gespeicherten Wert auf eine feste Auswahl zurückführen. */
 export function oneOf<T extends string>(options: readonly T[], value: string, fallback: T): T {
 	return (options as readonly string[]).includes(value) ? (value as T) : fallback;
+}
+
+// ---------------------------------------------------------------------------
+// Szenarien (Stufe 2)
+
+export const SCENARIOS = ['cautious', 'middle', 'optimistic'] as const;
+export type Scenario = (typeof SCENARIOS)[number];
+/** Szenarien neben dem mittleren, das die Grundeinstellung ist. */
+export type OuterScenario = Exclude<Scenario, 'middle'>;
+export const SCENARIO_LABELS: Record<Scenario, string> = {
+	cautious: 'vorsichtig',
+	middle: 'mittel',
+	optimistic: 'optimistisch'
+};
+
+/** Annahmen im Jahr in Tausendstel Prozent. */
+export interface Assumptions {
+	inflationMilliPct: number;
+	pensionGrowthMilliPct: number;
+	returnBeforeMilliPct: number;
+	returnAfterMilliPct: number;
+}
+
+/** Höchster Satz im Jahr, den die Einstellungen annehmen (15 %). */
+export const MAX_RATE_MILLI_PCT = 15_000;
+
+/** Vorschlag für „vorsichtig“ und „optimistisch“, ausgehend vom mittleren Szenario. */
+export function suggestScenarios(m: Assumptions): Record<OuterScenario, Assumptions> {
+	const shift = (
+		inflation: number,
+		pension: number,
+		before: number,
+		after: number
+	): Assumptions => {
+		const to = (v: number) => Math.max(0, Math.min(MAX_RATE_MILLI_PCT, v));
+		return {
+			inflationMilliPct: to(m.inflationMilliPct + inflation),
+			pensionGrowthMilliPct: to(m.pensionGrowthMilliPct + pension),
+			returnBeforeMilliPct: to(m.returnBeforeMilliPct + before),
+			returnAfterMilliPct: to(m.returnAfterMilliPct + after)
+		};
+	};
+	return { cautious: shift(500, 0, -2000, -1000), optimistic: shift(0, 500, 1500, 1000) };
 }
 
 // ---------------------------------------------------------------------------
@@ -289,6 +332,35 @@ export function withdrawal(
 }
 
 /**
+ * Rest eines Vermögens nach `elapsed` Monaten mit gleichbleibender Entnahme (heutige
+ * Kaufkraft, Entnahme am Monatsanfang). Mit `months` ist es danach aufgebraucht.
+ */
+export function remainingCapital(
+	capitalCents: number,
+	drawCents: number,
+	returnMilliPct: number,
+	inflation: number,
+	elapsed: number,
+	months: number | null
+): number {
+	if (capitalCents <= 0 || (months !== null && elapsed >= months)) return 0;
+	const q = growth(returnMilliPct, 1) / growth(inflation, 1);
+	const f = q ** elapsed;
+	const drawn = Math.abs(q - 1) < 1e-9 ? elapsed : (q * (f - 1)) / (q - 1);
+	return Math.max(0, capitalCents * f - drawCents * drawn);
+}
+
+/**
+ * Monate, für die der Vermögensverlauf gerechnet wird: heute, jeder Januar, der Beginn der
+ * Entnahme (Spitze der Kurve) und das Ende. Dazwischen verbindet das Diagramm gerade.
+ */
+export function wealthMonths(now: string, drawFrom: string, end: string): string[] {
+	const months = new Set([now, drawFrom, end]);
+	for (let y = Number(now.slice(0, 4)) + 1; `${y}-01` < end; y++) months.add(`${y}-01`);
+	return [...months].sort();
+}
+
+/**
  * Notgroschen auf Konten verteilen: zuerst das erste Konto, dann das nächste. Ergebnis ist der
  * zurückgelegte Teil je Konto.
  */
@@ -460,6 +532,63 @@ export function inPrices(
 export function verdict(saldoCents: number): { tone: 'short' | 'ok'; roundedCents: number } {
 	const rounded = Math.round(saldoCents / 1000) * 1000 || 0;
 	return { tone: rounded < 0 ? 'short' : 'ok', roundedCents: rounded };
+}
+
+// ---------------------------------------------------------------------------
+// Was wäre, wenn …? (Stufe 2)
+
+export interface WhatIf {
+	/** Alle, die noch arbeiten, gehen mit diesem Alter in Rente; null = wie geplant. */
+	ageYears: number | null;
+	/** So viel wird ab nächstem Monat zusätzlich gespart (nominal, je Monat). */
+	extraCents: number;
+}
+
+export const NO_WHAT_IF: WhatIf = { ageYears: null, extraCents: 0 };
+/** Auswahl „Mehr sparen im Monat“ in Euro. */
+export const EXTRA_SAVINGS = [50, 100, 200] as const;
+/** Früher gibt es in der Regel keine gesetzliche Rente. */
+const MIN_TRY_AGE = 63;
+
+export interface AgeOptions {
+	/** Geplantes Alter, wenn es für alle dasselbe volle Jahr ist; sonst null. */
+	planned: number | null;
+	ages: number[];
+	/** Namen der Personen, die noch nicht in Rente sind. */
+	names: string[];
+}
+
+/** Rentenalter zum Ausprobieren: drei Jahre vor bis ein Jahr nach dem geplanten Alter. */
+export function ageOptions(
+	persons: { name: string; birthDate: string; retireAgeMonths: number; start: string }[],
+	now: string
+): AgeOptions {
+	const working = persons.filter((p) => p.start > now);
+	const names = working.map((p) => p.name);
+	if (!working.length) return { planned: null, ages: [], names };
+	const months = working.map((p) => p.retireAgeMonths);
+	const same = months.every((m) => m === months[0]) && months[0] % 12 === 0;
+	const planned = same ? months[0] / 12 : null;
+	const around = Math.round(Math.max(...months) / 12);
+	const ages = [-3, -2, -1, 0, 1]
+		.map((d) => around + d)
+		.filter(
+			(a) =>
+				a === planned ||
+				(a >= MIN_TRY_AGE && working.every((p) => monthAtAge(p.birthDate, a * 12) > now))
+		);
+	return { planned, ages, names };
+}
+
+/** `?alter=66&sparen=200` lesen; alles außerhalb der Auswahl zählt als „wie geplant“. */
+export function parseWhatIf(params: URLSearchParams, options: AgeOptions): WhatIf {
+	const age = Number(params.get('alter'));
+	const extra = Number(params.get('sparen'));
+	return {
+		ageYears: options.ages.includes(age) && age !== options.planned ? age : null,
+		extraCents:
+			options.names.length && (EXTRA_SAVINGS as readonly number[]).includes(extra) ? extra * 100 : 0
+	};
 }
 
 /** Gültiges Geburtsdatum `YYYY-MM-DD` von 1930 bis 2004 (Erwachsene). */

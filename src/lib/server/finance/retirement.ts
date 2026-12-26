@@ -1,5 +1,5 @@
 /**
- * Rentenrechnung speichern (Issue #153, Stufe 1): Einstellungen mit Personen, Einnahmen,
+ * Rentenrechnung speichern (Issue #153): Einstellungen mit Personen, Einnahmen,
  * Zuordnung der Plan-Posten, zusätzlicher Bedarf und welche Konten zählen. Gerechnet wird in
  * `src/lib/finance/retirement.ts` bzw. `retirement-view.ts`. Jede Änderung schreibt ins
  * Protokoll, **ohne Beträge** (E-16).
@@ -11,6 +11,7 @@ import {
 	INSURANCES,
 	ITEM_MODES,
 	oneOf,
+	suggestScenarios,
 	type Housing,
 	type IncomeKind,
 	type Insurance,
@@ -64,6 +65,12 @@ export interface RetirementPersonRow extends RetirementPersonFields {
 }
 
 /** Vorbelegung, solange nichts gespeichert ist (wie die Standardwerte der Tabelle). */
+const DEFAULT_ASSUMPTIONS = {
+	inflationMilliPct: 2000,
+	pensionGrowthMilliPct: 2000,
+	returnBeforeMilliPct: 5000,
+	returnAfterMilliPct: 3000
+};
 export const DEFAULT_SETTINGS: RetirementSettingsFields = {
 	consume: true,
 	consumeUntilAge: 95,
@@ -74,15 +81,14 @@ export const DEFAULT_SETTINGS: RetirementSettingsFields = {
 	maintenanceCents: 0,
 	rentCents: 0,
 	rentGrowthMilliPct: 2000,
-	inflationMilliPct: 2000,
-	pensionGrowthMilliPct: 2000,
-	returnBeforeMilliPct: 5000,
-	returnAfterMilliPct: 3000
+	...DEFAULT_ASSUMPTIONS,
+	scenarios: suggestScenarios(DEFAULT_ASSUMPTIONS)
 };
 
 export function getRetirementSettings(db: Db): RetirementSettings | null {
 	const r = db.select().from(finRetirement).where(eq(finRetirement.id, ID)).get();
 	if (!r) return null;
+	const suggested = suggestScenarios(r);
 	return {
 		consume: r.consume,
 		consumeUntilAge: r.consumeUntilAge,
@@ -97,6 +103,25 @@ export function getRetirementSettings(db: Db): RetirementSettings | null {
 		pensionGrowthMilliPct: r.pensionGrowthMilliPct,
 		returnBeforeMilliPct: r.returnBeforeMilliPct,
 		returnAfterMilliPct: r.returnAfterMilliPct,
+		scenarios: {
+			cautious: {
+				inflationMilliPct: r.cautiousInflationMilliPct ?? suggested.cautious.inflationMilliPct,
+				pensionGrowthMilliPct:
+					r.cautiousPensionGrowthMilliPct ?? suggested.cautious.pensionGrowthMilliPct,
+				returnBeforeMilliPct:
+					r.cautiousReturnBeforeMilliPct ?? suggested.cautious.returnBeforeMilliPct,
+				returnAfterMilliPct: r.cautiousReturnAfterMilliPct ?? suggested.cautious.returnAfterMilliPct
+			},
+			optimistic: {
+				inflationMilliPct: r.optimisticInflationMilliPct ?? suggested.optimistic.inflationMilliPct,
+				pensionGrowthMilliPct:
+					r.optimisticPensionGrowthMilliPct ?? suggested.optimistic.pensionGrowthMilliPct,
+				returnBeforeMilliPct:
+					r.optimisticReturnBeforeMilliPct ?? suggested.optimistic.returnBeforeMilliPct,
+				returnAfterMilliPct:
+					r.optimisticReturnAfterMilliPct ?? suggested.optimistic.returnAfterMilliPct
+			}
+		},
 		deductions: {
 			statutory: r.deductStatutoryBp,
 			company: r.deductCompanyBp,
@@ -141,7 +166,23 @@ export function saveRetirementSettings(
 		if ((old?.updatedAt.getTime() ?? null) !== loaded) {
 			return { ok: false, field: 'form', error: STALE };
 		}
-		const row = { ...fields.settings, updatedBy: actor.id, updatedAt: now };
+		const {
+			scenarios: { cautious, optimistic },
+			...settings
+		} = fields.settings;
+		const row = {
+			...settings,
+			cautiousInflationMilliPct: cautious.inflationMilliPct,
+			cautiousPensionGrowthMilliPct: cautious.pensionGrowthMilliPct,
+			cautiousReturnBeforeMilliPct: cautious.returnBeforeMilliPct,
+			cautiousReturnAfterMilliPct: cautious.returnAfterMilliPct,
+			optimisticInflationMilliPct: optimistic.inflationMilliPct,
+			optimisticPensionGrowthMilliPct: optimistic.pensionGrowthMilliPct,
+			optimisticReturnBeforeMilliPct: optimistic.returnBeforeMilliPct,
+			optimisticReturnAfterMilliPct: optimistic.returnAfterMilliPct,
+			updatedBy: actor.id,
+			updatedAt: now
+		};
 		if (old) tx.update(finRetirement).set(row).where(eq(finRetirement.id, ID)).run();
 		else {
 			tx.insert(finRetirement)

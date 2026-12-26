@@ -668,6 +668,23 @@
 			Ausgaben vergleichen. „Euro von …“ zeigt dieselbe Rechnung in den höheren Preisen des Rentenjahres.
 		</li>
 		<li>
+			<strong>Wie sicher ist das?</strong> Niemand kennt Renditen und Preise der nächsten Jahrzehnte.
+			Deshalb rechnet die App dreimal: vorsichtig, mittel und optimistisch. Die große Zahl oben ist das
+			mittlere Szenario. Die Annahmen lassen sich in den Einstellungen ändern.
+		</li>
+		<li>
+			<strong>Was wäre, wenn …?</strong> Ein anderes Rentenalter oder mehr Sparen ausprobieren. Die ganze
+			Seite rechnet dann damit, gespeichert wird nichts. Das zusätzlich Gesparte wächst ab nächstem Monat
+			mit der „Rendite ohne Sparplan“; ob es ins Budget passt, prüft die App nicht. Beträge und Beginn
+			von Betriebs- und privaten Renten passt sie nicht an die Versicherung an.
+		</li>
+		<li>
+			<strong>Euer Vermögen:</strong> alle Konten, die für die Rente zählen, samt Altersvorsorge und Notgroschen.
+			Die Fläche zeigt die Spanne zwischen vorsichtig und optimistisch; ein Tipp auf das Diagramm nennt
+			die Beträge. Der Verlauf steht in heutiger Kaufkraft, in Euro des Jahres sind die Beträge höher.
+			Bei „kein Verzehr“ sinkt die Kurve trotzdem, wenn die Rendite in der Rente unter der Inflation liegt.
+		</li>
+		<li>
 			<strong>Zeitplan:</strong> Ein neuer Abschnitt beginnt, wenn jemand in Rente geht, eine Rente dazukommt
 			oder ein Posten im Bedarf endet. Jede Zeile zeigt den Saldo ihres ersten Monats. Arbeitet eine Person
 			noch, zählt ihr Nettogehalt aus den Einstellungen mit; laufende Sparraten sind abgezogen.
@@ -718,6 +735,12 @@
 			</strong>
 			gilt nur für Depots und Altersvorsorge ohne Sparplan. Ab der Rente gilt für alles die Rendite in
 			der Rente.
+		</li>
+		<li>
+			<strong>Vorsichtig, mittel, optimistisch:</strong> Die Vorschläge könnt ihr überschreiben; ein leeres
+			Feld übernimmt wieder den Vorschlag. Liegt die „Rendite ohne Sparplan“ vorsichtig 2 Punkte unter
+			„mittel“, rechnen auch Depots und Altersvorsorge mit Sparplan 2 Punkte unter ihrer Rendite. Zinsen
+			auf Sparkonten bleiben gleich. Vorsichtig heißt nicht schlimmster Fall.
 		</li>
 	</ul>
 {:else if key === 'rentebedarf'}

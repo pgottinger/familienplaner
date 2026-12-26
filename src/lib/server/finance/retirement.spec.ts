@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { eq } from 'drizzle-orm';
-import { person } from '../db/schema.ts';
+import { finRetirement, person } from '../db/schema.ts';
 import { createTestDb } from '../db/test-db.ts';
 import type { Db } from '../auth/db-type.ts';
 import { ALL_MONTHS } from '../../finance/months.ts';
@@ -55,12 +55,12 @@ import {
 } from './retirement-parse.ts';
 import {
 	loadRetirement,
-	lowerReturnEffect,
+	loadRetirementScenarios,
 	planCosts,
 	salarySuggestions
 } from './retirement-view.ts';
 
-/** Issue #153, Stufe 1: Rentenrechnung. Nur erfundene Daten. */
+/** Issue #153: Rentenrechnung. Nur erfundene Daten. */
 const NOW = new Date('2026-12-18T10:00:00Z');
 const LATER = new Date('2026-12-18T10:05:00Z');
 const T = NOW.getTime();
@@ -667,12 +667,170 @@ describe('Rente berechnen', () => {
 				{ euro: v.main.saldoCents }
 			])
 		);
-		// 1 % weniger Rendite verschlechtert den Saldo spürbar.
-		expect(lowerReturnEffect(db, v, NOW)).toBeLessThan(-1_000);
+		// Die Szenarien liegen in der erwarteten Reihenfolge, das Vermögen endet beim Notgroschen.
+		const all = loadRetirementScenarios(db, NOW)!;
+		expect(all.middle).toEqual(v);
+		expect(all.cautious.main.saldoCents!).toBeLessThan(v.main.saldoCents! - 1_000);
+		expect(all.optimistic.main.saldoCents!).toBeGreaterThan(v.main.saldoCents! + 1_000);
+		expect(all.optimistic.wealth.map((w) => w.month)).toEqual(v.wealth.map((w) => w.month));
+		expect(v.wealth.at(-1)!.cents).toBe(1_000_000);
+		expect(Math.max(...v.wealth.map((w) => w.cents))).toBe(v.wealthCents);
+		const wealthRow = ['05/2055', all.cautious, v, all.optimistic].map((x) =>
+			typeof x === 'string' ? x : { euro: x.wealthCents }
+		);
+		expect(sheet.rows).toContainEqual(wealthRow);
 		// Gehälter aus dem Plan als Vorschlag, Personen ohne eigene Einnahme bekommen 0.
 		const salaries = salarySuggestions(db, [anna, ben, tom], NOW);
 		expect(salaries.get(ben.id)).toBeGreaterThan(0);
 		expect(salaries.get(tom.id)).toBe(0);
+	});
+});
+
+describe('Szenarien und Ausprobieren', () => {
+	const tryOut = (q: string) => loadRetirementScenarios(db, NOW, new URLSearchParams(q))!;
+
+	it('ohne Einstellungen gibt es keine Szenarien', () => {
+		expect(loadRetirementScenarios(db, NOW)).toBeNull();
+	});
+
+	it('eigene Szenarien werden gespeichert, vorher gilt der Vorschlag aus „mittel“', () => {
+		const cautious = {
+			inflationMilliPct: 3000,
+			pensionGrowthMilliPct: 1000,
+			returnBeforeMilliPct: 2000,
+			returnAfterMilliPct: 1000
+		};
+		const scenarios = { ...DEFAULT_SETTINGS.scenarios, cautious };
+		setup({ ...DEFAULT_SETTINGS, scenarios });
+		expect(getRetirementSettings(db)?.scenarios).toEqual(scenarios);
+		expect(loadRetirementScenarios(db, NOW)!.cautious.settings).toMatchObject(cautious);
+		// Bestand vor Stufe 2: Die Spalten sind leer.
+		db.update(finRetirement)
+			.set({
+				returnBeforeMilliPct: 4000,
+				cautiousInflationMilliPct: null,
+				cautiousPensionGrowthMilliPct: null,
+				cautiousReturnBeforeMilliPct: null,
+				cautiousReturnAfterMilliPct: null
+			})
+			.run();
+		expect(getRetirementSettings(db)?.scenarios.cautious).toEqual({
+			inflationMilliPct: 2500,
+			pensionGrowthMilliPct: 2000,
+			returnBeforeMilliPct: 2000,
+			returnAfterMilliPct: 2000
+		});
+	});
+
+	it('das Szenario verschiebt die Rendite aus dem Sparplan eines Depots, nicht die Zinsen', () => {
+		const etf = account('ETF');
+		const tg = account('Tagesgeld', { kind: 'savings' });
+		const section = {
+			fromMonth: '2026-01',
+			startCents: null,
+			rateCents: 0,
+			rateMonths: ALL_MONTHS,
+			targetCents: null,
+			targetMonth: null,
+			startBalanceCents: null
+		};
+		createSection(db, etf, { ...section, returnMilliPct: 7000 }, anna, NOW);
+		createSection(db, tg, { ...section, returnMilliPct: 2000 }, anna, NOW);
+		setup({ ...DEFAULT_SETTINGS });
+		const all = loadRetirementScenarios(db, NOW)!;
+		const returns = (v: typeof all.middle) => v.assets.map((a) => [a.name, a.returnMilliPct]);
+		expect(new Map(returns(all.cautious) as [string, number][])).toEqual(
+			new Map([
+				['ETF', 5000],
+				['Tagesgeld', 2000]
+			])
+		);
+		expect(all.optimistic.returnRange).toEqual([8500, 8500]);
+	});
+
+	it('200 € mehr im Monat, von Hand nachgerechnet; gespeichert wird nichts', () => {
+		setup();
+		const before = getRetirementSettings(db);
+		const all = tryOut('sparen=200');
+		// 01/2027 bis 08/2051 = 296 Raten, Entnahme über 336 Monate, 10 % Abzug
+		expect(all.middle.wealthCents).toBe(296 * 20_000);
+		const draw = Math.round((296 * 20_000) / 336);
+		expect(all.middle.main.incomes).toMatchObject([
+			{ id: 'whatif', label: '200 € mehr sparen', grossCents: draw }
+		]);
+		expect(all.middle.main.saldoCents).toBe(Math.round(draw * 0.9));
+		expect(all.planned.main.saldoCents).toBe(0);
+		expect(getRetirementSettings(db)).toEqual(before);
+		expect(loadRetirement(db, NOW)!.main.saldoCents).toBe(0);
+	});
+
+	it('mehr sparen zählt in der Übergangszeit als Sparrate', () => {
+		setup({}, [
+			personFields(anna.id, '1984-08-14', { salaryCents: 100_000 }),
+			personFields(ben.id, '1982-03-03')
+		]);
+		expect(tryOut('sparen=100').middle.phases[0]).toMatchObject({
+			savingCents: 10_000,
+			saldoCents: 90_000
+		});
+	});
+
+	it('ein anderes Rentenalter gilt nur für Personen, die noch arbeiten', () => {
+		setup({}, [
+			personFields(anna.id, '1984-08-14'),
+			personFields(ben.id, '1955-03-03', { retireAgeMonths: 792 })
+		]);
+		const all = tryOut('alter=65');
+		expect(all.whatIf.ageYears).toBe(65);
+		expect(all.middle.persons.map((p) => [p.name, p.start])).toEqual([
+			['Anna', '2049-09'],
+			['Ben', '2021-04']
+		]);
+		expect(all.planned.last).toBe('2051-09');
+	});
+
+	it('Vermögensverlauf: steigt mit den Raten, sinkt mit der Entnahme bis zum Notgroschen', () => {
+		const etf = account('ETF');
+		balance(etf, 3_460_000);
+		setup({ reserveCents: 100_000 });
+		const v = loadRetirement(db, NOW)!;
+		const at = (month: string) => v.wealth.find((p) => p.month === month)?.cents;
+		expect(v.wealth[0]).toEqual({ month: '2026-12', cents: 3_460_000 });
+		expect(at('2051-09')).toBe(3_460_000);
+		// 33.600 € über 336 Monate = 100 € im Monat; bis 01/2060 sind es 100 Entnahmen.
+		expect(at('2060-01')).toBe(3_460_000 - 100 * 10_000);
+		expect(v.wealth.at(-1)).toEqual({ month: '2079-09', cents: 100_000 });
+	});
+
+	it('eine Auszahlung zählt im Verlauf erst, wenn sie da ist', () => {
+		const once = (name: string, fromMonth: string) =>
+			saveRetirementIncome(
+				db,
+				null,
+				incomeFields({ kind: 'private', name, payout: 'once', amountCents: 3_360_000, fromMonth }),
+				null,
+				anna,
+				NOW
+			);
+		setup();
+		once('Früh', '2040-06');
+		once('Spät', '2055-06');
+		const v = loadRetirement(db, NOW)!;
+		const at = (month: string) => v.wealth.find((p) => p.month === month)?.cents;
+		expect([at('2040-01'), at('2041-01')]).toEqual([0, 3_360_000]);
+		// Beide zusammen 200 € im Monat; „Spät“ fehlt noch.
+		expect(at('2051-09')).toBe(3_360_000);
+		expect(at('2055-01')).toBe(3_360_000 - 40 * 20_000);
+		expect(at('2056-01')).toBe(6_720_000 - 52 * 20_000);
+	});
+
+	it('wer schon in Rente ist: Der Verlauf beginnt heute mit der Entnahme', () => {
+		balance(account('ETF'), 1_000_000);
+		setup({ consume: false, pensionConsume: false }, [personFields(anna.id, '1955-08-14')]);
+		const all = loadRetirementScenarios(db, NOW)!;
+		expect(all.options.names).toEqual([]);
+		expect(all.middle).toMatchObject({ drawFrom: '2026-12', wealthCents: 1_000_000 });
+		expect(all.middle.wealth.at(-1)).toEqual({ month: '2050-09', cents: 1_000_000 });
 	});
 });
 
@@ -707,6 +865,29 @@ describe('Formulare', () => {
 		expect(r.fields?.persons).toMatchObject([
 			{ personId: 'a', retireAgeMonths: 804, salaryCents: null, insuranceCents: 0 }
 		]);
+	});
+
+	it('Einstellungen: leere Szenarien übernehmen den Vorschlag, Renditen folgen der Reihenfolge', () => {
+		const r = parseRetirementSettings(
+			settingsForm({ returnAfter: '3', returnBeforeCautious: '4', inflationCautious: '0' }),
+			['a']
+		);
+		expect(r.fields?.settings.scenarios).toMatchObject({
+			cautious: { inflationMilliPct: 0, returnBeforeMilliPct: 4000, returnAfterMilliPct: 2000 },
+			optimistic: { returnBeforeMilliPct: 6500 }
+		});
+		const wrong = parseRetirementSettings(
+			settingsForm({
+				returnBeforeCautious: '6',
+				returnBeforeOptimistic: '4',
+				returnAfterOptimistic: '20'
+			}),
+			['a']
+		);
+		expect(wrong.fields).toBeNull();
+		expect(wrong.errors.returnBeforeCautious).toMatch(/nicht über „mittel“/);
+		expect(wrong.errors.returnBeforeOptimistic).toMatch(/nicht unter „mittel“/);
+		expect(wrong.errors.returnAfterOptimistic).toBeTruthy();
 	});
 
 	it('Einstellungen: private Krankenversicherung braucht einen Beitrag', () => {

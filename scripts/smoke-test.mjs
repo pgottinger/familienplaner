@@ -1539,6 +1539,18 @@ try {
 		const result = await (await request('/finanzen/rente')).text();
 		expect(result.includes('09/2051'), 'Rentenbeginn fehlt im Ergebnis');
 		expect(result.includes('Gesetzliche Rente'), 'Rente fehlt im Ergebnis');
+		expect(result.includes('Wie sicher ist das?'), 'Szenarien fehlen im Ergebnis');
+	});
+	await check('Rente', 'Ausprobieren ändert die Rechnung, aber nichts Gespeichertes', async () => {
+		const tried = await (await request('/finanzen/rente?alter=66&sparen=200')).text();
+		expect(tried.includes('09/2050'), 'Ausprobiertes Rentenalter fehlt');
+		expect(tried.includes('200 € mehr sparen'), 'Ausprobierte Sparrate fehlt');
+		expect(tried.includes('Euer Vermögen'), 'Vermögensverlauf fehlt');
+		const wrong = await request('/finanzen/rente?alter=12&sparen=x');
+		expect(wrong.status === 200, `Ungültige Auswahl: Status ${wrong.status}`);
+		const planned = await (await request('/finanzen/rente')).text();
+		expect(planned.includes('09/2051'), 'Rentenbeginn hat sich geändert');
+		expect(!planned.includes('Ausprobiert'), 'Ausprobiertes ist hängen geblieben');
 	});
 	await check('Rente', 'Bedarf: Posten anlegen, löschen und mit „Rückgängig“ zurück', async () => {
 		const path = '/finanzen/rente/bedarf';

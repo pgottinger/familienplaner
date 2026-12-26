@@ -5,7 +5,9 @@ import {
 	savingsFrame,
 	withdrawalChart,
 	type ChartFrame,
-	type LiquidityChartInput
+	type LiquidityChartInput,
+	niceStep,
+	wealthChart
 } from './charts.ts';
 
 // Einfache Zahlen: Innenfläche 100 × 100 ab (10, 10).
@@ -264,5 +266,45 @@ describe('withdrawalChart', () => {
 		const chart = withdrawalChart([[]], 0, FRAME);
 		expect(chart.paths).toEqual(['']);
 		expect(chart.yTicks).toEqual([0]);
+	});
+});
+
+describe('wealthChart', () => {
+	const row = (month: string, cautious: number, middle: number, optimistic: number) => ({
+		month,
+		cautious,
+		middle,
+		optimistic
+	});
+
+	it('teilt die y-Achse in runde Schritte ab 0', () => {
+		expect([niceStep(363, 4), niceStep(90, 4), niceStep(1000, 4)]).toEqual([100, 25, 250]);
+		const chart = wealthChart([row('2027-01', 0, 0, 0), row('2028-01', 200, 300, 363)], FRAME);
+		expect(chart.yTicks).toEqual([0, 100, 200, 300, 400]);
+		expect(chart.y(0)).toBe(110);
+		expect(chart.y(400)).toBe(10);
+	});
+
+	it('legt Monate nach ihrem Abstand auf die x-Achse und beschriftet runde Jahre', () => {
+		const chart = wealthChart(
+			[row('2027-01', 1, 1, 1), row('2037-01', 1, 1, 1), row('2067-01', 1, 1, 1)],
+			FRAME
+		);
+		expect(chart.x('2037-01')).toBeCloseTo(35);
+		expect(chart.years).toEqual([2030, 2040, 2050, 2060]);
+		expect([chart.indexAt(0), chart.indexAt(40), chart.indexAt(500)]).toEqual([0, 1, 2]);
+	});
+
+	it('die Fläche reicht vom kleinsten zum größten Szenario, auch wenn sie sich kreuzen', () => {
+		const chart = wealthChart([row('2027-01', 0, 50, 100), row('2028-01', 100, 50, 0)], FRAME);
+		expect(chart.band).toBe('M10.0,10.0L110.0,10.0L110.0,110.0L10.0,110.0Z');
+	});
+
+	it('ohne Reihen oder ohne Vermögen bleibt das Diagramm leer', () => {
+		const empty = wealthChart([], FRAME);
+		expect(empty).toMatchObject({ yTicks: [0], years: [], band: '' });
+		expect(empty.paths.middle).toBe('');
+		expect(empty.indexAt(50)).toBeNull();
+		expect(wealthChart([row('2027-01', 0, 0, 0)], FRAME).yTicks).toEqual([0]);
 	});
 });

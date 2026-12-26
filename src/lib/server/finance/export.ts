@@ -27,8 +27,13 @@ import { RHYTHM_LABELS, rhythmOf } from '../../finance/savings.ts';
 import { CONVENTION_LABELS, SPECIAL_KIND_LABELS } from '../../finance/loan.ts';
 import { describeParams } from '../../finance/subsidy.ts';
 import { listSubsidyModels, type SubsidyModel } from './pension.ts';
-import { INCOME_KIND_LABELS } from '../../finance/retirement.ts';
-import { loadRetirement, type RetirementView } from './retirement-view.ts';
+import {
+	INCOME_KIND_LABELS,
+	SCENARIO_LABELS,
+	SCENARIOS,
+	type Assumptions
+} from '../../finance/retirement.ts';
+import { loadRetirementScenarios, type RetirementScenarios } from './retirement-view.ts';
 import { loadPensionViews, type PensionView } from './pension-view.ts';
 import { loadLoanViews, type LoanView } from './loan-view.ts';
 import { listAccounts, type Account } from './accounts.ts';
@@ -84,7 +89,7 @@ export interface ExportData {
 	models: SubsidyModel[];
 	pensions: PensionView[];
 	/** Rentenrechnung (Issue #153), null ohne Einstellungen. */
-	retirement: RetirementView | null;
+	retirement: RetirementScenarios | null;
 }
 
 function accountsSheet(data: ExportData): Sheet {
@@ -860,11 +865,17 @@ function subsidiesSheet(views: PensionView[]): Sheet {
 /** Alle Blätter der Datei (Stufe 1 bis 4). */
 /**
  * Blatt „Rente“ (Issue #153): Personen, Zeitabschnitte, Bedarf und Einnahmen im Monat in
- * heutiger Kaufkraft, dieselbe Rechnung wie die Seite.
+ * heutiger Kaufkraft (mittleres Szenario), dazu Annahmen, Saldo und Vermögensverlauf aller
+ * Szenarien; dieselbe Rechnung wie die Seite.
  */
-function retirementSheet(v: RetirementView): Sheet {
+function retirementSheet(all: RetirementScenarios): Sheet {
+	const v = all.middle;
 	const names = new Map(v.persons.map((p) => [p.personId, p.name]));
-	const s = v.settings;
+	const scenarioHead = SCENARIOS.map((k) => SCENARIO_LABELS[k]);
+	const rates = (label: string, key: keyof Assumptions): Cell[] => [
+		label,
+		...SCENARIOS.map((k): Cell => ({ pct: all[k].settings[key] / 100_000 }))
+	];
 	return {
 		name: 'Rente',
 		widths: [40, 16, 16, 16, 16, 16, 30],
@@ -875,11 +886,18 @@ function retirementSheet(v: RetirementView): Sheet {
 			['Person', 'Geburtsdatum', 'Rente ab'].map(head),
 			...v.persons.map((p): Cell[] => [p.name, { date: p.birthDate }, monthShort(p.start)]),
 			[],
-			['Annahme im Jahr', 'Wert'].map(head),
-			['Inflation', { pct: s.inflationMilliPct / 100_000 }],
-			['Renten steigen um', { pct: s.pensionGrowthMilliPct / 100_000 }],
-			['Rendite ohne Sparplan', { pct: s.returnBeforeMilliPct / 100_000 }],
-			['Rendite in der Rente', { pct: s.returnAfterMilliPct / 100_000 }],
+			['Annahme im Jahr', ...scenarioHead].map(head),
+			rates('Inflation', 'inflationMilliPct'),
+			rates('Renten steigen um', 'pensionGrowthMilliPct'),
+			rates('Rendite ohne Sparplan', 'returnBeforeMilliPct'),
+			rates('Rendite in der Rente', 'returnAfterMilliPct'),
+			[
+				`Saldo ab ${monthShort(v.main.from)}`,
+				...SCENARIOS.map((k): Cell => {
+					const cents = all[k].main.saldoCents;
+					return cents === null ? null : { euro: cents };
+				})
+			],
 			[],
 			['Zeitabschnitt', 'Bedarf', 'Einnahmen', 'Gehalt', 'Sparraten', 'Saldo'].map(head),
 			...v.phases.map((p): Cell[] => [
@@ -934,7 +952,13 @@ function retirementSheet(v: RetirementView): Sheet {
 				l.reason
 			]),
 			...v.settingCosts.map((c): Cell[] => [c.name, null, { euro: c.cents }]),
-			...v.extras.map((e): Cell[] => [e.name, null, { euro: e.amountCents }])
+			...v.extras.map((e): Cell[] => [e.name, null, { euro: e.amountCents }]),
+			[],
+			['Vermögen am Monatsanfang', ...scenarioHead].map(head),
+			...v.wealth.map((p, i): Cell[] => [
+				monthShort(p.month),
+				...SCENARIOS.map((k): Cell => ({ euro: all[k].wealth[i].cents }))
+			])
 		]
 	};
 }
@@ -1061,7 +1085,7 @@ export function loadExportData(db: Db, persons: Map<string, string>, now = new D
 		loans: loadLoanViews(db, now),
 		models: listSubsidyModels(db),
 		pensions: loadPensionViews(db, now, plan),
-		retirement: loadRetirement(db, now)
+		retirement: loadRetirementScenarios(db, now)
 	};
 }
 

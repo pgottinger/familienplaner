@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
 	ageLabel,
+	ageOptions,
 	growth,
 	inPrices,
 	isBirthDate,
@@ -12,18 +13,22 @@ import {
 	needLines,
 	reserveShares,
 	oneOf,
+	parseWhatIf,
 	phases,
+	remainingCapital,
 	standardAgeMonths,
 	statutoryPension,
 	suggestItem,
+	suggestScenarios,
 	toReal,
 	verdict,
+	wealthMonths,
 	withdrawal,
 	type PlanCost,
 	type RetirementInput
 } from './retirement.ts';
 
-/** Issue #153, Stufe 1. Referenzwerte aus einer Python-Nachrechnung; nur erfundene Daten. */
+/** Issue #153, Stufen 1 und 2. Referenzwerte aus einer Python-Nachrechnung; nur erfundene Daten. */
 
 const cost = (name: string, extra: Partial<PlanCost> = {}): PlanCost => ({
 	name,
@@ -365,5 +370,119 @@ describe('Anzeige', () => {
 	it('unbekannte gespeicherte Werte fallen auf den Standard zurück', () => {
 		expect(oneOf(['a', 'b'] as const, 'b', 'a')).toBe('b');
 		expect(oneOf(['a', 'b'] as const, 'x', 'a')).toBe('a');
+	});
+});
+
+describe('Szenarien', () => {
+	it('Vorschlag aus dem mittleren Szenario, nie unter 0 % oder über 15 %', () => {
+		const middle = {
+			inflationMilliPct: 2000,
+			pensionGrowthMilliPct: 2000,
+			returnBeforeMilliPct: 5000,
+			returnAfterMilliPct: 3000
+		};
+		expect(suggestScenarios(middle)).toEqual({
+			cautious: {
+				inflationMilliPct: 2500,
+				pensionGrowthMilliPct: 2000,
+				returnBeforeMilliPct: 3000,
+				returnAfterMilliPct: 2000
+			},
+			optimistic: {
+				inflationMilliPct: 2000,
+				pensionGrowthMilliPct: 2500,
+				returnBeforeMilliPct: 6500,
+				returnAfterMilliPct: 4000
+			}
+		});
+		const edge = suggestScenarios({
+			...middle,
+			returnBeforeMilliPct: 14_500,
+			returnAfterMilliPct: 500
+		});
+		expect(edge.cautious.returnAfterMilliPct).toBe(0);
+		expect(edge.optimistic.returnBeforeMilliPct).toBe(15_000);
+	});
+});
+
+describe('Vermögensverlauf', () => {
+	it('Verzehr: nach 10 von 28 Jahren sind noch 134.752,90 € da, am Ende nichts', () => {
+		const at = (n: number) => remainingCapital(20_000_000, 67_996.01, 3000, 2000, n, 336);
+		expect(at(0)).toBe(20_000_000);
+		expect(at(120) / 100).toBeCloseTo(134_752.9, 0);
+		expect(at(335)).toBeGreaterThan(60_000);
+		expect(at(336)).toBe(0);
+	});
+
+	it('ohne Ende rechnet die Entnahme weiter, bis nichts mehr da ist', () => {
+		const at = (n: number) => remainingCapital(20_000_000, 50_000, 3000, 2000, n, null);
+		expect(at(120) / 100).toBeCloseTo(157_445.88, 0);
+		expect(at(1200)).toBe(0);
+	});
+
+	it('kein Verzehr: Mit dem Ertrag über der Inflation bleibt die Kaufkraft erhalten', () => {
+		const draw = withdrawal(20_000_000, 3000, 2000, null);
+		expect(remainingCapital(20_000_000, draw, 3000, 2000, 360, null) / 20_000_000).toBeCloseTo(
+			1,
+			3
+		);
+	});
+
+	it('Rendite gleich Inflation: jeden Monat eine Entnahme weniger', () => {
+		expect(remainingCapital(120_000, 1000, 2000, 2000, 30, 120)).toBeCloseTo(90_000);
+	});
+
+	it('gerechnet wird heute, jeden Januar, zum Rentenbeginn und am Ende', () => {
+		expect(wealthMonths('2026-12', '2028-05', '2030-01')).toEqual([
+			'2026-12',
+			'2027-01',
+			'2028-01',
+			'2028-05',
+			'2029-01',
+			'2030-01'
+		]);
+	});
+});
+
+describe('Was wäre, wenn …?', () => {
+	const p = (name: string, birthDate: string, years: number, months = 0) => ({
+		name,
+		birthDate,
+		retireAgeMonths: years * 12 + months,
+		start: monthAtAge(birthDate, years * 12 + months)
+	});
+	const anna = p('Anna', '1984-08-14', 67);
+	const ben = p('Ben', '1982-03-03', 67);
+
+	it('drei Jahre vor bis ein Jahr nach dem geplanten Alter, nicht vor 63', () => {
+		expect(ageOptions([anna, ben], '2026-12')).toEqual({
+			planned: 67,
+			ages: [64, 65, 66, 67, 68],
+			names: ['Anna', 'Ben']
+		});
+		expect(ageOptions([p('Anna', '1984-08-14', 64)], '2026-12').ages).toEqual([63, 64, 65]);
+	});
+
+	it('verschiedene oder krumme Alter haben kein gemeinsames geplantes Alter', () => {
+		expect(ageOptions([anna, p('Ben', '1982-03-03', 65)], '2026-12').planned).toBeNull();
+		expect(ageOptions([p('Ben', '1982-03-03', 65, 6)], '2026-12').planned).toBeNull();
+	});
+
+	it('wer schon in Rente ist, zählt nicht; Alter in der Vergangenheit gibt es nicht', () => {
+		const old = p('Ben', '1955-03-03', 66);
+		expect(ageOptions([anna, old], '2026-12').names).toEqual(['Anna']);
+		expect(ageOptions([old], '2026-12')).toEqual({ planned: null, ages: [], names: [] });
+		// Wird im August 2027 67 Jahre alt: 64 bis 66 sind schon vorbei.
+		expect(ageOptions([p('Anna', '1960-08-14', 67)], '2026-12').ages).toEqual([67, 68]);
+	});
+
+	it('nur Werte aus der Auswahl zählen', () => {
+		const options = ageOptions([anna, ben], '2026-12');
+		const read = (q: string) => parseWhatIf(new URLSearchParams(q), options);
+		expect(read('alter=66&sparen=200')).toEqual({ ageYears: 66, extraCents: 20_000 });
+		const none = { ageYears: null, extraCents: 0 };
+		for (const q of ['', 'alter=67', 'alter=40&sparen=75', 'alter=x&sparen=-50']) {
+			expect(read(q)).toEqual(none);
+		}
 	});
 });
