@@ -7,7 +7,7 @@ Werbeseite für die App (Issue #164): eine statische Seite aus `index.html`, `st
 ## Inhalt
 
 - `img/*.jpg` – Screenshots der App mit der erfundenen Demo-Familie Anna, Ben, Tom und Mia (Handy 390 × 844, Tablet 1180 × 820, Desktop 1440 × 900).
-- `img/monate/` – die zwölf Monatsbilder des Kalenders (Kopie aus `static/monatsbilder/`).
+- `img/monate/` – die zwölf Monatsbilder des Kalenders (Kopie aus `static/monatsbilder/`). Beide Ordner schreibt `npm run monatsbilder` (`scripts/monatsbilder/`); einzelne Monate mit `npm run monatsbilder -- 03 12`. SVGs nicht von Hand ändern.
 - `img/icon.svg`, `img/apple-touch-icon.png` – App-Symbol (Kopie aus `static/`).
 
 ## Screenshots neu aufnehmen

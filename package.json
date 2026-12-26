@@ -22,6 +22,7 @@
 		"test:coverage": "vitest --run --coverage",
 		"test:smoke": "node scripts/smoke-test.mjs",
 		"check:secrets": "node scripts/check-secrets.mjs",
+		"monatsbilder": "node scripts/monatsbilder/erzeugen.mjs",
 		"website:screenshots": "node scripts/demo/screenshots.mjs",
 		"db:generate": "drizzle-kit generate",
 		"db:migrate": "drizzle-kit migrate",
