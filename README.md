@@ -226,3 +226,7 @@ sudo tailscale serve --bg 3000
 ```
 
 Updates einspielen: `scripts/update.sh` – baut, sichert die Datenbank, startet und rollt bei Problemen automatisch zurück ([Betriebskonzept](docs/betrieb.md)). Für den Zugriff im Heimnetz ohne Tailscale siehe [Schritt 5a](docs/setup.md#5a-zugriff-im-heimnetz-ohne-tailscale-optional).
+
+## Lizenz
+
+Der Familienplaner steht unter der [MIT-Lizenz](LICENSE): Du darfst ihn frei nutzen, ändern und weitergeben, auch kommerziell, solange der Lizenz- und Urheberrechtshinweis erhalten bleibt. Die Software wird ohne Gewährleistung bereitgestellt.
