@@ -2,6 +2,7 @@
      die zwei Beträge und das Datum aus der Renteninformation ab. -->
 <script lang="ts">
 	import { enhance } from '$app/forms';
+	import MonthInput from '#lib/components/MonthInput.svelte';
 
 	interface Props {
 		values: Record<string, string>;
@@ -142,14 +143,11 @@
 			<div class="grid grid-cols-2 items-end gap-3">
 				<div>
 					<label for="income-fromMonth" class="ui-label">Ab Monat (leer = Rentenbeginn)</label>
-					<input
+					<MonthInput
 						id="income-fromMonth"
 						name="fromMonth"
-						type="month"
-						placeholder="2049-04"
 						value={values.fromMonth}
-						class="ui-input"
-						aria-describedby={err('fromMonth')}
+						describedby={err('fromMonth')}
 					/>
 					{@render fieldError('fromMonth')}
 				</div>

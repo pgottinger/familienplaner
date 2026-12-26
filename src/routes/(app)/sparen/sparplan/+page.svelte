@@ -6,6 +6,7 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
 	import { resolve } from '$app/paths';
+	import MonthInput from '#lib/components/MonthInput.svelte';
 	import BackLink from '#lib/components/BackLink.svelte';
 	import Icon from '#lib/components/Icon.svelte';
 	import { formatEuro, parseEuro } from '#lib/finance/money.ts';
@@ -162,16 +163,16 @@
 			</label>
 		{/if}
 		<h3 class="text-lg font-semibold">{data.hasAccount ? 'Änderung' : 'Sparplan'}</h3>
-		<label class="block">
-			<span class="ui-label">{data.hasAccount ? 'Gilt ab' : 'Beginn'}</span>
-			<input name="fromMonth" type="month" class="ui-input" bind:value={fromMonth} />
+		<div>
+			<label for="plan-from" class="ui-label">{data.hasAccount ? 'Gilt ab' : 'Beginn'}</label>
+			<MonthInput id="plan-from" name="fromMonth" bind:value={fromMonth} />
 			{#if data.hasAccount}
 				<span class="mt-1 block ui-hint">
 					Frühere Monate bleiben, wie sie waren. Gleicher Monat = Version ersetzen.
 				</span>
 			{/if}
 			{#if errors.fromMonth}<span class="mt-1 block ui-field-error">{errors.fromMonth}</span>{/if}
-		</label>
+		</div>
 		<div class="grid grid-cols-2 gap-3">
 			<label class="block">
 				<span class="ui-label">Sparrate im Monat</span>

@@ -262,14 +262,14 @@
 		<li>
 			Vom letzten Stand aus führen zwei <strong>Fortschreibungen</strong> bis zum Ende: teal mit der
 			angenommenen Rendite des Sparplans, orange mit der <strong>bisherigen Rendite</strong> seit dem
-			ersten Stand. Beide rechnen mit den Raten (und Zulagen) des Sparplans weiter. Die Legende nennt
-			die Renditen und die Werte am Ende.
+			ersten Stand. Beide rechnen mit den Raten (dazu Zulagen und Einmalzahlungen) des Sparplans weiter.
+			Die Legende nennt die Renditen und die Werte am Ende.
 		</li>
 		<li>
 			Die bisherige Rendite ergibt sich aus erstem und letztem Stand und den Einzahlungen dazwischen
-			(„davon eingezahlt“, sonst die Rate laut Sparplan), auf 0,1 % gerundet. Tragt Entnahmen als
-			negatives „davon eingezahlt“ ein, sonst zählen sie als Verlust. Sie braucht mindestens drei
-			Monate Abstand zwischen erstem und letztem Stand.
+			(„davon eingezahlt“, sonst Rate und Einmalzahlungen laut Sparplan), auf 0,1 % gerundet. Tragt
+			Entnahmen als negatives „davon eingezahlt“ ein, sonst zählen sie als Verlust. Sie braucht
+			mindestens drei Monate Abstand zwischen erstem und letztem Stand.
 		</li>
 		<li>
 			Die Monatsliste zeigt je Monat Stand, Veränderung zum Vormonat und Kommentar. Ist „davon
@@ -353,8 +353,8 @@
 		</li>
 		<li>
 			<strong>davon eingezahlt</strong> (bei Konten mit Sparplan) trennt Einzahlungen von Wertänderungen;
-			es ist mit der Rate des Sparplans vorbelegt. Der Kommentar hält fest, warum sich etwas geändert
-			hat („Waschmaschine bezahlt“).
+			es ist mit Rate und Einmalzahlungen des Sparplans vorbelegt. Der Kommentar hält fest, warum sich
+			etwas geändert hat („Waschmaschine bezahlt“).
 		</li>
 		<li>
 			Unter jedem Konto steht, wer den Stand zuletzt geändert hat. Ändert jemand anderes denselben
@@ -398,6 +398,13 @@
 			und Diagramm, wie viel laut Soll bis dahin zusammenkommt. Mit Betrag zeigt die Kontoseite, wann
 			das Soll ihn erreicht bzw. wie viel im Zielmonat noch fehlt; ohne Monat rechnet sie bis zu 50 Jahre
 			voraus („voraussichtlich 01/2028“).
+		</li>
+		<li>
+			<strong>Einmalzahlungen</strong> gibt es bei Depots: ein Betrag in einem bestimmten Monat, zusätzlich
+			zur Rate. Er geht am Monatsanfang ein und zählt in Soll, Prognose, Entnahmeplan und Rente mit. Zahlungen
+			vor dem Beginn des Sparplans oder nach dem Ende der Sparphase ändern das Kapital im Entnahmeplan
+			nicht. Beginnt ein späterer Abschnitt mit eigenem Startstand, müssen frühere Einmalzahlungen darin
+			schon enthalten sein.
 		</li>
 		<li>Löschen geht sofort; auf der Sparplan-Seite lässt es sich 8 Sekunden rückgängig machen.</li>
 	</ul>

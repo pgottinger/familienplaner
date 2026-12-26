@@ -3,6 +3,7 @@ export * from './accounts.ts';
 export * from './audit.ts';
 export * from './balances.ts';
 export * from './categories.ts';
+export * from './deposits.ts';
 export * from './export.ts';
 export * from './loan-view.ts';
 export * from './loans.ts';

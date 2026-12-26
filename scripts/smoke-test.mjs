@@ -1082,6 +1082,38 @@ try {
 			expect(future.status === 404, `künftiger Monat: Status ${future.status}`);
 		}
 	);
+	await check('Finanzen', 'Einmalzahlung im Depot: anlegen, löschen, Rückgängig', async () => {
+		const created = await request('/finanzen/konten/neu?/save', {
+			form: { name: 'Smoke-Depot', kind: 'depot' }
+		});
+		expect(created.status === 303, `Depot: Status ${created.status}`);
+		const konten = await (await request('/finanzen/konten')).text();
+		const id = [...konten.matchAll(/\/finanzen\/konten\/([0-9a-f-]{36})[^>]*>[\s\S]*?<\/a>/g)].find(
+			(m) => m[0].includes('Smoke-Depot')
+		)?.[1];
+		expect(id, 'Depot fehlt in der Liste');
+		const plan = `/finanzen/konten/${id}/sparplan`;
+		const invalid = await request(`${plan}/einmalzahlung/neu?/save`, {
+			form: { 'month-monat': '03', 'month-jahr': '', amount: '500' }
+		});
+		expect(invalid.status === 400, `ohne Jahr: Status ${invalid.status}`);
+		// Monat und Jahr wie aus der Monatsauswahl, ohne JavaScript.
+		const saved = await request(`${plan}/einmalzahlung/neu?/save`, {
+			form: { 'month-monat': '03', 'month-jahr': '2031', amount: '4.321,50', comment: 'Bonus' }
+		});
+		expect(saved.status === 303, `Anlegen: Status ${saved.status}`);
+		const page = await (await request(plan)).text();
+		expect(page.includes('März 2031') && page.includes('4.321,50'), 'Einmalzahlung fehlt');
+		const deposit = firstId(page, 'einmalzahlung/');
+		const removed = await (
+			await request(`${plan}?/deleteDeposit`, { form: { id: deposit } })
+		).text();
+		expect(!removed.includes('4.321,50'), 'Einmalzahlung nach dem Löschen noch da');
+		const token = /name="token" value="([^"]+)"/.exec(removed)?.[1];
+		const restored = await request(`${plan}?/restoreDeposit`, { form: { token } });
+		expect((await restored.text()).includes('4.321,50'), 'Rückgängig bringt sie nicht zurück');
+		Object.assign(ids, { depot: id, deposit });
+	});
 	await check(
 		'Finanzen',
 		'Kredit mit Sondertilgung, Bankstand und Abschnitt; Tilgungsplan und Verweis im Plan (Stufe 3)',
@@ -1681,6 +1713,8 @@ try {
 		'/finanzen/konten/[id]/sparplan': `${account}/sparplan`,
 		'/finanzen/konten/[id]/sparplan/[abschnitt]': `${account}/sparplan/${ids.section}`,
 		'/finanzen/konten/[id]/sparplan/neu': `${account}/sparplan/neu`,
+		'/finanzen/konten/[id]/sparplan/einmalzahlung/neu': `/finanzen/konten/${ids.depot}/sparplan/einmalzahlung/neu`,
+		'/finanzen/konten/[id]/sparplan/einmalzahlung/[zid]': `/finanzen/konten/${ids.depot}/sparplan/einmalzahlung/${ids.deposit}`,
 		'/finanzen/konten/[id]/stand/[monat]': `${account}/stand/${ids.month}`,
 		'/finanzen/konten/[id]/vorsorge': `${pension}/vorsorge`,
 		'/finanzen/konten/[id]/vorsorge/[jahr]': `${pension}/vorsorge/2027`,

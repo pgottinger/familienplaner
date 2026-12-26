@@ -1,5 +1,5 @@
 <!-- Sparplan eines Kontos (Issue #114, US-11): Abschnitte ab Monat. Ändert sich die Rate,
-     kommt ein neuer Abschnitt dazu; frühere bleiben. -->
+     kommt ein neuer Abschnitt dazu; frühere bleiben. Bei Depots darunter Einmalzahlungen. -->
 <script lang="ts">
 	import { resolve } from '$app/paths';
 	import BackLink from '#lib/components/BackLink.svelte';
@@ -7,7 +7,7 @@
 	import Toast from '#lib/components/Toast.svelte';
 	import { live } from '#lib/live.svelte.ts';
 	import { formatEuro } from '#lib/finance/money.ts';
-	import { monthShort } from '#lib/finance/months.ts';
+	import { monthLabel, monthShort } from '#lib/finance/months.ts';
 	import { formatMilliPct } from '#lib/finance/savings.ts';
 	import type { PageProps } from './$types';
 
@@ -20,9 +20,14 @@
 					message: `${form.deleted.label} gelöscht`,
 					undo: { action: '?/restoreSection', fields: { token: form.deleted.token } }
 				}
-			: form && 'restored' in form && form.restored
-				? { message: 'Abschnitt wiederhergestellt', undo: undefined }
-				: null
+			: form && 'deletedDeposit' in form && form.deletedDeposit
+				? {
+						message: `${form.deletedDeposit.label} gelöscht`,
+						undo: { action: '?/restoreDeposit', fields: { token: form.deletedDeposit.token } }
+					}
+				: form && 'restored' in form && form.restored
+					? { message: `${form.restored} wiederhergestellt`, undo: undefined }
+					: null
 	);
 </script>
 
@@ -99,6 +104,59 @@
 				</li>
 			{/each}
 		</ul>
+	{/if}
+
+	{#if data.account.depot || data.deposits.length}
+		<section class="space-y-2" aria-labelledby="einmal-titel">
+			<div class="flex items-center justify-between gap-2">
+				<h3 id="einmal-titel" class="ui-section-title">Einmalzahlungen</h3>
+				{#if data.account.depot}
+					<a
+						href={resolve('/(app)/finanzen/konten/[id]/sparplan/einmalzahlung/neu', {
+							id: data.account.id
+						})}
+						class="ui-btn-secondary py-2"
+					>
+						<Icon name="plus" class="size-5" /> Einmalzahlung
+					</a>
+				{/if}
+			</div>
+			{#if data.deposits.length === 0}
+				<div class="ui-empty">
+					<p class="font-medium">Keine Einmalzahlungen</p>
+				</div>
+			{:else}
+				<ul class="ui-list">
+					{#each data.deposits as d (d.id)}
+						<li>
+							<a
+								href={resolve('/(app)/finanzen/konten/[id]/sparplan/einmalzahlung/[zid]', {
+									id: data.account.id,
+									zid: d.id
+								})}
+								class="flex min-h-14 items-center gap-3 px-4 py-3"
+							>
+								<span class="min-w-0 flex-1">
+									<span class="block font-medium">{monthLabel(d.month)}</span>
+									{#if d.comment}
+										<span class="block text-sm break-words text-slate-600 dark:text-slate-400">
+											{d.comment}
+										</span>
+									{/if}
+									{#if d.beforePlan}
+										<span class="block text-sm text-amber-700 dark:text-amber-300">
+											vor dem Beginn des Sparplans, zählt nicht mit
+										</span>
+									{/if}
+								</span>
+								<span class="font-semibold tabular-nums">{formatEuro(d.amountCents)}</span>
+								<Icon name="chevronRight" class="size-5 text-slate-400" />
+							</a>
+						</li>
+					{/each}
+				</ul>
+			{/if}
+		</section>
 	{/if}
 </div>
 

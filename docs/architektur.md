@@ -268,6 +268,7 @@ erDiagram
     fin_account ||--o{ fin_plan_main_account : "Hauptkonto"
     fin_account ||--o{ fin_balance : "Monatsstände"
     fin_account ||--o{ fin_savings_plan : "Sparplan"
+    fin_account ||--o{ fin_savings_deposit : "Einmalzahlungen"
     fin_account |o--o{ fin_loan : "Rate von"
     fin_loan |o--o{ fin_plan_item : "Verweis (E-20)"
     fin_loan ||--o{ fin_loan_period : "Abschnitte"
@@ -322,6 +323,7 @@ Ohne Beziehungen im Bild: `calendar_event` und `calendar_sync_state` (Cache des 
 | `fin_plan_item`, `fin_plan_leg` | Posten (Zeile) und Buchungen je Konto (Zellen) | Betrag je Monat oder Jahr, Buchungstag, Gültigkeit mit „Ende unsicher“, Fälligkeitsmaske; Legs mit Vorzeichen, Summe 0 bei Umbuchungen. Monatsanteile werden berechnet, nie gespeichert. Ab Stufe 3 optional Verweis auf einen Kredit (`loan_id`, `set null`) mit `loan_part` = `payment` (Rate) oder `special` (Sondertilgung); eine Kopie der Version übernimmt ihn |
 | `fin_balance` | Monatsstand eines Kontos (Stufe 2, US-9) | Schlüssel Konto + Monat (`YYYY-MM`, Stichtag Monatsletzter); Stand darf negativ sein, optional „davon eingezahlt“ (E-11), Kommentar (≤ 500), `updated_by`/`updated_at` (Bearbeiter, Konfliktprüfung). Fehlender Monat = keine Zeile (Lücke, nie 0). Fremdschlüssel `restrict`: Ein Konto mit Ständen lässt sich nur archivieren (E1) |
 | `fin_savings_plan` | Abschnitt eines Sparplans (US-11) | ab `from_month` bis zum nächsten Abschnitt desselben Kontos (eindeutig je Konto), Startstand (null = Soll läuft weiter), Rate mit Monatsmaske, Rendite p. a. in Tausendstel Prozent, optional Ziel und Zielmonat; höchstens 20 je Konto. Das Soll wird berechnet, nie gespeichert. `cascade` mit dem Konto |
+| `fin_savings_deposit` | Einmalzahlung in ein Depot (Migration 0033) | Monat `YYYY-MM`, Betrag über 0, Kommentar; mehrere je Monat möglich, höchstens 100 je Konto, anlegen nur bei der Art Depot. Geht über `loadInflows()` wie eine Zulage in Soll, Prognose, Entnahmeplan und Rente ein. `cascade` mit dem Konto |
 | `fin_loan` | Kredit (Stufe 3, US-12, E-23c: kein Konto, keine Spalte) | Name, Bank, zahlendes Konto (nur Info, `set null`), Darlehensbetrag in Cent, Auszahlung (Datum), erste Rate (`YYYY-MM`), Sollzins in Tausendstel Prozent, Rate in Cent, Zinsbindung bis, Sondertilgungsrecht in Basispunkten je Kalenderjahr, Konvention (`monthly_30_360`, E-12), Beschreibung; höchstens 20. Tilgungsplan wird berechnet, nie gespeichert |
 | `fin_loan_period` | Abschnitt (Anschlussfinanzierung, US-15) | ab `from_month` (nach der ersten Rate, eindeutig je Kredit) neuer Sollzins und neue Rate; höchstens 20; `cascade` |
 | `fin_loan_special` | Sondertilgung (US-14) | `kind` monatlich/jährlich (`month` 1–12)/einmalig, ab `from_month`, optional bis `to_month`, Betrag, Kommentar; höchstens 100 je Kredit; `cascade` |

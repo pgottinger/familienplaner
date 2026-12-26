@@ -57,6 +57,7 @@ Erledigte Einträge stehen **unter** den offenen in einem aufklappbaren Abschnit
 | Ansehen und Bearbeiten sind verschieden (Rezept, Aufgabe mit Verlauf) | Detailseite `…/[id]` mit Knopf „Bearbeiten“ oben rechts → `…/[id]/bearbeiten` |
 
 - Bearbeiten-Seiten: Kopf `BackLink` (zurück zur Herkunft) + Überschrift „*X* bearbeiten“, darunter **ein** Formular, Primärknopf „Speichern“ in voller Breite.
+- **Monat wählen** immer mit `MonthInput.svelte` (Monat als Liste, Jahr als Zahl zum Tippen), nie mit `<input type="month">`: Dessen Auswahl blättert Jahre einzeln durch und ist bei weit entfernten Monaten (Rente, Kredit) sehr langsam. Der Parser liest das Feld mit `monthField()` aus `#lib/month-input.ts`; so geht es auch ohne JavaScript.
 - Nach dem Speichern zurück zur Herkunft (Liste/Detail), nicht auf der Seite bleiben.
 - Kein separater „Abbrechen“-Knopf – der `BackLink` ist der Abbrechen-Weg.
 - Listen-Einstellungen (umbenennen, löschen, sortieren per ↑↓) an **einem** Ort: Übersicht → „Bearbeiten“ neben der Überschrift „Listen“ (`?bearbeiten`).

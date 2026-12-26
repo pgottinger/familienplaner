@@ -5,6 +5,7 @@
 	import { enhance } from '$app/forms';
 	import { MONTH_NAMES } from '#lib/finance/months.ts';
 	import { SPECIAL_KINDS, SPECIAL_KIND_LABELS } from '#lib/finance/loan.ts';
+	import MonthInput from '#lib/components/MonthInput.svelte';
 
 	interface Props {
 		values: {
@@ -72,27 +73,18 @@
 					<span class="group-has-[#sp-kind-once:checked]/sp:hidden">Ab Monat</span>
 					<span class="hidden group-has-[#sp-kind-once:checked]/sp:inline">Im Monat</span>
 				</label>
-				<input
+				<MonthInput
 					id="sp-from"
 					name="fromMonth"
-					type="month"
 					value={values.fromMonth}
 					required
-					class="ui-input"
-					aria-describedby={err('fromMonth')}
+					describedby={err('fromMonth')}
 				/>
 				{@render fieldError('fromMonth')}
 			</div>
 			<div class="group-has-[#sp-kind-once:checked]/sp:hidden">
 				<label for="sp-to" class="ui-label">Bis (optional)</label>
-				<input
-					id="sp-to"
-					name="toMonth"
-					type="month"
-					value={values.toMonth}
-					class="ui-input"
-					aria-describedby={err('toMonth')}
-				/>
+				<MonthInput id="sp-to" name="toMonth" value={values.toMonth} describedby={err('toMonth')} />
 				{@render fieldError('toMonth')}
 			</div>
 		</div>

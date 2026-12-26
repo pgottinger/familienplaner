@@ -997,8 +997,32 @@ export const finSavingsPlan = sqliteTable(
 	(t) => [uniqueIndex('fin_savings_plan_account_month_idx').on(t.accountId, t.fromMonth)]
 );
 
+/**
+ * Einmalzahlung in ein Depot: zusätzlich zur Rate des Sparplans, geht wie sie am Anfang von
+ * `month` ein und zählt im Soll mit. Mehrere im selben Monat sind möglich.
+ */
+export const finSavingsDeposit = sqliteTable(
+	'fin_savings_deposit',
+	{
+		id: text('id')
+			.primaryKey()
+			.$defaultFn(() => crypto.randomUUID()),
+		accountId: text('account_id')
+			.notNull()
+			.references(() => finAccount.id, { onDelete: 'cascade' }),
+		/** Monat der Zahlung `YYYY-MM`. */
+		month: text('month').notNull(),
+		amountCents: integer('amount_cents').notNull(),
+		comment: text('comment').notNull().default(''),
+		updatedBy: text('updated_by').references(() => person.id, { onDelete: 'set null' }),
+		updatedAt: integer('updated_at', { mode: 'timestamp_ms' }).notNull()
+	},
+	(t) => [index('fin_savings_deposit_account_idx').on(t.accountId)]
+);
+
 export type FinBalance = typeof finBalance.$inferSelect;
 export type FinSavingsPlan = typeof finSavingsPlan.$inferSelect;
+export type FinSavingsDeposit = typeof finSavingsDeposit.$inferSelect;
 
 // ---------------------------------------------------------------------------
 // Familienfinanzen Stufe 3: Kredite (Issue #114, US-12 bis US-15). Kredite sind keine Konten

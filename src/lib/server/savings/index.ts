@@ -10,6 +10,7 @@ import type { Db } from '../auth/db-type.ts';
 import type { PersonRef } from '../auth/persons.ts';
 import { formString } from '../auth/persons.ts';
 import { addDays, isValidDate } from '../../dates.ts';
+import { monthField } from '../../month-input.ts';
 import { parseEuro } from '../../finance/money.ts';
 import { isMonth, monthLabel } from '../../finance/months.ts';
 import {
@@ -130,7 +131,7 @@ export interface RuleForm {
 
 export function parseRuleForm(form: FormData): RuleForm {
 	const values = {
-		fromMonth: formString(form, 'fromMonth'),
+		fromMonth: monthField(form, 'fromMonth'),
 		rate: formString(form, 'rate'),
 		interest: formString(form, 'interest'),
 		interval: formString(form, 'interval')

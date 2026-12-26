@@ -40,7 +40,7 @@ export interface TargetPoint {
 	rate: number;
 	/** Zins bzw. Wertänderung des Monats laut Annahme. */
 	interest: number;
-	/** Weitere Einzahlung im Monat (Zulage der Altersvorsorge), 0 ohne. */
+	/** Weitere Einzahlung im Monat (Zulage der Altersvorsorge, Einmalzahlung), 0 ohne. */
 	extra: number;
 	/** Im Dezember abgezogene Steuer auf den Ertrag des Jahres (nur mit Steuern), sonst 0. */
 	tax: number;
@@ -97,11 +97,19 @@ export function yearlyTax(gainCents: number, settings: TaxSettings): number {
 
 /**
  * Weitere Einzahlungen je Monat (`YYYY-MM` → Cent) außerhalb der Rate, z. B. die Zulage der
- * Altersvorsorge. Sie gehen wie die Rate am Monatsanfang ein und werden mitverzinst.
+ * Altersvorsorge oder eine Einmalzahlung ins Depot. Sie gehen wie die Rate am Monatsanfang
+ * ein und werden mitverzinst.
  */
 export type ExtraInflows = ReadonlyMap<string, number>;
 
 const NO_EXTRAS: ExtraInflows = new Map();
+
+/** Zwei Listen weiterer Einzahlungen zusammenzählen (Monat für Monat). */
+export function addInflows(a: ExtraInflows = NO_EXTRAS, b: ExtraInflows = NO_EXTRAS): ExtraInflows {
+	const out = new Map(a);
+	for (const [month, cents] of b) out.set(month, (out.get(month) ?? 0) + cents);
+	return out;
+}
 
 export const RHYTHMS = ['monthly', 'quarterly', 'halfyearly', 'yearly'] as const;
 export type Rhythm = (typeof RHYTHMS)[number];

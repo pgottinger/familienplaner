@@ -5,6 +5,7 @@ import {
 	balanceCount,
 	sectionCount,
 	deleteAccount,
+	depositCount,
 	getAccount,
 	parseAccountForm,
 	setAccountArchived,
@@ -31,6 +32,7 @@ export const load: PageServerLoad = (event) => {
 		legCount: accountLegCount(db, a.id),
 		balanceCount: balanceCount(db, a.id),
 		sectionCount: sectionCount(db, a.id),
+		depositCount: depositCount(db, a.id),
 		persons: ownerOptions(),
 		values: {
 			name: a.name,

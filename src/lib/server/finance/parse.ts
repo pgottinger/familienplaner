@@ -5,6 +5,7 @@
  * solange ein Feld falsch ist.
  */
 import { parseEuro } from '../../finance/money.ts';
+import { monthField } from '../../month-input.ts';
 import { addMonths, isMonth, maskOf, ALL_MONTHS } from '../../finance/months.ts';
 import {
 	CHURCH_TAX_RATES,
@@ -52,6 +53,7 @@ export const LIMITS = {
 	description: 1000,
 	comment: 500,
 	savingsSections: 20,
+	depositsPerAccount: 100,
 	loans: 20,
 	loanName: 40,
 	specialsPerLoan: 100,
@@ -170,8 +172,8 @@ export function parseAccountForm(
 		taxAllowance: text(form, 'taxAllowance'),
 		partialExemption: text(form, 'partialExemption'),
 		churchTax: text(form, 'churchTax'),
-		vlStart: text(form, 'vlStart'),
-		vlAvailable: text(form, 'vlAvailable')
+		vlStart: monthField(form, 'vlStart'),
+		vlAvailable: monthField(form, 'vlAvailable')
 	};
 	const errors: FieldErrors = {};
 	checkText(errors, 'name', values.name, LIMITS.accountName, true);
@@ -270,7 +272,7 @@ export function parseVersionForm(form: FormData): {
 } {
 	const values = {
 		name: text(form, 'name'),
-		validFrom: text(form, 'validFrom'),
+		validFrom: monthField(form, 'validFrom'),
 		copyFrom: text(form, 'copyFrom')
 	};
 	const errors: FieldErrors = {};
@@ -340,8 +342,8 @@ export function readItemValues(form: FormData): ItemValues {
 		toAmount: texts(form, 'toAmount'),
 		bookingDay: text(form, 'bookingDay'),
 		dueMonths: texts(form, 'dueMonths').filter(Boolean),
-		validFrom: text(form, 'validFrom'),
-		validTo: text(form, 'validTo'),
+		validFrom: monthField(form, 'validFrom'),
+		validTo: monthField(form, 'validTo'),
 		endUncertain: form.get('endUncertain') === 'on',
 		description: text(form, 'description'),
 		loan: text(form, 'loan'),
@@ -607,14 +609,14 @@ export function parseSectionForm(form: FormData): {
 	errors: FieldErrors;
 } {
 	const values: SectionValues = {
-		fromMonth: text(form, 'fromMonth'),
+		fromMonth: monthField(form, 'fromMonth'),
 		start: text(form, 'start'),
 		rate: text(form, 'rate'),
 		rhythm: text(form, 'rhythm') || 'monthly',
 		mask: text(form, 'mask'),
 		returnPct: text(form, 'returnPct'),
 		target: text(form, 'target'),
-		targetMonth: text(form, 'targetMonth'),
+		targetMonth: monthField(form, 'targetMonth'),
 		loaded: text(form, 'loaded')
 	};
 	const errors: FieldErrors = {};
@@ -672,6 +674,49 @@ export function parseSectionForm(form: FormData): {
 			targetCents: target,
 			targetMonth: values.targetMonth || null
 		}
+	};
+}
+
+export interface DepositValues {
+	month: string;
+	amount: string;
+	comment: string;
+	loaded: string;
+}
+
+export interface DepositFields {
+	month: string;
+	amountCents: number;
+	comment: string;
+}
+
+/** Einmalzahlung in ein Depot: Monat, Betrag über 0 und Kommentar. */
+export function parseDepositForm(form: FormData): {
+	values: DepositValues;
+	fields: DepositFields | null;
+	loadedAt: number | null;
+	errors: FieldErrors;
+} {
+	const values: DepositValues = {
+		month: monthField(form, 'month'),
+		amount: text(form, 'amount'),
+		comment: text(form, 'comment'),
+		loaded: text(form, 'loaded')
+	};
+	const errors: FieldErrors = {};
+	if (!isMonth(values.month)) errors.month = 'Bitte Monat und Jahr wählen.';
+	const a = parseEuro(values.amount);
+	if (!values.amount) errors.amount = 'Bitte einen Betrag eingeben.';
+	else if (!a.ok) errors.amount = a.error;
+	else if (a.cents <= 0) errors.amount = 'Bitte einen Betrag über 0 eingeben.';
+	checkText(errors, 'comment', values.comment, LIMITS.comment);
+	const loadedAt = loaded(errors, values.loaded);
+	if (Object.keys(errors).length || !a.ok) return { values, fields: null, loadedAt, errors };
+	return {
+		values,
+		loadedAt,
+		errors,
+		fields: { month: values.month, amountCents: a.cents, comment: values.comment }
 	};
 }
 
@@ -772,12 +817,12 @@ export function parseLoanForm(
 		accountId: text(form, 'accountId'),
 		principal: text(form, 'principal'),
 		disbursedOn: text(form, 'disbursedOn'),
-		firstPaymentMonth: text(form, 'firstPaymentMonth'),
+		firstPaymentMonth: monthField(form, 'firstPaymentMonth'),
 		ratePct: text(form, 'ratePct'),
 		paymentMode: text(form, 'paymentMode') || 'rate',
 		payment: text(form, 'payment'),
 		repaymentPct: text(form, 'repaymentPct'),
-		fixedUntil: text(form, 'fixedUntil'),
+		fixedUntil: monthField(form, 'fixedUntil'),
 		specialLimitPct: text(form, 'specialLimitPct'),
 		convention: text(form, 'convention') || 'monthly_30_360',
 		description: text(form, 'description'),
@@ -906,8 +951,8 @@ export function parseSpecialForm(form: FormData): {
 	const values: SpecialValues = {
 		kind: text(form, 'kind') || 'monthly',
 		amount: text(form, 'amount'),
-		fromMonth: text(form, 'fromMonth'),
-		toMonth: text(form, 'toMonth'),
+		fromMonth: monthField(form, 'fromMonth'),
+		toMonth: monthField(form, 'toMonth'),
 		month: text(form, 'month'),
 		comment: text(form, 'comment'),
 		loaded: text(form, 'loaded')
@@ -974,7 +1019,7 @@ export function parsePeriodForm(form: FormData): {
 	errors: FieldErrors;
 } {
 	const values: PeriodValues = {
-		fromMonth: text(form, 'fromMonth'),
+		fromMonth: monthField(form, 'fromMonth'),
 		ratePct: text(form, 'ratePct'),
 		payment: text(form, 'payment'),
 		loaded: text(form, 'loaded')

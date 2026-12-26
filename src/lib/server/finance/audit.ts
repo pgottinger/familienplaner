@@ -37,6 +37,7 @@ export type AuditEntity =
 	| 'item'
 	| 'balance'
 	| 'savings_plan'
+	| 'savings_deposit'
 	| 'loan'
 	| 'loan_period'
 	| 'loan_special'

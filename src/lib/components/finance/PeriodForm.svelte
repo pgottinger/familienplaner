@@ -2,6 +2,7 @@
      z. B. die Anschlussfinanzierung nach der Zinsbindung. -->
 <script lang="ts">
 	import { enhance } from '$app/forms';
+	import MonthInput from '#lib/components/MonthInput.svelte';
 
 	interface Props {
 		values: { fromMonth: string; ratePct: string; payment: string; loaded: string };
@@ -22,14 +23,12 @@
 	<div class="space-y-4 ui-card">
 		<div>
 			<label for="per-from" class="ui-label">Ab Monat</label>
-			<input
+			<MonthInput
 				id="per-from"
 				name="fromMonth"
-				type="month"
 				value={values.fromMonth}
 				required
-				class="ui-input"
-				aria-describedby={err('fromMonth')}
+				describedby={err('fromMonth')}
 			/>
 			{@render fieldError('fromMonth')}
 		</div>

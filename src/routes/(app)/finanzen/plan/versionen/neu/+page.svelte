@@ -3,6 +3,7 @@
 	import { resolve } from '$app/paths';
 	import BackLink from '#lib/components/BackLink.svelte';
 	import type { PageProps } from './$types';
+	import MonthInput from '#lib/components/MonthInput.svelte';
 
 	let { data, form }: PageProps = $props();
 	const values = $derived(form?.values ?? data.values);
@@ -34,15 +35,12 @@
 		</div>
 		<div>
 			<label for="v-from" class="ui-label">Gilt ab</label>
-			<input
+			<MonthInput
 				id="v-from"
 				name="validFrom"
-				type="month"
 				value={values.validFrom}
 				required
-				placeholder="JJJJ-MM"
-				class="ui-input"
-				aria-describedby={errors.validFrom ? 'v-from-error' : undefined}
+				describedby={errors.validFrom ? 'v-from-error' : undefined}
 			/>
 			{#if errors.validFrom}<p id="v-from-error" class="mt-1 ui-field-error">
 					{errors.validFrom}

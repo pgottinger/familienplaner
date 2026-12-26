@@ -22,12 +22,23 @@ import {
 	latestEntryMonth,
 	saveBalances
 } from './balances.ts';
+import {
+	createDeposit,
+	deleteDeposit,
+	depositCount,
+	getDeposit,
+	listDeposits,
+	restoreDeposit,
+	updateDeposit
+} from './deposits.ts';
+import { exportSheets, loadExportData } from './export.ts';
 import { seedFinanceFixture, seedSavingsFixture } from './fixture.ts';
 import {
 	BALANCE_CLEARED,
 	LIMITS,
 	parseAccountForm,
 	parseBalanceForm,
+	parseDepositForm,
 	parseMilliPct,
 	parseSectionForm,
 	type AccountFields,
@@ -1009,5 +1020,175 @@ describe('Vermögenswirksame Leistungen (Issue #175)', () => {
 		createSection(db, a, rates, anna, NOW);
 		expect(load(a)).toMatchObject({ vl: null, target: null });
 		expect(load(a).forecast.at(-1)!.rate).toBe(4000);
+	});
+});
+
+describe('Einmalzahlungen in Depots', () => {
+	const deposit = (month: string, amountCents: number, comment = '') => ({
+		month,
+		amountCents,
+		comment
+	});
+	const account = (name: string, kind: AccountFields['kind'] = 'depot') => {
+		const r = createAccount(db, accountFields(name, { kind }), anna, NOW);
+		if (!r.ok) throw new Error(r.error);
+		return r.id;
+	};
+	const add = (accountId: string, month: string, cents: number) => {
+		const r = createDeposit(db, accountId, deposit(month, cents), anna, NOW);
+		if (!r.ok) throw new Error(r.error);
+		return r.id;
+	};
+	const section = (extra: Partial<SectionFields> = {}): SectionFields => ({
+		fromMonth: '2026-09',
+		startBalanceCents: 100_000,
+		rateCents: 10_000,
+		rateMonths: ALL_MONTHS,
+		returnMilliPct: 0,
+		targetCents: null,
+		targetMonth: '2027-03',
+		...extra
+	});
+	const form = (entries: Record<string, string>) => {
+		const f = new FormData();
+		for (const [k, v] of Object.entries(entries)) f.set(k, v);
+		return f;
+	};
+
+	it('erhöhen das Soll ab ihrem Monat, mehrere im selben Monat zählen zusammen', () => {
+		const id = account('Depot A');
+		createSection(db, id, section(), anna, NOW);
+		add(id, '2026-10', 50_000);
+		add(id, '2026-10', 5_000);
+		const s = loadAccountSavings(db, getAccount(db, id)!, NOW);
+		expect(s.curve.map((p) => [p.month, p.cents])).toEqual([
+			['2026-09', 110_000],
+			['2026-10', 175_000],
+			['2026-11', 185_000]
+		]);
+	});
+
+	it('gehen am Monatsanfang ein und werden mitverzinst', () => {
+		const id = account('Depot A');
+		createSection(db, id, section({ returnMilliPct: 12_000 }), anna, NOW);
+		add(id, '2026-09', 90_000);
+		// (1.000 + 100 + 900) € × 1,01
+		expect(loadAccountSavings(db, getAccount(db, id)!, NOW).curve[0].cents).toBe(202_000);
+	});
+
+	it('zählen in Prognose, Fortschreibung ab Stand und Entnahmeplan', () => {
+		const id = account('Depot A');
+		createSection(db, id, section(), anna, NOW);
+		saveBalances(
+			db,
+			'2026-11',
+			[
+				{
+					accountId: id,
+					balanceCents: 200_000,
+					contributionCents: null,
+					comment: '',
+					loadedAt: null
+				}
+			] as BalanceRowFields[],
+			anna,
+			NOW
+		);
+		const before = loadAccountSavings(db, getAccount(db, id)!, NOW);
+		add(id, '2027-02', 500_000);
+		const after = loadAccountSavings(db, getAccount(db, id)!, NOW);
+		const last = (c: { cents: number }[]) => c.at(-1)!.cents;
+		expect(last(after.forecast) - last(before.forecast)).toBe(500_000);
+		expect(last(after.projection) - last(before.projection)).toBe(500_000);
+		expect(
+			accountWithdrawal(after)!.plan!.capitalCents - accountWithdrawal(before)!.plan!.capitalCents
+		).toBe(500_000);
+	});
+
+	it('gelten nur für ihr Konto; vor dem Beginn des Sparplans ändern sie nichts', () => {
+		const a = account('Depot A');
+		const b = account('Depot B');
+		for (const id of [a, b]) createSection(db, id, section(), anna, NOW);
+		add(a, '2026-10', 50_000);
+		add(b, '2026-08', 50_000);
+		const end = (id: string) =>
+			loadAccountSavings(db, getAccount(db, id)!, NOW).curve.at(-1)!.cents;
+		expect(end(a)).toBe(180_000);
+		expect(end(b)).toBe(130_000);
+	});
+
+	it('lassen sich nur bei Depots anlegen und höchstens 100 je Konto', () => {
+		expect(
+			createDeposit(db, account('Tagesgeld X', 'savings'), deposit('2027-01', 100), anna, NOW)
+		).toEqual({ ok: false, error: 'Einmalzahlungen gibt es nur bei Depots.' });
+		const id = account('Depot A');
+		for (let i = 0; i < LIMITS.depositsPerAccount; i++) add(id, '2027-01', 100);
+		expect(createDeposit(db, id, deposit('2027-01', 100), anna, NOW).ok).toBe(false);
+		expect(depositCount(db, id)).toBe(LIMITS.depositsPerAccount);
+	});
+
+	it('ändern mit veraltetem Formular wird abgelehnt', () => {
+		const id = add(account('Depot A'), '2027-01', 100);
+		expect(updateDeposit(db, id, deposit('2027-02', 200), 1, ben, LATER)).toMatchObject({
+			ok: false,
+			field: 'form'
+		});
+		expect(updateDeposit(db, id, deposit('2027-02', 200), NOW.getTime(), ben, LATER).ok).toBe(true);
+		expect(getDeposit(db, id)).toMatchObject({ month: '2027-02', amountCents: 200 });
+	});
+
+	it('löschen und rückgängig: nur dieselbe Person, dasselbe Konto und einmal', () => {
+		const accountId = account('Depot A');
+		const id = add(accountId, '2027-01', 100);
+		const original = getDeposit(db, id);
+		const r = deleteDeposit(db, id, anna, LATER);
+		if (!r.ok) throw new Error(r.error);
+		expect(r.label).toBe('Zahlung 01/2027');
+		expect(listDeposits(db, accountId)).toEqual([]);
+		expect(restoreDeposit(db, r.token, accountId, ben, LATER).ok).toBe(false);
+		expect(restoreDeposit(db, r.token, account('Depot B'), anna, LATER).ok).toBe(false);
+		expect(restoreDeposit(db, r.token, accountId, anna, LATER).ok).toBe(true);
+		expect(getDeposit(db, id)).toEqual(original);
+		expect(restoreDeposit(db, r.token, accountId, anna, LATER).ok).toBe(false);
+		expect(deleteDeposit(db, crypto.randomUUID(), anna, LATER).ok).toBe(false);
+	});
+
+	it('gehen mit dem Konto; das Protokoll nennt keinen Betrag', () => {
+		// Das erste Konto ist Hauptkonto und nicht löschbar.
+		account('Giro X', 'giro');
+		const id = account('Depot A');
+		add(id, '2027-01', 123_456);
+		expect(listAudit(db, 1)[0].label).toBe('Einmalzahlung „Depot A“ 01/2027 angelegt');
+		expect(deleteAccount(db, id, anna, LATER).ok).toBe(true);
+		expect(listDeposits(db)).toEqual([]);
+	});
+
+	it('stehen im Export auf einem eigenen Blatt, ohne Zahlungen fehlt es', () => {
+		const id = account('Depot A');
+		const sheet = () =>
+			exportSheets(loadExportData(db, new Map(), NOW)).find((s) => s.name === 'Einmalzahlungen');
+		expect(sheet()).toBeUndefined();
+		createDeposit(db, id, deposit('2027-01', 50_000, 'Bonus'), anna, NOW);
+		expect(sheet()!.rows[1]).toEqual([
+			'Depot A',
+			{ date: '2027-01-01' },
+			{ euro: 50_000 },
+			'Bonus'
+		]);
+	});
+
+	it('Formular: Monat und Jahr einzeln, Betrag über 0', () => {
+		expect(
+			parseDepositForm(
+				form({ 'month-monat': '03', 'month-jahr': '2027', amount: '5.000', comment: 'Bonus' })
+			).fields
+		).toEqual(deposit('2027-03', 500_000, 'Bonus'));
+		const { fields, errors } = parseDepositForm(
+			form({ 'month-monat': '03', 'month-jahr': '', amount: '0' })
+		);
+		expect(fields).toBeNull();
+		expect(Object.keys(errors)).toEqual(['month', 'amount']);
+		expect(parseDepositForm(form({ month: '2027-03', amount: '' })).errors.amount).toBeTruthy();
+		expect(parseDepositForm(form({ month: '2027-03', amount: 'x' })).errors.amount).toBeTruthy();
 	});
 });

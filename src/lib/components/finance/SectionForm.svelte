@@ -3,6 +3,7 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
 	import { maskLabel, RHYTHMS, RHYTHM_LABELS } from '#lib/finance/savings.ts';
+	import MonthInput from '#lib/components/MonthInput.svelte';
 
 	interface Props {
 		values: {
@@ -37,14 +38,12 @@
 		<div class="grid grid-cols-2 gap-3">
 			<div>
 				<label for="sec-from" class="ui-label">Ab Monat</label>
-				<input
+				<MonthInput
 					id="sec-from"
 					name="fromMonth"
-					type="month"
 					value={values.fromMonth}
 					required
-					class="ui-input"
-					aria-describedby={err('fromMonth')}
+					describedby={err('fromMonth')}
 				/>
 				{@render fieldError('fromMonth')}
 			</div>
@@ -111,13 +110,11 @@
 		<div class="grid grid-cols-2 gap-3">
 			<div>
 				<label for="sec-target-month" class="ui-label">Zielmonat (optional)</label>
-				<input
+				<MonthInput
 					id="sec-target-month"
 					name="targetMonth"
-					type="month"
 					value={values.targetMonth}
-					class="ui-input"
-					aria-describedby={err('targetMonth')}
+					describedby={err('targetMonth')}
 				/>
 				{@render fieldError('targetMonth')}
 			</div>
