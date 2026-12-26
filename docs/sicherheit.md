@@ -220,7 +220,7 @@ Die Schritte stehen in der [Einrichtung](setup.md); hier die Grundsätze.
 
 ## 6. GitHub-Repository
 
-Geprüft am 14.12.2026 über die GitHub-API (privates Repository, kostenloser Plan); Sichtbarkeit, Rulesets, Pages und Secret Scanning nachgeprüft am 25.12.2026 (öffentliches Repository).
+Geprüft am 14.12.2026 über die GitHub-API (privates Repository, kostenloser Plan); Sichtbarkeit, Rulesets, Pages und Secret Scanning nachgeprüft und angepasst am 25.12.2026 (öffentliches Repository).
 
 | Einstellung | Ist | Bewertung | Empfehlung |
 | --- | --- | --- | --- |
@@ -231,8 +231,8 @@ Geprüft am 14.12.2026 über die GitHub-API (privates Repository, kostenloser Pl
 | GitHub Pages | Quelle „GitHub Actions“, Workflow `pages.yml` veröffentlicht nur `website/`; Environment `github-pages` nimmt nur Deployments von `main` an | ✅ | – |
 | Dependabot-Alerts und Sicherheitsupdates | aktiv | ✅ | – |
 | Workflow-Rechte (`GITHUB_TOKEN`) | nur lesen, darf keine PRs freigeben | ✅ | – |
-| Branch-Schutz / Rulesets für `main` | Ruleset „main“: PR erforderlich, kein Force-Push, kein Löschen; grüne CI ist noch keine Pflicht | ⚠️ | im Ruleset die Prüfung „Lint, Typen, Tests, Build“ als erforderlich eintragen |
-| Secret Scanning, Push Protection, Code Scanning | aus; für öffentliche Repositories kostenlos verfügbar | ⚠️ | Secret Scanning und Push Protection einschalten; bis dahin Geheimnissuche und `npm audit` in der CI |
+| Branch-Schutz / Rulesets für `main` | Ruleset „main“: Pflichtprüfungen „Lint, Typen, Tests, Build“ und „Docker-Image (arm64, amd64)“, kein Force-Push, kein Löschen, keine Ausnahmen | ✅ | – |
+| Secret Scanning, Push Protection | an (seit 25.12.2026) | ✅ | zusätzlich Geheimnissuche und `npm audit` in der CI |
 | Erlaubte Actions | nur GitHub-eigene und `docker/*`, Commit-SHA erzwungen (seit 14.12.2026) | ✅ | neue Anbieter nur nach Prüfung in die Liste aufnehmen |
 | Forks erlauben | an; bei persönlichen Konten nicht abschaltbar | ✅ | Workflows aus Forks laufen ohne Secrets und ohne Schreibrechte (kein `pull_request_target`) |
 | Branches nach dem Merge löschen | an (seit 14.12.2026) | ✅ | – |
