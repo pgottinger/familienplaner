@@ -1,0 +1,454 @@
+/**
+ * Rentenrechnung (Issue #153, Stufe 1): Rentenbeginn, Bedarf, Einnahmen, Vermögen mit
+ * steigender Entnahme und Saldo je Zeitabschnitt. Rein und deterministisch.
+ *
+ * Alle Ergebnisse sind ganze Cent im Monat **in heutiger Kaufkraft** (Monat `now`). Anders als
+ * bei Sparplan und Kredit wird dazwischen mit Gleitkommazahlen gerechnet: Es ist eine
+ * Schätzung über Jahrzehnte, keine Buchführung.
+ *
+ * Konventionen:
+ * - Jährliche Sätze wirken gleichmäßig je Monat (`(1 + p) ^ (Monate / 12)`).
+ * - Das Vermögen wird angespart, bis die letzte Person in Rente geht. Ab dann wird jeden
+ *   Monat am Monatsanfang derselbe Betrag in heutiger Kaufkraft entnommen (nominal steigt er
+ *   also mit der Inflation), der Rest verzinst sich mit der Rendite in der Rente.
+ * - Verzehr: Das Vermögen ist aufgebraucht, wenn die jüngste Person das Zielalter erreicht.
+ *   Kein Verzehr: Entnommen wird nur der Ertrag über der Inflation. Altersvorsorgekonten
+ *   werden immer bis zum Zielalter ausgezahlt.
+ */
+import { addMonths } from './months.ts';
+
+export const HOUSINGS = ['owned', 'loan', 'rent'] as const;
+export type Housing = (typeof HOUSINGS)[number];
+export const INSURANCES = ['statutory', 'voluntary', 'private'] as const;
+export type Insurance = (typeof INSURANCES)[number];
+export const INSURANCE_LABELS: Record<Insurance, string> = {
+	statutory: 'pflichtversichert (KVdR)',
+	voluntary: 'freiwillig gesetzlich',
+	private: 'privat'
+};
+export const INCOME_KINDS = ['statutory', 'company', 'private', 'other'] as const;
+export type IncomeKind = (typeof INCOME_KINDS)[number];
+export const INCOME_KIND_LABELS: Record<IncomeKind, string> = {
+	statutory: 'Gesetzliche Rente',
+	company: 'Betriebsrente',
+	private: 'Private Rente',
+	other: 'Sonstige Einnahme'
+};
+export const ITEM_MODES = ['auto', 'keep', 'amount', 'drop'] as const;
+export type ItemMode = (typeof ITEM_MODES)[number];
+
+/** Gespeicherten Wert auf eine feste Auswahl zurückführen. */
+export function oneOf<T extends string>(options: readonly T[], value: string, fallback: T): T {
+	return (options as readonly string[]).includes(value) ? (value as T) : fallback;
+}
+
+// ---------------------------------------------------------------------------
+// Zeit und Kaufkraft
+
+/** Monate von `from` bis `to` (negativ, wenn `to` früher liegt). */
+export function monthsBetween(from: string, to: string): number {
+	const n = (m: string) => Number(m.slice(0, 4)) * 12 + Number(m.slice(5, 7));
+	return n(to) - n(from);
+}
+
+/** Wachstum über `months` Monate bei `milliPct` im Jahr. */
+export function growth(milliPct: number, months: number): number {
+	return (1 + milliPct / 100_000) ** (months / 12);
+}
+
+/** Regelaltersgrenze in Monaten nach Geburtsjahr (§ 235 SGB VI, Stand 2026). */
+export function standardAgeMonths(birthYear: number): number {
+	if (birthYear < 1947) return 65 * 12;
+	if (birthYear <= 1958) return 65 * 12 + (birthYear - 1946);
+	if (birthYear < 1964) return 66 * 12 + (birthYear - 1958) * 2;
+	return 67 * 12;
+}
+
+/**
+ * Erster Monat nach Vollendung eines Alters: der Monat nach dem Geburtstag. Wer am Ersten
+ * geboren ist, vollendet das Lebensjahr am Tag davor; dann zählt schon der Geburtsmonat.
+ */
+export function monthAtAge(birthDate: string, ageMonths: number): string {
+	return addMonths(birthDate.slice(0, 7), ageMonths + (birthDate.slice(8, 10) === '01' ? 0 : 1));
+}
+
+/** „67“ bzw. „65 und 6 Monate“. */
+export function ageLabel(ageMonths: number): string {
+	const rest = ageMonths % 12;
+	const years = Math.floor(ageMonths / 12);
+	return rest ? `${years} und ${rest} ${rest === 1 ? 'Monat' : 'Monaten'}` : String(years);
+}
+
+// ---------------------------------------------------------------------------
+// Gesetzliche Rente
+
+/** Abschlag je Monat vor und Zuschlag je Monat nach der Regelaltersgrenze (§ 77 SGB VI). */
+export const EARLY_CUT_PER_MONTH = 0.003;
+export const LATE_BONUS_PER_MONTH = 0.005;
+
+export interface StatutoryInput {
+	/** Rente bei weiteren Beiträgen bis zur Regelaltersgrenze. */
+	amountCents: number;
+	/** Bisher erreicht. */
+	reachedCents: number;
+	/** Monat der Renteninformation. */
+	statedMonth: string;
+	standardMonth: string;
+	startMonth: string;
+}
+
+export interface StatutoryResult {
+	/** Brutto im Monat, Preisstand der Renteninformation. */
+	cents: number;
+	/** Abschlag (negativ) oder Zuschlag als Anteil, z. B. −0,072. */
+	adjustment: number;
+}
+
+/**
+ * Rente zum gewünschten Beginn: Zwischen heute und der Regelaltersgrenze wachsen die
+ * Anwartschaften gleichmäßig; danach gilt Abschlag oder Zuschlag für immer.
+ */
+export function statutoryPension(p: StatutoryInput): StatutoryResult {
+	const span = monthsBetween(p.statedMonth, p.standardMonth);
+	const worked = Math.max(0, monthsBetween(p.statedMonth, p.startMonth));
+	const earned =
+		span > 0 ? p.reachedCents + ((p.amountCents - p.reachedCents) * worked) / span : p.amountCents;
+	const shift = monthsBetween(p.standardMonth, p.startMonth);
+	const adjustment = shift < 0 ? shift * EARLY_CUT_PER_MONTH : shift * LATE_BONUS_PER_MONTH;
+	return { cents: Math.round(Math.max(0, earned * (1 + adjustment))), adjustment };
+}
+
+// ---------------------------------------------------------------------------
+// Bedarf aus dem Plan
+
+/** Schlüssel der Zuordnung: Name ohne Groß-/Kleinschreibung und überzählige Leerzeichen. */
+export function itemKey(name: string): string {
+	return name.trim().replace(/\s+/g, ' ').toLocaleLowerCase('de-DE');
+}
+
+export interface PlanCost {
+	name: string;
+	/** Umbuchungen sind keine Kosten. */
+	transfer: boolean;
+	category: string;
+	saving: boolean;
+	/** Monatsanteil in Cent. */
+	cents: number;
+	validTo: string | null;
+	/** Letzter Monat mit Rate des verknüpften Kredits; `undefined` = kein Kredit, null = offen. */
+	loanEnd?: string | null;
+}
+
+export interface Suggestion {
+	keep: boolean;
+	reason: string;
+	/** Letzter Monat, in dem der Posten zählt; null = dauerhaft. */
+	until: string | null;
+}
+
+const short = (m: string) => `${m.slice(5, 7)}/${m.slice(0, 4)}`;
+
+/** Vorschlag für einen Posten, wenn die Rente (der letzten Person) in `start` beginnt. */
+export function suggestItem(c: PlanCost, start: string, housing: Housing): Suggestion {
+	const drop = (reason: string): Suggestion => ({ keep: false, reason, until: null });
+	if (c.saving) return drop('Sparen endet mit der Rente');
+	if (c.transfer) return drop('Umbuchung zwischen euren Konten');
+	if (c.loanEnd !== undefined) {
+		if (c.loanEnd !== null && c.loanEnd < start) return drop(`Kredit endet ${short(c.loanEnd)}`);
+		if (housing !== 'loan') {
+			return drop(housing === 'rent' ? 'ihr wohnt dann zur Miete' : 'laut Einstellungen abbezahlt');
+		}
+		return {
+			keep: true,
+			reason: c.loanEnd ? `Kredit läuft bis ${short(c.loanEnd)}` : 'Kredit läuft weiter',
+			until: c.loanEnd
+		};
+	}
+	if (c.validTo && c.validTo < start) return drop(`endet ${short(c.validTo)}`);
+	if (/^kind(er)?\b/i.test(c.category)) return drop('Kinder sind dann erwachsen');
+	if (/berufsunf/i.test(c.name)) return drop('nur im Berufsleben');
+	if (/risikoleben/i.test(c.name)) return drop('nur bis zur Rente');
+	return { keep: true, reason: c.validTo ? `bis ${short(c.validTo)}` : '', until: c.validTo };
+}
+
+export interface NeedLine {
+	key: string;
+	name: string;
+	category: string;
+	todayCents: number;
+	/** Betrag in der Rente; 0, wenn der Posten entfällt oder nicht zugeordnet ist. */
+	cents: number;
+	mode: ItemMode | null;
+	state: 'keep' | 'drop' | 'open';
+	reason: string;
+	until: string | null;
+	suggestion: Suggestion;
+}
+
+/**
+ * Posten des Plans mit Zuordnung. Gleichnamige Posten werden zusammengefasst. Umbuchungen und
+ * Sparraten ohne Zuordnung folgen dem Vorschlag, alle anderen sind dann „offen“.
+ */
+export function needLines(
+	costs: PlanCost[],
+	rules: ReadonlyMap<string, { mode: ItemMode; amountCents: number | null }>,
+	start: string,
+	housing: Housing
+): NeedLine[] {
+	const groups = new Map<string, PlanCost>();
+	for (const c of costs) {
+		const key = itemKey(c.name);
+		const old = groups.get(key);
+		groups.set(key, old ? { ...old, cents: old.cents + c.cents } : c);
+	}
+	return [...groups].map(([key, c]) => {
+		const suggestion = suggestItem(c, start, housing);
+		const rule = rules.get(key) ?? (c.transfer || c.saving ? AUTO : null);
+		const base = {
+			key,
+			name: c.name,
+			category: c.category,
+			todayCents: c.cents,
+			suggestion,
+			mode: rules.get(key)?.mode ?? null
+		};
+		if (!rule) return { ...base, cents: 0, state: 'open', reason: suggestion.reason, until: null };
+		if (rule.mode === 'drop') {
+			return { ...base, cents: 0, state: 'drop', reason: 'von euch gestrichen', until: null };
+		}
+		if (rule.mode === 'amount') {
+			return {
+				...base,
+				cents: rule.amountCents ?? 0,
+				state: 'keep',
+				reason: 'anderer Betrag',
+				until: null
+			};
+		}
+		if (rule.mode === 'keep') {
+			return { ...base, cents: c.cents, state: 'keep', reason: '', until: null };
+		}
+		return suggestion.keep
+			? {
+					...base,
+					cents: c.cents,
+					state: 'keep',
+					reason: suggestion.reason,
+					until: suggestion.until
+				}
+			: { ...base, cents: 0, state: 'drop', reason: suggestion.reason, until: null };
+	});
+}
+
+const AUTO = { mode: 'auto' as const, amountCents: null };
+
+/** Bedarf, der mit einem eigenen Satz steigt (Miete, private Krankenversicherung). */
+export interface NeedCost {
+	cents: number;
+	/** Steigerung im Jahr; null = wie die Inflation. */
+	growthMilliPct: number | null;
+	from: string | null;
+	until: string | null;
+}
+
+/** Bedarf im Monat `month` in heutiger Kaufkraft. */
+export function needAt(costs: NeedCost[], month: string, now: string, inflation: number): number {
+	const t = monthsBetween(now, month);
+	return Math.round(
+		costs.reduce((sum, c) => {
+			if ((c.from && month < c.from) || (c.until && month > c.until)) return sum;
+			const g = c.growthMilliPct === null ? 1 : growth(c.growthMilliPct, t) / growth(inflation, t);
+			return sum + c.cents * g;
+		}, 0)
+	);
+}
+
+// ---------------------------------------------------------------------------
+// Vermögen und Entnahme
+
+/** Nominalen Betrag eines Monats in heutige Kaufkraft umrechnen. */
+export function toReal(cents: number, month: string, now: string, inflation: number): number {
+	return cents / growth(inflation, monthsBetween(now, month));
+}
+
+/**
+ * Gleichbleibende monatliche Entnahme in heutiger Kaufkraft am Monatsanfang: mit `months` bis
+ * zum vollständigen Verzehr, ohne (null) nur der Ertrag über der Inflation (mindestens 0).
+ */
+export function withdrawal(
+	capitalCents: number,
+	returnMilliPct: number,
+	inflation: number,
+	months: number | null
+): number {
+	if (capitalCents <= 0 || (months !== null && months <= 0)) return 0;
+	const q = growth(returnMilliPct, 1) / growth(inflation, 1);
+	if (months === null) return Math.round(Math.max(0, capitalCents * (1 - 1 / q)));
+	const annuity = Math.abs(q - 1) < 1e-9 ? 1 / months : (1 - 1 / q) / (1 - q ** -months);
+	return Math.round(capitalCents * annuity);
+}
+
+// ---------------------------------------------------------------------------
+// Ergebnis
+
+export interface RetirementPerson {
+	id: string;
+	name: string;
+	birthDate: string;
+	/** Erster Monat der Rente. */
+	start: string;
+	/** Netto im Monat bis zur Rente, null = unbekannt. */
+	salaryCents: number | null;
+}
+
+export interface RetirementIncome {
+	id: string;
+	personId: string | null;
+	label: string;
+	/** Farbe und Gruppe im Diagramm. */
+	group: IncomeKind | 'pension_account' | 'assets';
+	from: string;
+	/** Brutto im ersten Monat in heutiger Kaufkraft. */
+	grossCents: number;
+	/** Steigerung im Jahr nach Beginn; null = wie die Inflation. */
+	growthMilliPct: number | null;
+	deductBp: number;
+}
+
+export interface RetirementInput {
+	now: string;
+	inflation: number;
+	persons: RetirementPerson[];
+	incomes: RetirementIncome[];
+	costs: NeedCost[];
+	/** Sparraten je Monat (nominal), die vor der Rente der letzten Person noch laufen. */
+	savingAt: (month: string) => number;
+}
+
+export interface IncomeShare {
+	id: string;
+	label: string;
+	group: RetirementIncome['group'];
+	grossCents: number;
+	netCents: number;
+}
+
+export interface Phase {
+	from: string;
+	/** Letzter Monat, null = bis zum Schluss. */
+	to: string | null;
+	kind: 'transition' | 'retired';
+	/** Wer in Rente ist und wer noch arbeitet (Namen). */
+	retired: string[];
+	working: string[];
+	needCents: number;
+	incomes: IncomeShare[];
+	incomeCents: number;
+	salaryCents: number;
+	savingCents: number;
+	/** null, wenn ein Gehalt fehlt. */
+	saldoCents: number | null;
+}
+
+/** Wann die erste und die letzte Person in Rente geht. */
+export function retirementSpan(persons: { start: string }[]): { first: string; last: string } {
+	const starts = persons.map((p) => p.start).sort();
+	return { first: starts[0], last: starts[starts.length - 1] };
+}
+
+function sharesAt(input: RetirementInput, month: string): IncomeShare[] {
+	return input.incomes
+		.filter((i) => i.from <= month)
+		.map((i) => {
+			const t = monthsBetween(i.from, month);
+			const g =
+				i.growthMilliPct === null ? 1 : growth(i.growthMilliPct, t) / growth(input.inflation, t);
+			const grossCents = Math.round(i.grossCents * g);
+			return {
+				id: i.id,
+				label: i.label,
+				group: i.group,
+				grossCents,
+				netCents: Math.round((grossCents * (10_000 - i.deductBp)) / 10_000)
+			};
+		});
+}
+
+/**
+ * Zeitabschnitte ab der ersten Rente. Ein neuer Abschnitt beginnt, wenn jemand in Rente geht,
+ * eine Einnahme dazukommt oder ein Posten im Bedarf endet. Jeder zeigt die Werte seines
+ * **ersten** Monats.
+ */
+export function phases(input: RetirementInput): Phase[] {
+	const span = retirementSpan(input.persons);
+	const last = span.last;
+	// Wer schon in Rente ist: Die Rechnung beginnt heute, nicht in der Vergangenheit.
+	const first = span.first < input.now ? input.now : span.first;
+	const starts = new Set<string>([first]);
+	const add = (m: string | null) => {
+		if (m && m > first) starts.add(m);
+	};
+	input.persons.forEach((p) => add(p.start));
+	input.incomes.forEach((i) => add(i.from));
+	input.costs.forEach((c) => {
+		add(c.from);
+		add(c.until && addMonths(c.until, 1));
+	});
+	const months = [...starts].sort();
+	return months.map((from, i): Phase => {
+		const retired = input.persons.filter((p) => p.start <= from);
+		const working = input.persons.filter((p) => p.start > from);
+		const incomes = sharesAt(input, from);
+		const incomeCents = incomes.reduce((s, x) => s + x.netCents, 0);
+		const needCents = needAt(input.costs, from, input.now, input.inflation);
+		const salaryCents = working.reduce((s, p) => s + (p.salaryCents ?? 0), 0);
+		const savingCents =
+			from < last ? Math.round(toReal(input.savingAt(from), from, input.now, input.inflation)) : 0;
+		return {
+			from,
+			to: months[i + 1] ? addMonths(months[i + 1], -1) : null,
+			kind: working.length ? 'transition' : 'retired',
+			retired: retired.map((p) => p.name),
+			working: working.map((p) => p.name),
+			needCents,
+			incomes,
+			incomeCents,
+			salaryCents,
+			savingCents,
+			saldoCents: working.some((p) => p.salaryCents === null)
+				? null
+				: incomeCents + salaryCents - needCents - savingCents
+		};
+	});
+}
+
+/** Der Abschnitt, den die Seite groß zeigt: der erste, in dem alle in Rente sind. */
+export function mainPhase(list: Phase[]): Phase {
+	return list.find((p) => p.kind === 'retired') ?? list[list.length - 1];
+}
+
+/** Beträge für die Anzeige „in Euro des Jahres“ bzw. heutiger Kaufkraft. */
+export function inPrices(
+	cents: number,
+	month: string,
+	now: string,
+	inflation: number,
+	nominal: boolean
+): number {
+	return nominal ? Math.round(cents * growth(inflation, monthsBetween(now, month))) : cents;
+}
+
+/** Saldo in Worten, auf 10 € gerundet (mehr Genauigkeit gibt die Rechnung nicht her). */
+export function verdict(saldoCents: number): { tone: 'short' | 'ok'; roundedCents: number } {
+	const rounded = Math.round(saldoCents / 1000) * 1000 || 0;
+	return { tone: rounded < 0 ? 'short' : 'ok', roundedCents: rounded };
+}
+
+/** Gültiges Geburtsdatum `YYYY-MM-DD` von 1930 bis 2004 (Erwachsene). */
+export function isBirthDate(value: string): boolean {
+	if (!/^\d{4}-\d{2}-\d{2}$/.test(value) || value < '1930-01-01' || value > '2004-12-31') {
+		return false;
+	}
+	const d = new Date(`${value}T00:00:00Z`);
+	return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === value;
+}

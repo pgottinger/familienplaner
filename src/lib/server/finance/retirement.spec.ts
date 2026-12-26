@@ -1,0 +1,740 @@
+import { beforeEach, describe, expect, it } from 'vitest';
+import { eq } from 'drizzle-orm';
+import { person } from '../db/schema.ts';
+import { createTestDb } from '../db/test-db.ts';
+import type { Db } from '../auth/db-type.ts';
+import { ALL_MONTHS } from '../../finance/months.ts';
+import { itemKey } from '../../finance/retirement.ts';
+import { createAccount, deleteAccount } from './accounts.ts';
+import { listAudit } from './audit.ts';
+import { saveBalances } from './balances.ts';
+import { listCategories } from './categories.ts';
+import { exportSheets, loadExportData } from './export.ts';
+import {
+	seedFinanceFixture,
+	seedLoanFixture,
+	seedPensionFixture,
+	seedRetirementFixture,
+	seedSavingsFixture
+} from './fixture.ts';
+import type { AccountFields } from './parse.ts';
+import { createItem, createVersion } from './plans.ts';
+import {
+	assignItems,
+	DEFAULT_SETTINGS,
+	deletedRetirementLabel,
+	deleteRetirementExtra,
+	deleteRetirementIncome,
+	getRetirementIncome,
+	getRetirementSettings,
+	listAccountChoices,
+	listItemRules,
+	listRetirementExtras,
+	listRetirementIncomes,
+	listRetirementPersons,
+	restoreRetirementExtra,
+	restoreRetirementIncome,
+	saveDeductions,
+	saveRetirementExtra,
+	saveRetirementIncome,
+	saveRetirementSettings,
+	setRetirementAccount
+} from './retirement.ts';
+import {
+	parseDeductions,
+	parseItemRule,
+	parseRetirementExtra,
+	parseRetirementIncome,
+	parseRetirementSettings,
+	RETIREMENT_LIMITS,
+	type RetirementIncomeFields,
+	type RetirementPersonFields,
+	type RetirementSettingsFields
+} from './retirement-parse.ts';
+import {
+	loadRetirement,
+	lowerReturnEffect,
+	planCosts,
+	salarySuggestions
+} from './retirement-view.ts';
+
+/** Issue #153, Stufe 1: Rentenrechnung. Nur erfundene Daten. */
+const NOW = new Date('2026-12-18T10:00:00Z');
+const LATER = new Date('2026-12-18T10:05:00Z');
+const T = NOW.getTime();
+let db: Db;
+let anna: { id: string; name: string };
+let ben: { id: string; name: string };
+let tom: { id: string; name: string };
+
+function addPerson(name: string, role: 'parent' | 'child' = 'parent') {
+	return db
+		.insert(person)
+		.values({ name, kuerzel: name.slice(0, 2), farbe: '#2563eb', pinHash: 'x', role })
+		.returning({ id: person.id, name: person.name })
+		.get();
+}
+
+const personFields = (
+	personId: string,
+	birthDate: string,
+	extra: Partial<RetirementPersonFields> = {}
+): RetirementPersonFields => ({
+	personId,
+	birthDate,
+	retireAgeMonths: 804,
+	insurance: 'statutory',
+	insuranceCents: 0,
+	insuranceSubsidyCents: 0,
+	insuranceGrowthMilliPct: 4000,
+	salaryCents: null,
+	...extra
+});
+
+/** Ohne Inflation und Rendite lässt sich alles von Hand nachrechnen. */
+const FLAT: RetirementSettingsFields = {
+	...DEFAULT_SETTINGS,
+	inflationMilliPct: 0,
+	pensionGrowthMilliPct: 0,
+	returnBeforeMilliPct: 0,
+	returnAfterMilliPct: 0,
+	rentGrowthMilliPct: 0
+};
+
+const incomeFields = (extra: Partial<RetirementIncomeFields> = {}): RetirementIncomeFields => ({
+	personId: anna.id,
+	kind: 'company',
+	name: 'Betriebsrente',
+	amountCents: 40_000,
+	reachedCents: null,
+	statedOn: null,
+	valueBasis: 'today',
+	payout: 'monthly',
+	fromMonth: null,
+	growthMilliPct: 0,
+	note: '',
+	...extra
+});
+
+function setup(
+	settings: Partial<RetirementSettingsFields> = {},
+	persons = [personFields(anna.id, '1984-08-14')]
+) {
+	const keys = planCosts(db, NOW).costs.map((c) => itemKey(c.name));
+	const r = saveRetirementSettings(
+		db,
+		{ settings: { ...FLAT, ...settings }, persons },
+		null,
+		keys,
+		anna,
+		NOW
+	);
+	expect(r.ok).toBe(true);
+}
+
+function account(name: string, extra: Partial<AccountFields> = {}) {
+	const r = createAccount(
+		db,
+		{
+			name,
+			kind: 'depot',
+			bank: '',
+			ownerPersonId: null,
+			description: '',
+			isMain: false,
+			liquidity: false,
+			cycleStartDay: 1,
+			startBalanceCents: 0,
+			startFromBalance: false,
+			bufferCents: 0,
+			...extra
+		},
+		anna,
+		NOW
+	);
+	if (!r.ok) throw new Error(r.error);
+	return r.id;
+}
+
+function balance(accountId: string, balanceCents: number) {
+	const row = { accountId, balanceCents, contributionCents: null, comment: '', loadedAt: null };
+	const r = saveBalances(db, '2026-11', [row], anna, NOW);
+	if (!r.ok) throw new Error(r.error);
+}
+
+function form(values: Record<string, string>) {
+	const f = new FormData();
+	for (const [k, v] of Object.entries(values)) f.set(k, v);
+	return f;
+}
+
+beforeEach(() => {
+	db = createTestDb();
+	anna = addPerson('Anna');
+	ben = addPerson('Ben');
+	tom = addPerson('Tom', 'child');
+});
+
+describe('Einstellungen speichern', () => {
+	it('legt Einstellungen und Personen an und ordnet vorhandene Posten automatisch zu', () => {
+		const r = saveRetirementSettings(
+			db,
+			{ settings: FLAT, persons: [personFields(anna.id, '1984-08-14')] },
+			null,
+			['strom', 'strom', 'essen'],
+			anna,
+			NOW
+		);
+		expect(r).toEqual({ ok: true, id: 'main' });
+		expect(getRetirementSettings(db)).toMatchObject({
+			...FLAT,
+			deductions: { statutory: 2000, company: 2500, private: 1500, pension: 1500, assets: 1000 }
+		});
+		expect([...listItemRules(db)].map(([k, v]) => [k, v.mode])).toEqual([
+			['strom', 'auto'],
+			['essen', 'auto']
+		]);
+	});
+
+	it('spätere Änderungen ordnen neue Posten nicht zu und ersetzen die Personen', () => {
+		setup({}, [personFields(anna.id, '1984-08-14'), personFields(ben.id, '1982-03-03')]);
+		const r = saveRetirementSettings(
+			db,
+			{
+				settings: { ...FLAT, consume: false },
+				persons: [personFields(ben.id, '1982-03-04', { insurance: 'voluntary' })]
+			},
+			T,
+			['neu'],
+			anna,
+			LATER
+		);
+		expect(r.ok).toBe(true);
+		expect(listItemRules(db).has('neu')).toBe(false);
+		expect(listRetirementPersons(db)).toMatchObject([
+			{ name: 'Ben', birthDate: '1982-03-04', insurance: 'voluntary' }
+		]);
+	});
+
+	it('lehnt einen veralteten Stand ab', () => {
+		setup();
+		const again = { settings: FLAT, persons: [personFields(anna.id, '1984-08-14')] };
+		expect(saveRetirementSettings(db, again, null, [], anna, LATER)).toMatchObject({
+			ok: false,
+			field: 'form'
+		});
+		expect(saveRetirementSettings(db, again, T - 1, [], anna, LATER).ok).toBe(false);
+	});
+
+	it('speichert pauschale Abzüge nur mit Einstellungen und aktuellem Stand', () => {
+		const d = { statutory: 1800, company: 0, private: 0, pension: 0, assets: 0 };
+		expect(saveDeductions(db, d, null, anna, NOW).ok).toBe(false);
+		setup();
+		expect(saveDeductions(db, d, T - 1, anna, LATER).ok).toBe(false);
+		expect(saveDeductions(db, d, T, anna, LATER).ok).toBe(true);
+		expect(getRetirementSettings(db)?.deductions).toEqual(d);
+	});
+
+	it('beim Löschen einer Person verschwinden ihre Angaben und Einnahmen', () => {
+		setup();
+		saveRetirementIncome(db, null, incomeFields(), null, ben, NOW);
+		db.delete(person).where(eq(person.id, anna.id)).run();
+		expect(listRetirementPersons(db)).toEqual([]);
+		expect(listRetirementIncomes(db)).toEqual([]);
+		expect(loadRetirement(db, NOW)).toBeNull();
+	});
+});
+
+describe('Einnahmen speichern', () => {
+	it('anlegen, ändern, löschen und zurückholen', () => {
+		const c = saveRetirementIncome(db, null, incomeFields(), null, anna, NOW);
+		if (!c.ok) throw new Error(c.error);
+		const change = incomeFields({ name: 'Pensionskasse' });
+		expect(saveRetirementIncome(db, c.id, change, T - 1, anna, LATER)).toMatchObject({
+			ok: false,
+			field: 'form'
+		});
+		expect(saveRetirementIncome(db, c.id, change, T, anna, LATER).ok).toBe(true);
+		expect(getRetirementIncome(db, c.id)?.name).toBe('Pensionskasse');
+		const d = deleteRetirementIncome(db, c.id, anna, LATER);
+		if (!d.ok) throw new Error(d.error);
+		expect(listRetirementIncomes(db)).toEqual([]);
+		const label = (who: typeof anna) =>
+			deletedRetirementLabel(db, 'retirement_income', d.token, who, LATER);
+		expect(label(anna)).toBe('Pensionskasse');
+		expect(label(ben)).toBeNull();
+		expect(restoreRetirementIncome(db, d.token, ben, LATER).ok).toBe(false);
+		expect(restoreRetirementIncome(db, d.token, anna, LATER)).toEqual({ ok: true, id: c.id });
+		expect(restoreRetirementIncome(db, d.token, anna, LATER).ok).toBe(false);
+		expect(getRetirementIncome(db, c.id)?.amountCents).toBe(40_000);
+	});
+
+	it('je Person gibt es höchstens eine gesetzliche Rente, auch beim Zurückholen', () => {
+		const s = incomeFields({ kind: 'statutory', name: 'Gesetzliche Rente', reachedCents: 1 });
+		const first = saveRetirementIncome(db, null, s, null, anna, NOW);
+		if (!first.ok) throw new Error(first.error);
+		expect(saveRetirementIncome(db, null, s, null, anna, NOW)).toMatchObject({
+			ok: false,
+			error: 'Für Anna gibt es schon eine gesetzliche Rente.'
+		});
+		const other = saveRetirementIncome(db, null, { ...s, personId: ben.id }, null, anna, NOW);
+		if (!other.ok) throw new Error(other.error);
+		expect(saveRetirementIncome(db, other.id, s, T, anna, NOW).ok).toBe(false);
+		const d = deleteRetirementIncome(db, first.id, anna, NOW);
+		if (!d.ok) throw new Error(d.error);
+		saveRetirementIncome(db, null, s, null, anna, NOW);
+		expect(restoreRetirementIncome(db, d.token, anna, NOW).ok).toBe(false);
+	});
+
+	it('hält die Grenze für Einnahmen ein', () => {
+		for (let i = 0; i < RETIREMENT_LIMITS.incomes; i++) {
+			expect(saveRetirementIncome(db, null, incomeFields(), null, anna, NOW).ok).toBe(true);
+		}
+		expect(saveRetirementIncome(db, null, incomeFields(), null, anna, NOW).ok).toBe(false);
+	});
+
+	it('unbekannte Einträge ergeben einen Fehler', () => {
+		expect(saveRetirementIncome(db, 'x', incomeFields(), T, anna, NOW).ok).toBe(false);
+		expect(deleteRetirementIncome(db, 'x', anna, NOW).ok).toBe(false);
+	});
+});
+
+describe('Bedarf und Konten speichern', () => {
+	it('zusätzlicher Bedarf: anlegen, ändern, löschen, zurückholen', () => {
+		const a = saveRetirementExtra(db, null, { name: 'Reisen', amountCents: 1 }, anna, NOW);
+		if (!a.ok) throw new Error(a.error);
+		saveRetirementExtra(db, null, { name: 'Gesundheit', amountCents: 2 }, anna, NOW);
+		saveRetirementExtra(db, a.id, { name: 'Urlaub', amountCents: 3 }, anna, NOW);
+		const d = deleteRetirementExtra(db, a.id, anna, NOW);
+		if (!d.ok) throw new Error(d.error);
+		expect(listRetirementExtras(db).map((e) => e.name)).toEqual(['Gesundheit']);
+		expect(restoreRetirementExtra(db, d.token, anna, NOW).ok).toBe(true);
+		expect(restoreRetirementExtra(db, d.token, anna, NOW).ok).toBe(false);
+		// Gleiche Stelle wie vorher.
+		expect(listRetirementExtras(db).map((e) => e.name)).toEqual(['Urlaub', 'Gesundheit']);
+		expect(saveRetirementExtra(db, 'x', { name: 'A', amountCents: 1 }, anna, NOW).ok).toBe(false);
+		expect(deleteRetirementExtra(db, 'x', anna, NOW).ok).toBe(false);
+	});
+
+	it('hält die Grenze für zusätzlichen Bedarf ein, auch beim Zurückholen', () => {
+		const add = () => saveRetirementExtra(db, null, { name: 'A', amountCents: 1 }, anna, NOW);
+		const first = add();
+		if (!first.ok) throw new Error(first.error);
+		const d = deleteRetirementExtra(db, first.id, anna, NOW);
+		if (!d.ok) throw new Error(d.error);
+		for (let i = 0; i < RETIREMENT_LIMITS.extras; i++) expect(add().ok).toBe(true);
+		expect(add().ok).toBe(false);
+		expect(restoreRetirementExtra(db, d.token, anna, NOW).ok).toBe(false);
+	});
+
+	it('Posten zuordnen überschreibt die alte Zuordnung', () => {
+		const item = [{ key: 'strom', name: 'Strom' }];
+		expect(assignItems(db, [], { mode: 'keep', amountCents: null }, anna, NOW).ok).toBe(false);
+		assignItems(db, item, { mode: 'keep', amountCents: null }, anna, NOW);
+		assignItems(db, item, { mode: 'amount', amountCents: 500 }, anna, NOW);
+		expect(listItemRules(db).get('strom')).toEqual({ mode: 'amount', amountCents: 500 });
+	});
+
+	it('Konten zählen mit oder nicht; beim Löschen des Kontos geht die Auswahl mit', () => {
+		account('Giro', { kind: 'giro' }); // das erste Konto ist Hauptkonto
+		const id = account('ETF');
+		expect(setRetirementAccount(db, 'x', false, anna, NOW).ok).toBe(false);
+		setRetirementAccount(db, id, false, anna, NOW);
+		expect(listAccountChoices(db).get(id)).toBe(false);
+		expect(deleteAccount(db, id, anna, NOW).ok).toBe(true);
+		expect(listAccountChoices(db).size).toBe(0);
+	});
+
+	it('das Protokoll nennt weder Beträge noch Geburtsdaten', () => {
+		setup();
+		saveRetirementIncome(db, null, incomeFields({ amountCents: 98_765 }), null, anna, NOW);
+		saveRetirementExtra(db, null, { name: 'Reisen', amountCents: 98_765 }, anna, NOW);
+		assignItems(
+			db,
+			[{ key: 'strom', name: 'Strom' }],
+			{ mode: 'amount', amountCents: 98_765 },
+			anna,
+			NOW
+		);
+		const labels = listAudit(db).filter((a) => a.entity === 'retirement');
+		expect(labels).toHaveLength(4);
+		expect(labels.map((l) => l.label).join('\n')).not.toMatch(/987|1984|€/);
+	});
+});
+
+describe('Rente berechnen', () => {
+	/** Plan mit Strom 100 €, Kita (Kinder) 50 €, Sparrate 200 € ins ETF-Depot. */
+	function plan() {
+		const giro = account('Giro', { kind: 'giro', isMain: true });
+		const etf = account('ETF-Depot');
+		const v = createVersion(db, { name: '2026', validFrom: '2026-01', copyFrom: null }, anna, NOW);
+		if (!v.ok) throw new Error(v.error);
+		const cat = new Map(listCategories(db).map((c) => [c.name, c.id]));
+		const item = (
+			name: string,
+			category: string,
+			cents: number,
+			kind: 'expense' | 'transfer' = 'expense'
+		) => {
+			const r = createItem(
+				db,
+				v.id,
+				{
+					kind,
+					name,
+					categoryId: cat.get(category)!,
+					basis: 'month',
+					legs: [
+						{ accountId: giro, amountCents: -cents },
+						...(kind === 'transfer' ? [{ accountId: etf, amountCents: cents }] : [])
+					],
+					bookingDay: null,
+					dueMonths: ALL_MONTHS,
+					validFrom: null,
+					validTo: null,
+					endUncertain: false,
+					description: '',
+					loanId: null,
+					loanPart: null
+				},
+				anna,
+				NOW
+			);
+			if (!r.ok) throw new Error(r.error);
+		};
+		item('Strom', 'Haus', 10_000);
+		item('Kita', 'Kinder', 5_000);
+		item('ETF Eltern', 'Sparen', 20_000, 'transfer');
+		return { giro, etf, item };
+	}
+
+	it('ohne Einstellungen gibt es kein Ergebnis und kein Blatt im Export', () => {
+		expect(loadRetirement(db, NOW)).toBeNull();
+		const sheets = exportSheets(loadExportData(db, new Map(), NOW));
+		expect(sheets.some((s) => s.name === 'Rente')).toBe(false);
+	});
+
+	it('ohne Plan, Renten und Konten ist alles 0', () => {
+		setup();
+		const v = loadRetirement(db, NOW)!;
+		expect(v).toMatchObject({ planName: null, needCents: 0, last: '2051-09' });
+		expect(v.main).toMatchObject({ incomeCents: 0, saldoCents: 0, from: '2051-09', to: null });
+	});
+
+	it('von Hand nachgerechnet: Bedarf, Vermögen aus Sparraten, Entnahme und Saldo', () => {
+		const { etf } = plan();
+		balance(etf, 1_000_000);
+		setup({ reserveCents: 100_000, maintenanceCents: 30_000 });
+		saveRetirementExtra(db, null, { name: 'Reisen', amountCents: 20_000 }, anna, NOW);
+		saveRetirementIncome(db, null, incomeFields(), null, anna, NOW);
+		const v = loadRetirement(db, NOW)!;
+		// Strom 100 + Reisen 200 + Instandhaltung 300; Kita und Sparrate fallen weg.
+		expect(v.needCents).toBe(60_000);
+		expect(v.lines.map((l) => [l.name, l.state])).toEqual([
+			['Strom', 'keep'],
+			['Kita', 'drop'],
+			['ETF Eltern', 'drop']
+		]);
+		// 10.000 € + 297 Raten zu 200 € (12/2026 bis 08/2051) − 1.000 € Notgroschen
+		expect(v.assets).toMatchObject([
+			{ name: 'ETF-Depot', capitalCents: 1_000_000 + 297 * 20_000, rateCents: 20_000 }
+		]);
+		expect(v.assetsCents).toBe(6_840_000);
+		// Bis Anna 95 ist: 09/2051 bis 08/2079 = 336 Monate
+		expect(v.consumeUntil).toBe('2079-08');
+		expect(v.assetsDrawCents).toBe(Math.round(6_840_000 / 336));
+		// Betriebsrente 400 € − 25 %, Entnahme − 10 %
+		expect(v.main.incomeCents).toBe(30_000 + 18_321);
+		expect(v.main.saldoCents).toBe(48_321 - 60_000);
+	});
+
+	it('ohne Verzehr und ohne Ertrag über der Inflation gibt es keine Entnahme', () => {
+		const { etf } = plan();
+		balance(etf, 1_000_000);
+		setup({ consume: false });
+		const v = loadRetirement(db, NOW)!;
+		expect(v.assetsCents).toBeGreaterThan(0);
+		expect(v.assetsDrawCents).toBe(0);
+	});
+
+	it('Konten von Kindern zählen nicht, abgewählte auch nicht, Giro nie', () => {
+		account('ETF Tom', { ownerPersonId: tom.id });
+		const etf = account('ETF Eltern');
+		account('Giro', { kind: 'giro' });
+		setup();
+		const included = () => loadRetirement(db, NOW)!.assets.map((a) => [a.name, a.included]);
+		expect(new Map(included() as [string, boolean][])).toEqual(
+			new Map([
+				['ETF Tom', false],
+				['ETF Eltern', true]
+			])
+		);
+		setRetirementAccount(db, etf, false, anna, NOW);
+		expect(included().every(([, on]) => on === false)).toBe(true);
+	});
+
+	it('ein später angelegter Posten ist offen und zählt noch nicht', () => {
+		const { item } = plan();
+		setup();
+		item('Fitnessstudio', 'Haus', 2_990);
+		const v = loadRetirement(db, NOW)!;
+		expect(v.lines.find((l) => l.name === 'Fitnessstudio')?.state).toBe('open');
+		expect(v.needCents).toBe(10_000);
+	});
+
+	it('gesetzliche Rente mit Abschlag und Hinweis auf eine alte Renteninformation', () => {
+		setup({}, [personFields(anna.id, '1984-08-14', { retireAgeMonths: 65 * 12 })]);
+		saveRetirementIncome(
+			db,
+			null,
+			incomeFields({
+				kind: 'statutory',
+				amountCents: 148_000,
+				reachedCents: 69_000,
+				statedOn: '2024-05-12'
+			}),
+			null,
+			anna,
+			NOW
+		);
+		const [i] = loadRetirement(db, NOW)!.incomes;
+		expect(i).toMatchObject({ from: '2049-09', outdated: true });
+		expect(i.adjustment).toBeCloseTo(-0.072);
+		// 328 Monate vom Brief bis zur Regelaltersgrenze, davon 304 mit Beiträgen
+		expect(i.grossCents).toBe(Math.round((69_000 + (79_000 * 304) / 328) * 0.928));
+	});
+
+	it('eine einmalige Auszahlung geht ins Vermögen statt in die Einnahmen', () => {
+		setup();
+		saveRetirementIncome(
+			db,
+			null,
+			incomeFields({ kind: 'private', payout: 'once', amountCents: 3_360_000 }),
+			null,
+			anna,
+			NOW
+		);
+		const v = loadRetirement(db, NOW)!;
+		expect(v.assetsCents).toBe(3_360_000);
+		expect(v.main.incomes).toMatchObject([{ id: 'assets', grossCents: 10_000 }]);
+	});
+
+	it('Miete und private Krankenversicherung nach Zuschuss kommen aus den Einstellungen', () => {
+		setup({ housing: 'rent', rentCents: 115_000, maintenanceCents: 35_000 }, [
+			personFields(anna.id, '1984-08-14', {
+				insurance: 'private',
+				insuranceCents: 62_000,
+				insuranceSubsidyCents: 12_000,
+				insuranceGrowthMilliPct: 0
+			})
+		]);
+		const v = loadRetirement(db, NOW)!;
+		expect(v.settingCosts.map((c) => [c.name, c.cents])).toEqual([
+			['Miete', 115_000],
+			['Private Krankenversicherung Anna', 50_000]
+		]);
+		expect(v.needCents).toBe(165_000);
+	});
+
+	it('Fixture: Kredit endet vor der Rente, Übergangszeit mit Gehalt, Altersvorsorge zählt', () => {
+		const persons = new Map([
+			['Anna', anna.id],
+			['Ben', ben.id],
+			['Tom', tom.id]
+		]);
+		const seeded = seedFinanceFixture(db, anna, persons, NOW);
+		seedSavingsFixture(db, anna, seeded);
+		seedLoanFixture(db, anna, seeded);
+		seedPensionFixture(db, anna, seeded, persons, NOW);
+		seedRetirementFixture(db, anna, persons, NOW);
+		const v = loadRetirement(db, NOW)!;
+		expect([v.first, v.last]).toEqual(['2053-04', '2055-05']);
+		expect(v.phases.map((p) => p.kind)).toEqual(['transition', 'retired']);
+		expect(v.phases[0]).toMatchObject({ salaryCents: 250_000, working: ['Anna'] });
+		expect(v.phases[0].savingCents).toBeGreaterThan(0);
+		expect(v.loans[0].end! < v.last).toBe(true);
+		expect(v.lines.some((l) => l.reason.startsWith('Kredit endet'))).toBe(true);
+		expect(v.lines.some((l) => l.state === 'open')).toBe(false);
+		expect(v.main.incomes.map((i) => i.group)).toEqual(
+			expect.arrayContaining(['statutory', 'company', 'pension_account', 'assets'])
+		);
+		expect(v.incomes.filter((i) => i.outdated)).toHaveLength(1);
+		// Der Export nutzt dieselbe Rechnung.
+		const sheet = exportSheets(loadExportData(db, persons, NOW)).find((s) => s.name === 'Rente')!;
+		expect(sheet.rows).toContainEqual(
+			expect.arrayContaining([
+				'ab 05/2055',
+				{ euro: v.main.needCents },
+				{ euro: v.main.incomeCents },
+				{ euro: v.main.saldoCents }
+			])
+		);
+		// 1 % weniger Rendite verschlechtert den Saldo spürbar.
+		expect(lowerReturnEffect(db, v, NOW)).toBeLessThan(-1_000);
+		// Gehälter aus dem Plan als Vorschlag, Personen ohne eigene Einnahme bekommen 0.
+		const salaries = salarySuggestions(db, [anna, ben, tom], NOW);
+		expect(salaries.get(ben.id)).toBeGreaterThan(0);
+		expect(salaries.get(tom.id)).toBe(0);
+	});
+});
+
+describe('Formulare', () => {
+	const settingsForm = (extra: Record<string, string> = {}) =>
+		form({
+			consume: 'yes',
+			consumeUntilAge: '95',
+			reserve: '10.000',
+			housing: 'owned',
+			inflation: '2,0',
+			returnBefore: '5',
+			'birthDate-a': '1984-08-14',
+			'retireYears-a': '67',
+			'insurance-a': 'statutory',
+			...extra
+		});
+
+	it('Einstellungen: Personen ohne Geburtsdatum zählen nicht mit', () => {
+		const r = parseRetirementSettings(settingsForm({ loaded: '5' }), ['a', 'b']);
+		expect(r.errors).toEqual({});
+		expect(r.loaded).toBe(5);
+		expect(r.fields?.settings).toMatchObject({
+			consume: true,
+			reserveCents: 1_000_000,
+			inflationMilliPct: 2000,
+			returnBeforeMilliPct: 5000
+		});
+		expect(r.fields?.persons).toMatchObject([
+			{ personId: 'a', retireAgeMonths: 804, salaryCents: null, insuranceCents: 0 }
+		]);
+	});
+
+	it('Einstellungen: private Krankenversicherung braucht einen Beitrag', () => {
+		const base = { 'insurance-a': 'private', 'salary-a': '2.500' };
+		expect(parseRetirementSettings(settingsForm(base), ['a']).errors).toHaveProperty([
+			'insuranceAmount-a'
+		]);
+		const r = parseRetirementSettings(
+			settingsForm({ ...base, 'insuranceAmount-a': '620', 'insuranceSubsidy-a': '120' }),
+			['a']
+		);
+		expect(r.fields?.persons[0]).toMatchObject({
+			insuranceCents: 62_000,
+			insuranceSubsidyCents: 12_000,
+			salaryCents: 250_000
+		});
+	});
+
+	it('Einstellungen: Fehler stehen am Feld', () => {
+		const r = parseRetirementSettings(
+			settingsForm({
+				consume: 'x',
+				consumeUntilAge: '40',
+				reserve: '-5',
+				maintenance: 'viel',
+				inflation: '99',
+				'birthDate-a': '2020-01-01',
+				'retireYears-a': '30',
+				loaded: 'abc'
+			}),
+			['a']
+		);
+		expect(r.fields).toBeNull();
+		expect(Object.keys(r.errors).sort()).toEqual([
+			'birthDate-a',
+			'consume',
+			'consumeUntilAge',
+			'form',
+			'inflation',
+			'maintenance',
+			'reserve',
+			'retireYears-a'
+		]);
+		expect(parseRetirementSettings(settingsForm(), ['b']).errors.form).toMatch(/mindestens/);
+	});
+
+	it('gesetzliche Rente: beide Beträge und das Datum des Briefs sind nötig', () => {
+		const base = { kind: 'statutory', personId: 'a', amount: '1.480', reached: '690' };
+		const ok = parseRetirementIncome(form({ ...base, statedOn: '2026-05-12' }), ['a']);
+		expect(ok.fields).toMatchObject({
+			name: 'Gesetzliche Rente',
+			amountCents: 148_000,
+			reachedCents: 69_000,
+			valueBasis: 'today',
+			payout: 'monthly'
+		});
+		expect(parseRetirementIncome(form(base), ['a']).errors).toHaveProperty('statedOn');
+		expect(
+			parseRetirementIncome(form({ ...base, reached: '1.500', statedOn: '2026-05-12' }), ['a'])
+				.errors
+		).toHaveProperty('reached');
+	});
+
+	it('andere Einnahme: Name ergänzt sich aus der Art, Fehler stehen am Feld', () => {
+		const ok = parseRetirementIncome(
+			form({
+				kind: 'company',
+				personId: 'a',
+				amount: '420',
+				valueBasis: 'start',
+				payout: 'monthly',
+				growth: '1'
+			}),
+			['a']
+		);
+		expect(ok.fields).toMatchObject({ name: 'Betriebsrente', growthMilliPct: 1000 });
+		const bad = parseRetirementIncome(
+			form({
+				kind: 'other',
+				personId: 'z',
+				name: 'x'.repeat(61),
+				note: 'x'.repeat(501),
+				amount: '0',
+				fromMonth: '2049',
+				statedOn: 'gestern'
+			}),
+			['a']
+		);
+		expect(Object.keys(bad.errors).sort()).toEqual([
+			'amount',
+			'fromMonth',
+			'name',
+			'note',
+			'payout',
+			'personId',
+			'statedOn',
+			'valueBasis'
+		]);
+	});
+
+	it('Zuordnung eines Postens: der Betrag ist nur bei „anderer Betrag“ nötig', () => {
+		expect(parseItemRule(form({ key: ' Strom ', mode: 'keep', amount: 'x' }))).toMatchObject({
+			key: 'strom',
+			fields: { mode: 'keep', amountCents: null }
+		});
+		expect(parseItemRule(form({ key: 'strom', mode: 'amount' })).error).not.toBe('');
+		expect(parseItemRule(form({ key: 'strom', mode: 'amount', amount: '80' })).fields).toEqual({
+			mode: 'amount',
+			amountCents: 8_000
+		});
+		expect(parseItemRule(form({ key: 'strom', mode: 'x' })).fields).toBeNull();
+	});
+
+	it('zusätzlicher Bedarf braucht Namen und Betrag', () => {
+		expect(parseRetirementExtra(form({ name: 'Reisen', amount: '200' })).fields).toEqual({
+			name: 'Reisen',
+			amountCents: 20_000
+		});
+		expect(Object.keys(parseRetirementExtra(form({})).errors)).toEqual(['name', 'amount']);
+		expect(parseRetirementExtra(form({ name: 'x'.repeat(61), amount: '1' })).errors).toHaveProperty(
+			'name'
+		);
+	});
+
+	it('pauschale Abzüge bis 60 %, leer heißt 0', () => {
+		expect(parseDeductions(form({ statutory: '19,5', loaded: '7' }))).toMatchObject({
+			loaded: 7,
+			fields: { statutory: 1950, company: 0 }
+		});
+		expect(parseDeductions(form({ assets: '61' })).errors).toHaveProperty('assets');
+	});
+});

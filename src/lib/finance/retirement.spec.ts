@@ -1,0 +1,361 @@
+import { describe, expect, it } from 'vitest';
+import {
+	ageLabel,
+	growth,
+	inPrices,
+	isBirthDate,
+	itemKey,
+	mainPhase,
+	monthAtAge,
+	monthsBetween,
+	needAt,
+	needLines,
+	oneOf,
+	phases,
+	standardAgeMonths,
+	statutoryPension,
+	suggestItem,
+	toReal,
+	verdict,
+	withdrawal,
+	type PlanCost,
+	type RetirementInput
+} from './retirement.ts';
+
+/** Issue #153, Stufe 1. Referenzwerte aus einer Python-Nachrechnung; nur erfundene Daten. */
+
+const cost = (name: string, extra: Partial<PlanCost> = {}): PlanCost => ({
+	name,
+	transfer: false,
+	category: 'Haus',
+	saving: false,
+	cents: 10_000,
+	validTo: null,
+	...extra
+});
+
+describe('Rentenbeginn', () => {
+	it.each([
+		[1946, 780],
+		[1947, 781],
+		[1958, 792],
+		[1959, 794],
+		[1963, 802],
+		[1964, 804],
+		[1990, 804]
+	])('Regelaltersgrenze für Jahrgang %i: %i Monate', (year, months) => {
+		expect(standardAgeMonths(year)).toBe(months);
+	});
+
+	it('die Rente beginnt im Monat nach dem Geburtstag', () => {
+		expect(monthAtAge('1984-08-14', 804)).toBe('2051-09');
+		expect(monthAtAge('1984-12-31', 804)).toBe('2052-01');
+	});
+
+	it('wer am Ersten geboren ist, vollendet das Lebensjahr am Tag davor', () => {
+		expect(monthAtAge('1984-08-01', 804)).toBe('2051-08');
+	});
+
+	it('Alter in Worten', () => {
+		expect(ageLabel(804)).toBe('67');
+		expect(ageLabel(781)).toBe('65 und 1 Monat');
+		expect(ageLabel(786)).toBe('65 und 6 Monaten');
+	});
+
+	it('Geburtsdatum nur als gültiger Tag von 1930 bis 2004', () => {
+		expect(isBirthDate('1984-02-29')).toBe(true);
+		expect(isBirthDate('1985-02-29')).toBe(false);
+		expect(isBirthDate('1929-12-31')).toBe(false);
+		expect(isBirthDate('2005-01-01')).toBe(false);
+		expect(isBirthDate('14.08.1984')).toBe(false);
+	});
+});
+
+describe('Kaufkraft', () => {
+	it('Monate zwischen zwei Monaten, auch rückwärts', () => {
+		expect(monthsBetween('2026-12', '2027-01')).toBe(1);
+		expect(monthsBetween('2027-01', '2026-11')).toBe(-2);
+	});
+
+	it('420 € im April 2049 sind bei 2 % Inflation Ende 2026 etwa 270 € wert', () => {
+		expect(Math.round(toReal(42_000, '2049-04', '2026-12', 2000))).toBe(26_989);
+	});
+
+	it('Umrechnung in Euro des Jahres hebt die Umrechnung in Kaufkraft auf', () => {
+		expect(inPrices(26_989, '2049-04', '2026-12', 2000, true)).toBe(42_001);
+		expect(inPrices(26_989, '2049-04', '2026-12', 2000, false)).toBe(26_989);
+	});
+
+	it('ohne Steigerung bleibt der Wert', () => {
+		expect(growth(0, 300)).toBe(1);
+	});
+});
+
+describe('Gesetzliche Rente', () => {
+	const base = {
+		amountCents: 148_000,
+		reachedCents: 69_000,
+		statedMonth: '2026-05',
+		standardMonth: '2051-09'
+	};
+
+	it('zur Regelaltersgrenze gilt der Wert aus dem Brief', () => {
+		expect(statutoryPension({ ...base, startMonth: '2051-09' })).toEqual({
+			cents: 148_000,
+			adjustment: 0
+		});
+	});
+
+	it('zwei Jahre früher: weniger Beiträge und 7,2 % Abschlag', () => {
+		const r = statutoryPension({ ...base, startMonth: '2049-09' });
+		expect(r.adjustment).toBeCloseTo(-0.072);
+		expect(r.cents).toBe(131_556);
+	});
+
+	it('ein Jahr später: mehr Beiträge und 6 % Zuschlag', () => {
+		const r = statutoryPension({ ...base, startMonth: '2052-09' });
+		expect(r.adjustment).toBeCloseTo(0.06);
+		expect(r.cents).toBe(160_186);
+	});
+
+	it('ein Brief nach der Regelaltersgrenze zählt unverändert', () => {
+		const r = statutoryPension({
+			...base,
+			statedMonth: '2051-10',
+			startMonth: '2051-09'
+		});
+		expect(r.cents).toBe(148_000);
+	});
+});
+
+describe('Bedarf aus dem Plan', () => {
+	const start = '2051-09';
+
+	it.each<[string, PlanCost, boolean, string]>([
+		[
+			'Sparrate',
+			cost('ETF', { saving: true, transfer: true }),
+			false,
+			'Sparen endet mit der Rente'
+		],
+		[
+			'Umbuchung',
+			cost('Dauerauftrag', { transfer: true }),
+			false,
+			'Umbuchung zwischen euren Konten'
+		],
+		['Kredit', cost('Rate', { loanEnd: '2046-09' }), false, 'Kredit endet 09/2046'],
+		['befristeter Posten', cost('Zeitung', { validTo: '2027-06' }), false, 'endet 06/2027'],
+		['Kinder', cost('Hort', { category: 'Kinder' }), false, 'Kinder sind dann erwachsen'],
+		['Berufsunfähigkeit', cost('Berufsunfähigkeit Anna'), false, 'nur im Berufsleben'],
+		['Risikoleben', cost('Risikolebensversicherung'), false, 'nur bis zur Rente'],
+		['alles andere', cost('Strom'), true, '']
+	])('Vorschlag für %s', (_, c, keep, reason) => {
+		expect(suggestItem(c, start, 'owned')).toMatchObject({ keep, reason });
+	});
+
+	it('eine Kategorie „Kindle“ ist nicht „Kinder“', () => {
+		expect(suggestItem(cost('Abo', { category: 'Kindle' }), start, 'owned').keep).toBe(true);
+	});
+
+	it('ein Posten, der erst in der Rente endet, zählt bis dahin', () => {
+		expect(suggestItem(cost('Leasing', { validTo: '2055-01' }), start, 'owned')).toEqual({
+			keep: true,
+			reason: 'bis 01/2055',
+			until: '2055-01'
+		});
+	});
+
+	it('ein Kredit über den Rentenbeginn hinaus richtet sich nach „Wohnen“', () => {
+		const c = cost('Rate', { loanEnd: '2053-06' });
+		expect(suggestItem(c, start, 'loan')).toMatchObject({ keep: true, until: '2053-06' });
+		expect(suggestItem(c, start, 'owned').keep).toBe(false);
+		expect(suggestItem(c, start, 'rent').reason).toBe('ihr wohnt dann zur Miete');
+		expect(suggestItem(cost('Rate', { loanEnd: null }), start, 'loan')).toMatchObject({
+			keep: true,
+			until: null
+		});
+	});
+
+	it('ein neuer Posten ist offen und zählt nicht, Umbuchungen und Sparraten sind es nie', () => {
+		const lines = needLines(
+			[cost('Fitnessstudio'), cost('Dauerauftrag', { transfer: true })],
+			new Map(),
+			start,
+			'owned'
+		);
+		expect(lines.map((l) => [l.name, l.state, l.cents])).toEqual([
+			['Fitnessstudio', 'open', 0],
+			['Dauerauftrag', 'drop', 0]
+		]);
+	});
+
+	it('eigene Zuordnungen gehen dem Vorschlag vor', () => {
+		const lines = needLines(
+			[cost('Hort', { category: 'Kinder' }), cost('Essen'), cost('Strom'), cost('Auto')],
+			new Map([
+				['hort', { mode: 'keep', amountCents: null }],
+				['essen', { mode: 'amount', amountCents: 8_000 }],
+				['strom', { mode: 'drop', amountCents: null }],
+				['auto', { mode: 'auto', amountCents: null }]
+			]),
+			start,
+			'owned'
+		);
+		expect(lines.map((l) => [l.state, l.cents])).toEqual([
+			['keep', 10_000],
+			['keep', 8_000],
+			['drop', 0],
+			['keep', 10_000]
+		]);
+	});
+
+	it('die Zuordnung hängt am Namen, gleichnamige Posten zählen zusammen', () => {
+		expect(itemKey('  Strom   Haus ')).toBe('strom haus');
+		const lines = needLines(
+			[cost('Strom'), cost('strom')],
+			new Map([['strom', { mode: 'auto', amountCents: null }]]),
+			start,
+			'owned'
+		);
+		expect(lines).toHaveLength(1);
+		expect(lines[0].cents).toBe(20_000);
+	});
+
+	it('Bedarf mit eigener Steigerung wächst in heutiger Kaufkraft nur um die Differenz', () => {
+		const flat = { cents: 10_000, growthMilliPct: null, from: null, until: null };
+		const rent = { ...flat, growthMilliPct: 4000 };
+		expect(needAt([flat], '2036-12', '2026-12', 2000)).toBe(10_000);
+		expect(needAt([rent], '2036-12', '2026-12', 2000)).toBe(12_143);
+	});
+
+	it('Bedarf zählt nur von „ab“ bis „bis“', () => {
+		const c = { cents: 10_000, growthMilliPct: null, from: '2030-01', until: '2030-02' };
+		const at = (m: string) => needAt([c], m, '2026-12', 0);
+		expect([at('2029-12'), at('2030-01'), at('2030-02'), at('2030-03')]).toEqual([
+			0, 10_000, 10_000, 0
+		]);
+	});
+});
+
+describe('Entnahme', () => {
+	it('Verzehr: 200.000 € reichen 28 Jahre für 679,96 € im Monat (3 % Rendite, 2 % Inflation)', () => {
+		expect(withdrawal(20_000_000, 3000, 2000, 336)).toBe(67_996);
+	});
+
+	it('Rendite gleich Inflation: einfach geteilt', () => {
+		expect(withdrawal(12_000_000, 2000, 2000, 120)).toBe(100_000);
+	});
+
+	it('Rendite unter der Inflation: das Vermögen verliert Kaufkraft', () => {
+		expect(withdrawal(10_000_000, 2000, 2500, 300)).toBe(31_344);
+	});
+
+	it('kein Verzehr: nur der Ertrag über der Inflation, nie negativ', () => {
+		expect(withdrawal(20_000_000, 3000, 2000, null)).toBe(16_254);
+		expect(withdrawal(20_000_000, 2000, 2500, null)).toBe(0);
+	});
+
+	it('ohne Vermögen oder ohne Laufzeit gibt es keine Entnahme', () => {
+		expect(withdrawal(0, 3000, 2000, 336)).toBe(0);
+		expect(withdrawal(-5, 3000, 2000, null)).toBe(0);
+		expect(withdrawal(10_000, 3000, 2000, 0)).toBe(0);
+	});
+});
+
+describe('Zeitabschnitte', () => {
+	const input: RetirementInput = {
+		now: '2026-12',
+		inflation: 0,
+		persons: [
+			{
+				id: 'a',
+				name: 'Anna',
+				birthDate: '1984-08-14',
+				start: '2051-09',
+				salaryCents: 352_000
+			},
+			{ id: 'b', name: 'Ben', birthDate: '1982-03-03', start: '2049-04', salaryCents: null }
+		],
+		incomes: [
+			{
+				id: 'gb',
+				personId: 'b',
+				label: 'Gesetzliche Rente Ben',
+				group: 'statutory',
+				from: '2049-04',
+				grossCents: 104_000,
+				growthMilliPct: null,
+				deductBp: 2000
+			},
+			{
+				id: 'ga',
+				personId: 'a',
+				label: 'Gesetzliche Rente Anna',
+				group: 'statutory',
+				from: '2051-09',
+				grossCents: 148_000,
+				growthMilliPct: null,
+				deductBp: 2000
+			}
+		],
+		costs: [
+			{ cents: 200_000, growthMilliPct: null, from: null, until: null },
+			{ cents: 50_000, growthMilliPct: null, from: null, until: '2055-12' }
+		],
+		savingAt: () => 40_000
+	};
+
+	it('Übergang mit Gehalt und Sparrate, dann beide in Rente, dann ohne Kredit', () => {
+		const list = phases(input);
+		expect(list.map((p) => [p.from, p.to, p.kind, p.needCents, p.saldoCents])).toEqual([
+			['2049-04', '2051-08', 'transition', 250_000, 83_200 + 352_000 - 250_000 - 40_000],
+			['2051-09', '2055-12', 'retired', 250_000, 83_200 + 118_400 - 250_000],
+			['2056-01', null, 'retired', 200_000, 83_200 + 118_400 - 200_000]
+		]);
+		expect(list[0]).toMatchObject({ retired: ['Ben'], working: ['Anna'] });
+		expect(mainPhase(list).from).toBe('2051-09');
+	});
+
+	it('ohne Gehalt der arbeitenden Person bleibt der Saldo der Übergangszeit offen', () => {
+		const [anna, ben] = input.persons;
+		const list = phases({ ...input, persons: [{ ...anna, salaryCents: null }, ben] });
+		expect(list[0].saldoCents).toBeNull();
+		expect(list[1].saldoCents).not.toBeNull();
+	});
+
+	it('eine Rente ohne Steigerung verliert mit der Zeit Kaufkraft', () => {
+		const list = phases({
+			...input,
+			inflation: 2000,
+			persons: [input.persons[1]],
+			incomes: [{ ...input.incomes[0], growthMilliPct: 0, deductBp: 0 }],
+			costs: [{ cents: 1, growthMilliPct: null, from: null, until: '2059-03' }]
+		});
+		expect(list[0].incomeCents).toBe(104_000);
+		expect(list[1].incomeCents).toBe(Math.round(104_000 / 1.02 ** 10));
+	});
+
+	it('wer schon in Rente ist: die Rechnung beginnt heute', () => {
+		const list = phases({
+			...input,
+			persons: [{ ...input.persons[1], start: '2020-01' }],
+			incomes: [{ ...input.incomes[0], from: '2020-01' }]
+		});
+		expect(list[0].from).toBe('2026-12');
+		expect(list[0].kind).toBe('retired');
+	});
+});
+
+describe('Anzeige', () => {
+	it('der Saldo wird auf 10 € gerundet; ein paar Euro minus sind keine Lücke', () => {
+		expect(verdict(-7_000)).toEqual({ tone: 'short', roundedCents: -7_000 });
+		expect(verdict(-400)).toEqual({ tone: 'ok', roundedCents: 0 });
+		expect(verdict(16_320)).toEqual({ tone: 'ok', roundedCents: 16_000 });
+	});
+
+	it('unbekannte gespeicherte Werte fallen auf den Standard zurück', () => {
+		expect(oneOf(['a', 'b'] as const, 'b', 'a')).toBe('b');
+		expect(oneOf(['a', 'b'] as const, 'x', 'a')).toBe('a');
+	});
+});

@@ -69,7 +69,7 @@ export interface PlanData {
 	items: Map<string, PlanItem[]>;
 }
 
-function loadPlanData(db: Db, now: Date): PlanData {
+export function loadPlanData(db: Db, now: Date): PlanData {
 	return { versions: listVersions(db, now), items: itemsByPlan(listAllItems(db)) };
 }
 

@@ -27,6 +27,15 @@ import { listCategories } from './categories.ts';
 import { createItem, createVersion, getItem, itemValues, listItems, updateItem } from './plans.ts';
 import { parseItemForm, type ItemFields } from './parse.ts';
 import { applyTemplate, listSubsidyModels, savePension, savePensionYear } from './pension.ts';
+import { itemKey } from '../../finance/retirement.ts';
+import {
+	assignItems,
+	DEFAULT_SETTINGS,
+	saveRetirementExtra,
+	saveRetirementIncome,
+	saveRetirementSettings
+} from './retirement.ts';
+import { planCosts } from './retirement-view.ts';
 
 export interface SeededFinance {
 	accounts: Map<string, string>;
@@ -365,4 +374,94 @@ export function seedPensionFixture(
 	);
 	if (!year.ok) throw new Error(year.error);
 	return { avd, fruehstart };
+}
+
+/**
+ * Rentenrechnung (Issue #153): Anna und Ben mit gesetzlicher Rente, Betriebsrente von Ben,
+ * zusätzlichem Bedarf und einem Posten mit anderem Betrag. Alle Werte sind erfunden.
+ */
+export function seedRetirementFixture(
+	db: Db,
+	actor: Actor,
+	persons: Map<string, string>,
+	now = new Date('2026-12-18T10:00:00Z')
+): void {
+	const check = (r: { ok: boolean; error?: string }) => {
+		if (!r.ok) throw new Error(r.error);
+	};
+	const anna = persons.get('Anna')!;
+	const ben = persons.get('Ben')!;
+	const { costs } = planCosts(db, now);
+	const person = {
+		retireAgeMonths: 67 * 12,
+		insurance: 'statutory' as const,
+		insuranceCents: 0,
+		insuranceSubsidyCents: 0,
+		insuranceGrowthMilliPct: 4000
+	};
+	check(
+		saveRetirementSettings(
+			db,
+			{
+				settings: { ...DEFAULT_SETTINGS, reserveCents: 1_000_000, maintenanceCents: 35_000 },
+				persons: [
+					{ ...person, personId: anna, birthDate: '1988-04-12', salaryCents: 250_000 },
+					{ ...person, personId: ben, birthDate: '1986-03-03', salaryCents: 310_000 }
+				]
+			},
+			null,
+			costs.map((c) => itemKey(c.name)),
+			actor,
+			now
+		)
+	);
+	const income = {
+		reachedCents: null,
+		statedOn: null,
+		valueBasis: 'today' as const,
+		payout: 'monthly' as const,
+		fromMonth: null,
+		growthMilliPct: 0,
+		note: ''
+	};
+	const statutory = { ...income, kind: 'statutory' as const, name: 'Gesetzliche Rente' };
+	const add = (f: Parameters<typeof saveRetirementIncome>[2]) =>
+		check(saveRetirementIncome(db, null, f, null, actor, now));
+	add({
+		...statutory,
+		personId: anna,
+		amountCents: 148_000,
+		reachedCents: 69_000,
+		statedOn: '2026-05-12'
+	});
+	add({
+		...statutory,
+		personId: ben,
+		amountCents: 130_000,
+		reachedCents: 72_000,
+		statedOn: '2024-06-10'
+	});
+	add({
+		...income,
+		personId: ben,
+		kind: 'company',
+		name: 'Betriebsrente',
+		amountCents: 42_000,
+		valueBasis: 'start',
+		growthMilliPct: 1000
+	});
+	check(saveRetirementExtra(db, null, { name: 'Reisen', amountCents: 20_000 }, actor, now));
+	check(saveRetirementExtra(db, null, { name: 'Gesundheit', amountCents: 8_000 }, actor, now));
+	const first = costs.find((c) => !c.transfer && c.loanEnd === undefined);
+	if (first) {
+		check(
+			assignItems(
+				db,
+				[{ key: itemKey(first.name), name: first.name }],
+				{ mode: 'amount', amountCents: Math.round((first.cents * 3) / 4) },
+				actor,
+				now
+			)
+		);
+	}
 }

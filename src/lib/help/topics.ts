@@ -262,6 +262,32 @@ export const HELP_TOPICS: Record<string, HelpTopic> = {
 		key: 'abschnitte',
 		title: 'Abschnitt'
 	},
+	'/(app)/finanzen/rente': { area: 'finanzen', key: 'rente', title: 'Rente' },
+	'/(app)/finanzen/rente/einstellungen': {
+		area: 'finanzen',
+		key: 'renteeinstellungen',
+		title: 'Einstellungen der Rente'
+	},
+	'/(app)/finanzen/rente/bedarf': {
+		area: 'finanzen',
+		key: 'rentebedarf',
+		title: 'Bedarf in der Rente'
+	},
+	'/(app)/finanzen/rente/einnahmen': {
+		area: 'finanzen',
+		key: 'renteeinnahmen',
+		title: 'Einnahmen in der Rente'
+	},
+	'/(app)/finanzen/rente/einnahmen/neu': {
+		area: 'finanzen',
+		key: 'renteeinnahme',
+		title: 'Neue Einnahme'
+	},
+	'/(app)/finanzen/rente/einnahmen/[id]': {
+		area: 'finanzen',
+		key: 'renteeinnahme',
+		title: 'Einnahme bearbeiten'
+	},
 	'/(app)/finanzen/kategorien': { area: 'finanzen', key: 'kategorien', title: 'Kategorien' },
 	'/(app)/finanzen/export': { area: 'finanzen', key: 'export', title: 'Export' },
 	'/(app)/finanzen/protokoll': { area: 'finanzen', key: 'protokoll', title: 'Protokoll' },

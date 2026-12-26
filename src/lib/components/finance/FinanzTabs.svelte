@@ -1,10 +1,10 @@
-<!-- Unterbereiche der Finanzen (Issue #114, U-1): Übersicht · Plan · Konten · Kredite. Muster
-     wie EssenTabs. -->
+<!-- Unterbereiche der Finanzen (Issue #114, U-1): Übersicht · Plan · Konten · Kredite ·
+     Rente (Issue #153). Muster wie EssenTabs. -->
 <script lang="ts">
 	import { resolve } from '$app/paths';
 
 	interface Props {
-		active: 'uebersicht' | 'plan' | 'konten' | 'kredite';
+		active: 'uebersicht' | 'plan' | 'konten' | 'kredite' | 'rente';
 	}
 
 	let { active }: Props = $props();
@@ -13,7 +13,8 @@
 		{ key: 'uebersicht', label: 'Übersicht', href: resolve('/(app)/finanzen') },
 		{ key: 'plan', label: 'Plan', href: resolve('/(app)/finanzen/plan') },
 		{ key: 'konten', label: 'Konten', href: resolve('/(app)/finanzen/konten') },
-		{ key: 'kredite', label: 'Kredite', href: resolve('/(app)/finanzen/kredite') }
+		{ key: 'kredite', label: 'Kredite', href: resolve('/(app)/finanzen/kredite') },
+		{ key: 'rente', label: 'Rente', href: resolve('/(app)/finanzen/rente') }
 	] as const;
 </script>
 

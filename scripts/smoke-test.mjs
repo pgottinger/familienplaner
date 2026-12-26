@@ -845,6 +845,11 @@ try {
 		['GET', '/finanzen/foerdermodelle'],
 		['GET', '/finanzen/foerdermodelle/__data.json'],
 		['POST', '/finanzen/foerdermodelle?/template'],
+		['GET', '/finanzen/rente'],
+		['GET', '/finanzen/rente/__data.json'],
+		['POST', '/finanzen/rente/einstellungen'],
+		['POST', '/finanzen/rente/bedarf?/saveExtra'],
+		['POST', '/finanzen/rente/einnahmen/neu?/save'],
 		['POST', '/api/finanzen/aktiv']
 	]) {
 		await check('Finanzen', `Kind: ${method} ${path} → 403`, async () => {
@@ -1477,6 +1482,65 @@ try {
 		benPlanPath = res.headers.get('location') ?? '';
 		expect(res.status === 303 && benPlanPath.startsWith('/schule/plan/'), `Plan: ${res.status}`);
 	});
+	// --- Rente (Issue #153) ---
+	await check('Rente', 'Ohne Einstellungen: Einrichten, Bedarf leitet dorthin um', async () => {
+		const html = await (await request('/finanzen/rente')).text();
+		expect(html.includes('Reicht das Geld in der Rente?'), 'Leerer Zustand fehlt');
+		const need = await request('/finanzen/rente/bedarf');
+		expect(need.headers.get('location') === '/finanzen/rente/einstellungen', `${need.status}`);
+	});
+	await check('Rente', 'Einstellungen speichern, gesetzliche Rente eintragen', async () => {
+		const setup = await request('/finanzen/rente/einstellungen', {
+			form: {
+				loaded: '',
+				consume: 'yes',
+				consumeUntilAge: '95',
+				reserve: '',
+				housing: 'owned',
+				inflation: '2',
+				pensionGrowth: '2',
+				returnBefore: '5',
+				returnAfter: '3',
+				[`birthDate-${personId}`]: '1984-08-14',
+				[`retireYears-${personId}`]: '67',
+				[`retireMonths-${personId}`]: '0',
+				[`insurance-${personId}`]: 'statutory'
+			}
+		});
+		expect(setup.status === 303, `Einstellungen: Status ${setup.status}`);
+		const income = await request('/finanzen/rente/einnahmen/neu?/save', {
+			form: {
+				kind: 'statutory',
+				personId,
+				reached: '690,00',
+				amount: '1.480,00',
+				statedOn: '2026-05-12'
+			}
+		});
+		expect(income.status === 303, `Einnahme: Status ${income.status}`);
+		const list = await (await request('/finanzen/rente/einnahmen')).text();
+		ids.retirementIncome = firstId(list, 'rente/einnahmen/');
+		expect(ids.retirementIncome, 'Einnahme fehlt in der Liste');
+		const result = await (await request('/finanzen/rente')).text();
+		expect(result.includes('09/2051'), 'Rentenbeginn fehlt im Ergebnis');
+		expect(result.includes('Gesetzliche Rente'), 'Rente fehlt im Ergebnis');
+	});
+	await check('Rente', 'Bedarf: Posten anlegen, löschen und mit „Rückgängig“ zurück', async () => {
+		const path = '/finanzen/rente/bedarf';
+		const add = await request(`${path}?/saveExtra`, {
+			form: { name: 'Smoke-Reisen', amount: '200,00' }
+		});
+		expect(add.status === 200, `Anlegen: Status ${add.status}`);
+		const html = await (await request(path)).text();
+		const id = /name="id" value="([0-9a-f-]{36})"/.exec(html)?.[1];
+		expect(html.includes('Smoke-Reisen') && id, 'Posten fehlt');
+		const del = await (await request(`${path}?/deleteExtra`, { form: { id } })).text();
+		const token = /name="token" value="([0-9a-f-]{36})"/.exec(del)?.[1];
+		expect(token, 'Rückgängig fehlt');
+		const restore = await request(`${path}?/restoreExtra`, { form: { token } });
+		expect(restore.status === 200, `Rückgängig: Status ${restore.status}`);
+		expect((await (await request(path)).text()).includes('Smoke-Reisen'), 'nicht zurück');
+	});
 	// --- Detailseiten (Issue #69): Testdaten über Form Actions, dann jede Seite mit Parametern ---
 	await check('Detailseiten', 'Einkaufsliste mit Artikel und Stammartikel anlegen', async () => {
 		const list = await request('/einkauf?/create', { form: { name: 'Smoke-Markt' } });
@@ -1581,6 +1645,7 @@ try {
 		'/finanzen/kredite/[id]/sondertilgungen/[sid]': `${loan}/sondertilgungen/${ids.special}`,
 		'/finanzen/kredite/[id]/sondertilgungen/neu': `${loan}/sondertilgungen/neu`,
 		'/finanzen/plan/posten/[id]': `/finanzen/plan/posten/${ids.planItem}`,
+		'/finanzen/rente/einnahmen/[id]': `/finanzen/rente/einnahmen/${ids.retirementIncome}`,
 		'/finanzen/plan/versionen/[id]': `/finanzen/plan/versionen/${ids.version}`,
 		// Ohne Google-Kalender (Smoke-Test) leitet die Seite auf den Kalender um.
 		'/kalender/termin/[id]/bearbeiten': {
