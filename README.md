@@ -50,6 +50,10 @@ Die App läuft auf einem Raspberry Pi zu Hause, die Daten bleiben in Familienhan
     <td align="center"><img src="website/img/finanzen-konten.jpg" width="430" alt="Konten nach Kontoart gruppiert mit Vermögen"><br><sub>Finanzen – Konten</sub></td>
     <td align="center"><img src="website/img/finanzen-kredit.jpg" width="430" alt="Baudarlehen mit Tilgungsplan, Restschuld und Zinsersparnis"><br><sub>Finanzen – Kredit</sub></td>
   </tr>
+  <tr>
+    <td align="center"><img src="website/img/finanzen-rente.jpg" width="430" alt="Rente: Einnahmen nach Abzügen gegen den Bedarf, Vermögensverlauf und drei Szenarien"><br><sub>Finanzen – Rente</sub></td>
+    <td align="center"><img src="website/img/finanzen-frueher.jpg" width="430" alt="Vergleich der Rentenalter mit dem Betrag, der im Monat übrig bleibt"><br><sub>Finanzen – Früher in Rente</sub></td>
+  </tr>
 </table>
 
 <table>
