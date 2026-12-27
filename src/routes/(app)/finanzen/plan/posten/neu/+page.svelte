@@ -38,7 +38,7 @@
 	<title>Neuer Posten · Finanzen · Familienplaner</title>
 </svelte:head>
 
-<div class="mx-auto max-w-xl space-y-4">
+<div class="max-w-xl space-y-4">
 	<div>
 		<BackLink href="{resolve('/(app)/finanzen/plan')}?version={data.version.id}">Plan</BackLink>
 		{#if data.predecessor}

@@ -14,7 +14,7 @@
 	<title>Restschuld · {data.loan.name} · Finanzen · Familienplaner</title>
 </svelte:head>
 
-<div class="mx-auto max-w-xl space-y-4">
+<div class="max-w-xl space-y-4">
 	<div>
 		<BackLink href={listHref}>Restschuld laut Bank</BackLink>
 		<h2 class="mt-1 text-2xl font-bold">Restschuld bearbeiten</h2>

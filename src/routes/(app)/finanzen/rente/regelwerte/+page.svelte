@@ -21,7 +21,7 @@
 	<title>Regelwerte · Rente · Finanzen · Familienplaner</title>
 </svelte:head>
 
-<div class="mx-auto max-w-xl space-y-4">
+<div class="max-w-xl space-y-4">
 	<div>
 		<BackLink href={resolve('/(app)/finanzen/rente/abzuege')}>Abzüge</BackLink>
 		<div class="mt-1 flex items-center justify-between gap-2">

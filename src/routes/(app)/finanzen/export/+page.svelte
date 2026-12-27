@@ -30,7 +30,7 @@
 	<title>Export · Finanzen · Familienplaner</title>
 </svelte:head>
 
-<div class="mx-auto max-w-xl space-y-4">
+<div class="max-w-xl space-y-4">
 	<div>
 		<BackLink href={resolve('/(app)/finanzen')}>Übersicht</BackLink>
 		<h2 class="mt-1 text-2xl font-bold">Export</h2>

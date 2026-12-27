@@ -44,7 +44,7 @@
 	<title>{data.model.name} · Finanzen · Familienplaner</title>
 </svelte:head>
 
-<div class="mx-auto max-w-xl space-y-4">
+<div class="max-w-xl space-y-4">
 	<div>
 		<BackLink href={resolve('/(app)/finanzen/foerdermodelle')}>Fördermodelle</BackLink>
 		<h2 class="mt-1 text-2xl font-bold">{data.model.name}</h2>

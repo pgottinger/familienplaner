@@ -19,7 +19,7 @@
 	{#if errors[key]}<p id="{key}-error" class="mt-1 ui-field-error">{errors[key]}</p>{/if}
 {/snippet}
 
-<div class="mx-auto max-w-xl space-y-4">
+<div class="max-w-xl space-y-4">
 	<div>
 		<BackLink href={resolve('/(app)/finanzen/rente/regelwerte')}>Regelwerte</BackLink>
 		<h2 class="mt-1 text-2xl font-bold">

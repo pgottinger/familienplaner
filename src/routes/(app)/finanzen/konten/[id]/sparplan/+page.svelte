@@ -35,7 +35,7 @@
 	<title>Sparplan · {data.account.name} · Finanzen · Familienplaner</title>
 </svelte:head>
 
-<div class="mx-auto max-w-xl space-y-4">
+<div class="max-w-xl space-y-4">
 	<div class="flex items-start justify-between gap-2">
 		<div>
 			<BackLink href={resolve('/(app)/finanzen/konten/[id]', { id: data.account.id })}>

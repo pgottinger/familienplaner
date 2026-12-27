@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
 	liquidityChart,
+	liquidityFrame,
 	savingsChart,
 	savingsFrame,
 	withdrawalChart,
@@ -77,6 +78,32 @@ describe('liquidityChart', () => {
 		const chart = liquidityChart(input({ days, min: 10_00, minDate: '2027-01-11' }), FRAME);
 		// Abstand je Punkt 10 Einheiten: zum letzten mindestens 52, danach mindestens 34.
 		expect(chart.labelled).toEqual([10, 4]);
+		// Größere Schrift braucht mehr Abstand: 62,4 zum letzten, dann 40,8.
+		expect(liquidityChart(input({ days }), FRAME, 12).labelled).toEqual([10, 3]);
+	});
+
+	it('beschriftet runde Beträge innerhalb des Bereichs, auch unter null', () => {
+		const chart = liquidityChart(
+			input({
+				startCents: 1560_00,
+				days: [{ date: '2027-01-05', balance: 4980_00 }],
+				min: -1200_00,
+				undated: -1200_00
+			}),
+			FRAME
+		);
+		expect(chart.yTicks).toEqual([0, 2000_00, 4000_00]);
+		expect(liquidityChart(input({ startCents: 0, days: [] }), FRAME).yTicks).toEqual([0]);
+		expect(liquidityChart(input({ undated: -100_00 }), FRAME).yTicks).toEqual([
+			-100_00, -50_00, 0, 50_00, 100_00
+		]);
+	});
+
+	it('zeichnet in echten Pixeln: am Handy 320 × 150, am Desktop bis 320 hoch mit Schrift 12', () => {
+		const phone = liquidityFrame(0);
+		expect([phone.frame.width, phone.frame.height, phone.fs]).toEqual([320, 150, 10]);
+		const desktop = liquidityFrame(1400);
+		expect([desktop.frame.width, desktop.frame.height, desktop.fs]).toEqual([1400, 320, 12]);
 	});
 
 	it('beschriftet den Startpunkt nicht', () => {
