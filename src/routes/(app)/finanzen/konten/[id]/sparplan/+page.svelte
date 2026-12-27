@@ -14,19 +14,20 @@
 	let { data, form }: PageProps = $props();
 	live('finance');
 
+	// Nach dem Löschen leitet die Action mit ?geloescht=<Schlüssel> hierher.
 	const toast = $derived(
-		form && 'deleted' in form && form.deleted
-			? {
-					message: `${form.deleted.label} gelöscht`,
-					undo: { action: '?/restoreSection', fields: { token: form.deleted.token } }
-				}
-			: form && 'deletedDeposit' in form && form.deletedDeposit
+		form && 'restored' in form && form.restored
+			? { message: `${form.restored} wiederhergestellt.`, undo: undefined }
+			: data.deleted
 				? {
-						message: `${form.deletedDeposit.label} gelöscht`,
-						undo: { action: '?/restoreDeposit', fields: { token: form.deletedDeposit.token } }
+						message: `${data.deleted.label} gelöscht`,
+						undo: { action: '?/restoreSection', fields: { token: data.deleted.token } }
 					}
-				: form && 'restored' in form && form.restored
-					? { message: `${form.restored} wiederhergestellt`, undo: undefined }
+				: data.deletedDeposit
+					? {
+							message: `${data.deletedDeposit.label} gelöscht`,
+							undo: { action: '?/restoreDeposit', fields: { token: data.deletedDeposit.token } }
+						}
 					: null
 	);
 </script>

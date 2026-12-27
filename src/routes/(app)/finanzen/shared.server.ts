@@ -9,6 +9,8 @@ import { db } from '#lib/server/db/index.ts';
 import { listPersons, requireParent } from '#lib/server/auth/index.ts';
 import { publish } from '#lib/server/events.ts';
 import { listAccounts, listCategories, listLoans, type Actor } from '#lib/server/finance/index.ts';
+import { isUuid } from '#lib/server/finance/parse.ts';
+import { undoLabel } from '#lib/server/finance/undo.ts';
 // Direkt aus unlock.ts, damit der Guard-Test die Freigabe gezielt ersetzen kann.
 import { checkFinanceUnlock } from '#lib/server/finance/unlock.ts';
 
@@ -50,6 +52,22 @@ export function notifyFinance(): void {
 export function formId(form: FormData, key: string): string | null {
 	const v = form.get(key);
 	return typeof v === 'string' && v ? v : null;
+}
+
+/**
+ * Leiste „… gelöscht – Rückgängig“ nach dem Löschen: Die Action leitet auf die Liste mit
+ * `?geloescht=<Schlüssel>` um, damit Neuladen nichts erneut sendet. Der Schlüssel taugt nur für
+ * die Person, die gelöscht hat, und nur für dieses Ziel (`scope`: Konto, Modell, Version).
+ */
+export function deletedToast(
+	event: Parameters<typeof requireFinance>[0],
+	kind: string,
+	scope: string
+): { label: string; token: string } | null {
+	const token = event.url.searchParams.get('geloescht');
+	if (!token || !isUuid(token)) return null;
+	const label = undoLabel(db, kind, scope, token, requireFinance(event).id);
+	return label === null ? null : { label, token };
 }
 
 /**

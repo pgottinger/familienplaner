@@ -87,9 +87,9 @@ describe('balanceCleared', () => {
 
 describe('savedBalancesMessage', () => {
 	it.each([
-		[0, 'Nichts geändert'],
-		[1, '1 Stand gespeichert'],
-		[3, '3 Stände gespeichert']
+		[0, 'Nichts geändert.'],
+		[1, '1 Stand gespeichert.'],
+		[3, '3 Stände gespeichert.']
 	])('meldet bei %i gespeicherten Ständen „%s“', (n, text) => {
 		expect(savedBalancesMessage(n)).toBe(text);
 	});

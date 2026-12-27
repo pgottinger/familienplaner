@@ -25,14 +25,15 @@
 	const date = (d: string) => `${d.slice(8, 10)}.${d.slice(5, 7)}.${d.slice(0, 4)}`;
 	const main = $derived(data.years.find((y) => y.year === data.currentYear) ?? data.years[0]);
 	const others = $derived(data.years.filter((y) => y !== main));
+	// Nach dem Löschen leitet die Action mit ?geloescht=<Schlüssel> hierher.
 	const toast = $derived(
-		form && 'deleted' in form && form.deleted
-			? {
-					message: `${form.deleted.label} gelöscht`,
-					undo: { action: '?/restoreYear', fields: { token: form.deleted.token } }
-				}
-			: form && 'restored' in form && form.restored
-				? { message: 'Angaben wiederhergestellt', undo: undefined }
+		form && 'restored' in form && form.restored
+			? { message: 'Angaben wiederhergestellt.', undo: undefined }
+			: data.deleted
+				? {
+						message: `${data.deleted.label} gelöscht`,
+						undo: { action: '?/restoreYear', fields: { token: data.deleted.token } }
+					}
 				: null
 	);
 	type Year = (typeof data.years)[number];

@@ -20,7 +20,7 @@
 		<a
 			href="{href}?zeitraum={p.key}"
 			aria-current={active ? 'page' : undefined}
-			data-sveltekit-noscroll
+			data-sveltekit-reset="false"
 			class={[
 				'flex-1 rounded-lg px-2 py-2 text-center text-sm font-medium',
 				active

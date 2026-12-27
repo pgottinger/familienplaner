@@ -9,7 +9,16 @@ import type { Db } from '../auth/db-type.ts';
 
 export const UNDO_MS = 10 * 60 * 1000;
 
-type Entry = { kind: string; actorId: string; payload: unknown; until: number };
+/** Für die Leiste nach der Weiterleitung: Text und wozu der Eintrag gehört (Konto, Modell …). */
+export type UndoInfo = { label: string; scope: string };
+
+type Entry = {
+	kind: string;
+	actorId: string;
+	payload: unknown;
+	info?: UndoInfo;
+	until: number;
+};
 const stores = new WeakMap<Db, Map<string, Entry>>();
 
 export function rememberUndo(
@@ -17,7 +26,8 @@ export function rememberUndo(
 	kind: string,
 	actorId: string,
 	payload: unknown,
-	now: Date
+	now: Date,
+	info?: UndoInfo
 ): string {
 	let store = stores.get(db);
 	if (!store) {
@@ -26,7 +36,7 @@ export function rememberUndo(
 	}
 	for (const [key, entry] of store) if (entry.until < now.getTime()) store.delete(key);
 	const token = crypto.randomUUID();
-	store.set(token, { kind, actorId, payload, until: now.getTime() + UNDO_MS });
+	store.set(token, { kind, actorId, payload, info, until: now.getTime() + UNDO_MS });
 	return token;
 }
 
@@ -45,6 +55,23 @@ export function peekUndo<T>(
 	if (!entry || entry.kind !== kind || entry.actorId !== actorId) return null;
 	if (entry.until < now.getTime()) return null;
 	return entry.payload as T;
+}
+
+/**
+ * Text der Leiste „… gelöscht – Rückgängig“ zum Schlüssel aus der Adresse, nur für dieselbe
+ * Person und dasselbe Ziel (`scope`), sonst null.
+ */
+export function undoLabel(
+	db: Db,
+	kind: string,
+	scope: string,
+	token: string,
+	actorId: string,
+	now = new Date()
+): string | null {
+	if (peekUndo(db, kind, actorId, token, now) === null) return null;
+	const info = stores.get(db)?.get(token)?.info;
+	return info?.scope === scope ? info.label : null;
 }
 
 export function forgetUndo(db: Db, token: string): void {

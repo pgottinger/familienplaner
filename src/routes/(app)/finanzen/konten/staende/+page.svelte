@@ -127,6 +127,8 @@
 						if (result.type === 'failure' && result.status === 409) await invalidateAll();
 					}}
 			>
+				{#if errors.form}<p role="alert" class="ui-alert-error">{errors.form}</p>{/if}
+				{#if errors.month}<p role="alert" class="ui-alert-error">{errors.month}</p>{/if}
 				<input type="hidden" name="month" value={data.month} />
 				<!-- Gruppen wie auf der Seite „Konten“, ab Desktop in Spalten von oben nach unten (auch die Tab-Taste). -->
 				<div class="gap-4 space-y-4 lg:columns-2 2xl:columns-3">
@@ -267,8 +269,6 @@
 						</section>
 					{/each}
 				</div>
-				{#if errors.form}<p role="alert" class="ui-alert-error">{errors.form}</p>{/if}
-				{#if errors.month}<p role="alert" class="ui-alert-error">{errors.month}</p>{/if}
 				<button type="submit" class="ui-btn-primary w-full lg:w-auto lg:min-w-60">Speichern</button>
 			</form>
 		{/key}

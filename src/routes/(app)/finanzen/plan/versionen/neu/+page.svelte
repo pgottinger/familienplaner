@@ -20,6 +20,7 @@
 		<h2 class="mt-1 text-2xl font-bold">Neue Version</h2>
 	</div>
 	<form method="POST" class="space-y-4 ui-card" use:enhance>
+		{#if errors.form}<p role="alert" class="ui-alert-error">{errors.form}</p>{/if}
 		<div>
 			<label for="v-name" class="ui-label">Name</label>
 			<input
@@ -56,7 +57,6 @@
 			</select>
 			{#if errors.copyFrom}<p class="mt-1 ui-field-error">{errors.copyFrom}</p>{/if}
 		</div>
-		{#if errors.form}<p role="alert" class="ui-alert-error">{errors.form}</p>{/if}
 		<button type="submit" class="ui-btn-primary w-full">Anlegen</button>
 	</form>
 </div>

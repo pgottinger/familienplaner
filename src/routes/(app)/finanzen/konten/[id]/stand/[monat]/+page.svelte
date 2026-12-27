@@ -44,6 +44,7 @@
 	<form method="POST" class="space-y-4" use:enhance>
 		<input type="hidden" name="account" value={id} />
 		<input type="hidden" name="loaded" value={values.loaded} />
+		{#if errors.form}<p role="alert" class="ui-alert-error">{errors.form}</p>{/if}
 		<div class="space-y-4 ui-card">
 			<div class="grid grid-cols-2 gap-3">
 				<div>
@@ -102,7 +103,6 @@
 				</p>
 			{/if}
 		</div>
-		{#if errors.form}<p role="alert" class="ui-alert-error">{errors.form}</p>{/if}
 		<button type="submit" class="ui-btn-primary w-full">Speichern</button>
 	</form>
 

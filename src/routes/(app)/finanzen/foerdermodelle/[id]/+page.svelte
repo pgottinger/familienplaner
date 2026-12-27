@@ -23,16 +23,17 @@
 		form && 'errors' in form && form.errors ? form.errors : {}
 	);
 	const values = $derived(form && 'values' in form && form.values ? form.values : data.model);
+	// Nach dem Löschen leitet die Action mit ?geloescht=<Schlüssel> hierher.
 	const toast = $derived(
-		form && 'deleted' in form && form.deleted
-			? {
-					message: `${form.deleted.label} gelöscht`,
-					undo: { action: '?/restoreRule', fields: { token: form.deleted.token } }
-				}
-			: form && 'restored' in form && form.restored
-				? { message: 'Fassung wiederhergestellt', undo: undefined }
-				: form && 'saved' in form && form.saved
-					? { message: 'Gespeichert', undo: undefined }
+		form && 'restored' in form && form.restored
+			? { message: 'Fassung wiederhergestellt.', undo: undefined }
+			: form && 'saved' in form && form.saved
+				? { message: 'Gespeichert.', undo: undefined }
+				: data.deleted
+					? {
+							message: `${data.deleted.label} gelöscht`,
+							undo: { action: '?/restoreRule', fields: { token: data.deleted.token } }
+						}
 					: null
 	);
 	const date = (d: string) => `${d.slice(8, 10)}.${d.slice(5, 7)}.${d.slice(0, 4)}`;
@@ -47,7 +48,15 @@
 <div class="max-w-xl space-y-4">
 	<div>
 		<BackLink href={resolve('/(app)/finanzen/foerdermodelle')}>Fördermodelle</BackLink>
-		<h2 class="mt-1 text-2xl font-bold">{data.model.name}</h2>
+		<div class="mt-1 flex flex-wrap items-center justify-between gap-2">
+			<h2 class="min-w-0 text-2xl font-bold break-words">{data.model.name}</h2>
+			<a
+				href={resolve('/(app)/finanzen/foerdermodelle/[id]/fassung/neu', { id: data.model.id })}
+				class="ui-btn-primary py-2"
+			>
+				<Icon name="plus" class="size-5" /> Fassung
+			</a>
+		</div>
 		{#if data.model.description}
 			<p class="text-sm text-slate-600 dark:text-slate-400">{data.model.description}</p>
 		{/if}
@@ -64,12 +73,6 @@
 				ab {r.fromYear}
 			</a>
 		{/each}
-		<a
-			href={resolve('/(app)/finanzen/foerdermodelle/[id]/fassung/neu', { id: data.model.id })}
-			class="ui-chip ui-chip-off"
-		>
-			<Icon name="plus" class="size-4" /> Fassung ab …
-		</a>
 	</nav>
 	{#if form && 'ruleError' in form && form.ruleError}
 		<p role="alert" class="ui-alert-error">{form.ruleError}</p>
@@ -134,14 +137,23 @@
 	{:else}
 		<div class="ui-empty">
 			<p class="font-medium">Noch keine Fassung</p>
-			<p class="text-sm">Mit „Fassung ab …“ die Regeln ab einem Beitragsjahr festlegen.</p>
+			<p class="text-sm">Mit „＋ Fassung“ die Regeln ab einem Beitragsjahr festlegen.</p>
 		</div>
 	{/if}
 
-	<details class="ui-card">
-		<summary class="min-h-11 cursor-pointer font-semibold">Name und Beschreibung</summary>
+	<details class="group ui-card">
+		<summary
+			class="flex min-h-11 cursor-pointer list-none items-center gap-2 font-semibold [&::-webkit-details-marker]:hidden"
+		>
+			<Icon
+				name="chevronRight"
+				class="size-4 shrink-0 text-slate-400 transition-transform group-open:rotate-90"
+			/>
+			Name und Beschreibung
+		</summary>
 		<form method="POST" action="?/save" class="mt-3 space-y-3" use:enhance>
 			<input type="hidden" name="loaded" value={data.model.loaded} />
+			{#if errors.form}<p role="alert" class="ui-alert-error">{errors.form}</p>{/if}
 			<div>
 				<label for="model-name" class="ui-label">Name</label>
 				<input
@@ -170,7 +182,6 @@
 					<p id="model-description-error" class="mt-1 ui-field-error">{errors.description}</p>
 				{/if}
 			</div>
-			{#if errors.form}<p role="alert" class="ui-alert-error">{errors.form}</p>{/if}
 			<button type="submit" class="ui-btn-primary w-full">Speichern</button>
 		</form>
 	</details>

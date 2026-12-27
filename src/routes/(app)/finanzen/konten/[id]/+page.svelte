@@ -23,14 +23,15 @@
 		resolve('/(app)/finanzen/konten/[id]/sparplan', { id: data.account.id })
 	);
 
+	// Nach dem Löschen leitet die Action mit ?geloescht=<Schlüssel> hierher.
 	const toast = $derived(
-		form && 'deleted' in form && form.deleted
-			? {
-					message: `${form.deleted.label} gelöscht`,
-					undo: { action: '?/restoreBalance', fields: { token: form.deleted.token } }
-				}
-			: form && 'restored' in form && form.restored
-				? { message: 'Stand wiederhergestellt', undo: undefined }
+		form && 'restored' in form && form.restored
+			? { message: 'Stand wiederhergestellt.', undo: undefined }
+			: data.deleted
+				? {
+						message: `${data.deleted.label} gelöscht`,
+						undo: { action: '?/restoreBalance', fields: { token: data.deleted.token } }
+					}
 				: null
 	);
 	const forecastLast = $derived(data.chart.findLast((p) => p.forecast) ?? null);
@@ -234,7 +235,7 @@
 						<div class="flex gap-2">
 							<a
 								href="{accountHref}{viewQuery({ withTax: true })}"
-								data-sveltekit-noscroll
+								data-sveltekit-reset="false"
 								aria-current={data.tax.on ? 'page' : undefined}
 								class={['ui-chip', data.tax.on ? 'ui-chip-on' : 'ui-chip-off']}
 							>
@@ -242,7 +243,7 @@
 							</a>
 							<a
 								href="{accountHref}{viewQuery({ withTax: false })}"
-								data-sveltekit-noscroll
+								data-sveltekit-reset="false"
 								aria-current={!data.tax.on ? 'page' : undefined}
 								class={['ui-chip', data.tax.on ? 'ui-chip-off' : 'ui-chip-on']}
 							>
@@ -336,7 +337,7 @@
 								{@const on = o.basis === data.withdrawal.basis}
 								<a
 									href="{accountHref}{viewQuery({ basis: o.basis })}"
-									data-sveltekit-noscroll
+									data-sveltekit-reset="false"
 									aria-current={on ? 'page' : undefined}
 									class={['ui-chip', on ? 'ui-chip-on' : 'ui-chip-off']}
 								>

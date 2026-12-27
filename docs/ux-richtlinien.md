@@ -86,12 +86,12 @@ Erledigte Einträge stehen **unter** den offenen in einem aufklappbaren Abschnit
 - Symbol: Mülleimer für Löschen, ✕ nur für „aus Auswahl/Plan entfernen“ ohne dass etwas verloren geht.
 - Löschknöpfe: `ui-btn-danger`, auf Bearbeiten-Seiten ganz unten, mit einer Zeile, was verloren geht.
 - Meldungen in der Leiste brechen um und werden nie abgeschnitten.
-- Rückgängig-Leiste: immer `Toast.svelte` mit `undo` (blendet sich nach 8 s aus). Wird auf einer Bearbeiten-Seite gelöscht, sendet das Formular an die Action der Liste (ohne `use:enhance`), damit die Leiste dort erscheint.
+- Rückgängig-Leiste: immer `Toast.svelte` mit `undo` (blendet sich nach 8 s aus). Wird auf einer Bearbeiten-Seite gelöscht, erscheint die Leiste auf der Liste. In den Finanzen leitet die Action dazu mit `?geloescht=<Schlüssel>` auf die Liste um (`deletedToast` in `shared.server.ts`), damit Neuladen nichts erneut sendet.
 
 ## Seitenkopf und Navigation
 
 - **Bereichsseite** (Ziel im Hauptmenü): Überschrift `h2` + optional ein Primärknopf rechts; Unterbereiche als Tabs (`EssenTabs`-Muster).
-- **Unterseite:** `BackLink` mit dem **Namen der Zielseite** (gleiches Ziel = gleicher Text), darunter `h2`.
+- **Unterseite:** `BackLink` mit dem **Namen der Zielseite** (gleiches Ziel = gleicher Text), darunter `h2`. Reiter gibt es nur auf Bereichsseiten, nicht auf Unterseiten.
 - Abschnittsüberschriften in Listen: klein, Großbuchstaben, grau – Klasse `ui-section-title`.
 - **Hauptmenü** (Issue #132, Entscheidung 26.12.2026, ersetzt die Tab-Leiste aus #57): Am Handy öffnet **☰ oben links** eine Schublade mit **allen** Bereichen, unten darin Mein Konto und Abmelden; unten am Bildschirm bleibt der Platz für den Inhalt. Ab Tablet-Breite steht das Menü als Seitenleiste links und lässt sich dort bis auf die Symbole **einklappen** (Name als Tooltip; Wahl je Gerät im Cookie). Handy quer ab 768 px Breite: immer nur Symbole. Das Familiengerät behält seine Symbolleiste unten. Alle zeigen dieselben Punkte in derselben Reihenfolge; neue Bereiche kommen in `navItems` vor **Statistik** und **Einstellungen**, die immer am Schluss stehen.
 - **Schule** (Issue #66) ist ein Menüpunkt für alle, auch am Familiengerät (Symbol Buch, U-6), zwischen Aufgaben und Finanzen.
@@ -104,8 +104,8 @@ Erledigte Einträge stehen **unter** den offenen in einem aufklappbaren Abschnit
 ## Rückmeldungen
 
 - Fehler zu einem Feld: `ui-field-error` direkt unter dem Feld, per `aria-describedby` mit ihm verbunden. In den Finanzen blättert die Seite nach einem abgelehnten Formular zum ersten Fehler und fokussiert das Feld (`first-error.ts`, im Layout des Bereichs).
-- Fehler zur ganzen Aktion: `ui-alert-error` oben im Inhalt.
-- Erfolg: kein Hinweis, wenn das Ergebnis an Ort und Stelle sichtbar ist (Eintrag steht in der Liste, Gerät ist weg). Sonst kurze Hinweisleiste unten: `Toast.svelte` ohne `undo` („Gespeichert.“, „Termin angelegt.“).
+- Fehler zur ganzen Aktion: `ui-alert-error` oben im Inhalt, bei Formularen als Erstes im Formular.
+- Erfolg: kein Hinweis, wenn das Ergebnis an Ort und Stelle sichtbar ist (Eintrag steht in der Liste, Gerät ist weg). Sonst kurze Hinweisleiste unten: `Toast.svelte` ohne `undo` („Gespeichert.“, „Termin angelegt.“), mit Punkt am Ende; mit „Rückgängig“ ohne Punkt („… gelöscht“).
 - Offline nicht mögliche Aktionen: ausgegraut, `title="Offline nicht möglich"`.
 - Übertragungsstatus (Offline-Warteschlange) nur, wenn er etwas bedeutet: offline, beim Warten länger als 3 s und danach einmal „Alles übertragen“. Online keine Anzeige pro Tipp – die Liste darf nicht springen.
 - Abhaken in der Einkaufsliste: Leiste „„*Artikel*“ im Wagen“ mit „Rückgängig“ (bei langen Listen ist der Wagen nicht im Bild).
@@ -119,6 +119,8 @@ Erledigte Einträge stehen **unter** den offenen in einem aufklappbaren Abschnit
   - Liste: links (am Handy oben) die Kaskade als Balken und die Konten mit dem, was im Monat bleibt; ein Tipp auf ein Konto filtert (`?konto=`), der Chip „Nur Fixkosten ✕“ hebt den Filter auf. Rechts Suche und Posten je Kategorie als `<details>`, ab `lg` offen und mehrspaltig (`columns-[30rem]`), am Handy zugeklappt, bei Filter oder Suche immer offen. Jeder Posten nennt seine Konten („Hauptgiro → Tagesgeld“). **Art auf einen Blick:** Vor jedem Posten steht ein Zeichen (`ItemKindBadge.svelte`: ＋ Einnahme grün, − Ausgabe rot, ⇄ Umbuchung blau), darüber die Legende. Einnahmen tragen „+“, Ausgaben „−“, Umbuchungen kein Vorzeichen, auch in den Summen der Kategorien; mit Kontofilter gilt das Vorzeichen aus Sicht des Kontos.
   - Geld, das nur auf ein Kostenkonto umzieht, ist als „Umbuchung, wird unten ausgegeben“ gekennzeichnet, damit es niemand doppelt zählt.
   - Tabelle: dieselben Zeichen vor den Posten, Konten als Spalten, Kategorien zugeklappt mit Summe je Konto, **leere Zellen bleiben leer**, Konten ohne Buchung sind ausgeblendet („Alle zeigen“), Rot nur in der Zeile „Bleibt übrig“. Sie scrollt innen seitlich mit fester erster Spalte.
+- **Kategorien:** Bearbeiten in der Zeile (`?bearbeiten=<id>`): ✓ oder Enter speichert, ✕ oder Esc bricht ab; der Mülleimer steht nur dort und nur ohne Posten.
+- Links, die nur etwas auf derselben Seite umschalten (Chips), tragen `data-sveltekit-reset="false"`, damit die Seite nicht nach oben springt (`data-sveltekit-noscroll` wirkt seit SvelteKit 3 nicht mehr).
 - Sortierbare Listen ohne eigene Logik nutzen `SortableList.svelte` (Griff, Ziehen, ↑↓ ohne JavaScript).
 - **Schnelles Eintragen:** Formulare, mit denen man viele Einträge hintereinander anlegt (Posten), belegen Art, Kategorie und Konto des zuletzt bearbeiteten Eintrags vor und haben einen zweiten Knopf **„Anlegen und nächster“**; die Bestätigung „‹Name› angelegt.“ kommt als Leiste unten (`Toast`), die Seite springt nicht.
 - Zustand einer Version wie in den Mockups: „gilt jetzt“, „ab 01/2027“ (künftig), „abgeschlossen“.

@@ -87,6 +87,7 @@
 			{/if}
 		</div>
 		<form method="POST" action="?/create" class="space-y-3 ui-card" use:enhance>
+			{#if errors.form}<p role="alert" class="ui-alert-error">{errors.form}</p>{/if}
 			<h3 class="font-semibold">Eigenes Fördermodell</h3>
 			<div>
 				<label for="model-name" class="ui-label">Name</label>
@@ -116,7 +117,6 @@
 					<p id="model-description-error" class="mt-1 ui-field-error">{errors.description}</p>
 				{/if}
 			</div>
-			{#if errors.form}<p role="alert" class="ui-alert-error">{errors.form}</p>{/if}
 			<button type="submit" class="ui-btn-primary w-full">
 				<Icon name="plus" class="size-5" /> Anlegen
 			</button>

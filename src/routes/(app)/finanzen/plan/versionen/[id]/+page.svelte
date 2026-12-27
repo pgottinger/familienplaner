@@ -49,6 +49,7 @@
 	{/if}
 
 	<form method="POST" action="?/save" class="space-y-4 ui-card" use:enhance>
+		{#if errors.form}<p role="alert" class="ui-alert-error">{errors.form}</p>{/if}
 		<fieldset disabled={v.locked} class="space-y-4">
 			<div>
 				<label for="v-name" class="ui-label">Name</label>
@@ -89,7 +90,6 @@
 					<p class="mt-1 ui-field-error">{errors.mainAccountIds}</p>
 				{/if}
 			</fieldset>
-			{#if errors.form}<p role="alert" class="ui-alert-error">{errors.form}</p>{/if}
 			<button type="submit" class="ui-btn-primary w-full">Speichern</button>
 		</fieldset>
 	</form>

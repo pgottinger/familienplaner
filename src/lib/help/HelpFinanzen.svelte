@@ -594,7 +594,7 @@
 	<ul>
 		<li>
 			Die Chips oben sind die <strong>Fassungen</strong>; eine Fassung gilt ab ihrem Jahr bis zum
-			Vorjahr der nächsten. „Fassung ab …“ legt eine neue als Kopie der neuesten an.
+			Vorjahr der nächsten. <strong>＋ Fassung</strong> legt eine neue als Kopie der neuesten an.
 		</li>
 		<li>
 			Jede Fassung hat eine <strong>Quelle</strong> und ein Prüfdatum, damit jede Zahl nachvollziehbar
@@ -904,8 +904,9 @@
 			gerechnet wird mit der Fassung, die im laufenden Jahr gilt, auch für die ferne Zukunft.
 		</li>
 		<li>
-			<strong>Einmal im Jahr prüfen:</strong> Quelle öffnen, vergleichen und „Heute geprüft“ antippen
-			oder die Werte bearbeiten. „Fassung ab …“ legt das nächste Jahr als Kopie an.
+			<strong>Einmal im Jahr prüfen:</strong> Quelle öffnen, vergleichen und „Heute geprüft“
+			antippen oder die Werte bearbeiten. <strong>＋ Fassung</strong> legt das nächste Jahr als Kopie
+			an.
 		</li>
 		<li>
 			Eigene Werte ersetzen die mitgelieferten desselben Jahres. Löschen stellt die mitgelieferten
@@ -992,7 +993,10 @@
 			Laufende Kosten, Sparen oder Sonstige Ausgaben.
 		</li>
 		<li>Die Reihenfolge hier ist die Reihenfolge der Blöcke; zum Ändern am Griff ziehen.</li>
-		<li>Nur Kategorien ohne Posten lassen sich löschen.</li>
+		<li>
+			Zum Ändern eine Kategorie antippen: Häkchen oder Enter speichert, ✕ oder Esc bricht ab. Der
+			Mülleimer erscheint dort nur, wenn sie keine Posten hat.
+		</li>
 	</ul>
 {:else if key === 'export'}
 	<ul>

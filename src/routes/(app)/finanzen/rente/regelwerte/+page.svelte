@@ -24,10 +24,12 @@
 <div class="space-y-4">
 	<div>
 		<BackLink href={resolve('/(app)/finanzen/rente/abzuege')}>Abzüge</BackLink>
-		<div class="mt-1 flex items-center justify-between gap-2">
+		<div class="mt-1 flex flex-wrap items-center justify-between gap-2">
 			<h2 class="text-2xl font-bold">Regelwerte</h2>
 			<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- edit() nutzt resolve() -->
-			<a href={edit(data.nextYear)} class="ui-btn-secondary py-2">Fassung ab {data.nextYear}</a>
+			<a href={edit(data.nextYear)} class="ui-btn-primary py-2">
+				<Icon name="plus" class="size-5" /> Fassung
+			</a>
 		</div>
 	</div>
 
@@ -35,7 +37,7 @@
 		{#each data.years as year (year)}
 			<a
 				href="{resolve('/(app)/finanzen/rente/regelwerte')}?jahr={year}"
-				data-sveltekit-noscroll
+				data-sveltekit-reset="false"
 				aria-current={year === v.fromYear ? 'true' : undefined}
 				class={['ui-chip', year === v.fromYear ? 'ui-chip-on' : 'ui-chip-off']}
 			>

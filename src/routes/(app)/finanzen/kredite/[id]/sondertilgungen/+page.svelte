@@ -16,7 +16,7 @@
 	// Nach dem Löschen leitet die Bearbeiten-Seite mit ?geloescht=<Schlüssel> hierher.
 	const toast = $derived(
 		form && 'restored' in form && form.restored
-			? { message: 'Sondertilgung wiederhergestellt', undo: undefined }
+			? { message: 'Sondertilgung wiederhergestellt.', undo: undefined }
 			: data.deleted
 				? {
 						// Kurz, damit es auf 375 px ganz passt; den genauen Eintrag nennt das Protokoll.

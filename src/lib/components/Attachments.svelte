@@ -236,7 +236,7 @@
 			<a
 				href={viewerHref(a.id)}
 				onclick={(e) => open(e, a.id)}
-				data-sveltekit-noscroll
+				data-sveltekit-reset="false"
 				class={[
 					tile,
 					strip && 'w-16 shrink-0',

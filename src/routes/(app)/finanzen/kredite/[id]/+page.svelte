@@ -6,7 +6,6 @@
 	import { resolve } from '$app/paths';
 	import BackLink from '#lib/components/BackLink.svelte';
 	import Icon from '#lib/components/Icon.svelte';
-	import FinanzTabs from '#lib/components/finance/FinanzTabs.svelte';
 	import { live } from '#lib/live.svelte.ts';
 	import { formatEuro } from '#lib/finance/money.ts';
 	import { MONTH_NAMES, monthLabel, monthShort } from '#lib/finance/months.ts';
@@ -58,7 +57,6 @@
 
 <!-- eslint-disable svelte/no-navigation-without-resolve -- Pfade aus resolve(), nur Query ergänzt -->
 <div class="space-y-4">
-	<FinanzTabs active="kredite" />
 	<div class="flex items-start justify-between gap-2">
 		<div class="min-w-0">
 			<BackLink href={resolve('/(app)/finanzen/kredite')}>Kredite</BackLink>
