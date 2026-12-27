@@ -33,9 +33,12 @@
 	<form
 		method="POST"
 		action="{list}?/delete"
-		class="border-t border-slate-200 pt-6 dark:border-slate-800"
+		class="space-y-3 border-t border-slate-200 pt-6 dark:border-slate-800"
 	>
 		<input type="hidden" name="id" value={data.block.id} />
+		<p class="text-sm text-slate-600 dark:text-slate-400">
+			Löscht den Eintrag in jeder Woche dieses Plans.
+		</p>
 		<button type="submit" class="ui-btn-danger w-full">
 			<Icon name="trash" class="size-5" /> Eintrag löschen
 		</button>

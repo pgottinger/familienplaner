@@ -35,7 +35,9 @@
 		<h2 class="mt-1 text-2xl font-bold">Version {v.name} bearbeiten</h2>
 		<p class="text-sm text-slate-600 dark:text-slate-400">
 			{monthShort(v.validFrom)}–{v.validTo ? monthShort(v.validTo) : 'offen'} · {v.itemCount} Posten ·
-			<a class="ui-link" href="{resolve('/(app)/finanzen/plan')}?version={v.id}">Plan ansehen</a>
+			<a class="ui-link-tap" href="{resolve('/(app)/finanzen/plan')}?version={v.id}">
+				Plan ansehen
+			</a>
 		</p>
 	</div>
 

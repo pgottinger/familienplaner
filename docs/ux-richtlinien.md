@@ -6,7 +6,7 @@ Entstanden aus Issue #22; der Bestand wurde im Dezember 2026 an diese Regeln ang
 
 ## Grundsätze
 
-1. **Mobile first, Daumen zuerst.** Tippflächen mindestens 44 × 44 px (`ui-btn-*`, `ui-input` und `BackLink` bringen die Höhe mit; Chips 36 px), Hauptaktionen unten erreichbar.
+1. **Mobile first, Daumen zuerst.** Tippflächen mindestens 44 × 44 px (`ui-btn-*`, `ui-input`, `ui-link-tap` und `BackLink` bringen die Höhe mit; Chips 36 px). Links, die allein stehen („Alle Todos“), nutzen `ui-link-tap`, Links mitten im Satz `ui-link`, Hauptaktionen unten erreichbar.
 2. **Lesbar in hell und dunkel.** Text mit Kontrast ≥ 4,5:1; weiße Schrift steht auf teal-700, nicht auf teal-600.
 3. **Die häufigste Aktion ist ein Tipp.** Abhaken, Hinzufügen, Übernehmen brauchen keinen Seitenwechsel und keine Bestätigung. Ausnahme: Ein Knopf, der viele Einträge auf einmal ändert (Essensplan: „Freie Tage zufällig füllen“), fragt vorher kurz nach (`confirm()` mit Anzahl, Issue #113).
 4. **Gleiches sieht gleich aus und verhält sich gleich** – über alle Bereiche (Einkauf, Todos, Aufgaben, Essen, Kalender).
@@ -61,7 +61,7 @@ Erledigte Einträge stehen **unter** den offenen in einem aufklappbaren Abschnit
 - Bearbeiten-Seiten: Kopf `BackLink` (zurück zur Herkunft) + Überschrift „*X* bearbeiten“, darunter **ein** Formular, Primärknopf „Speichern“ in voller Breite.
 - **Monat wählen** immer mit `MonthInput.svelte` (Monat als Liste, Jahr als Zahl zum Tippen), nie mit `<input type="month">`: Dessen Auswahl blättert Jahre einzeln durch und ist bei weit entfernten Monaten (Rente, Kredit) sehr langsam. Der Parser liest das Feld mit `monthField()` aus `#lib/month-input.ts`; so geht es auch ohne JavaScript.
 - Nach dem Speichern zurück zur Herkunft (Liste/Detail), nicht auf der Seite bleiben. **Filter, Suche und Ansicht der Liste bleiben dabei erhalten**; Beispiel Finanzplan: Der Link zum Posten trägt sie in der Adresse (`plan-links.ts`), Zurück, Speichern und Löschen führen wieder dorthin, in der Liste zur Kategorie des Postens. Bei Rezepten (Suche, Tags) und Wochenaufgaben (Woche, „Meine“) erledigt das `keep-query.ts`; der Reiterwechsel in der Schule behält das gewählte Kind.
-- **Knopf „Bearbeiten“**, der auf eine Bearbeiten-Seite führt, ist immer ein Knopf mit Stift (`ui-btn-secondary`), rechts oben neben Überschrift oder Chips, nie ein Textlink. Ein Link bleibt nur der Umschalter „Bearbeiten“ / „Fertig“, der dieselbe Liste umstellt (`?bearbeiten`).
+- **Knopf „Bearbeiten“**, der auf eine Bearbeiten-Seite führt, ist immer ein Knopf mit Stift (`ui-btn-secondary`), rechts oben neben Überschrift oder Chips, nie ein Textlink. Ein Link bleibt nur der Umschalter „Bearbeiten“ / „Fertig“, der dieselbe Liste umstellt (`?bearbeiten`). Dasselbe gilt für „＋ Neuer …“ und „Kopieren“: Was auf ein Formular führt, ist ein Knopf.
 - Kein separater „Abbrechen“-Knopf – der `BackLink` ist der Abbrechen-Weg.
 - Listen-Einstellungen (umbenennen, löschen, sortieren per ↑↓) an **einem** Ort: Übersicht → „Bearbeiten“ neben der Überschrift „Listen“ (`?bearbeiten`).
 
@@ -86,7 +86,7 @@ Erledigte Einträge stehen **unter** den offenen in einem aufklappbaren Abschnit
 | Termine | eigene Bestätigungsseite (Serie: dieser / alle) |
 
 - Symbol: Mülleimer für Löschen, ✕ nur für „aus Auswahl/Plan entfernen“ ohne dass etwas verloren geht.
-- Löschknöpfe: `ui-btn-danger`, auf Bearbeiten-Seiten ganz unten, mit einer Zeile, was verloren geht.
+- Löschknöpfe: `ui-btn-danger` mit Mülleimer und Namen der Sache („Rezept löschen“, nie nur „Löschen“), auf Bearbeiten-Seiten ganz unten, mit einer Zeile, was verloren geht.
 - Meldungen in der Leiste brechen um und werden nie abgeschnitten.
 - Rückgängig-Leiste: immer `Toast.svelte` mit `undo` (blendet sich nach 8 s aus). Wird auf einer Bearbeiten-Seite gelöscht, erscheint die Leiste auf der Liste. In den Finanzen leitet die Action dazu mit `?geloescht=<Schlüssel>` auf die Liste um (`deletedToast` in `shared.server.ts`), damit Neuladen nichts erneut sendet.
 

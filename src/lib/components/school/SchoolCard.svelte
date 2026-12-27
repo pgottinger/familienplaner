@@ -47,7 +47,7 @@
 	<section class={['space-y-3', className]} aria-labelledby={headingId}>
 		<div class="flex items-baseline justify-between gap-3">
 			<h3 id={headingId} class="text-lg font-bold">{card.title}</h3>
-			<a href={base} class="text-sm ui-link">Stundenplan</a>
+			<a href={base} class="ui-link-tap text-sm">Stundenplan</a>
 		</div>
 		<ul class="ui-list">
 			{#each card.rows as { child, day } (child.id)}

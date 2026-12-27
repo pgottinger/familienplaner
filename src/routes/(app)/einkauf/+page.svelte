@@ -40,7 +40,7 @@
 			<h2 class="text-2xl font-bold">Listen</h2>
 			<a
 				href={data.editing ? resolve('/(app)/einkauf') : resolve('/(app)/einkauf?bearbeiten')}
-				class="px-2 py-2 ui-link"
+				class="ui-link-tap px-2"
 			>
 				{data.editing ? 'Fertig' : 'Bearbeiten'}
 			</a>
@@ -105,7 +105,7 @@
 							>
 								<input type="hidden" name="id" value={list.id} />
 								<button type="submit" class="ui-btn-danger h-11 w-full py-0 text-sm">
-									Liste löschen
+									<Icon name="trash" class="size-5" /> Liste löschen
 								</button>
 							</form>
 						</div>

@@ -912,8 +912,8 @@
 
 	<div class="order-6 space-y-4 lg:col-start-1">
 		<p class="flex flex-wrap gap-x-4 gap-y-2 pt-2 text-sm">
-			<a href={resolve('/(app)/einkauf/stammartikel')} class="ui-link">Stammartikel</a>
-			<a href={resolve('/(app)/einkauf?bearbeiten')} class="ui-link">Listen verwalten</a>
+			<a href={resolve('/(app)/einkauf/stammartikel')} class="ui-link-tap">Stammartikel</a>
+			<a href={resolve('/(app)/einkauf?bearbeiten')} class="ui-link-tap">Listen verwalten</a>
 		</p>
 	</div>
 </div>

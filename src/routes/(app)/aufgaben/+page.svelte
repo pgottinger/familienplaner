@@ -179,7 +179,7 @@
 			</a>
 		{/if}
 		{#if data.monday !== data.currentMonday}
-			<a href={weekHref(data.currentMonday, data.onlyMine)} class="ml-1 text-sm ui-link">
+			<a href={weekHref(data.currentMonday, data.onlyMine)} class="ui-link-tap ml-1 text-sm">
 				Diese Woche
 			</a>
 		{/if}

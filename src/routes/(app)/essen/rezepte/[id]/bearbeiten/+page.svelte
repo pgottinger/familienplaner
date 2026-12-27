@@ -4,6 +4,7 @@
 	import { page } from '$app/state';
 	import { actionUrl } from '#lib/chores/links.ts';
 	import BackLink from '#lib/components/BackLink.svelte';
+	import Icon from '#lib/components/Icon.svelte';
 	import RecipeForm from '#lib/components/RecipeForm.svelte';
 	import { keepQuery, RECIPE_FILTER } from '#lib/keep-query.ts';
 	import type { PageProps } from './$types';
@@ -46,7 +47,9 @@
 		<p class="mb-3 ui-hint">
 			Geplante Tage behalten den Namen des Gerichts als Text; Bewertungen werden gelöscht.
 		</p>
-		<button type="submit" class="ui-btn-danger w-full">Rezept löschen</button>
+		<button type="submit" class="ui-btn-danger w-full">
+			<Icon name="trash" class="size-5" /> Rezept löschen
+		</button>
 	</form>
 </div>
 <!-- eslint-enable svelte/no-navigation-without-resolve -->

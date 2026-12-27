@@ -564,7 +564,7 @@
 				<div class="flex items-center justify-between gap-2">
 					<h3 class="ui-section-title">Monate</h3>
 					{#if !data.account.archived}
-						<a href={resolve('/(app)/finanzen/konten/staende')} class="text-sm ui-link">
+						<a href={resolve('/(app)/finanzen/konten/staende')} class="ui-link-tap text-sm">
 							Stände eintragen
 						</a>
 					{/if}

@@ -121,7 +121,7 @@
 					href={data.draft.source}
 					target="_blank"
 					rel="noopener noreferrer external"
-					class="ui-link"
+					class="ui-link-tap"
 				>
 					Quelle öffnen
 				</a>

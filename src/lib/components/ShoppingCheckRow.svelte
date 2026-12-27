@@ -45,7 +45,7 @@
 		<span
 			class={[
 				'max-w-full flex-auto text-lg leading-snug break-words hyphens-auto',
-				checked && 'text-slate-500 line-through decoration-slate-400 dark:text-slate-500'
+				checked && 'text-slate-600 line-through decoration-slate-400 dark:text-slate-400'
 			]}
 		>
 			{name}
@@ -55,7 +55,7 @@
 				class={[
 					'max-w-full truncate text-base font-medium',
 					checked
-						? 'text-slate-400 line-through dark:text-slate-600'
+						? 'text-slate-600 line-through dark:text-slate-400'
 						: 'text-slate-600 dark:text-slate-300'
 				]}
 			>

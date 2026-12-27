@@ -159,8 +159,13 @@
 	</form>
 
 	<!-- Löscht über die Liste: Dort erscheint „Rückgängig“ (bewusst ohne use:enhance). -->
-	<form method="POST" action="{resolve('/(app)/todos/[id]', { id: data.list.id })}?/deleteItem">
+	<form
+		method="POST"
+		action="{resolve('/(app)/todos/[id]', { id: data.list.id })}?/deleteItem"
+		class="space-y-3 border-t border-slate-200 pt-6 dark:border-slate-800"
+	>
 		<input type="hidden" name="id" value={item.id} />
+		<p class="text-sm text-slate-600 dark:text-slate-400">Löscht das Todo mit Notiz und Fotos.</p>
 		<button type="submit" class="ui-btn-danger w-full">
 			<Icon name="trash" class="size-5" /> Todo löschen
 		</button>

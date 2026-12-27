@@ -92,6 +92,10 @@
 @utility ui-link {
 	@apply font-medium text-teal-700 underline-offset-2 hover:underline dark:text-teal-300;
 }
+/* Link, der allein steht: 44 px hoch zum Tippen, der negative Rand hält den Platz einer Zeile. */
+@utility ui-link-tap {
+	@apply -my-3 inline-flex min-h-11 items-center gap-1 ui-link;
+}
 @utility ui-alert-error {
 	@apply rounded-lg bg-red-50 p-3 text-sm text-red-700 dark:bg-red-950 dark:text-red-300;
 }

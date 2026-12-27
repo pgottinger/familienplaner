@@ -209,14 +209,12 @@
 		{/if}
 	</section>
 
-	<p>
-		<a
-			href={`${resolve('/(app)/schule/neu')}?kind=${data.child.id}&kopie=${planId}`}
-			class="ui-link"
-		>
-			Als neuen Plan kopieren
-		</a>
-	</p>
+	<a
+		href={`${resolve('/(app)/schule/neu')}?kind=${data.child.id}&kopie=${planId}`}
+		class="ui-btn-secondary w-full"
+	>
+		<Icon name="plus" class="size-5" /> Als neuen Plan kopieren
+	</a>
 
 	<form
 		method="POST"

@@ -143,7 +143,7 @@
 
 		<details bind:open={moreOpen} class="group">
 			<summary
-				class="inline-flex cursor-pointer list-none items-center gap-1 py-1 text-sm ui-link [&::-webkit-details-marker]:hidden"
+				class="ui-link-tap cursor-pointer list-none text-sm [&::-webkit-details-marker]:hidden"
 			>
 				<Icon name="chevronRight" class="size-4 transition-transform group-open:rotate-90" />
 				Datum, Zuständige, Notiz, Fotos
