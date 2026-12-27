@@ -707,6 +707,8 @@ try {
 	finance.seedSavingsFixture(db, actor, seeded);
 	const loan = finance.seedLoanFixture(db, actor, seeded);
 	const pension = finance.seedPensionFixture(db, actor, seeded, persons);
+	// Mit der Demo-Uhr, damit die Posten des Plans 2027 schon zugeordnet sind.
+	finance.seedRetirementFixture(db, actor, persons, new Date());
 
 	// --- Familiengerät ----------------------------------------------------------------
 	const { token } = createDevice(db, 'Küche', anna);

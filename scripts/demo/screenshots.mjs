@@ -87,6 +87,8 @@ function shots(info) {
 			size: DESKTOP
 		},
 		{ name: 'finanzen-plan', path: '/finanzen/plan', size: DESKTOP },
+		{ name: 'finanzen-rente', path: '/finanzen/rente', size: DESKTOP },
+		{ name: 'finanzen-frueher', path: '/finanzen/rente/frueher', size: DESKTOP },
 		{ name: 'statistik', path: '/statistik', size: PHONE },
 		{ name: 'dunkel', path: '/kalender?ansicht=monat', size: PHONE, dark: true },
 		{ name: 'querformat', path: '/kalender', size: LANDSCAPE },
