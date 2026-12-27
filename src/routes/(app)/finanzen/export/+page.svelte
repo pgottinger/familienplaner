@@ -17,6 +17,7 @@
 	});
 	const CONTENT = [
 		'Übersicht der Versionen',
+		'Verträge mit Anbieter und Vertragsnummer, Vollmachten der Konten',
 		'Konten mit Beschreibung, Kategorien',
 		'Je Version ein Blatt im Aufbau der bisherigen Tabelle',
 		'Liquiditätsverlauf, Geldflüsse, alle Posten',

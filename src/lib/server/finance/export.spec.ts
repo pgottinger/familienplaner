@@ -6,7 +6,8 @@ import type { Db } from '../auth/db-type.ts';
 import { listAudit } from './audit.ts';
 import { exportAllowed, exportFinance, exportSheets, loadExportData } from './export.ts';
 import { seedFinanceFixture, seedSavingsFixture } from './fixture.ts';
-import { listAllItems } from './plans.ts';
+import { listAccounts, setAccountArchived } from './accounts.ts';
+import { createVersion, listAllItems } from './plans.ts';
 import {
 	centsToDecimal,
 	columnName,
@@ -241,7 +242,7 @@ describe('Export der Finanzen (US-8, T-196 bis T-199)', () => {
 		const { filename, data } = exportFinance(db, anna, new Map(), NOW);
 		expect(filename).toBe('Familienfinanzen-2026-12-18.xlsx');
 		const all = files(data);
-		expect(all.size).toBe(5 + 10);
+		expect(all.size).toBe(5 + 11);
 		expect(text(data, 'xl/worksheets/sheet2.xml')).toContain('Beschreibung');
 	});
 
@@ -263,6 +264,7 @@ describe('Export der Finanzen (US-8, T-196 bis T-199)', () => {
 			const sheets = exportSheets(loadExportData(db, new Map([[anna.id, 'Anna']]), NOW));
 			expect(sheets.map((s) => s.name)).toEqual([
 				'Übersicht',
+				'Verträge und Vollmachten',
 				'Konten',
 				'Kategorien',
 				'Plan 2027',
@@ -320,6 +322,58 @@ describe('Export der Finanzen (US-8, T-196 bis T-199)', () => {
 			const summe = find('Summe Haus');
 			expect(summe[9]).toEqual({ euro: 211992, bold: true });
 			expect(find('Schornsteinfeger')[1]).toEqual({ euro: 9500 });
+		});
+
+		it('Blatt „Verträge und Vollmachten“: Posten mit Vertragsdaten, darunter aktive Konten (#185)', () => {
+			const etf = listAccounts(db).find((a) => a.name === 'ETF-Depot')!;
+			setAccountArchived(db, etf.id, true, anna, NOW);
+			// Kopie für 2028: Dieselben Verträge dürfen nicht doppelt erscheinen.
+			const { version } = loadExportData(db, new Map(), NOW).views.find(
+				(v) => v.version.name === '2026'
+			)!;
+			const copy = createVersion(
+				db,
+				{ name: '2028', validFrom: '2028-01', copyFrom: version.id },
+				anna,
+				NOW
+			);
+			expect(copy.ok).toBe(true);
+			const sheet = exportSheets(loadExportData(db, new Map([[anna.id, 'Anna']]), NOW)).find(
+				(s) => s.name === 'Verträge und Vollmachten'
+			)!;
+			const gap = sheet.rows.findIndex((r) => r.length === 0);
+			const contracts = sheet.rows.slice(1, gap);
+			expect(contracts.find((r) => r[0] === 'Strom')).toEqual([
+				'Strom',
+				'Stadtwerke Musterstadt',
+				'4711-0815',
+				'Haus',
+				{ euro: 19000 },
+				'Monat',
+				'Fixkosten',
+				'',
+				'',
+				''
+			]);
+			expect(contracts.map((r) => r[0])).toEqual(['Wohngebäudeversicherung', 'Strom']);
+			const accounts = sheet.rows.slice(gap + 2);
+			expect(accounts.map((r) => r[0])).not.toContain('ETF-Depot');
+			expect(accounts.find((r) => r[0] === 'Gemeinschaft')).toEqual([
+				'Gemeinschaft',
+				'Beispielbank',
+				'Oma Inge',
+				'gemeinsam',
+				'Girokonto'
+			]);
+		});
+
+		it('Blatt „Verträge und Vollmachten“ lässt abgeschlossene Versionen weg (#185)', () => {
+			const later = new Date('2028-06-15T10:00:00Z');
+			const data = loadExportData(db, new Map(), later);
+			expect(data.views.find((v) => v.version.name === '2026')!.version.state.status).toBe('past');
+			const only2026 = { ...data, views: data.views.filter((v) => v.version.name === '2026') };
+			const sheet = exportSheets(only2026).find((s) => s.name === 'Verträge und Vollmachten')!;
+			expect(sheet.rows[1]).toEqual([]);
 		});
 
 		it('T-199: Blatt „Liquidität“ mit den Ständen aus dem Verlauf', () => {

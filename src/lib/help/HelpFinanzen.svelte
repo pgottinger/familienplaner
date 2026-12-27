@@ -194,6 +194,12 @@
 			<strong>Ende unsicher</strong> lässt ihn weiter zählen, aber die Übersicht erinnert daran.
 		</li>
 		<li>
+			<strong>Anbieter</strong> und <strong>Vertrags- oder Mitgliedsnummer</strong> helfen, wenn sich
+			jemand anderes um die Verträge kümmern muss, etwa im Todesfall. Der Excel-Export sammelt sie auf
+			einem eigenen Blatt. Beim Kopieren einer Version bleiben sie erhalten. Keine Passwörter oder PINs
+			eintragen.
+		</li>
+		<li>
 			<strong>Kredit</strong> (wenn es Kredite gibt): Rate oder Sondertilgung eines Kredits als Posten
 			verknüpfen. Die Kreditseite zeigt dann, ob Plan und Kredit zusammenpassen; im Plan steht ↗.
 		</li>
@@ -262,6 +268,10 @@
 			Ein Tipp auf ein Konto öffnet seine Seite mit Monatsständen und Sparplan. <strong>
 				Stände eintragen
 			</strong> nimmt alle Konten eines Monats auf einmal auf.
+		</li>
+		<li>
+			<strong>Vollmacht:</strong> Hier steht, wer über das Konto verfügen darf, auch Personen, die die
+			App nicht nutzen. Die Angabe erscheint auf der Kontoseite und im Excel-Export.
 		</li>
 		<li>Keine IBAN, Kontonummern oder Zugangsdaten eintragen – Name und Bank genügen.</li>
 		<li>
@@ -973,6 +983,11 @@
 			Tabelle, den Monatsständen mit Kommentaren, Soll und Abweichung, den Sparplänen und je Kredit Eckdaten,
 			Sondertilgungen und Tilgungsplan sowie den Fördermodellen und Zulagen je Beitragsjahr der Altersvorsorge
 			und der Rentenrechnung, nur mit Werten (keine Formeln). Sie wird nicht auf dem Server gespeichert.
+		</li>
+		<li>
+			Das Blatt <strong>Verträge und Vollmachten</strong> ist für Hinterbliebene gedacht: alle Posten
+			mit Anbieter oder Vertragsnummer aus der geltenden und den künftigen Versionen, darunter die aktiven
+			Konten mit Bank und Vollmacht.
 		</li>
 		<li>Die Datei landet im Download-Ordner des Geräts – dort gut aufbewahren oder löschen.</li>
 		<li>

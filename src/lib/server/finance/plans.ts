@@ -53,6 +53,9 @@ export interface VersionWithState extends Version {
 /** Posten mit allem, was das Formular braucht. */
 export interface FinItem extends PlanItem {
 	planId: string;
+	provider: string;
+	/** Vertrags- oder Mitgliedsnummer. */
+	contractNumber: string;
 	description: string;
 	dueMonths: number;
 	updatedAt: Date;
@@ -460,6 +463,8 @@ function toItems(
 			validTo: r.validTo,
 			endUncertain: r.endUncertain,
 			position: r.position,
+			provider: r.provider,
+			contractNumber: r.contractNumber,
 			description: r.description,
 			dueMonths: r.dueMonths,
 			updatedAt: r.updatedAt,
@@ -526,6 +531,8 @@ export function itemValues(item: FinItem): ItemValues {
 		validFrom: item.validFrom ?? '',
 		validTo: item.validTo ?? '',
 		endUncertain: item.endUncertain,
+		provider: item.provider,
+		contractNumber: item.contractNumber,
 		description: item.description,
 		loan: item.loanId ?? '',
 		// Ohne Verweis: „als“ nach dem Namen vorwählen (Review F11).
@@ -562,6 +569,8 @@ function itemRow(fields: ItemFields) {
 		validFrom: fields.validFrom,
 		validTo: fields.validTo,
 		endUncertain: fields.endUncertain,
+		provider: fields.provider,
+		contractNumber: fields.contractNumber,
 		description: fields.description,
 		loanId: fields.loanId,
 		loanPart: fields.loanId ? fields.loanPart : null

@@ -39,6 +39,7 @@ export const load: PageServerLoad = (event) => {
 			kind: a.kind,
 			bank: a.bank,
 			ownerPersonId: a.ownerPersonId ?? '',
+			powerOfAttorney: a.powerOfAttorney,
 			description: a.description,
 			isMain: a.isMain,
 			liquidity: a.liquidity,
