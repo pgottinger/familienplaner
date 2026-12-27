@@ -1,7 +1,8 @@
 <!--
 	Formular eines Plan-Postens (Issue #114, US-4, Bild 5): Art, Betrag je Monat oder Jahr
 	(Monatsanteil ÷ 12 darunter), Kategorie, Konto bzw. Umbuchung auf ein oder mehrere
-	Zielkonten, Buchungstag, Fälligkeit, Gültigkeit mit „Ende unsicher“, Beschreibung.
+	Zielkonten, Buchungstag, Fälligkeit, Gültigkeit mit „Ende unsicher“, Anbieter und
+	Vertragsnummer (Issue #185), Beschreibung.
 	Funktioniert ohne JavaScript; die Felder der Umbuchung blendet CSS (`:has`) ein.
 -->
 <script lang="ts">
@@ -27,6 +28,8 @@
 		validFrom: string;
 		validTo: string;
 		endUncertain: boolean;
+		provider: string;
+		contractNumber: string;
 		description: string;
 		loan: string;
 		loanPart: string;
@@ -382,6 +385,38 @@
 				</div>
 			</div>
 		{/if}
+
+		<div class="lg:col-start-1">
+			<label for="item-provider" class="ui-label">Anbieter</label>
+			<input
+				id="item-provider"
+				name="provider"
+				value={values.provider}
+				maxlength="60"
+				autocomplete="off"
+				placeholder="z. B. Versicherung, Stromanbieter"
+				class="ui-input"
+				aria-invalid={errors.provider ? 'true' : undefined}
+				aria-describedby={err('provider')}
+			/>
+			{@render fieldError('provider')}
+		</div>
+		<div>
+			<label for="item-contract" class="ui-label">Vertrags- oder Mitgliedsnummer</label>
+			<input
+				id="item-contract"
+				name="contractNumber"
+				value={values.contractNumber}
+				maxlength="60"
+				autocomplete="off"
+				autocapitalize="off"
+				spellcheck="false"
+				class="ui-input"
+				aria-invalid={errors.contractNumber ? 'true' : undefined}
+				aria-describedby={err('contractNumber')}
+			/>
+			{@render fieldError('contractNumber')}
+		</div>
 
 		<div class="lg:col-span-2">
 			<label for="item-description" class="ui-label">Beschreibung</label>

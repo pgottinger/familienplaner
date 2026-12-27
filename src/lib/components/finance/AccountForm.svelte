@@ -11,6 +11,7 @@
 			kind: string;
 			bank: string;
 			ownerPersonId: string;
+			powerOfAttorney: string;
 			description: string;
 			isMain: boolean;
 			liquidity: boolean;
@@ -121,6 +122,20 @@
 				aria-describedby={err('bank')}
 			/>
 			{@render fieldError('bank')}
+		</div>
+		<div>
+			<label for="acc-attorney" class="ui-label">Vollmacht</label>
+			<input
+				id="acc-attorney"
+				name="powerOfAttorney"
+				value={values.powerOfAttorney}
+				maxlength="100"
+				autocomplete="off"
+				placeholder="Wer hat eine Vollmacht?"
+				class="ui-input"
+				aria-describedby={err('powerOfAttorney')}
+			/>
+			{@render fieldError('powerOfAttorney')}
 		</div>
 		<div>
 			<label for="acc-description" class="ui-label">Beschreibung</label>

@@ -48,9 +48,12 @@ export const LIMITS = {
 	targetsPerTransfer: 10,
 	accountName: 40,
 	bank: 40,
+	powerOfAttorney: 100,
 	categoryName: 40,
 	versionName: 40,
 	itemName: 60,
+	provider: 60,
+	contractNumber: 60,
 	description: 1000,
 	comment: 500,
 	savingsSections: 20,
@@ -111,6 +114,7 @@ export interface AccountValues {
 	kind: string;
 	bank: string;
 	ownerPersonId: string;
+	powerOfAttorney: string;
 	description: string;
 	isMain: boolean;
 	liquidity: boolean;
@@ -130,6 +134,8 @@ export interface AccountFields {
 	kind: AccountKind;
 	bank: string;
 	ownerPersonId: string | null;
+	/** Fehlt das Feld, bleibt der bisherige Wert (Tests, Beispieldaten). */
+	powerOfAttorney?: string;
 	description: string;
 	isMain: boolean;
 	liquidity: boolean;
@@ -163,6 +169,7 @@ export function parseAccountForm(
 		kind: text(form, 'kind'),
 		bank: text(form, 'bank'),
 		ownerPersonId: text(form, 'ownerPersonId'),
+		powerOfAttorney: text(form, 'powerOfAttorney'),
 		description: text(form, 'description'),
 		isMain: form.get('isMain') === 'on',
 		liquidity: form.get('liquidity') === 'on',
@@ -179,6 +186,7 @@ export function parseAccountForm(
 	const errors: FieldErrors = {};
 	checkText(errors, 'name', values.name, LIMITS.accountName, true);
 	checkText(errors, 'bank', values.bank, LIMITS.bank);
+	checkText(errors, 'powerOfAttorney', values.powerOfAttorney, LIMITS.powerOfAttorney);
 	checkText(errors, 'description', values.description, LIMITS.description);
 	if (!(ACCOUNT_KINDS as readonly string[]).includes(values.kind))
 		errors.kind = 'Bitte eine Art wählen.';
@@ -232,6 +240,7 @@ export function parseAccountForm(
 			startBalanceCents: start.cents,
 			startFromBalance: values.startFromBalance,
 			bufferCents: buffer.cents,
+			...(form.has('powerOfAttorney') && { powerOfAttorney: values.powerOfAttorney }),
 			...(form.has('taxAllowance') && {
 				taxAllowanceCents: allowance?.ok ? allowance.cents : 0
 			}),
@@ -308,6 +317,9 @@ export interface ItemValues {
 	validFrom: string;
 	validTo: string;
 	endUncertain: boolean;
+	provider: string;
+	/** Vertrags- oder Mitgliedsnummer. */
+	contractNumber: string;
 	description: string;
 	/** Verweis auf einen Kredit (E-20), leer = keiner. */
 	loan: string;
@@ -326,6 +338,8 @@ export interface ItemFields {
 	validFrom: string | null;
 	validTo: string | null;
 	endUncertain: boolean;
+	provider: string;
+	contractNumber: string;
 	description: string;
 	loanId: string | null;
 	loanPart: LoanPart | null;
@@ -346,6 +360,8 @@ export function readItemValues(form: FormData): ItemValues {
 		validFrom: monthField(form, 'validFrom'),
 		validTo: monthField(form, 'validTo'),
 		endUncertain: form.get('endUncertain') === 'on',
+		provider: text(form, 'provider'),
+		contractNumber: text(form, 'contractNumber'),
 		description: text(form, 'description'),
 		loan: text(form, 'loan'),
 		loanPart: text(form, 'loanPart') || 'payment'
@@ -369,6 +385,8 @@ export function parseItemForm(
 		errors.kind = 'Bitte eine Art wählen.';
 	const kind = values.kind as ItemKind;
 	checkText(errors, 'name', values.name, LIMITS.itemName, true);
+	checkText(errors, 'provider', values.provider, LIMITS.provider);
+	checkText(errors, 'contractNumber', values.contractNumber, LIMITS.contractNumber);
 	checkText(errors, 'description', values.description, LIMITS.description);
 	if (!categoryIds.includes(values.categoryId)) errors.categoryId = 'Bitte eine Kategorie wählen.';
 	if (values.basis !== 'month' && values.basis !== 'year') errors.basis = 'Monat oder Jahr wählen.';
@@ -448,6 +466,8 @@ export function parseItemForm(
 			validFrom: values.validFrom || null,
 			validTo: values.validTo || null,
 			endUncertain: values.endUncertain,
+			provider: values.provider,
+			contractNumber: values.contractNumber,
 			description: values.description,
 			loanId: values.loan || null,
 			loanPart: values.loan ? (values.loanPart as LoanPart) : null

@@ -84,6 +84,7 @@ export const load: PageServerLoad = (event) => {
 			id: a.id,
 			name: a.name,
 			subtitle: [ACCOUNT_KIND_LABELS[a.kind], a.bank, owner].filter(Boolean).join(' · '),
+			powerOfAttorney: a.powerOfAttorney,
 			description: a.description,
 			archived: !!a.archivedAt,
 			pension: a.kind === 'pension'

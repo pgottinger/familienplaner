@@ -149,6 +149,8 @@ Danach die App am Handy öffnen und kurz prüfen. Neue Migrationen laufen beim S
 
 **Release-Notiz Wiederkehrende Einmalzahlungen (Migration `0034_depot_wiederkehrend`):** Additiv: Spalten `every_months` (Standard 0 = einmalig) und `to_month` in `fin_savings_deposit`; bestehende Zahlungen bleiben einmalig. Nach einem Zurückrollen ohne Datenbank zählt von wiederkehrenden Zahlungen nur die erste.
 
+**Release-Notiz Vertragsdaten (Issue #185, Migration `0035_vertragsdaten`):** Additiv: Spalten `provider` und `contract_number` in `fin_plan_item`, `power_of_attorney` in `fin_account`, alle zunächst leer. **Nach dem Update:** Anbieter und Nummern in der geltenden Version eintragen (gibt es schon eine Version für das nächste Jahr, auch dort), Vollmachten unter Konten → Bearbeiten. Nach einem Zurückrollen ohne Datenbank bleiben die Angaben erhalten; Versionen, die der alte Code kopiert, haben sie nicht.
+
 ### Von Hand zurückrollen
 
 Fällt ein Fehler erst später auf (die App ist gesund, aber eine Funktion falsch):
