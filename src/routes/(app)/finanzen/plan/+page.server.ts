@@ -1,4 +1,4 @@
-import { fail } from '@sveltejs/kit';
+import { fail, redirect } from '@sveltejs/kit';
 import { db } from '#lib/server/db/index.ts';
 import {
 	deleteItem,
@@ -15,18 +15,23 @@ import { endsBeforeVersion, extendedValidTo } from '#lib/finance/plan.ts';
 import { formId, notifyFinance, requireFinance } from '../shared.server.ts';
 import type { Actions, PageServerLoad } from './$types';
 
-const VIEWS = ['kaskade', 'tabelle', 'konten', 'verlauf'] as const;
+const VIEWS = ['liste', 'tabelle', 'verlauf'] as const;
 type View = (typeof VIEWS)[number];
 
-/** Plan einer Version: Kaskade, Tabelle, Konten, Verlauf (Bilder 2, 3, 14, 16). */
+/** Plan einer Version: Liste mit Kaskade und Kontofilter, Tabelle, Verlauf (Issue #184). */
 export const load: PageServerLoad = (event) => {
 	requireFinance(event);
 	event.depends('live:finance');
 	const params = event.url.searchParams;
 	const requested = params.get('ansicht');
-	const ansicht: View | null = (VIEWS as readonly string[]).includes(requested ?? '')
-		? (requested as View)
-		: null;
+	// Alte Adressen (vor #184): „kaskade“ und „konten“ stehen beide in der Liste.
+	if (requested === 'kaskade' || requested === 'konten') {
+		const query = new URLSearchParams(params);
+		query.delete('ansicht');
+		const hash = requested === 'konten' ? '#konten' : '';
+		redirect(303, `/finanzen/plan${query.size ? `?${query}` : ''}${hash}`);
+	}
+	const ansicht: View = VIEWS.find((v) => v === requested) ?? 'liste';
 	const { versions, view } = loadPlanView(db, params.get('version'));
 	const list = versions.map((v) => ({
 		id: v.id,
@@ -35,9 +40,14 @@ export const load: PageServerLoad = (event) => {
 		status: v.state.status,
 		locked: v.state.locked
 	}));
-	if (!view) return { versions: list, ansicht, plan: null };
+	const state = {
+		ansicht,
+		suche: (params.get('suche') ?? '').slice(0, 100),
+		alle: params.has('alle'),
+		auf: params.has('auf')
+	};
+	if (!view) return { versions: list, ...state, konto: null, sortieren: false, plan: null };
 
-	const names = new Map(view.columns.map((a) => [a.id, a.name]));
 	const loanNames = new Map(listLoans(db).map((l) => [l.id, l.name]));
 	const itemLoans = new Map(view.items.map((i) => [i.id, i.loanId]));
 	const loanOf = (itemId: string) => {
@@ -53,7 +63,10 @@ export const load: PageServerLoad = (event) => {
 		!view.version.state.locked && endsBeforeVersion(item, view.version.validFrom);
 	return {
 		versions: list,
-		ansicht,
+		...state,
+		/** Konto des Filters, nur wenn es in dieser Version eine Spalte hat. */
+		konto: view.columns.find((a) => a.id === konto)?.id ?? null,
+		sortieren: params.has('sortieren') && !view.version.state.locked,
 		plan: {
 			version: {
 				id: view.version.id,
@@ -69,8 +82,7 @@ export const load: PageServerLoad = (event) => {
 			columns: view.columns.map((a) => ({
 				id: a.id,
 				name: a.name,
-				isMain: view.mains.includes(a),
-				archived: !!a.archivedAt
+				isMain: view.mains.includes(a)
 			})),
 			mains: view.mains.map((a) => ({ id: a.id, name: a.name })),
 			cascade: c && {
@@ -82,31 +94,13 @@ export const load: PageServerLoad = (event) => {
 				other: c.other,
 				free: c.free,
 				// Anteil je Hauptkonto (Spalten), nur bei mehreren Hauptkonten gezeigt.
-				accounts: Object.fromEntries(c.accounts),
-				lines: Object.fromEntries(
-					Object.entries(c.lines).map(([stage, lines]) => [
-						stage,
-						lines.map((l) => ({
-							id: l.item.id,
-							name: l.item.name,
-							cents: l.cents,
-							others: l.others.map((o) => ({
-								name: names.get(o.accountId) ?? '',
-								cents: o.amountCents
-							}))
-						}))
-					])
-				) as Record<
-					'income' | 'running' | 'saving' | 'other',
-					{ id: string; name: string; cents: number; others: { name: string; cents: number }[] }[]
-				>
+				accounts: Object.fromEntries(c.accounts)
 			},
 			blocks: view.blocks.map((b) => ({
 				id: b.category.id,
 				name: b.category.name,
 				stage: b.category.stage,
 				sum: b.sum,
-				yearlyCount: b.yearlyCount,
 				perAccount: record(b.perAccount),
 				rows: b.rows.map((r) => ({
 					id: r.item.id,
@@ -122,17 +116,11 @@ export const load: PageServerLoad = (event) => {
 					validTo: r.item.validTo,
 					endUncertain: r.item.endUncertain,
 					ended: ended(r.item),
-					// Verweis auf einen Kredit (E-20, ↗ in der Tabelle).
+					// Verweis auf einen Kredit (E-20, ↗).
 					loan: loanOf(r.item.id)
 				}))
 			})),
 			totals: Object.fromEntries(view.totals),
-			flows: view.flows.map((f) => ({
-				from: names.get(f.from) ?? '',
-				to: f.to.map((t) => ({ name: names.get(t.accountId) ?? '', cents: t.amountCents })),
-				total: f.total,
-				items: f.items
-			})),
 			liquidity: view.liquidity.map((l) => ({
 				accountId: l.account.id,
 				name: l.account.name,

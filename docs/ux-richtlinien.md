@@ -32,7 +32,7 @@ Entstanden aus Issue #22; der Bestand wurde im Dezember 2026 an diese Regeln ang
 
 Überall gleiches Verhalten: Der gezogene Eintrag wird **eingefügt**, die anderen rücken schon während des Ziehens nach. Das gilt auch für den Essensplan – dort bleiben die Tage stehen und die Gerichte dazwischen rücken um einen Tag weiter (leere Tage eingeschlossen). Ein Tauschen gibt es nicht.
 
-- **Sortierbar ist jede Liste mit manueller Reihenfolge:** Einkaufsartikel, Einkaufslisten, Todo-Listen, Wochenaufgaben, Reihum-Reihenfolge, Essensplan, Konten und Kategorien der Finanzen, Posten im Plan (nur innerhalb ihrer Kategorie, in Kaskade und Tabelle; in der Tabelle mit `SortableTableRows.svelte`, das per `fetch` speichert, weil im `<tbody>` kein Formular stehen darf).
+- **Sortierbar ist jede Liste mit manueller Reihenfolge:** Einkaufsartikel, Einkaufslisten, Todo-Listen, Wochenaufgaben, Reihum-Reihenfolge, Essensplan, Konten und Kategorien der Finanzen, Posten im Plan (nur innerhalb ihrer Kategorie, in der Liste über den Link „Sortieren“, `?sortieren`, bis „Fertig“).
 - **Nicht sortierbar** sind Listen mit fachlicher Ordnung: Rezepte (alphabetisch), Stammartikel, Termine (Zeit), Erledigtes (Zeitpunkt), Todos (Fälligkeit – auch innerhalb einer Liste).
 - Ziehen nur am Griff (sonst Konflikt mit Scrollen), Auto-Scroll am Rand, Speichern beim Loslassen.
 - **Tastatur:** Griff ist fokussierbar, Pfeil hoch/runter verschiebt um eine Stelle.
@@ -114,7 +114,10 @@ Erledigte Einträge stehen **unter** den offenen in einem aufklappbaren Abschnit
 - Beträge in Listen und Formularen **mit Cent**, in Kennzahlen (Übersicht) ohne Cent (U-2).
 - Negative Beträge haben immer ein **Minuszeichen**; Rot (und Grün bei Plaketten) ist nur Zusatz. Ein Konto, das nicht aufgeht, sagt es im Text („fehlen 2,45 €“), Tage im Verlauf unter dem Puffer „unter dem Puffer“ (U-4, T-240).
 - Eingabefelder für Beträge mit `inputmode="decimal"`, Komma als Dezimaltrenner; „1.234,56“, „1234,5“ und „12.5“ werden verstanden.
-- Die **Tabelle mit Konten als Spalten** gibt es erst ab Tablet-Breite (`md`); sie scrollt innen seitlich mit fester erster Spalte. Blöcke sind dort aufgeklappt wie in Excel und lassen sich per Tipp auf ihren Namen einklappen (dann stehen die Summen je Konto in der Kopfzeile). Am Handy gibt es Kaskade, Konten und Verlauf (U-6). Ohne gewählte Ansicht zeigt das Handy die Kaskade, das Tablet die Tabelle.
+- **Plan** (Issue #184): drei Ansichten als Chips, **Liste** (Standard auf jedem Gerät), **Tabelle** (Chip ab `md`) und **Verlauf**.
+  - Liste: links (am Handy oben) die Kaskade als Balken und die Konten mit dem, was im Monat bleibt; ein Tipp auf ein Konto filtert (`?konto=`), der Chip „Nur Fixkosten ✕“ hebt den Filter auf. Rechts Suche und Posten je Kategorie als `<details>`, ab `lg` offen und mehrspaltig (`columns-[30rem]`), am Handy zugeklappt, bei Filter oder Suche immer offen. Jeder Posten nennt seine Konten („Hauptgiro → Tagesgeld“). Beträge stehen ohne Vorzeichen, mit Kontofilter mit Vorzeichen aus Sicht des Kontos.
+  - Geld, das nur auf ein Kostenkonto umzieht, ist als „Umbuchung, wird unten ausgegeben“ gekennzeichnet, damit es niemand doppelt zählt.
+  - Tabelle: Konten als Spalten, Kategorien zugeklappt mit Summe je Konto, **leere Zellen bleiben leer**, Konten ohne Buchung sind ausgeblendet („Alle zeigen“), Rot nur in der Zeile „Bleibt übrig“. Sie scrollt innen seitlich mit fester erster Spalte.
 - Sortierbare Listen ohne eigene Logik nutzen `SortableList.svelte` (Griff, Ziehen, ↑↓ ohne JavaScript).
 - **Schnelles Eintragen:** Formulare, mit denen man viele Einträge hintereinander anlegt (Posten), belegen Art, Kategorie und Konto des zuletzt bearbeiteten Eintrags vor und haben einen zweiten Knopf **„Anlegen und nächster“**; die Bestätigung „‹Name› angelegt.“ kommt als Leiste unten (`Toast`), die Seite springt nicht.
 - Zustand einer Version wie in den Mockups: „gilt jetzt“, „ab 01/2027“ (künftig), „abgeschlossen“.
