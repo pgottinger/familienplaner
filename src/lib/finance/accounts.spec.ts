@@ -3,6 +3,7 @@ import {
 	ACCOUNT_GROUPS,
 	ACCOUNT_KINDS,
 	groupAccounts,
+	splitAccounts,
 	hasAttorney,
 	toggleAttorney,
 	type AccountKind
@@ -31,6 +32,25 @@ describe('Vollmacht: Chips füllen das Textfeld', () => {
 		expect(hasAttorney('anna und Ben', 'Anna')).toBe(true);
 		expect(hasAttorney('Annabell', 'Anna')).toBe(false);
 		expect(hasAttorney('Oma Anna', 'Anna')).toBe(false);
+	});
+});
+
+describe('splitAccounts', () => {
+	it('verteilt Konten ohne Stände auf dieselben Gruppen wie die Kontenübersicht', () => {
+		const list = [
+			account('ETF', 'depot', null),
+			account('Giro', 'giro', null),
+			account('Tagesgeld', 'savings', null),
+			account('Giro Kind', 'giro', null)
+		];
+		const names = (groups: { label: string; accounts: { name: string }[] }[]) =>
+			groups.map((g) => [g.label, g.accounts.map((a) => a.name)]);
+		expect(names(splitAccounts(list))).toEqual([
+			['Girokonten', ['Giro', 'Giro Kind']],
+			['Sparen', ['Tagesgeld']],
+			['Depots', ['ETF']]
+		]);
+		expect(names(groupAccounts(list))).toEqual(names(splitAccounts(list)));
 	});
 });
 

@@ -78,16 +78,26 @@ export interface AccountGroup<T> {
 	share: number | null;
 }
 
-/** Konten nach Art gruppiert, in der übergebenen Reihenfolge; leere Gruppen entfallen. */
+/** Konten auf die Gruppen verteilt, in der übergebenen Reihenfolge; leere Gruppen entfallen. */
+export function splitAccounts<T extends { kind: AccountKind }>(
+	accounts: T[]
+): Pick<AccountGroup<T>, 'key' | 'label' | 'accounts'>[] {
+	return ACCOUNT_GROUPS.map(({ key, label, kinds }) => ({
+		key,
+		label,
+		accounts: accounts.filter((a) => kinds.includes(a.kind))
+	})).filter((g) => g.accounts.length > 0);
+}
+
+/** Wie {@link splitAccounts}, dazu Summe der letzten Stände und Anteil je Gruppe. */
 export function groupAccounts<T extends { kind: AccountKind; latest: { cents: number } | null }>(
 	accounts: T[]
 ): AccountGroup<T>[] {
-	const groups = ACCOUNT_GROUPS.map(({ key, label, kinds }) => {
-		const own = accounts.filter((a) => kinds.includes(a.kind));
-		const balances = own.flatMap((a) => (a.latest ? [a.latest.cents] : []));
+	const groups = splitAccounts(accounts).map((g) => {
+		const balances = g.accounts.flatMap((a) => (a.latest ? [a.latest.cents] : []));
 		const sumCents = balances.length ? balances.reduce((s, c) => s + c, 0) : null;
-		return { key, label, accounts: own, sumCents };
-	}).filter((g) => g.accounts.length > 0);
+		return { ...g, sumCents };
+	});
 	const total = groups.reduce((s, g) => s + (g.sumCents ?? 0), 0);
 	const comparable = total > 0 && groups.every((g) => (g.sumCents ?? 0) >= 0);
 	return groups.map((g) => ({

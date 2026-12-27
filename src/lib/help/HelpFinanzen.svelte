@@ -409,9 +409,10 @@
 {:else if key === 'staende'}
 	<ul>
 		<li>
-			Am Monatsende alle Stände auf einer Seite eintragen und einmal speichern. Stichtag ist der
-			Monatsletzte; mit den Pfeilen wählt ihr einen anderen Monat. Vorgewählt ist immer der laufende
-			Monat. Wer früher im Monat einträgt, passt den Stand am Monatsende noch einmal an.
+			Am Monatsende alle Stände auf einer Seite eintragen und einmal speichern. Die Konten stehen in
+			denselben Gruppen wie auf der Seite „Konten“. Stichtag ist der Monatsletzte; mit den Pfeilen
+			wählt ihr einen anderen Monat. Vorgewählt ist immer der laufende Monat. Wer früher im Monat
+			einträgt, passt den Stand am Monatsende noch einmal an.
 		</li>
 		<li>
 			Ein <strong>leeres Feld speichert nichts</strong>. Grau steht dort der Stand des Vormonats als
