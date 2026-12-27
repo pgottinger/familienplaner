@@ -3,7 +3,7 @@
 	(+ optional „Essen“ aus dem Essensplan ganz rechts).
 	Layout (Spuren, Balken, Bänder) kommt aus `buildPlanner` in #lib/calendar/grid.ts.
 	Vertikal scrollt die normale Seite. Die Personen-Kopfzeile ist ein eigenes
-	Element (sticky unter der App-Kopfzeile) außerhalb des horizontalen
+	Element (sticky unter dem Kopf der Kalenderseite) außerhalb des horizontalen
 	Scrollbereichs; ihr scrollLeft folgt per JS dem Körper. Die Datumsspalte
 	bleibt beim horizontalen Scrollen per `sticky left-0` stehen.
 -->
@@ -93,7 +93,7 @@
 		if (index < 0 || location.hash) return;
 		const el = body.querySelector<HTMLElement>(`[data-day="${index}"]`);
 		if (!el) return;
-		// Unterkante der sticky Köpfe (App-Kopfzeile + Personen-Kopfzeile).
+		// Unterkante der sticky Köpfe (App-Kopfzeile + Kalenderkopf + Personen-Kopfzeile).
 		const stickyTop = parseFloat(getComputedStyle(header).top) || 0;
 		const offset = stickyTop + header.offsetHeight + 8;
 		window.scrollTo({ top: Math.max(0, el.getBoundingClientRect().top + window.scrollY - offset) });
@@ -104,10 +104,10 @@
 <div
 	class="rounded-2xl border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900"
 >
-	<!-- Kopfzeile: sticky unter der App-Kopfzeile, horizontal mit dem Körper synchronisiert -->
+	<!-- Kopfzeile: sticky unter dem Kopf der Kalenderseite, horizontal mit dem Körper synchronisiert -->
 	<div
 		bind:this={header}
-		class="sticky top-[calc(3.5rem+env(safe-area-inset-top))] z-20 overflow-hidden rounded-t-2xl bg-white dark:bg-slate-900"
+		class="sticky top-[calc(var(--app-header)+var(--calendar-head))] z-[15] overflow-hidden rounded-t-2xl bg-white dark:bg-slate-900"
 	>
 		<div class="grid min-w-full text-sm" style:grid-template-columns={templateColumns}>
 			<!-- Kopfzeile -->
@@ -170,7 +170,7 @@
 				<div
 					id={day.today ? 'heute' : undefined}
 					data-day={i}
-					class="scroll-mt-[calc(7rem+env(safe-area-inset-top))] border-b border-slate-200 dark:border-slate-800 {dayTone(
+					class="scroll-mt-[calc(var(--app-header)+var(--calendar-head)+3.5rem)] border-b border-slate-200 dark:border-slate-800 {dayTone(
 						i
 					)}"
 					style:grid-row="{bandRow(i)} / span 2"

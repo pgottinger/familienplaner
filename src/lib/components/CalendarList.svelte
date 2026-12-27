@@ -55,11 +55,14 @@
 	<ol class="space-y-4 2xl:columns-2 2xl:gap-6 2xl:space-y-0">
 		{#each rows as { day, events: dayEvents } (day.date)}
 			{@const relative = relativeDay(day.date, today)}
-			<li id={day.today ? 'heute' : undefined} class="scroll-mt-20 break-inside-avoid 2xl:pb-4">
+			<li
+				id={day.today ? 'heute' : undefined}
+				class="scroll-mt-[calc(var(--app-header)+var(--calendar-head)+0.25rem)] break-inside-avoid 2xl:pb-4"
+			>
 				<h3
 					id="tag-{day.date}"
 					class={[
-						'scroll-mt-20',
+						'scroll-mt-[calc(var(--app-header)+var(--calendar-head)+0.25rem)]',
 						'mb-1.5 flex flex-wrap items-baseline gap-x-2 text-sm font-semibold',
 						day.today
 							? 'text-teal-800 dark:text-teal-200'
