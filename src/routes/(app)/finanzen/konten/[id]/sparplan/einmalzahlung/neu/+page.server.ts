@@ -18,7 +18,14 @@ export const load: PageServerLoad = (event) => {
 	const a = depot(event.params.id);
 	return {
 		account: { id: a.id, name: a.name },
-		values: { month: monthOfDate(new Date()), amount: '', comment: '', loaded: '' }
+		values: {
+			month: monthOfDate(new Date()),
+			every: '0',
+			toMonth: '',
+			amount: '',
+			comment: '',
+			loaded: ''
+		}
 	};
 };
 

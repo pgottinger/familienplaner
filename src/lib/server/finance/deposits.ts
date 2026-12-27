@@ -5,6 +5,7 @@
  * „Rückgängig“ – wie die Abschnitte in `savings-plans.ts`.
  */
 import { asc, count, eq } from 'drizzle-orm';
+import { depositMonths } from '../../finance/deposits.ts';
 import { monthShort } from '../../finance/months.ts';
 import { finAccount, finSavingsDeposit } from '../db/schema.ts';
 import type { Db } from '../auth/db-type.ts';
@@ -31,12 +32,15 @@ export function getDeposit(db: Db, id: string): Deposit | null {
 	return db.select().from(finSavingsDeposit).where(eq(finSavingsDeposit.id, id)).get() ?? null;
 }
 
-/** Summe der Einmalzahlungen je Konto und Monat (Konto → Monat → Cent). */
-export function depositInflows(db: Db): Map<string, Map<string, number>> {
+/**
+ * Summe der Einmalzahlungen je Konto und Monat (Konto → Monat → Cent), wiederkehrende mit
+ * allen Zahlungen bis einschließlich `until`.
+ */
+export function depositInflows(db: Db, until: string): Map<string, Map<string, number>> {
 	const out = new Map<string, Map<string, number>>();
 	for (const d of listDeposits(db)) {
 		const months = out.get(d.accountId) ?? new Map<string, number>();
-		months.set(d.month, (months.get(d.month) ?? 0) + d.amountCents);
+		for (const m of depositMonths(d, until)) months.set(m, (months.get(m) ?? 0) + d.amountCents);
 		out.set(d.accountId, months);
 	}
 	return out;

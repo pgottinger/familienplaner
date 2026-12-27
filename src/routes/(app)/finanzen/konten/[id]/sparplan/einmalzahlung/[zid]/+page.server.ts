@@ -28,6 +28,8 @@ export const load: PageServerLoad = (event) => {
 		id: d.id,
 		values: {
 			month: d.month,
+			every: String(d.everyMonths),
+			toMonth: d.toMonth ?? '',
 			amount: euroInput(d.amountCents),
 			comment: d.comment,
 			loaded: String(d.updatedAt.getTime())

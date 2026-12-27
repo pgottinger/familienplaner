@@ -1100,11 +1100,20 @@ try {
 		expect(invalid.status === 400, `ohne Jahr: Status ${invalid.status}`);
 		// Monat und Jahr wie aus der Monatsauswahl, ohne JavaScript.
 		const saved = await request(`${plan}/einmalzahlung/neu?/save`, {
-			form: { 'month-monat': '03', 'month-jahr': '2031', amount: '4.321,50', comment: 'Bonus' }
+			form: {
+				'month-monat': '03',
+				'month-jahr': '2031',
+				every: '12',
+				amount: '4.321,50',
+				comment: 'Bonus'
+			}
 		});
 		expect(saved.status === 303, `Anlegen: Status ${saved.status}`);
 		const page = await (await request(plan)).text();
-		expect(page.includes('März 2031') && page.includes('4.321,50'), 'Einmalzahlung fehlt');
+		expect(
+			page.includes('jährlich ab 03/2031') && page.includes('4.321,50'),
+			'Einmalzahlung fehlt'
+		);
 		const deposit = firstId(page, 'einmalzahlung/');
 		const removed = await (
 			await request(`${plan}?/deleteDeposit`, { form: { id: deposit } })

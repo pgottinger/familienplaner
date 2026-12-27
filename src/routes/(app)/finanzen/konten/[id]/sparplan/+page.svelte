@@ -137,7 +137,11 @@
 								class="flex min-h-14 items-center gap-3 px-4 py-3"
 							>
 								<span class="min-w-0 flex-1">
-									<span class="block font-medium">{monthLabel(d.month)}</span>
+									<span class="block font-medium">
+										{d.repeat
+											? `${d.repeat} ab ${monthShort(d.month)}`
+											: monthLabel(d.month)}{d.toMonth ? ` bis ${monthShort(d.toMonth)}` : ''}
+									</span>
 									{#if d.comment}
 										<span class="block text-sm break-words text-slate-600 dark:text-slate-400">
 											{d.comment}

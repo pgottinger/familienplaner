@@ -13,6 +13,7 @@ import {
 	restoreSection
 } from '#lib/server/finance/index.ts';
 import { isUuid } from '#lib/server/finance/parse.ts';
+import { intervalLabel, nextDeposit } from '#lib/finance/deposits.ts';
 import { addMonths } from '#lib/finance/months.ts';
 import { RHYTHM_LABELS, rhythmOf } from '#lib/finance/savings.ts';
 import { formId, notifyFinance, requireFinance } from '../../../shared.server.ts';
@@ -54,9 +55,12 @@ export const load: PageServerLoad = (event) => {
 		deposits: listDeposits(db, a.id).map((d) => ({
 			id: d.id,
 			month: d.month,
+			/** Nur wiederkehrend, z. B. „jährlich“. */
+			repeat: d.everyMonths ? intervalLabel(d.everyMonths) : null,
+			toMonth: d.toMonth,
 			amountCents: d.amountCents,
 			comment: d.comment,
-			beforePlan: sections.length > 0 && d.month < sections[0].fromMonth
+			beforePlan: sections.length > 0 && nextDeposit(d, sections[0].fromMonth) === null
 		}))
 	};
 };

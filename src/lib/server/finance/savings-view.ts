@@ -145,9 +145,10 @@ export function buildAccountSavings(
  * Einmalzahlungen in Depots.
  */
 export function loadInflows(db: Db, now: Date, plan?: PlanData): Map<string, ExtraInflows> {
-	const subsidies = loadSubsidyInflows(db, now, calendarYear(now) + FORECAST_YEARS + 1, plan);
+	const lastYear = calendarYear(now) + FORECAST_YEARS + 1;
+	const subsidies = loadSubsidyInflows(db, now, lastYear, plan);
 	const out = new Map<string, ExtraInflows>(subsidies);
-	for (const [id, deposits] of depositInflows(db)) {
+	for (const [id, deposits] of depositInflows(db, `${lastYear}-12`)) {
 		out.set(id, addInflows(out.get(id), deposits));
 	}
 	return out;

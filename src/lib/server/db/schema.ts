@@ -1010,8 +1010,12 @@ export const finSavingsDeposit = sqliteTable(
 		accountId: text('account_id')
 			.notNull()
 			.references(() => finAccount.id, { onDelete: 'cascade' }),
-		/** Monat der Zahlung `YYYY-MM`. */
+		/** Monat der (ersten) Zahlung `YYYY-MM`. */
 		month: text('month').notNull(),
+		/** 0 = einmalig, sonst wiederkehrend alle 3, 6 oder 12 Monate (src/lib/finance/deposits.ts). */
+		everyMonths: integer('every_months').notNull().default(0),
+		/** Nur wiederkehrend: letzter möglicher Monat `YYYY-MM`; null = ohne Ende. */
+		toMonth: text('to_month'),
 		amountCents: integer('amount_cents').notNull(),
 		comment: text('comment').notNull().default(''),
 		updatedBy: text('updated_by').references(() => person.id, { onDelete: 'set null' }),

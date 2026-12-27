@@ -145,6 +145,8 @@ Danach die App am Handy öffnen und kurz prüfen. Neue Migrationen laufen beim S
 
 **Release-Notiz Einmalzahlungen in Depots (Migration `0033_depot_einmalzahlungen`):** Additiv: neue Tabelle `fin_savings_deposit`. Nach einem Zurückrollen ohne Datenbank fehlen die Einmalzahlungen im Soll, die Daten bleiben erhalten.
 
+**Release-Notiz Wiederkehrende Einmalzahlungen (Migration `0034_depot_wiederkehrend`):** Additiv: Spalten `every_months` (Standard 0 = einmalig) und `to_month` in `fin_savings_deposit`; bestehende Zahlungen bleiben einmalig. Nach einem Zurückrollen ohne Datenbank zählt von wiederkehrenden Zahlungen nur die erste.
+
 ### Von Hand zurückrollen
 
 Fällt ein Fehler erst später auf (die App ist gesund, aber eine Funktion falsch):
