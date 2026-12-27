@@ -709,3 +709,37 @@ export function plannedInflow<V extends Pick<PlanVersion, 'validFrom'> & { id: s
 	});
 	return { totalCents: perMonth.reduce((s, c) => s + c, 0), perMonth };
 }
+
+export interface SpendingLine {
+	id: string;
+	name: string;
+	cents: number;
+}
+
+/**
+ * „Wohin das Geld geht“ (Übersicht, Issue #184): Sparen und Ausgaben je Kategorie, größte
+ * zuerst. Umbuchungen auf Kostenkonten (Stufe „Laufende Kosten“) zählen nicht, weil das Geld
+ * von dort erst ausgegeben wird; Ausgaben in dieser Stufe schon. `rest` ist, was von den
+ * Einnahmen weder ausgegeben noch frei ist: Es bleibt auf anderen Konten (negativ: Diese
+ * Konten geben mehr aus, als sie bekommen). Zusammen sind das genau die Einnahmen.
+ */
+export function spending(
+	blockList: Block[],
+	c: CascadeSums
+): { lines: SpendingLine[]; rest: number } {
+	const lines = blockList
+		.filter((b) => b.category.stage !== 'income')
+		.map((b) => ({
+			id: b.category.id,
+			name: b.category.name,
+			cents:
+				b.category.stage === 'running'
+					? b.rows
+							.filter((r) => r.active && r.item.kind === 'expense')
+							.reduce((s, r) => s - [...r.monthly.values()].reduce((x, v) => x + v, 0), 0)
+					: b.sum
+		}))
+		.filter((l) => l.cents > 0)
+		.sort((a, b) => b.cents - a.cents);
+	return { lines, rest: c.income - lines.reduce((s, l) => s + l.cents, 0) - c.free };
+}

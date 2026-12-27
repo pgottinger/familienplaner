@@ -1,5 +1,5 @@
 import { db } from '#lib/server/db/index.ts';
-import { loadSavings, reorderAccount } from '#lib/server/finance/index.ts';
+import { loadSavings, reorderAccount, savingsOverview } from '#lib/server/finance/index.ts';
 import { ACCOUNT_KIND_LABELS } from '#lib/finance/accounts.ts';
 import { monthOfDate } from '#lib/finance/months.ts';
 import { vlPhaseText } from '#lib/finance/vl.ts';
@@ -7,18 +7,21 @@ import { formId, notifyFinance, ownerOptions, requireFinance } from '../shared.s
 import type { Actions, PageServerLoad } from './$types';
 
 /**
- * Konten (US-3, Stufe 2): Reihenfolge = Spalten des Plans, archivierte darunter; je Konto
- * der letzte Stand und die Abweichung zum Soll.
+ * Konten (US-3, Stufe 2), nach Kontoart gruppiert (Issue #184), archivierte darunter; je
+ * Konto der letzte Stand und die Abweichung zum Soll. `?sortieren` zeigt die Griffe.
  */
 export const load: PageServerLoad = (event) => {
 	requireFinance(event);
 	event.depends('live:finance');
 	const now = new Date();
 	const owners = new Map(ownerOptions().map((p) => [p.id, p.name]));
-	const accounts = loadSavings(db, now).map(({ account: a, latest, deviation, vl }) => ({
+	const savings = loadSavings(db, now);
+	const overview = savingsOverview(savings, now);
+	const accounts = savings.map(({ account: a, latest, deviation, vl }) => ({
 		id: a.id,
 		label: a.name,
-		kind: ACCOUNT_KIND_LABELS[a.kind],
+		kind: a.kind,
+		kindLabel: ACCOUNT_KIND_LABELS[a.kind],
 		bank: a.bank,
 		owner: a.ownerPersonId ? (owners.get(a.ownerPersonId) ?? '') : 'gemeinsam',
 		isMain: a.isMain,
@@ -29,6 +32,10 @@ export const load: PageServerLoad = (event) => {
 		deviation
 	}));
 	return {
+		sorting: event.url.searchParams.has('sortieren'),
+		totalCents: overview.totalCents,
+		latestMonth: overview.latestMonth,
+		mixedMonths: overview.mixedMonths,
 		active: accounts.filter((a) => !a.archived),
 		archived: accounts.filter((a) => a.archived)
 	};

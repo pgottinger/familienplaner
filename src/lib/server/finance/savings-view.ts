@@ -216,7 +216,7 @@ export interface SavingsOverview {
 	/** Aktive Konten ohne Stand im Vormonat, die einen früheren Stand oder einen laufenden Sparplan haben. */
 	missing: string[];
 	/** Konten mit Sparplan, deren letzter Stand unter dem Soll liegt. */
-	belowTarget: string[];
+	belowTarget: { id: string; name: string; missingCents: number }[];
 	withPlan: number;
 }
 
@@ -242,7 +242,11 @@ export function savingsOverview(list: AccountSavings[], now: Date): SavingsOverv
 			.map((s) => s.account.name),
 		belowTarget: active
 			.filter((s) => s.deviation && s.deviation.cents < 0)
-			.map((s) => s.account.name),
+			.map((s) => ({
+				id: s.account.id,
+				name: s.account.name,
+				missingCents: -s.deviation!.cents
+			})),
 		withPlan: active.filter((s) => s.sections.length).length
 	};
 }

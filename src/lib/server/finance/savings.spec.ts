@@ -710,9 +710,13 @@ describe('Sicht auf die Sparkonten (Bilder 1, 6)', () => {
 			latestMonth: '2026-11',
 			mixedMonths: false,
 			missing: [],
-			belowTarget: ['Tagesgeld', 'ETF-Depot'],
+			belowTarget: [
+				expect.objectContaining({ name: 'Tagesgeld' }),
+				expect.objectContaining({ name: 'ETF-Depot' })
+			],
 			withPlan: 2
 		});
+		expect(overview.belowTarget.every((x) => x.missingCents > 0)).toBe(true);
 		const january = savingsOverview(
 			loadSavings(db, new Date('2027-01-05T10:00:00Z')),
 			new Date('2027-01-05T10:00:00Z')
