@@ -13,6 +13,7 @@ import {
 } from '#lib/server/finance/index.ts';
 import { isUuid } from '#lib/server/finance/parse.ts';
 import { ACCOUNT_KIND_LABELS } from '#lib/finance/accounts.ts';
+import { nextDeposit } from '#lib/finance/deposits.ts';
 import { addMonths, isMonth, monthOfDate } from '#lib/finance/months.ts';
 import { vlPhase, vlPhaseText } from '#lib/finance/vl.ts';
 import { toWithdrawalBasis } from '#lib/finance/withdrawal.ts';
@@ -51,7 +52,12 @@ export const load: PageServerLoad = (event) => {
 	const line = (curve: TargetPoint[], month: string) =>
 		curve.find((p) => p.month === month)?.cents ??
 		(curve.length && s.latest?.month === month ? s.latest.balanceCents : null);
-	const upcoming = listDeposits(db, a.id).filter((d) => d.month >= thisMonth);
+	const upcoming = listDeposits(db, a.id)
+		.flatMap((d) => {
+			const month = nextDeposit(d, thisMonth);
+			return month ? [{ month, cents: d.amountCents }] : [];
+		})
+		.sort((x, y) => x.month.localeCompare(y.month));
 	const owner = a.ownerPersonId
 		? (ownerOptions().find((p) => p.id === a.ownerPersonId)?.name ?? '')
 		: 'gemeinsam';
@@ -94,10 +100,8 @@ export const load: PageServerLoad = (event) => {
 			fromMonth: current.fromMonth,
 			sections: s.sectionCount
 		},
-		/** Nächste Einmalzahlung ab dem laufenden Monat und wie viele danach noch kommen. */
-		deposits: upcoming.length
-			? { month: upcoming[0].month, cents: upcoming[0].amountCents, more: upcoming.length - 1 }
-			: null,
+		/** Nächste Einmalzahlung ab dem laufenden Monat und wie viele weitere Einträge noch zahlen. */
+		deposits: upcoming.length ? { ...upcoming[0], more: upcoming.length - 1 } : null,
 		/** Vermögenswirksame Leistungen (Issue #175): undefined = andere Art, null = ohne Beginn. */
 		vl:
 			a.kind === 'vl'

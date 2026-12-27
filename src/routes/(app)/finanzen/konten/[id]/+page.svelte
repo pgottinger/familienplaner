@@ -461,7 +461,7 @@
 					</span>
 					{#if data.deposits}
 						<span class="block text-sm text-slate-600 dark:text-slate-400">
-							Einmalzahlung {monthShort(data.deposits.month)}: {formatEuro(
+							Nächste Einmalzahlung {monthShort(data.deposits.month)}: {formatEuro(
 								data.deposits.cents
 							)}{data.deposits.more ? ` · ${data.deposits.more} weitere` : ''}
 						</span>

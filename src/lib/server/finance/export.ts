@@ -42,6 +42,7 @@ import { listCategories } from './categories.ts';
 import { itemsByPlan, listAllItems, listVersions, type FinItem } from './plans.ts';
 import { balancesByAccount } from './balances.ts';
 import { buildAccountSavings, loadInflows, type AccountSavings } from './savings-view.ts';
+import { intervalLabel } from '../../finance/deposits.ts';
 import { listDeposits, type Deposit } from './deposits.ts';
 import { sectionsByAccount } from './savings-plans.ts';
 import { buildPlanView, type PlanView } from './view.ts';
@@ -554,15 +555,17 @@ function savingsPlansSheet(savings: AccountSavings[]): Sheet {
 function depositsSheet(deposits: Deposit[], accounts: { id: string; name: string }[]): Sheet {
 	return {
 		name: 'Einmalzahlungen',
-		widths: [22, 12, 14, 50],
+		widths: [22, 12, 16, 12, 14, 50],
 		rows: [
-			['Konto', 'Monat', 'Betrag', 'Kommentar'].map(head),
+			['Konto', 'Monat', 'Wie oft', 'Bis', 'Betrag', 'Kommentar'].map(head),
 			...accounts.flatMap((a) =>
 				deposits
 					.filter((d) => d.accountId === a.id)
 					.map((d): Cell[] => [
 						a.name,
 						{ date: `${d.month}-01` },
+						intervalLabel(d.everyMonths),
+						monthCell(d.toMonth),
 						{ euro: d.amountCents },
 						d.comment || null
 					])

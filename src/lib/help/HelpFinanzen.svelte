@@ -406,6 +406,12 @@
 			nicht. Beginnt ein späterer Abschnitt mit eigenem Startstand, müssen frühere Einmalzahlungen darin
 			schon enthalten sein.
 		</li>
+		<li>
+			Unter <strong>Wie oft</strong> lässt sich eine Einmalzahlung wiederholen: jährlich, halbjährlich
+			oder vierteljährlich, z. B. der Bonus jedes Jahr im März. Ohne „Bis“ läuft sie ohne Ende weiter,
+			auch wenn ein späterer Abschnitt keine Rate mehr hat. Ändert sich der Betrag, setzt bei der alten
+			Zahlung ein „Bis“ und legt eine neue an.
+		</li>
 		<li>Löschen geht sofort; auf der Sparplan-Seite lässt es sich 8 Sekunden rückgängig machen.</li>
 	</ul>
 {:else if key === 'vorsorge'}

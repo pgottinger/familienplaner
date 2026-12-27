@@ -1026,6 +1026,8 @@ describe('Vermögenswirksame Leistungen (Issue #175)', () => {
 describe('Einmalzahlungen in Depots', () => {
 	const deposit = (month: string, amountCents: number, comment = '') => ({
 		month,
+		everyMonths: 0,
+		toMonth: null as string | null,
 		amountCents,
 		comment
 	});
@@ -1172,9 +1174,54 @@ describe('Einmalzahlungen in Depots', () => {
 		expect(sheet()!.rows[1]).toEqual([
 			'Depot A',
 			{ date: '2027-01-01' },
+			'einmalig',
+			null,
 			{ euro: 50_000 },
 			'Bonus'
 		]);
+	});
+
+	it('wiederkehrend: jedes Jahr im Soll und in der Prognose, bis zum Ende', () => {
+		const id = account('Depot A');
+		createSection(
+			db,
+			id,
+			section({ fromMonth: '2025-01', startBalanceCents: 0, rateCents: 0, targetMonth: '2030-12' }),
+			anna,
+			NOW
+		);
+		createDeposit(
+			db,
+			id,
+			{ ...deposit('2025-03', 100_000), everyMonths: 12, toMonth: '2028-12' },
+			anna,
+			NOW
+		);
+		const s = loadAccountSavings(db, getAccount(db, id)!, NOW);
+		const all = [...s.curve, ...s.forecast];
+		expect(all.filter((p) => p.extra).map((p) => p.month)).toEqual([
+			'2025-03',
+			'2026-03',
+			'2027-03',
+			'2028-03'
+		]);
+		expect(all.at(-1)).toMatchObject({ month: '2030-12', cents: 400_000 });
+	});
+
+	it('Formular wiederkehrend: „bis“ nur mit Abstand, nicht vor dem Beginn', () => {
+		const base = { month: '2027-03', amount: '100', toMonth: '2030-03' };
+		expect(parseDepositForm(form({ ...base, every: '12' })).fields).toMatchObject({
+			everyMonths: 12,
+			toMonth: '2030-03'
+		});
+		expect(parseDepositForm(form({ ...base, every: '0' })).fields!.toMonth).toBeNull();
+		expect(
+			parseDepositForm(form({ ...base, every: '12', toMonth: '' })).fields!.toMonth
+		).toBeNull();
+		for (const toMonth of ['2027-02', '2030-']) {
+			expect(parseDepositForm(form({ ...base, every: '12', toMonth })).errors.toMonth).toBeTruthy();
+		}
+		expect(parseDepositForm(form({ ...base, every: '5' })).errors.every).toBeTruthy();
 	});
 
 	it('Formular: Monat und Jahr einzeln, Betrag über 0', () => {

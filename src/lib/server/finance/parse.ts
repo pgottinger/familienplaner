@@ -23,6 +23,7 @@ import {
 	type Leg,
 	type Stage
 } from '../../finance/plan.ts';
+import { DEPOSIT_INTERVALS } from '../../finance/deposits.ts';
 import { ACCOUNT_KINDS, type AccountKind } from '../../finance/accounts.ts';
 import { VL_SAVING_MONTHS } from '../../finance/vl.ts';
 import {
@@ -679,6 +680,8 @@ export function parseSectionForm(form: FormData): {
 
 export interface DepositValues {
 	month: string;
+	every: string;
+	toMonth: string;
 	amount: string;
 	comment: string;
 	loaded: string;
@@ -686,11 +689,14 @@ export interface DepositValues {
 
 export interface DepositFields {
 	month: string;
+	/** 0 = einmalig, sonst alle so viele Monate. */
+	everyMonths: number;
+	toMonth: string | null;
 	amountCents: number;
 	comment: string;
 }
 
-/** Einmalzahlung in ein Depot: Monat, Betrag über 0 und Kommentar. */
+/** Einmalzahlung in ein Depot, einmalig oder wiederkehrend (dann optional „bis“). */
 export function parseDepositForm(form: FormData): {
 	values: DepositValues;
 	fields: DepositFields | null;
@@ -699,12 +705,23 @@ export function parseDepositForm(form: FormData): {
 } {
 	const values: DepositValues = {
 		month: monthField(form, 'month'),
+		every: text(form, 'every') || '0',
+		toMonth: monthField(form, 'toMonth'),
 		amount: text(form, 'amount'),
 		comment: text(form, 'comment'),
 		loaded: text(form, 'loaded')
 	};
 	const errors: FieldErrors = {};
 	if (!isMonth(values.month)) errors.month = 'Bitte Monat und Jahr wählen.';
+	const every = DEPOSIT_INTERVALS.find((n) => String(n) === values.every);
+	if (every === undefined) errors.every = 'Bitte wählen, wie oft.';
+	// „Bis“ ist bei einmaligen Zahlungen ausgeblendet und zählt dann nicht.
+	if (every && values.toMonth) {
+		if (!isMonth(values.toMonth)) errors.toMonth = 'Bitte Monat und Jahr wählen.';
+		else if (isMonth(values.month) && values.toMonth < values.month) {
+			errors.toMonth = 'Das Ende liegt vor dem Beginn.';
+		}
+	}
 	const a = parseEuro(values.amount);
 	if (!values.amount) errors.amount = 'Bitte einen Betrag eingeben.';
 	else if (!a.ok) errors.amount = a.error;
@@ -716,7 +733,13 @@ export function parseDepositForm(form: FormData): {
 		values,
 		loadedAt,
 		errors,
-		fields: { month: values.month, amountCents: a.cents, comment: values.comment }
+		fields: {
+			month: values.month,
+			everyMonths: every ?? 0,
+			toMonth: every ? values.toMonth || null : null,
+			amountCents: a.cents,
+			comment: values.comment
+		}
 	};
 }
 

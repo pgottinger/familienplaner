@@ -30,7 +30,7 @@ export const load: PageServerLoad = (event) => {
 		requested && isMonth(requested) && requested <= latest && requested >= `${MIN_YEAR}-01`
 			? requested
 			: lastClosedMonth(now);
-	const deposits = depositInflows(db);
+	const deposits = depositInflows(db, month);
 	const savings = loadSavings(db, now).filter((s) => !s.account.archivedAt);
 	return {
 		month,
