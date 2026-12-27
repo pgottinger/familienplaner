@@ -14,6 +14,7 @@ export const load: PageServerLoad = (event) => {
 			kind: 'giro',
 			bank: '',
 			ownerPersonId: '',
+			powerOfAttorney: '',
 			description: '',
 			isMain: first,
 			liquidity: first,

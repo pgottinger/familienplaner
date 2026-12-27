@@ -42,6 +42,7 @@ import { listCategories } from './categories.ts';
 import { itemsByPlan, listAllItems, listVersions, type FinItem } from './plans.ts';
 import { balancesByAccount } from './balances.ts';
 import { buildAccountSavings, loadInflows, type AccountSavings } from './savings-view.ts';
+import { mergeContracts } from '../../finance/contracts.ts';
 import { intervalLabel } from '../../finance/deposits.ts';
 import { listDeposits, type Deposit } from './deposits.ts';
 import { sectionsByAccount } from './savings-plans.ts';
@@ -96,17 +97,79 @@ export interface ExportData {
 	retirement: RetirementScenarios | null;
 }
 
+const ownerLabel = (a: Account, persons: Map<string, string>): string =>
+	a.ownerPersonId ? (persons.get(a.ownerPersonId) ?? '') : 'gemeinsam';
+
+/**
+ * Blatt „Verträge und Vollmachten“ (Issue #185), gedacht für Hinterbliebene: alle Posten mit
+ * Anbieter oder Vertragsnummer aus der geltenden und den künftigen Versionen (ein Vertrag, der
+ * in mehreren steht, nur einmal), darunter die aktiven Konten mit Bank und Vollmacht.
+ */
+function contractsSheet(data: ExportData, names: Map<string, string>): Sheet {
+	const versions = data.views
+		.filter((v) => v.version.state.status !== 'past')
+		.sort((a, b) => a.version.validFrom.localeCompare(b.version.validFrom))
+		.map((v) => sorted(v.items, v.categories));
+	const categories = new Map(data.categories.map((c) => [c.id, c.name]));
+	return {
+		name: 'Verträge und Vollmachten',
+		widths: [30, 28, 28, 26, 14, 12, 24, 12, 12, 50],
+		filter: false,
+		rows: [
+			[
+				'Posten',
+				'Anbieter',
+				'Vertrags- oder Mitgliedsnummer',
+				'Kategorie',
+				'Betrag',
+				'je',
+				'Konto',
+				'Gültig ab',
+				'Gültig bis',
+				'Beschreibung'
+			].map(head),
+			...mergeContracts(versions).map(({ item, validFrom, validTo }): Cell[] => [
+				item.name,
+				item.provider,
+				item.contractNumber,
+				categories.get(item.categoryId) ?? '',
+				{ euro: itemAmount(item) },
+				item.basis === 'year' ? 'Jahr' : 'Monat',
+				// Einnahme: Zielkonto; Ausgabe und Umbuchung: das Konto, von dem abgebucht wird.
+				names.get(
+					item.legs.find((l) => item.kind === 'income' || l.amountCents < 0)?.accountId ?? ''
+				) ?? '',
+				validFrom ? monthShort(validFrom) : '',
+				validTo ? monthShort(validTo) : '',
+				item.description
+			]),
+			[],
+			['Konto', 'Bank', 'Vollmacht', 'Inhaber', 'Art'].map(head),
+			...data.accounts
+				.filter((a) => !a.archivedAt)
+				.map((a): Cell[] => [
+					a.name,
+					a.bank,
+					a.powerOfAttorney,
+					ownerLabel(a, data.persons),
+					ACCOUNT_KIND_LABELS[a.kind]
+				])
+		]
+	};
+}
+
 function accountsSheet(data: ExportData): Sheet {
 	const vl = new Map(data.savings.map((s) => [s.account.id, s.vl]));
 	return {
 		name: 'Konten',
-		widths: [24, 16, 20, 16, 12, 12, 12, 14, 18, 14, 18, 16, 14, 18, 16, 14, 50],
+		widths: [24, 16, 20, 16, 24, 12, 12, 12, 14, 18, 14, 18, 16, 14, 18, 16, 14, 50],
 		rows: [
 			[
 				'Konto',
 				'Art',
 				'Bank',
 				'Inhaber',
+				'Vollmacht',
 				'Hauptkonto',
 				'Verlauf',
 				'Gehaltstag',
@@ -125,7 +188,8 @@ function accountsSheet(data: ExportData): Sheet {
 				a.name,
 				ACCOUNT_KIND_LABELS[a.kind],
 				a.bank,
-				a.ownerPersonId ? (data.persons.get(a.ownerPersonId) ?? '') : 'gemeinsam',
+				ownerLabel(a, data.persons),
+				a.powerOfAttorney,
 				a.isMain ? 'ja' : '',
 				a.liquidity ? 'ja' : '',
 				a.cycleStartDay,
@@ -398,6 +462,8 @@ function itemsSheet(views: PlanView[], names: Map<string, string>): Sheet {
 			'Gültig ab',
 			'Gültig bis',
 			'Ende unsicher',
+			'Anbieter',
+			'Vertrags- oder Mitgliedsnummer',
 			'Beschreibung'
 		].map(head)
 	];
@@ -431,6 +497,8 @@ function itemsSheet(views: PlanView[], names: Map<string, string>): Sheet {
 				item.validFrom ? monthShort(item.validFrom) : '',
 				item.validTo ? monthShort(item.validTo) : '',
 				item.endUncertain ? 'ja' : '',
+				item.provider,
+				item.contractNumber,
 				item.description
 			]);
 		}
@@ -438,7 +506,7 @@ function itemsSheet(views: PlanView[], names: Map<string, string>): Sheet {
 	return {
 		name: 'Posten',
 		rows,
-		widths: [14, 22, 30, 12, 8, 14, 14, 18, 24, 12, 12, 11, 11, 13, 50]
+		widths: [14, 22, 30, 12, 8, 14, 14, 18, 24, 12, 12, 11, 11, 13, 28, 28, 50]
 	};
 }
 
@@ -1070,6 +1138,7 @@ export function exportSheets(data: ExportData): Sheet[] {
 	};
 	return [
 		overview,
+		contractsSheet(data, names),
 		accountsSheet(data),
 		categories,
 		...views.map(planSheet),

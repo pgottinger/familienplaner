@@ -33,6 +33,8 @@ export interface Account {
 	kind: AccountKind;
 	bank: string;
 	ownerPersonId: string | null;
+	/** Wer eine Vollmacht hat (freier Text). */
+	powerOfAttorney: string;
 	description: string;
 	position: number;
 	isMain: boolean;
@@ -60,6 +62,7 @@ function toAccount(row: typeof finAccount.$inferSelect): Account {
 		kind: toAccountKind(row.kind),
 		bank: row.bank,
 		ownerPersonId: row.ownerPersonId,
+		powerOfAttorney: row.powerOfAttorney,
 		description: row.description,
 		position: row.position,
 		isMain: row.isMain,

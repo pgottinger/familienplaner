@@ -913,6 +913,33 @@ describe('Posten (US-4, US-21)', () => {
 		expect(item.position).toBe(listItems(db, plan).length);
 	});
 
+	it('Anbieter und Vertragsnummer überstehen Kopieren, Nachfolger und Rückgängig, das Protokoll nennt sie nicht (#185)', () => {
+		const contract = { provider: 'Stadtwerke', contractNumber: 'KD-4711' };
+		const { fields } = parseItemForm(values(contract), cats, activeAccountIds(db));
+		const r = createItem(db, plan, fields!, anna, NOW);
+		if (!r.ok) throw new Error(r.error);
+		const item = getItem(db, r.id)!;
+		expect(item).toMatchObject(contract);
+
+		const copy = createVersion(
+			db,
+			{ name: '2028', validFrom: '2028-01', copyFrom: plan },
+			anna,
+			NOW
+		);
+		if (!copy.ok) throw new Error(copy.error);
+		const copied = listItems(db, copy.id).find((i) => i.contractNumber === 'KD-4711')!;
+		expect(copied).toMatchObject(contract);
+		expect(successorValues(copied, getVersion(db, copy.id, NOW)!).values).toMatchObject(contract);
+
+		const deleted = deleteItem(db, r.id, anna, NOW);
+		if (!deleted.ok) throw new Error(deleted.error);
+		const restored = restoreDeletedItem(db, deleted.token, anna, NOW);
+		if (!restored.ok) throw new Error(restored.error);
+		expect(getItem(db, restored.id)).toMatchObject(contract);
+		for (const entry of listAudit(db)) expect(entry.label).not.toMatch(/KD-4711|Stadtwerke/);
+	});
+
 	it('Umbuchung auf zwei Ziele mit eigenem Betrag; ein Ziel ohne Betrag nimmt den ganzen', () => {
 		const two = parseItemForm(
 			values({
@@ -949,6 +976,8 @@ describe('Posten (US-4, US-21)', () => {
 			[{ name: '' }, 'name'],
 			[{ name: 'x'.repeat(61) }, 'name'],
 			[{ description: 'x'.repeat(1001) }, 'description'],
+			[{ provider: 'x'.repeat(61) }, 'provider'],
+			[{ contractNumber: 'x'.repeat(61) }, 'contractNumber'],
 			[{ kind: 'gift' }, 'kind'],
 			[{ categoryId: 'weg' }, 'categoryId'],
 			[{ amount: '10.000.000,01' }, 'amount'],
@@ -1475,6 +1504,7 @@ describe('Formulare für Konto, Kategorie und Version', () => {
 				name: 'x'.repeat(41),
 				kind: 'iban',
 				bank: 'b'.repeat(41),
+				powerOfAttorney: 'v'.repeat(101),
 				ownerPersonId: 'weg',
 				cycleStartDay: '0',
 				startBalance: 'x',
@@ -1490,11 +1520,24 @@ describe('Formulare für Konto, Kategorie und Version', () => {
 			'kind',
 			'name',
 			'ownerPersonId',
+			'powerOfAttorney',
 			'startBalance'
 		]);
 		expect(
 			parseAccountForm(form({ name: 'G', kind: 'giro', buffer: 'x' }), []).errors.buffer
 		).toBeDefined();
+	});
+
+	it('Konto: Vollmacht speichern und leeren; fehlt das Feld, bleibt sie (#185)', () => {
+		const save = (extra: Record<string, string>) =>
+			parseAccountForm(form({ name: 'Giro', kind: 'giro', isMain: 'on', ...extra }), []).fields!;
+		const r = createAccount(db, save({ powerOfAttorney: ' Anna, Oma Inge ' }), anna, NOW);
+		if (!r.ok) throw new Error(r.error);
+		expect(getAccount(db, r.id)!.powerOfAttorney).toBe('Anna, Oma Inge');
+		updateAccount(db, r.id, save({}), anna, NOW);
+		expect(getAccount(db, r.id)!.powerOfAttorney).toBe('Anna, Oma Inge');
+		updateAccount(db, r.id, save({ powerOfAttorney: '' }), anna, NOW);
+		expect(getAccount(db, r.id)!.powerOfAttorney).toBe('');
 	});
 
 	it('Kategorie und Version', () => {
