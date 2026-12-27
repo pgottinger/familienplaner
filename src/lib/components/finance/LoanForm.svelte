@@ -44,7 +44,9 @@
 
 <form method="POST" action="?/save" class="group/loan space-y-4" use:enhance>
 	<input type="hidden" name="loaded" value={values.loaded} />
-	<div class="space-y-4 ui-card">
+	<div
+		class="space-y-4 ui-card lg:grid lg:grid-cols-2 lg:items-start lg:space-y-0 lg:gap-x-6 lg:gap-y-4"
+	>
 		<div>
 			<label for="loan-name" class="ui-label">Name</label>
 			<input
@@ -242,7 +244,7 @@
 				{@render fieldError('convention')}
 			</div>
 		{/if}
-		<div>
+		<div class="lg:col-span-2">
 			<label for="loan-description" class="ui-label">Beschreibung</label>
 			<textarea
 				id="loan-description"
@@ -256,5 +258,5 @@
 		</div>
 	</div>
 	{#if errors.form}<p role="alert" class="ui-alert-error">{errors.form}</p>{/if}
-	<button type="submit" class="ui-btn-primary w-full">{submitLabel}</button>
+	<button type="submit" class="ui-btn-primary w-full lg:w-auto lg:min-w-60">{submitLabel}</button>
 </form>

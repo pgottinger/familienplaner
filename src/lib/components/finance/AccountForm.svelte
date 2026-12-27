@@ -58,7 +58,12 @@
 	{#if errors[key]}<p id="acc-{key}-error" class="mt-1 ui-field-error">{errors[key]}</p>{/if}
 {/snippet}
 
-<form method="POST" action="?/save" class="space-y-4" use:enhance>
+<form
+	method="POST"
+	action="?/save"
+	class="space-y-4 lg:grid lg:grid-cols-2 lg:items-start lg:gap-4 lg:space-y-0"
+	use:enhance
+>
 	<div class="space-y-4 ui-card">
 		<div>
 			<label for="acc-name" class="ui-label">Name</label>
@@ -296,6 +301,11 @@
 			</div>
 		</div>
 	{/if}
-	{#if errors.form}<p role="alert" class="ui-alert-error">{errors.form}</p>{/if}
-	<button type="submit" class="ui-btn-primary w-full">{submitLabel}</button>
+	{#if errors.form}<p role="alert" class="ui-alert-error lg:col-span-2">{errors.form}</p>{/if}
+	<button
+		type="submit"
+		class="ui-btn-primary w-full lg:col-span-2 lg:w-auto lg:min-w-60 lg:justify-self-start"
+	>
+		{submitLabel}
+	</button>
 </form>

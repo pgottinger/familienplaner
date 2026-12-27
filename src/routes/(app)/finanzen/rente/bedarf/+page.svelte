@@ -132,7 +132,7 @@
 	</form>
 {/snippet}
 
-<div class="max-w-xl space-y-4">
+<div class="space-y-4">
 	<div>
 		<BackLink href={resolve('/(app)/finanzen/rente')}>Rente</BackLink>
 		<h2 class="mt-1 text-2xl font-bold">Bedarf in der Rente</h2>
@@ -143,120 +143,129 @@
 
 	{#if form && 'listError' in form}<p role="alert" class="ui-alert-error">{form.listError}</p>{/if}
 
-	<section class="ui-card" aria-label="Summe">
-		<dl class="space-y-1.5">
-			<div class="flex justify-between gap-3">
-				<dt>Bleibt aus dem Plan</dt>
-				<dd class="tabular-nums">{formatEuro(data.planCents)}</dd>
-			</div>
-			<div class="flex justify-between gap-3">
-				<dt>Kommt dazu</dt>
-				<dd class="tabular-nums">{formatEuro(data.extraCents)}</dd>
-			</div>
-			<div
-				class="flex justify-between gap-3 border-t border-slate-200 pt-1.5 text-lg font-semibold dark:border-slate-700"
-			>
-				<dt>Bedarf</dt>
-				<dd class="tabular-nums">{formatEuro(data.needCents)}</dd>
-			</div>
-		</dl>
-		<p class="mt-2 text-sm text-slate-600 dark:text-slate-400">
-			Bei {String(data.inflationPct).replace('.', ',')} % Inflation sind das {data.month.slice(
-				0,
-				4
-			)}
-			etwa {whole(Math.round(data.nominalCents / 1000) * 1000)}.
-		</p>
-	</section>
-
-	{#if data.open.length}
-		<section
-			class="space-y-2 rounded-2xl border border-amber-300 bg-amber-50 p-4 dark:border-amber-800 dark:bg-amber-950"
-		>
-			<h3 class="font-semibold text-amber-900 dark:text-amber-200">
-				{data.open.length} Posten noch nicht zugeordnet
-			</h3>
-			<p class="text-sm text-amber-900 dark:text-amber-200">Neu im Plan, zählt noch nicht mit.</p>
-			<ul class="divide-y divide-amber-200 dark:divide-amber-900">
-				{#each data.open as l (l.key)}{@render line(l)}{/each}
-			</ul>
-			<form method="POST" action="?/assignOpen" use:enhance>
-				<button type="submit" class="ui-btn-secondary">Vorschläge übernehmen</button>
-			</form>
-		</section>
-	{/if}
-
-	<section class="space-y-2">
-		<h3 class="ui-section-title">Bleibt</h3>
-		{#if data.groups.length}
-			<ul class="ui-list">
-				{#each data.groups as g (g.name)}
-					<li class="px-4 py-2.5">
-						<p class="flex justify-between gap-3 font-semibold">
-							<span>{g.name}</span><span class="tabular-nums">{formatEuro(g.cents)}</span>
-						</p>
-						<ul>
-							{#each g.lines as l (l.key)}{@render line(l)}{/each}
-						</ul>
-					</li>
-				{/each}
-			</ul>
-		{:else}
-			<p class="ui-empty">Aus dem Plan bleibt nichts.</p>
-		{/if}
-	</section>
-
-	<section class="space-y-2">
-		<h3 class="ui-section-title">Kommt dazu</h3>
-		<ul class="ui-list">
-			{#each data.settingCosts as c (c.id)}
-				<li>
-					<a
-						href={resolve('/(app)/finanzen/rente/einstellungen')}
-						class="flex min-h-12 items-center gap-2 px-4 py-1.5"
+	<div class="grid items-start gap-4 lg:grid-cols-2 2xl:grid-cols-3">
+		<div class="min-w-0 space-y-4">
+			<section class="ui-card" aria-label="Summe">
+				<dl class="space-y-1.5">
+					<div class="flex justify-between gap-3">
+						<dt>Bleibt aus dem Plan</dt>
+						<dd class="tabular-nums">{formatEuro(data.planCents)}</dd>
+					</div>
+					<div class="flex justify-between gap-3">
+						<dt>Kommt dazu</dt>
+						<dd class="tabular-nums">{formatEuro(data.extraCents)}</dd>
+					</div>
+					<div
+						class="flex justify-between gap-3 border-t border-slate-200 pt-1.5 text-lg font-semibold dark:border-slate-700"
 					>
-						<span class="min-w-0 flex-1">
-							{c.name}
-							<span class="block text-sm text-slate-600 dark:text-slate-400">{c.hint}</span>
-						</span>
-						<span class="whitespace-nowrap tabular-nums">{formatEuro(c.cents)}</span>
-						<Icon name="chevronRight" class="size-4 shrink-0 text-slate-400" />
-					</a>
-				</li>
-			{/each}
-			{#each data.extras as e (e.id)}
-				<li class="px-4">
-					<details open={extraError?.id === e.id}>
-						<summary class="flex min-h-12 cursor-pointer list-none items-center gap-2">
-							<span class="min-w-0 flex-1 break-words">{e.name}</span>
-							<span class="whitespace-nowrap tabular-nums">{formatEuro(e.amountCents)}</span>
-							<Icon name="pencil" class="size-4 shrink-0 text-slate-400" />
-						</summary>
-						{@render extraForm(e)}
-					</details>
-				</li>
-			{/each}
-			<li class="px-4">
-				<details open={!!extraError && extraError.id === null}>
-					<summary class="inline-flex min-h-12 cursor-pointer list-none items-center gap-1 ui-link">
-						<Icon name="plus" class="size-4" /> Posten hinzufügen
-					</summary>
-					{@render extraForm(null)}
-				</details>
-			</li>
-		</ul>
-	</section>
+						<dt>Bedarf</dt>
+						<dd class="tabular-nums">{formatEuro(data.needCents)}</dd>
+					</div>
+				</dl>
+				<p class="mt-2 text-sm text-slate-600 dark:text-slate-400">
+					Bei {String(data.inflationPct).replace('.', ',')} % Inflation sind das {data.month.slice(
+						0,
+						4
+					)}
+					etwa {whole(Math.round(data.nominalCents / 1000) * 1000)}.
+				</p>
+			</section>
 
-	{#if data.dropped.length}
-		<section class="space-y-2">
-			<h3 class="ui-section-title">Entfällt</h3>
-			<ul class="ui-list">
-				{#each data.dropped as l (l.key)}
-					<li class="px-4"><ul>{@render line(l)}</ul></li>
-				{/each}
-			</ul>
-		</section>
-	{/if}
+			{#if data.open.length}
+				<section
+					class="space-y-2 rounded-2xl border border-amber-300 bg-amber-50 p-4 dark:border-amber-800 dark:bg-amber-950"
+				>
+					<h3 class="font-semibold text-amber-900 dark:text-amber-200">
+						{data.open.length} Posten noch nicht zugeordnet
+					</h3>
+					<p class="text-sm text-amber-900 dark:text-amber-200">
+						Neu im Plan, zählt noch nicht mit.
+					</p>
+					<ul class="divide-y divide-amber-200 dark:divide-amber-900">
+						{#each data.open as l (l.key)}{@render line(l)}{/each}
+					</ul>
+					<form method="POST" action="?/assignOpen" use:enhance>
+						<button type="submit" class="ui-btn-secondary">Vorschläge übernehmen</button>
+					</form>
+				</section>
+			{/if}
+
+			<section class="space-y-2">
+				<h3 class="ui-section-title">Bleibt</h3>
+				{#if data.groups.length}
+					<ul class="ui-list">
+						{#each data.groups as g (g.name)}
+							<li class="px-4 py-2.5">
+								<p class="flex justify-between gap-3 font-semibold">
+									<span>{g.name}</span><span class="tabular-nums">{formatEuro(g.cents)}</span>
+								</p>
+								<ul>
+									{#each g.lines as l (l.key)}{@render line(l)}{/each}
+								</ul>
+							</li>
+						{/each}
+					</ul>
+				{:else}
+					<p class="ui-empty">Aus dem Plan bleibt nichts.</p>
+				{/if}
+			</section>
+		</div>
+		<div class="min-w-0 space-y-4 2xl:contents">
+			<section class="space-y-2">
+				<h3 class="ui-section-title">Kommt dazu</h3>
+				<ul class="ui-list">
+					{#each data.settingCosts as c (c.id)}
+						<li>
+							<a
+								href={resolve('/(app)/finanzen/rente/einstellungen')}
+								class="flex min-h-12 items-center gap-2 px-4 py-1.5"
+							>
+								<span class="min-w-0 flex-1">
+									{c.name}
+									<span class="block text-sm text-slate-600 dark:text-slate-400">{c.hint}</span>
+								</span>
+								<span class="whitespace-nowrap tabular-nums">{formatEuro(c.cents)}</span>
+								<Icon name="chevronRight" class="size-4 shrink-0 text-slate-400" />
+							</a>
+						</li>
+					{/each}
+					{#each data.extras as e (e.id)}
+						<li class="px-4">
+							<details open={extraError?.id === e.id}>
+								<summary class="flex min-h-12 cursor-pointer list-none items-center gap-2">
+									<span class="min-w-0 flex-1 break-words">{e.name}</span>
+									<span class="whitespace-nowrap tabular-nums">{formatEuro(e.amountCents)}</span>
+									<Icon name="pencil" class="size-4 shrink-0 text-slate-400" />
+								</summary>
+								{@render extraForm(e)}
+							</details>
+						</li>
+					{/each}
+					<li class="px-4">
+						<details open={!!extraError && extraError.id === null}>
+							<summary
+								class="inline-flex min-h-12 cursor-pointer list-none items-center gap-1 ui-link"
+							>
+								<Icon name="plus" class="size-4" /> Posten hinzufügen
+							</summary>
+							{@render extraForm(null)}
+						</details>
+					</li>
+				</ul>
+			</section>
+
+			{#if data.dropped.length}
+				<section class="space-y-2">
+					<h3 class="ui-section-title">Entfällt</h3>
+					<ul class="ui-list">
+						{#each data.dropped as l (l.key)}
+							<li class="px-4"><ul>{@render line(l)}</ul></li>
+						{/each}
+					</ul>
+				</section>
+			{/if}
+		</div>
+	</div>
 </div>
 
 {#if deleted}

@@ -192,10 +192,14 @@
 			</a>
 		{/if}
 
-		<div
-			class="flex flex-col gap-4 lg:grid lg:grid-cols-[minmax(0,1fr)_380px] lg:items-start lg:gap-6"
-		>
-			<div class="contents lg:block lg:space-y-4">
+		<div class="flex flex-col gap-4 lg:grid lg:grid-cols-[minmax(0,1fr)_380px] lg:items-start">
+			<div
+				class={[
+					'contents lg:block lg:space-y-4',
+					// Auf großen Bildschirmen Ergebnis und Vermögen nebeneinander (Issue #184).
+					r.wealth && '2xl:grid 2xl:grid-cols-2 2xl:items-start 2xl:gap-4 2xl:space-y-0'
+				]}
+			>
 				<section class="order-1 space-y-4 ui-card" aria-labelledby="rente-saldo">
 					<div>
 						<p class="text-sm text-slate-600 dark:text-slate-400">
@@ -362,14 +366,16 @@
 					</section>
 				{/if}
 
-				<section class="order-5 space-y-2 ui-card" aria-labelledby="rente-zeitplan">
+				<section class="order-5 space-y-2 ui-card 2xl:col-span-2" aria-labelledby="rente-zeitplan">
 					<div>
 						<h3 id="rente-zeitplan" class="text-lg font-semibold">Zeitplan</h3>
 						<p class="text-sm text-slate-600 dark:text-slate-400">
 							im Monat, in heutiger Kaufkraft
 						</p>
 					</div>
-					<ol class="divide-y divide-slate-200 dark:divide-slate-800">
+					<ol
+						class="divide-y divide-slate-200 2xl:grid 2xl:grid-cols-[repeat(auto-fit,minmax(16rem,1fr))] 2xl:gap-x-8 2xl:divide-y-0 dark:divide-slate-800"
+					>
 						{#if r.before}
 							<li class="flex justify-between gap-3 py-2.5">
 								<span>

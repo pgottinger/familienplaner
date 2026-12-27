@@ -56,7 +56,7 @@
 	</div>
 {/snippet}
 
-<div class="max-w-xl space-y-4">
+<div class="space-y-4">
 	<div>
 		<BackLink href={resolve('/(app)/finanzen/rente')}>Rente</BackLink>
 		<h2 class="mt-1 text-2xl font-bold">Früher in Rente</h2>
@@ -83,125 +83,128 @@
 			</nav>
 		{/if}
 
-		<ul class="ui-list" aria-label="Rentenalter im Vergleich">
-			{#each data.rows as row (row.age)}
-				<li class={['px-4 py-3', row.planned && 'bg-teal-50 dark:bg-teal-950']}>
-					<div class="flex items-baseline justify-between gap-3">
-						<p class="font-semibold">
-							{row.age === null ? 'wie geplant' : `mit ${row.age}`}
-							{#if row.planned && row.age !== null}
-								<span class="ml-1 text-sm font-medium text-teal-800 dark:text-teal-300">
-									euer Plan
-								</span>
-							{/if}
-						</p>
-						<p
-							class={[
-								'font-semibold whitespace-nowrap tabular-nums',
-								row.middle.tone === 'short'
-									? 'text-red-700 dark:text-red-400'
-									: 'text-teal-800 dark:text-teal-300'
-							]}
-						>
-							{saldoShort(row.middle)}
-						</p>
-					</div>
-					<div
-						class="flex items-baseline justify-between gap-3 text-sm text-slate-600 dark:text-slate-400"
-					>
-						<p>{adjustments(row)}</p>
-						<p class="text-right tabular-nums">vorsichtig: {saldoShort(row.cautious)}</p>
-					</div>
-					{#each tooEarly(row) as text (text)}
-						<p class="mt-1 text-sm text-amber-800 dark:text-amber-300">{text}</p>
+		<div class="grid items-start gap-4 lg:grid-cols-2">
+			<div class="min-w-0 space-y-4">
+				<ul class="ui-list" aria-label="Rentenalter im Vergleich">
+					{#each data.rows as row (row.age)}
+						<li class={['px-4 py-3', row.planned && 'bg-teal-50 dark:bg-teal-950']}>
+							<div class="flex items-baseline justify-between gap-3">
+								<p class="font-semibold">
+									{row.age === null ? 'wie geplant' : `mit ${row.age}`}
+									{#if row.planned && row.age !== null}
+										<span class="ml-1 text-sm font-medium text-teal-800 dark:text-teal-300">
+											euer Plan
+										</span>
+									{/if}
+								</p>
+								<p
+									class={[
+										'font-semibold whitespace-nowrap tabular-nums',
+										row.middle.tone === 'short'
+											? 'text-red-700 dark:text-red-400'
+											: 'text-teal-800 dark:text-teal-300'
+									]}
+								>
+									{saldoShort(row.middle)}
+								</p>
+							</div>
+							<div
+								class="flex items-baseline justify-between gap-3 text-sm text-slate-600 dark:text-slate-400"
+							>
+								<p>{adjustments(row)}</p>
+								<p class="text-right tabular-nums">vorsichtig: {saldoShort(row.cautious)}</p>
+							</div>
+							{#each tooEarly(row) as text (text)}
+								<p class="mt-1 text-sm text-amber-800 dark:text-amber-300">{text}</p>
+							{/each}
+						</li>
 					{/each}
-				</li>
-			{/each}
-		</ul>
+				</ul>
 
-		<p class="text-sm text-slate-600 dark:text-slate-400">
-			Der Abschlag von {list(data.cuts.map(pct))} % je Monat gilt für immer. Dazu fehlen Beitragsjahre,
-			und das Vermögen muss länger reichen. Vor {list(data.standardMonths.map(ageLabel))} braucht es 35
-			Versicherungsjahre.
-		</p>
+				<p class="text-sm text-slate-600 dark:text-slate-400">
+					Der Abschlag von {list(data.cuts.map(pct))} % je Monat gilt für immer. Dazu fehlen Beitragsjahre,
+					und das Vermögen muss länger reichen. Vor {list(data.standardMonths.map(ageLabel))} braucht
+					es 35 Versicherungsjahre.
+				</p>
+			</div>
+			{#if data.stop !== null && data.pension !== null}
+				<section class="space-y-3 ui-card" aria-labelledby="frueher-aufhoeren">
+					<h3 id="frueher-aufhoeren" class="text-lg font-semibold">
+						Früher aufhören, Rente erst später
+					</h3>
+					<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- base nutzt resolve() -->
+					<form method="GET" action={base} class="space-y-3" data-sveltekit-noscroll>
+						{#if data.personId}<input type="hidden" name="wer" value={data.personId} />{/if}
+						<div class="grid grid-cols-2 gap-3">
+							<div>
+								<label for="aufhoeren" class="ui-label">Aufhören mit</label>
+								<select id="aufhoeren" name="aufhoeren" class="ui-input">
+									{#each data.stopAges as age (age)}
+										<option value={age} selected={age === data.stop}>{age}</option>
+									{/each}
+								</select>
+							</div>
+							<div>
+								<label for="rente" class="ui-label">Rente mit</label>
+								<select id="rente" name="rente" class="ui-input">
+									{#each data.pensionAges as age (age)}
+										<option value={age} selected={age === data.pension}>{age}</option>
+									{/each}
+								</select>
+							</div>
+						</div>
+						<button type="submit" class="ui-btn-secondary w-full">Ausrechnen</button>
+					</form>
 
-		{#if data.stop !== null && data.pension !== null}
-			<section class="space-y-3 ui-card" aria-labelledby="frueher-aufhoeren">
-				<h3 id="frueher-aufhoeren" class="text-lg font-semibold">
-					Früher aufhören, Rente erst später
-				</h3>
-				<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- base nutzt resolve() -->
-				<form method="GET" action={base} class="space-y-3" data-sveltekit-noscroll>
-					{#if data.personId}<input type="hidden" name="wer" value={data.personId} />{/if}
-					<div class="grid grid-cols-2 gap-3">
-						<div>
-							<label for="aufhoeren" class="ui-label">Aufhören mit</label>
-							<select id="aufhoeren" name="aufhoeren" class="ui-input">
-								{#each data.stopAges as age (age)}
-									<option value={age} selected={age === data.stop}>{age}</option>
-								{/each}
-							</select>
-						</div>
-						<div>
-							<label for="rente" class="ui-label">Rente mit</label>
-							<select id="rente" name="rente" class="ui-input">
-								{#each data.pensionAges as age (age)}
-									<option value={age} selected={age === data.pension}>{age}</option>
-								{/each}
-							</select>
-						</div>
-					</div>
-					<button type="submit" class="ui-btn-secondary w-full">Ausrechnen</button>
-				</form>
-
-				{#if data.gap}
-					{@const g = data.gap}
-					<dl class="space-y-2">
-						{@render line(
-							`Bedarf, ${g.months} ${g.months === 1 ? 'Monat' : 'Monate'}`,
-							g.needCents
-						)}
-						{@render line('Krankenversicherung selbst gezahlt', g.healthCents)}
-						{#if g.savingCents > 0}{@render line('Laufende Sparraten', g.savingCents)}{/if}
-						{#if g.incomeCents > 0}
-							{@render line('Gehalt und Renten in der Zeit', -g.incomeCents)}
-						{/if}
-						<div
-							class="flex justify-between gap-3 border-t border-slate-200 pt-2 font-semibold dark:border-slate-800"
-						>
-							<dt>Aus dem Vermögen nötig</dt>
-							<dd class="whitespace-nowrap tabular-nums">{euro(g.totalCents)}</dd>
-						</div>
-					</dl>
-					{#if g.salaryMissing.length}
-						<p class="ui-alert-warning">
-							Ohne Gehalt von {g.salaryMissing.join(' und ')} gerechnet. Eintragen unter
-							<a href={resolve('/(app)/finanzen/rente/einstellungen')} class="ui-link">
-								Einstellungen
-							</a>.
-						</p>
-					{/if}
-					{#if g.uncoveredCents > 0}
-						<p class="ui-alert-error">
-							Dafür reicht das Vermögen nicht, es fehlen etwa {euro(g.uncoveredCents)}.
-							Altersvorsorge und Notgroschen sind nicht angetastet.
-						</p>
-					{:else}
-						<p class={g.saldo.tone === 'short' ? 'ui-alert-warning' : 'ui-alert-success'}>
-							{#if g.saldo.roundedCents < 0}
-								Danach fehlen etwa {euro(-g.saldo.roundedCents)} im Monat.
-							{:else if g.saldo.roundedCents > 0}
-								Danach sind etwa {euro(g.saldo.roundedCents)} im Monat übrig.
-							{:else}
-								Danach geht es genau auf.
+					{#if data.gap}
+						{@const g = data.gap}
+						<dl class="space-y-2">
+							{@render line(
+								`Bedarf, ${g.months} ${g.months === 1 ? 'Monat' : 'Monate'}`,
+								g.needCents
+							)}
+							{@render line('Krankenversicherung selbst gezahlt', g.healthCents)}
+							{#if g.savingCents > 0}{@render line('Laufende Sparraten', g.savingCents)}{/if}
+							{#if g.incomeCents > 0}
+								{@render line('Gehalt und Renten in der Zeit', -g.incomeCents)}
 							{/if}
-						</p>
+							<div
+								class="flex justify-between gap-3 border-t border-slate-200 pt-2 font-semibold dark:border-slate-800"
+							>
+								<dt>Aus dem Vermögen nötig</dt>
+								<dd class="whitespace-nowrap tabular-nums">{euro(g.totalCents)}</dd>
+							</div>
+						</dl>
+						{#if g.salaryMissing.length}
+							<p class="ui-alert-warning">
+								Ohne Gehalt von {g.salaryMissing.join(' und ')} gerechnet. Eintragen unter
+								<a href={resolve('/(app)/finanzen/rente/einstellungen')} class="ui-link">
+									Einstellungen
+								</a>.
+							</p>
+						{/if}
+						{#if g.uncoveredCents > 0}
+							<p class="ui-alert-error">
+								Dafür reicht das Vermögen nicht, es fehlen etwa {euro(g.uncoveredCents)}.
+								Altersvorsorge und Notgroschen sind nicht angetastet.
+							</p>
+						{:else}
+							<p class={g.saldo.tone === 'short' ? 'ui-alert-warning' : 'ui-alert-success'}>
+								{#if g.saldo.roundedCents < 0}
+									Danach fehlen etwa {euro(-g.saldo.roundedCents)} im Monat.
+								{:else if g.saldo.roundedCents > 0}
+									Danach sind etwa {euro(g.saldo.roundedCents)} im Monat übrig.
+								{:else}
+									Danach geht es genau auf.
+								{/if}
+							</p>
+						{/if}
+					{:else}
+						<p class="ui-alert-warning">Zum Rechnen muss das Aufhören vor der Rente liegen.</p>
 					{/if}
-				{:else}
-					<p class="ui-alert-warning">Zum Rechnen muss das Aufhören vor der Rente liegen.</p>
-				{/if}
-			</section>
-		{/if}
+				</section>
+			{/if}
+		</div>
 
 		<p class="text-sm text-slate-600 dark:text-slate-400">
 			Grobe Schätzung mit den Regeln von {data.rulesYear}{data.reform

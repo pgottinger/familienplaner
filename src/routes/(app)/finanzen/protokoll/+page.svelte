@@ -20,7 +20,7 @@
 	<title>Protokoll · Finanzen · Familienplaner</title>
 </svelte:head>
 
-<div class="max-w-xl space-y-4">
+<div class="space-y-4">
 	<div>
 		<BackLink href={resolve('/(app)/finanzen')}>Übersicht</BackLink>
 		<h2 class="mt-1 text-2xl font-bold">Protokoll</h2>
@@ -30,9 +30,10 @@
 	{:else}
 		<ul class="ui-list">
 			{#each data.entries as e (e.id)}
-				<li class="px-4 py-3">
-					<p>{e.label}</p>
-					<p class="text-sm text-slate-600 dark:text-slate-400">
+				<!-- Ab Desktop eine Zeile mit Zeit und Person vorn, am Handy darunter. -->
+				<li class="px-4 py-3 lg:flex lg:flex-row-reverse lg:justify-end lg:gap-4 lg:py-2">
+					<p class="min-w-0">{e.label}</p>
+					<p class="text-sm text-slate-600 lg:w-60 lg:shrink-0 dark:text-slate-400">
 						{format.format(e.at)} · {e.person}
 					</p>
 				</li>

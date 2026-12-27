@@ -13,7 +13,7 @@
 	<title>{data.values.name} · Finanzen · Familienplaner</title>
 </svelte:head>
 
-<div class="max-w-xl space-y-4">
+<div class="max-w-xl space-y-4 lg:max-w-5xl">
 	<div>
 		<BackLink href={planHref}>Plan {data.version.name}</BackLink>
 		<h2 class="mt-1 text-2xl font-bold">{data.values.name}</h2>
@@ -40,7 +40,7 @@
 		<form
 			method="POST"
 			action="{planHref}&/deleteItem"
-			class="space-y-3 border-t border-slate-200 pt-6 dark:border-slate-800"
+			class="max-w-xl space-y-3 border-t border-slate-200 pt-6 dark:border-slate-800"
 		>
 			<input type="hidden" name="id" value={data.id} />
 			<p class="text-sm text-slate-600 dark:text-slate-400">

@@ -50,7 +50,7 @@
 	</p>
 {/snippet}
 
-<div class="max-w-xl space-y-4">
+<div class="space-y-4">
 	<div>
 		<BackLink href={resolve('/(app)/finanzen/rente')}>Rente</BackLink>
 		<div class="mt-1 flex items-center justify-between gap-2">
@@ -66,173 +66,175 @@
 
 	{#if form && 'listError' in form}<p role="alert" class="ui-alert-error">{form.listError}</p>{/if}
 
-	<section class="flex items-baseline justify-between gap-3 ui-card" aria-label="Summe">
-		<span class="text-lg font-semibold">Zusammen ab {monthShort(data.last)}</span>
-		<span class="text-xl font-semibold whitespace-nowrap tabular-nums">
-			{whole(data.grossCents)}
-		</span>
-	</section>
-
-	{#each outdated as o (o.id)}
-		<p class="ui-alert-warning">
-			Die Renteninformation von {o.name} ist von {o.year}. Es gibt jedes Jahr eine neue.
-		</p>
-	{/each}
-
-	{#each data.persons as p (p.id)}
-		<section class="space-y-2">
-			<h3 class="ui-section-title">{p.name} · ab {monthShort(p.start)}</h3>
-			<ul class="ui-list">
-				{#each p.incomes as i (i.id)}
-					<li>
-						<a
-							href={resolve('/(app)/finanzen/rente/einnahmen/[id]', { id: i.id })}
-							class="flex min-h-14 items-center gap-3 px-4 py-2.5"
-						>
-							<span class="min-w-0 flex-1">
-								<span class="block font-medium break-words">{i.name}</span>
-								<span class="block text-sm text-slate-600 dark:text-slate-400">{detail(i)}</span>
-							</span>
-							<span class="font-semibold whitespace-nowrap tabular-nums">
-								{whole(i.grossCents)}
-							</span>
-							<Icon name="chevronRight" class="size-4 shrink-0 text-slate-400" />
-						</a>
-					</li>
-				{/each}
-				{#if !p.incomes.some((i) => i.kind === 'statutory')}
-					<li>
-						<a
-							href="{resolve('/(app)/finanzen/rente/einnahmen/neu')}?art=statutory&person={p.id}"
-							class="flex min-h-14 items-center gap-1 px-4 ui-link"
-						>
-							<Icon name="plus" class="size-4" /> Gesetzliche Rente eintragen
-						</a>
-					</li>
-				{/if}
-			</ul>
+	<div class="ui-columns">
+		<section class="flex items-baseline justify-between gap-3 ui-card" aria-label="Summe">
+			<span class="text-lg font-semibold">Zusammen ab {monthShort(data.last)}</span>
+			<span class="text-xl font-semibold whitespace-nowrap tabular-nums">
+				{whole(data.grossCents)}
+			</span>
 		</section>
-	{/each}
 
-	{#each data.groups as g (g.key)}
-		{#if g.accounts.length || g.lumps.length}
+		{#each outdated as o (o.id)}
+			<p class="ui-alert-warning">
+				Die Renteninformation von {o.name} ist von {o.year}. Es gibt jedes Jahr eine neue.
+			</p>
+		{/each}
+
+		{#each data.persons as p (p.id)}
 			<section class="space-y-2">
-				<h3 class="ui-section-title">
-					{g.key === 'assets' ? 'Depots und Sparkonten' : 'Altersvorsorgekonten'}
-				</h3>
+				<h3 class="ui-section-title">{p.name} · ab {monthShort(p.start)}</h3>
 				<ul class="ui-list">
-					{#each g.accounts as a (a.id)}
-						<li class="flex min-h-14 items-start gap-2 py-2 pr-4 pl-2">
-							<form method="POST" action="?/account" use:enhance>
-								<input type="hidden" name="id" value={a.id} />
-								<input type="hidden" name="included" value={a.included ? 'no' : 'yes'} />
-								<button
-									type="submit"
-									aria-pressed={a.included}
-									aria-label="{a.name} zählt mit"
-									class="flex size-11 items-center justify-center rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800"
-								>
-									<span
-										class={[
-											'flex size-6 items-center justify-center rounded border',
-											a.included
-												? 'border-teal-700 bg-teal-700 text-white'
-												: 'border-slate-400 dark:border-slate-500'
-										]}
-									>
-										{#if a.included}<Icon name="check" class="size-4" />{/if}
-									</span>
-								</button>
-							</form>
-							<div class="min-w-0 flex-1">
-								<p class="flex justify-between gap-3 font-medium">
-									<span class="min-w-0 break-words">{a.name}</span>
-									{#if a.draw}
-										<span class="font-semibold whitespace-nowrap tabular-nums">
-											{whole(a.draw.drawCents)}
-										</span>
-									{/if}
-								</p>
-								<div class="text-sm text-slate-600 dark:text-slate-400">
-									{#if a.draw}
-										{@render flat(a.draw.flatCents)}
-										<p>
-											<span class="whitespace-nowrap">
-												{data.last.slice(0, 4)} etwa {rough(a.nominalCents)},
-											</span>
-											<span class="whitespace-nowrap">heute wert {rough(a.capitalCents)}</span>
-										</p>
-										<p>
-											{a.rateCents ? `${whole(a.rateCents)} im Monat, ` : ''}Rendite {formatMilliPct(
-												a.returnMilliPct
-											)}
-										</p>
-										{#if a.draw.reserveCents}
-											<p>{whole(a.draw.reserveCents)} bleiben als Notgroschen</p>
-										{/if}
-									{:else}
-										<p>zählt nicht mit{a.ownerName ? `, gehört ${a.ownerName}` : ''}</p>
-									{/if}
-								</div>
-							</div>
-						</li>
-					{/each}
-					{#each g.lumps as d (d.id)}
-						<li class="px-4 py-2.5">
-							<p class="flex justify-between gap-3 font-medium">
-								<span class="min-w-0 break-words">{d.name} (einmalige Auszahlung)</span>
-								<span class="font-semibold whitespace-nowrap tabular-nums">
-									{whole(d.drawCents)}
+					{#each p.incomes as i (i.id)}
+						<li>
+							<a
+								href={resolve('/(app)/finanzen/rente/einnahmen/[id]', { id: i.id })}
+								class="flex min-h-14 items-center gap-3 px-4 py-2.5"
+							>
+								<span class="min-w-0 flex-1">
+									<span class="block font-medium break-words">{i.name}</span>
+									<span class="block text-sm text-slate-600 dark:text-slate-400">{detail(i)}</span>
 								</span>
-							</p>
-							<div class="text-sm text-slate-600 dark:text-slate-400">
-								{@render flat(d.flatCents)}
-								{#if d.reserveCents}<p>{whole(d.reserveCents)} bleiben als Notgroschen</p>{/if}
-							</div>
+								<span class="font-semibold whitespace-nowrap tabular-nums">
+									{whole(i.grossCents)}
+								</span>
+								<Icon name="chevronRight" class="size-4 shrink-0 text-slate-400" />
+							</a>
 						</li>
 					{/each}
-					<li class="px-4 py-2.5">
-						<p class="flex justify-between gap-3 font-semibold">
-							<span>Entnahme zusammen</span>
-							<span class="whitespace-nowrap tabular-nums">{whole(g.drawCents)}</span>
-						</p>
-						<div class="text-sm text-slate-600 dark:text-slate-400">
-							{@render flat(g.flatCents)}
-							<p>
-								{g.consume
-									? `Verzehr, reicht bis ${monthShort(g.until)}`
-									: 'Kein Verzehr, nur Erträge über der Inflation'}
-							</p>
-						</div>
-					</li>
+					{#if !p.incomes.some((i) => i.kind === 'statutory')}
+						<li>
+							<a
+								href="{resolve('/(app)/finanzen/rente/einnahmen/neu')}?art=statutory&person={p.id}"
+								class="flex min-h-14 items-center gap-1 px-4 ui-link"
+							>
+								<Icon name="plus" class="size-4" /> Gesetzliche Rente eintragen
+							</a>
+						</li>
+					{/if}
 				</ul>
 			</section>
-		{/if}
-	{/each}
-	{#if !data.groups.some((g) => g.accounts.length)}
-		<p class="ui-empty">
-			Noch kein Depot oder Sparkonto. Anlegen unter
-			<a href={resolve('/(app)/finanzen/konten')} class="ui-link">Konten</a>.
-		</p>
-	{/if}
+		{/each}
 
-	<ul class="ui-list">
-		<li>
-			<a
-				href={resolve('/(app)/finanzen/rente/abzuege')}
-				class="flex min-h-14 items-center gap-3 px-4 py-2.5"
-			>
-				<span class="min-w-0 flex-1">
-					<span class="block font-medium">Nach Abzügen</span>
-					<span class="block text-sm text-slate-600 dark:text-slate-400">
-						Krankenversicherung, Pflege, Steuern
+		{#each data.groups as g (g.key)}
+			{#if g.accounts.length || g.lumps.length}
+				<section class="space-y-2">
+					<h3 class="ui-section-title">
+						{g.key === 'assets' ? 'Depots und Sparkonten' : 'Altersvorsorgekonten'}
+					</h3>
+					<ul class="ui-list">
+						{#each g.accounts as a (a.id)}
+							<li class="flex min-h-14 items-start gap-2 py-2 pr-4 pl-2">
+								<form method="POST" action="?/account" use:enhance>
+									<input type="hidden" name="id" value={a.id} />
+									<input type="hidden" name="included" value={a.included ? 'no' : 'yes'} />
+									<button
+										type="submit"
+										aria-pressed={a.included}
+										aria-label="{a.name} zählt mit"
+										class="flex size-11 items-center justify-center rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800"
+									>
+										<span
+											class={[
+												'flex size-6 items-center justify-center rounded border',
+												a.included
+													? 'border-teal-700 bg-teal-700 text-white'
+													: 'border-slate-400 dark:border-slate-500'
+											]}
+										>
+											{#if a.included}<Icon name="check" class="size-4" />{/if}
+										</span>
+									</button>
+								</form>
+								<div class="min-w-0 flex-1">
+									<p class="flex justify-between gap-3 font-medium">
+										<span class="min-w-0 break-words">{a.name}</span>
+										{#if a.draw}
+											<span class="font-semibold whitespace-nowrap tabular-nums">
+												{whole(a.draw.drawCents)}
+											</span>
+										{/if}
+									</p>
+									<div class="text-sm text-slate-600 dark:text-slate-400">
+										{#if a.draw}
+											{@render flat(a.draw.flatCents)}
+											<p>
+												<span class="whitespace-nowrap">
+													{data.last.slice(0, 4)} etwa {rough(a.nominalCents)},
+												</span>
+												<span class="whitespace-nowrap">heute wert {rough(a.capitalCents)}</span>
+											</p>
+											<p>
+												{a.rateCents ? `${whole(a.rateCents)} im Monat, ` : ''}Rendite {formatMilliPct(
+													a.returnMilliPct
+												)}
+											</p>
+											{#if a.draw.reserveCents}
+												<p>{whole(a.draw.reserveCents)} bleiben als Notgroschen</p>
+											{/if}
+										{:else}
+											<p>zählt nicht mit{a.ownerName ? `, gehört ${a.ownerName}` : ''}</p>
+										{/if}
+									</div>
+								</div>
+							</li>
+						{/each}
+						{#each g.lumps as d (d.id)}
+							<li class="px-4 py-2.5">
+								<p class="flex justify-between gap-3 font-medium">
+									<span class="min-w-0 break-words">{d.name} (einmalige Auszahlung)</span>
+									<span class="font-semibold whitespace-nowrap tabular-nums">
+										{whole(d.drawCents)}
+									</span>
+								</p>
+								<div class="text-sm text-slate-600 dark:text-slate-400">
+									{@render flat(d.flatCents)}
+									{#if d.reserveCents}<p>{whole(d.reserveCents)} bleiben als Notgroschen</p>{/if}
+								</div>
+							</li>
+						{/each}
+						<li class="px-4 py-2.5">
+							<p class="flex justify-between gap-3 font-semibold">
+								<span>Entnahme zusammen</span>
+								<span class="whitespace-nowrap tabular-nums">{whole(g.drawCents)}</span>
+							</p>
+							<div class="text-sm text-slate-600 dark:text-slate-400">
+								{@render flat(g.flatCents)}
+								<p>
+									{g.consume
+										? `Verzehr, reicht bis ${monthShort(g.until)}`
+										: 'Kein Verzehr, nur Erträge über der Inflation'}
+								</p>
+							</div>
+						</li>
+					</ul>
+				</section>
+			{/if}
+		{/each}
+		{#if !data.groups.some((g) => g.accounts.length)}
+			<p class="ui-empty">
+				Noch kein Depot oder Sparkonto. Anlegen unter
+				<a href={resolve('/(app)/finanzen/konten')} class="ui-link">Konten</a>.
+			</p>
+		{/if}
+
+		<ul class="ui-list">
+			<li>
+				<a
+					href={resolve('/(app)/finanzen/rente/abzuege')}
+					class="flex min-h-14 items-center gap-3 px-4 py-2.5"
+				>
+					<span class="min-w-0 flex-1">
+						<span class="block font-medium">Nach Abzügen</span>
+						<span class="block text-sm text-slate-600 dark:text-slate-400">
+							Krankenversicherung, Pflege, Steuern
+						</span>
 					</span>
-				</span>
-				<span class="font-semibold whitespace-nowrap tabular-nums">{whole(data.netCents)}</span>
-				<Icon name="chevronRight" class="size-4 text-slate-400" />
-			</a>
-		</li>
-	</ul>
+					<span class="font-semibold whitespace-nowrap tabular-nums">{whole(data.netCents)}</span>
+					<Icon name="chevronRight" class="size-4 text-slate-400" />
+				</a>
+			</li>
+		</ul>
+	</div>
 </div>
 
 {#if form && 'saved' in form}

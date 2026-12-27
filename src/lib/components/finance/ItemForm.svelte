@@ -104,8 +104,11 @@
 {/snippet}
 
 <form method="POST" {action} class="group/item space-y-4" use:enhance>
-	<fieldset {disabled} class="space-y-4">
-		<fieldset>
+	<fieldset
+		{disabled}
+		class="space-y-4 lg:grid lg:grid-cols-2 lg:items-start lg:space-y-0 lg:gap-x-6 lg:gap-y-4"
+	>
+		<fieldset class="lg:col-span-2">
 			<legend class="ui-label">Art</legend>
 			<div class="mt-1 flex rounded-xl bg-slate-200/70 p-1 dark:bg-slate-800">
 				{#each KINDS as [key, label] (key)}
@@ -143,47 +146,49 @@
 			{@render fieldError('name')}
 		</div>
 
-		<div class="grid grid-cols-[1fr_auto] items-end gap-3">
-			<div>
-				<label for="item-amount" class="ui-label">Betrag</label>
-				<div class="relative">
-					<input
-						id="item-amount"
-						name="amount"
-						bind:value={amount}
-						inputmode="decimal"
-						autocomplete="off"
-						required={!defaults}
-						placeholder={defaults?.amount}
-						class="ui-input pr-8 text-right tabular-nums"
-						aria-invalid={errors.amount ? 'true' : undefined}
-						aria-describedby={err('amount')}
-					/>
-					<span
-						class="pointer-events-none absolute top-1/2 right-3 mt-0.5 -translate-y-1/2 text-slate-500"
-					>
-						€
-					</span>
-				</div>
-			</div>
-			<fieldset>
-				<legend class="sr-only">Betrag gilt</legend>
-				<div class="flex rounded-xl bg-slate-200/70 p-1 dark:bg-slate-800">
-					{#each [['month', 'je Monat'], ['year', 'Jahr']] as const as [key, label] (key)}
-						<label
-							class="flex min-h-11 cursor-pointer items-center rounded-lg px-3 text-sm font-semibold text-slate-600 has-checked:bg-white has-checked:text-slate-900 has-checked:shadow-sm dark:text-slate-400 dark:has-checked:bg-slate-950 dark:has-checked:text-white"
+		<div>
+			<div class="grid grid-cols-[1fr_auto] items-end gap-3">
+				<div>
+					<label for="item-amount" class="ui-label">Betrag</label>
+					<div class="relative">
+						<input
+							id="item-amount"
+							name="amount"
+							bind:value={amount}
+							inputmode="decimal"
+							autocomplete="off"
+							required={!defaults}
+							placeholder={defaults?.amount}
+							class="ui-input pr-8 text-right tabular-nums"
+							aria-invalid={errors.amount ? 'true' : undefined}
+							aria-describedby={err('amount')}
+						/>
+						<span
+							class="pointer-events-none absolute top-1/2 right-3 mt-0.5 -translate-y-1/2 text-slate-500"
 						>
-							<input type="radio" name="basis" value={key} bind:group={basis} class="sr-only" />
-							{label}
-						</label>
-					{/each}
+							€
+						</span>
+					</div>
 				</div>
-			</fieldset>
+				<fieldset>
+					<legend class="sr-only">Betrag gilt</legend>
+					<div class="flex rounded-xl bg-slate-200/70 p-1 dark:bg-slate-800">
+						{#each [['month', 'je Monat'], ['year', 'Jahr']] as const as [key, label] (key)}
+							<label
+								class="flex min-h-11 cursor-pointer items-center rounded-lg px-3 text-sm font-semibold text-slate-600 has-checked:bg-white has-checked:text-slate-900 has-checked:shadow-sm dark:text-slate-400 dark:has-checked:bg-slate-950 dark:has-checked:text-white"
+							>
+								<input type="radio" name="basis" value={key} bind:group={basis} class="sr-only" />
+								{label}
+							</label>
+						{/each}
+					</div>
+				</fieldset>
+			</div>
+			{@render fieldError('amount')}
+			{#if basis === 'year' && share}
+				<p class="mt-1 ui-hint">Monatsanteil {share}</p>
+			{/if}
 		</div>
-		{@render fieldError('amount')}
-		{#if basis === 'year' && share}
-			<p class="ui-hint">Monatsanteil {share}</p>
-		{/if}
 
 		<div>
 			<label for="item-category" class="ui-label">Kategorie</label>
@@ -228,7 +233,7 @@
 			{@render fieldError('account')}
 		</div>
 
-		<fieldset class="hidden space-y-2 group-has-[#kind-transfer:checked]/item:block">
+		<fieldset class="hidden space-y-2 group-has-[#kind-transfer:checked]/item:block lg:col-span-2">
 			<legend class="ui-label">Auf Konto</legend>
 			{#each targets as t, i (i)}
 				<div class="grid grid-cols-[1fr_8rem] gap-2">
@@ -293,7 +298,7 @@
 		</div>
 		{#if basis === 'year'}
 			<!-- Mehrere Fälligkeitsmonate (z. B. vierteljährlich); nur Information, gerechnet wird ÷ 12. -->
-			<fieldset>
+			<fieldset class="lg:col-span-2">
 				<legend class="ui-label">Fällig im</legend>
 				<div class="mt-1 grid grid-cols-4 gap-1.5 sm:grid-cols-6">
 					{#each MONTH_NAMES as m, i (m)}
@@ -337,7 +342,7 @@
 				{@render fieldError('validTo')}
 			</div>
 		</div>
-		<label class="flex min-h-11 items-center gap-3">
+		<label class="flex min-h-11 items-center gap-3 lg:self-end">
 			<input
 				type="checkbox"
 				name="endUncertain"
@@ -378,7 +383,7 @@
 			</div>
 		{/if}
 
-		<div>
+		<div class="lg:col-span-2">
 			<label for="item-description" class="ui-label">Beschreibung</label>
 			<textarea
 				id="item-description"
@@ -392,7 +397,7 @@
 		</div>
 
 		{#if errors.form}
-			<p role="alert" class="ui-alert-error">{errors.form}</p>
+			<p role="alert" class="ui-alert-error lg:col-span-2">{errors.form}</p>
 		{/if}
 		<button type="submit" class="ui-btn-primary w-full">{submitLabel}</button>
 		{#if nextAction}

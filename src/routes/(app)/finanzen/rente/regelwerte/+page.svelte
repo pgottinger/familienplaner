@@ -21,7 +21,7 @@
 	<title>Regelwerte · Rente · Finanzen · Familienplaner</title>
 </svelte:head>
 
-<div class="max-w-xl space-y-4">
+<div class="space-y-4">
 	<div>
 		<BackLink href={resolve('/(app)/finanzen/rente/abzuege')}>Abzüge</BackLink>
 		<div class="mt-1 flex items-center justify-between gap-2">
@@ -75,67 +75,68 @@
 		</div>
 	</div>
 
-	{#each v.groups as g (g.key)}
-		<section class="space-y-2" aria-labelledby="regeln-{g.key}">
-			<h3 id="regeln-{g.key}" class="ui-section-title">{g.label}</h3>
-			<div class="ui-list">
-				<dl class="divide-y divide-slate-200 dark:divide-slate-800">
-					{#each g.lines as l (l.key)}
-						<div class="flex items-baseline justify-between gap-3 px-4 py-2.5">
-							<dt>{l.label}</dt>
-							<dd class="font-semibold whitespace-nowrap tabular-nums">{l.value}</dd>
-						</div>
-					{/each}
-				</dl>
-				{#if g.source.startsWith('https://')}
-					<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- externe Quelle -->
-					<a
-						href={g.source}
-						target="_blank"
-						rel="noopener noreferrer external"
-						aria-label="Quelle öffnen: {g.label}"
-						class="flex min-h-11 items-center border-t border-slate-200 px-4 ui-link dark:border-slate-800"
-					>
-						Quelle öffnen
-					</a>
-				{/if}
-			</div>
+	<div class="ui-columns">
+		{#each v.groups as g (g.key)}
+			<section class="space-y-2" aria-labelledby="regeln-{g.key}">
+				<h3 id="regeln-{g.key}" class="ui-section-title">{g.label}</h3>
+				<div class="ui-list">
+					<dl class="divide-y divide-slate-200 dark:divide-slate-800">
+						{#each g.lines as l (l.key)}
+							<div class="flex items-baseline justify-between gap-3 px-4 py-2.5">
+								<dt>{l.label}</dt>
+								<dd class="font-semibold whitespace-nowrap tabular-nums">{l.value}</dd>
+							</div>
+						{/each}
+					</dl>
+					{#if g.source.startsWith('https://')}
+						<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- externe Quelle -->
+						<a
+							href={g.source}
+							target="_blank"
+							rel="noopener noreferrer external"
+							aria-label="Quelle öffnen: {g.label}"
+							class="flex min-h-11 items-center border-t border-slate-200 px-4 ui-link dark:border-slate-800"
+						>
+							Quelle öffnen
+						</a>
+					{/if}
+				</div>
+			</section>
+		{/each}
+		{#if v.note}
+			<p class="text-sm whitespace-pre-line text-slate-600 dark:text-slate-400">{v.note}</p>
+		{/if}
+
+		<section class="space-y-3 ui-alert-warning" aria-labelledby="regeln-reform">
+			<h3 id="regeln-reform" class="font-semibold">Geplant, noch nicht beschlossen</h3>
+			<p>
+				Rentenreform, Entwurf vom {date(data.draft.date)}: Ab Jahrgang 1968 steigt die
+				Regelaltersgrenze mit der Lebenserwartung (Schätzung: gut ein halber Monat je Jahrgang),
+				frühester Beginn mit 64. Der Abschlag steigt auf 0,4 % je Monat für alle, die ab Juli 1965
+				geboren sind. Stand {date(data.draft.checkedOn)}.
+				<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- externe Quelle -->
+				<a
+					href={data.draft.source}
+					target="_blank"
+					rel="noopener noreferrer external"
+					class="ui-link"
+				>
+					Quelle öffnen
+				</a>
+			</p>
+			<form method="POST" action="?/reform&jahr={v.fromYear}" use:enhance>
+				<input type="hidden" name="reform" value={data.reform ? 'no' : 'yes'} />
+				<button type="submit" class="ui-btn-secondary" aria-pressed={data.reform}>
+					{#if data.reform}<Icon name="check" class="size-4" />{/if}
+					Entwurf probeweise mitrechnen
+				</button>
+			</form>
 		</section>
-	{/each}
-	{#if v.note}
-		<p class="text-sm whitespace-pre-line text-slate-600 dark:text-slate-400">{v.note}</p>
-	{/if}
-
-	<section class="space-y-3 ui-alert-warning" aria-labelledby="regeln-reform">
-		<h3 id="regeln-reform" class="font-semibold">Geplant, noch nicht beschlossen</h3>
-		<p>
-			Rentenreform, Entwurf vom {date(data.draft.date)}: Ab Jahrgang 1968 steigt die
-			Regelaltersgrenze mit der Lebenserwartung (Schätzung: gut ein halber Monat je Jahrgang),
-			frühester Beginn mit 64. Der Abschlag steigt auf 0,4 % je Monat für alle, die ab Juli 1965
-			geboren sind. Stand {date(data.draft.checkedOn)}.
-			<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- externe Quelle -->
-			<a
-				href={data.draft.source}
-				target="_blank"
-				rel="noopener noreferrer external"
-				class="ui-link"
-			>
-				Quelle öffnen
-			</a>
-		</p>
-		<form method="POST" action="?/reform&jahr={v.fromYear}" use:enhance>
-			<input type="hidden" name="reform" value={data.reform ? 'no' : 'yes'} />
-			<button type="submit" class="ui-btn-secondary" aria-pressed={data.reform}>
-				{#if data.reform}<Icon name="check" class="size-4" />{/if}
-				Entwurf probeweise mitrechnen
-			</button>
-		</form>
-	</section>
-
+	</div>
 	{#if v.own}
 		<form method="POST" action="?/delete" use:enhance>
 			<input type="hidden" name="year" value={v.fromYear} />
-			<button type="submit" class="ui-btn-danger w-full">
+			<button type="submit" class="ui-btn-danger w-full sm:w-auto">
 				<Icon name="trash" class="size-5" />
 				{v.builtIn ? 'Mitgelieferte Werte wiederherstellen' : `Fassung ${v.fromYear} löschen`}
 			</button>

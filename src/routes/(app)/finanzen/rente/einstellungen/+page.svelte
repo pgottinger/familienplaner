@@ -67,7 +67,7 @@
 	</label>
 {/snippet}
 
-<div class="max-w-xl space-y-4">
+<div class="max-w-xl space-y-4 lg:max-w-5xl">
 	<div>
 		<BackLink href={resolve('/(app)/finanzen/rente')}>Rente</BackLink>
 		<h2 class="mt-1 text-2xl font-bold">Einstellungen</h2>
@@ -75,14 +75,14 @@
 
 	<form
 		method="POST"
-		class="space-y-4"
+		class="space-y-4 lg:grid lg:grid-cols-2 lg:items-start lg:gap-4 lg:space-y-0"
 		use:enhance={() =>
 			async ({ update }) =>
 				update({ reset: false })}
 	>
 		<input type="hidden" name="loaded" value={form?.loaded ?? data.loaded} />
 		{#if Object.keys(errors).length}
-			<p role="alert" class="ui-alert-error">
+			<p role="alert" class="ui-alert-error lg:col-span-2">
 				{errors.form ?? 'Bitte die markierten Felder prüfen.'}
 			</p>
 		{/if}
@@ -318,6 +318,11 @@
 			<p class="ui-hint">Alle Werte in Prozent. Das große Ergebnis rechnet mit „mittel“.</p>
 		</fieldset>
 
-		<button type="submit" class="ui-btn-primary w-full">Speichern</button>
+		<button
+			type="submit"
+			class="ui-btn-primary w-full lg:col-span-2 lg:w-auto lg:min-w-60 lg:justify-self-start"
+		>
+			Speichern
+		</button>
 	</form>
 </div>
