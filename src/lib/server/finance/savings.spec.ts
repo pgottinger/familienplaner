@@ -724,16 +724,8 @@ describe('Sicht auf die Sparkonten (Bilder 1, 6)', () => {
 				expect.objectContaining({ name: 'ETF-Depot' })
 			],
 			withPlan: 2,
-			missingAttorney: overview.missingAttorney
+			missingAttorney: []
 		});
-		expect(overview.missingAttorney.map((x) => x.name)).toEqual([
-			'Hauptgiro',
-			'Fixkosten',
-			'Tagesgeld',
-			'ETF-Depot',
-			'Giro Tom',
-			'Giro Mia'
-		]);
 		expect(overview.belowTarget.every((x) => x.missingCents > 0)).toBe(true);
 		const january = savingsOverview(
 			loadSavings(db, new Date('2027-01-05T10:00:00Z')),

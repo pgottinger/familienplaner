@@ -7,6 +7,8 @@
 	import BackLink from '#lib/components/BackLink.svelte';
 	import Icon from '#lib/components/Icon.svelte';
 	import Toast from '#lib/components/Toast.svelte';
+	import { GROUP_COLORS } from '#lib/components/finance/account-colors.ts';
+	import { splitAccounts } from '#lib/finance/accounts.ts';
 	import { live } from '#lib/live.svelte.ts';
 	import { euroInput, formatEuro } from '#lib/finance/money.ts';
 	import { monthLabel } from '#lib/finance/months.ts';
@@ -26,6 +28,7 @@
 
 	type Row = (typeof data.rows)[number];
 	type Values = Row['values'];
+	const groups = $derived(splitAccounts(data.rows));
 
 	const base = resolve('/(app)/finanzen/konten/staende');
 	const monthHref = (id: string) =>
@@ -125,128 +128,145 @@
 					}}
 			>
 				<input type="hidden" name="month" value={data.month} />
-				<!-- Ab Desktop Karten nebeneinander, in der Reihenfolge der Tab-Taste zeilenweise. -->
-				<ul class="max-lg:ui-list lg:grid lg:grid-cols-2 lg:gap-4 2xl:grid-cols-3">
-					{#each data.rows as r (r.id)}
-						{@const v = shown(r)}
-						{@const changed = balanceChangedMeanwhile(
-							v,
-							r.values,
-							!!(edits[r.id] || kept?.has(r.id))
-						)}
-						{@const cleared = balanceCleared(v)}
-						<li class="space-y-2 max-lg:px-4 max-lg:py-3 lg:ui-card">
-							<input type="hidden" name="account" value={r.id} />
-							<input type="hidden" name="loaded" value={v.loaded} />
-							<input type="hidden" name="suggested" value={r.values.suggested} />
-							<div>
-								<label for="bal-{r.id}" class="block font-medium">{r.name}</label>
-								<p class="text-sm text-slate-600 tabular-nums dark:text-slate-400">
-									{r.previous !== null
-										? `Vormonat ${formatEuro(r.previous)}`
-										: 'Vormonat –'}{r.soll !== null ? ` · Soll ${formatEuro(r.soll)}` : ''}
-								</p>
+				<!-- Gruppen wie auf der Seite „Konten“, ab Desktop in Spalten von oben nach unten (auch die Tab-Taste). -->
+				<div class="gap-4 space-y-4 lg:columns-2 2xl:columns-3">
+					{#each groups as g (g.key)}
+						<section class="break-inside-avoid ui-list" aria-labelledby="gruppe-{g.key}">
+							<div class="flex items-center gap-2 bg-slate-50 px-4 py-3 dark:bg-slate-800/50">
+								<span class={['size-3 shrink-0 rounded-sm', GROUP_COLORS[g.key]]} aria-hidden="true"
+								></span>
+								<h3 id="gruppe-{g.key}" class="font-semibold">{g.label}</h3>
 							</div>
-							<div class={['grid gap-2', r.hasPlan ? 'grid-cols-2' : 'grid-cols-1']}>
-								<div>
-									{#if r.hasPlan}
-										<span
-											aria-hidden="true"
-											class="mb-1 block text-xs text-slate-600 dark:text-slate-400"
-										>
-											Stand
-										</span>
-									{/if}
-									<input
-										id="bal-{r.id}"
-										name="balance"
-										value={v.balance}
-										oninput={(e) => edit(r, 'balance', e.currentTarget.value)}
-										placeholder={r.previous !== null ? euroInput(r.previous) : ''}
-										inputmode="decimal"
-										autocomplete="off"
-										class="ui-input text-right tabular-nums"
-										aria-invalid={errors[`balance-${r.id}`] ? 'true' : undefined}
-										aria-describedby={cleared
-											? `bal-${r.id}-status`
-											: errors[`balance-${r.id}`]
-												? `bal-${r.id}-error`
-												: undefined}
-									/>
-								</div>
-								{#if r.hasPlan}
-									<div>
-										<label
-											for="con-{r.id}"
-											class="mb-1 block text-xs text-slate-600 dark:text-slate-400"
-										>
-											davon eingezahlt
-										</label>
+							<ul class="divide-y divide-slate-200 dark:divide-slate-800">
+								{#each g.accounts as r (r.id)}
+									{@const v = shown(r)}
+									{@const changed = balanceChangedMeanwhile(
+										v,
+										r.values,
+										!!(edits[r.id] || kept?.has(r.id))
+									)}
+									{@const cleared = balanceCleared(v)}
+									<li class="space-y-2 px-4 py-3">
+										<input type="hidden" name="account" value={r.id} />
+										<input type="hidden" name="loaded" value={v.loaded} />
+										<input type="hidden" name="suggested" value={r.values.suggested} />
+										<div>
+											<label for="bal-{r.id}" class="block font-medium">{r.name}</label>
+											<p class="text-sm text-slate-600 tabular-nums dark:text-slate-400">
+												{r.previous !== null
+													? `Vormonat ${formatEuro(r.previous)}`
+													: 'Vormonat –'}{r.soll !== null ? ` · Soll ${formatEuro(r.soll)}` : ''}
+											</p>
+										</div>
+										<div class={['grid gap-2', r.hasPlan ? 'grid-cols-2' : 'grid-cols-1']}>
+											<div>
+												{#if r.hasPlan}
+													<span
+														aria-hidden="true"
+														class="mb-1 block text-xs text-slate-600 dark:text-slate-400"
+													>
+														Stand
+													</span>
+												{/if}
+												<input
+													id="bal-{r.id}"
+													name="balance"
+													value={v.balance}
+													oninput={(e) => edit(r, 'balance', e.currentTarget.value)}
+													placeholder={r.previous !== null ? euroInput(r.previous) : ''}
+													inputmode="decimal"
+													autocomplete="off"
+													class="ui-input text-right tabular-nums"
+													aria-invalid={errors[`balance-${r.id}`] ? 'true' : undefined}
+													aria-describedby={cleared
+														? `bal-${r.id}-status`
+														: errors[`balance-${r.id}`]
+															? `bal-${r.id}-error`
+															: undefined}
+												/>
+											</div>
+											{#if r.hasPlan}
+												<div>
+													<label
+														for="con-{r.id}"
+														class="mb-1 block text-xs text-slate-600 dark:text-slate-400"
+													>
+														davon eingezahlt
+													</label>
+													<input
+														id="con-{r.id}"
+														name="contribution"
+														value={v.contribution}
+														oninput={(e) => edit(r, 'contribution', e.currentTarget.value)}
+														inputmode="decimal"
+														autocomplete="off"
+														class="ui-input text-right tabular-nums"
+														aria-describedby={errors[`contribution-${r.id}`]
+															? `con-${r.id}-error`
+															: undefined}
+													/>
+												</div>
+											{:else}
+												<input type="hidden" name="contribution" value={v.contribution} />
+											{/if}
+										</div>
+										{#if errors[`balance-${r.id}`] && !cleared}
+											<p id="bal-{r.id}-error" class="ui-field-error">
+												{errors[`balance-${r.id}`]}
+											</p>
+										{/if}
+										{#if errors[`contribution-${r.id}`]}
+											<p id="con-{r.id}-error" class="ui-field-error">
+												{errors[`contribution-${r.id}`]}
+											</p>
+										{/if}
+										<label for="com-{r.id}" class="sr-only">{r.name}: Kommentar</label>
 										<input
-											id="con-{r.id}"
-											name="contribution"
-											value={v.contribution}
-											oninput={(e) => edit(r, 'contribution', e.currentTarget.value)}
-											inputmode="decimal"
-											autocomplete="off"
-											class="ui-input text-right tabular-nums"
-											aria-describedby={errors[`contribution-${r.id}`]
-												? `con-${r.id}-error`
-												: undefined}
+											id="com-{r.id}"
+											name="comment"
+											value={v.comment}
+											oninput={(e) => edit(r, 'comment', e.currentTarget.value)}
+											placeholder="Kommentar (optional)"
+											maxlength="500"
+											class="ui-input"
+											aria-describedby={errors[`comment-${r.id}`] ? `com-${r.id}-error` : undefined}
 										/>
-									</div>
-								{:else}
-									<input type="hidden" name="contribution" value={v.contribution} />
-								{/if}
-							</div>
-							{#if errors[`balance-${r.id}`] && !cleared}
-								<p id="bal-{r.id}-error" class="ui-field-error">{errors[`balance-${r.id}`]}</p>
-							{/if}
-							{#if errors[`contribution-${r.id}`]}
-								<p id="con-{r.id}-error" class="ui-field-error">
-									{errors[`contribution-${r.id}`]}
-								</p>
-							{/if}
-							<label for="com-{r.id}" class="sr-only">{r.name}: Kommentar</label>
-							<input
-								id="com-{r.id}"
-								name="comment"
-								value={v.comment}
-								oninput={(e) => edit(r, 'comment', e.currentTarget.value)}
-								placeholder="Kommentar (optional)"
-								maxlength="500"
-								class="ui-input"
-								aria-describedby={errors[`comment-${r.id}`] ? `com-${r.id}-error` : undefined}
-							/>
-							{#if errors[`comment-${r.id}`]}
-								<p id="com-{r.id}-error" class="ui-field-error">{errors[`comment-${r.id}`]}</p>
-							{/if}
-							<!-- Feste, einzeilige Zeile: Beim Speichern und Tippen springt nichts (F-K9). -->
-							<p id="bal-{r.id}-status" class="min-h-5 truncate text-sm">
-								{#if changed}
-									<span class="text-amber-800 dark:text-amber-300">
-										Inzwischen {r.updated?.by ? `von ${r.updated.by} ` : ''}geändert:
-										{r.values.balance ? `${r.values.balance} €` : 'gelöscht'}
-									</span>
-								{:else if cleared}
-									<!-- Annahme 1: Ein geleertes Feld löscht nicht. -->
-									<span
-										class={errors[`balance-${r.id}`]
-											? 'text-red-700 dark:text-red-400'
-											: 'text-slate-600 dark:text-slate-400'}
-									>
-										Leeres Feld löscht nicht.
-										<a class="ui-link" href={monthHref(r.id)}>Löschen im Monat</a>
-									</span>
-								{:else if r.updated}
-									<span class="text-slate-600 dark:text-slate-400">
-										geändert {r.updated.by ? `von ${r.updated.by} ` : ''}am {day(r.updated.at)}
-									</span>
-								{/if}
-							</p>
-						</li>
+										{#if errors[`comment-${r.id}`]}
+											<p id="com-{r.id}-error" class="ui-field-error">
+												{errors[`comment-${r.id}`]}
+											</p>
+										{/if}
+										<!-- Feste, einzeilige Zeile: Beim Speichern und Tippen springt nichts (F-K9). -->
+										<p id="bal-{r.id}-status" class="min-h-5 truncate text-sm">
+											{#if changed}
+												<span class="text-amber-800 dark:text-amber-300">
+													Inzwischen {r.updated?.by ? `von ${r.updated.by} ` : ''}geändert:
+													{r.values.balance ? `${r.values.balance} €` : 'gelöscht'}
+												</span>
+											{:else if cleared}
+												<!-- Annahme 1: Ein geleertes Feld löscht nicht. -->
+												<span
+													class={errors[`balance-${r.id}`]
+														? 'text-red-700 dark:text-red-400'
+														: 'text-slate-600 dark:text-slate-400'}
+												>
+													Leeres Feld löscht nicht.
+													<a class="ui-link" href={monthHref(r.id)}>Löschen im Monat</a>
+												</span>
+											{:else if r.updated}
+												<span class="text-slate-600 dark:text-slate-400">
+													geändert {r.updated.by ? `von ${r.updated.by} ` : ''}am {day(
+														r.updated.at
+													)}
+												</span>
+											{/if}
+										</p>
+									</li>
+								{/each}
+							</ul>
+						</section>
 					{/each}
-				</ul>
+				</div>
 				{#if errors.form}<p role="alert" class="ui-alert-error">{errors.form}</p>{/if}
 				{#if errors.month}<p role="alert" class="ui-alert-error">{errors.month}</p>{/if}
 				<button type="submit" class="ui-btn-primary w-full lg:w-auto lg:min-w-60">Speichern</button>
