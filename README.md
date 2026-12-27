@@ -43,6 +43,17 @@ Die App läuft auf einem Raspberry Pi zu Hause, die Daten bleiben in Familienhan
 
 <table>
   <tr>
+    <td align="center"><img src="website/img/finanzen.jpg" width="430" alt="Finanzen-Übersicht mit frei verfügbarem Geld, Ausgaben nach Kategorie, Vermögen und offenen Punkten"><br><sub>Finanzen – Übersicht</sub></td>
+    <td align="center"><img src="website/img/finanzen-plan.jpg" width="430" alt="Monatsplan mit den Summen von den Einnahmen bis „frei verfügbar“ und den Posten nach Kategorie"><br><sub>Finanzen – Monatsplan</sub></td>
+  </tr>
+  <tr>
+    <td align="center"><img src="website/img/finanzen-konten.jpg" width="430" alt="Konten nach Kontoart gruppiert mit Vermögen"><br><sub>Finanzen – Konten</sub></td>
+    <td align="center"><img src="website/img/finanzen-kredit.jpg" width="430" alt="Baudarlehen mit Tilgungsplan, Restschuld und Zinsersparnis"><br><sub>Finanzen – Kredit</sub></td>
+  </tr>
+</table>
+
+<table>
+  <tr>
     <td align="center"><img src="website/img/familiengeraet.jpg" width="560" alt="Familiengerät im Querformat mit Terminen, Schule, Aufgaben, Essen und Einkauf"><br><sub>Das Familiengerät in der Küche</sub></td>
     <td align="center"><img src="website/img/querformat.jpg" width="300" alt="Kalender im Querformat auf dem Handy"><br><sub>Querformat auf dem Handy</sub></td>
   </tr>
