@@ -121,11 +121,15 @@
 		)
 	);
 
+	/** Knöpfe an Posten, die vor der Version enden: nur Symbole, 44 × 44 px. */
+	const ENDED_BTN = 'flex size-11 items-center justify-center rounded-lg';
+
 	const toast = $derived(
 		form && 'deleted' in form && form.deleted
 			? {
-					message: `„${form.deleted.name}“ gelöscht`,
-					undo: { action: '?/restoreItem', fields: { token: form.deleted.token } }
+					message: `„${form.deleted.name}“ ${form.deleted.skipped ? 'nicht übernommen' : 'gelöscht'}`,
+					// Version und Ansicht behalten, sonst spränge die Seite zur aktuellen Version.
+					undo: { action: actionHref('restoreItem'), fields: { token: form.deleted.token } }
 				}
 			: form && 'restored' in form && form.restored
 				? { message: `„${form.restored}“ wiederhergestellt`, undo: undefined }
@@ -138,35 +142,48 @@
 </svelte:head>
 
 <!--
-	Posten, der vor der Version endet (#154): „Übernehmen“ verlängert ihn bis zu ihrem Ende,
-	„Nachfolger“ öffnet das Formular mit seinen Werten und ersetzt ihn beim Speichern.
+	Posten, der vor der Version endet (#154), drei Knöpfe als Symbole: Häkchen „übernehmen“
+	verlängert ihn bis zum Ende der Version, Tauschpfeile „Nachfolger“ öffnen das Formular mit
+	seinen Werten und ersetzen ihn beim Speichern, ✕ „nicht übernehmen“ nimmt ihn aus dieser
+	Version (mit „Rückgängig“). Bewusst drei Aktionen je Zeile: Jeder Posten braucht genau eine
+	Entscheidung.
 -->
 {#snippet extendButton(item: { id: string; name: string }, until: string)}
 	<span class="inline-flex shrink-0 items-center">
-		{@render extendForm(item, until)}
+		<form method="POST" action={actionHref('extendItem')} use:enhance>
+			<input type="hidden" name="id" value={item.id} />
+			<button
+				type="submit"
+				class={[
+					ENDED_BTN,
+					'text-teal-700 hover:bg-teal-50 dark:text-teal-400 dark:hover:bg-teal-950'
+				]}
+				aria-label="„{item.name}“ bis {monthShort(until)} übernehmen"
+				title="Übernehmen (gilt danach bis {monthShort(until)})"
+			>
+				<Icon name="check" class="size-5" strokeWidth={2.5} />
+			</button>
+		</form>
 		<a
 			href="{resolve('/(app)/finanzen/plan/posten/neu')}?nachfolger={item.id}"
-			class="inline-flex min-h-11 items-center rounded-lg px-2 text-sm font-semibold text-teal-700 hover:bg-teal-50 dark:text-teal-400 dark:hover:bg-teal-950"
+			class={[ENDED_BTN, 'text-sky-700 hover:bg-sky-50 dark:text-sky-400 dark:hover:bg-sky-950']}
 			aria-label="Nachfolger für „{item.name}“ anlegen"
-			title="Neuer Posten mit diesen Werten, ersetzt den bisherigen"
+			title="Nachfolger anlegen (neuer Posten mit diesen Werten ersetzt den bisherigen)"
 		>
-			Nachfolger
+			<Icon name="swap" class="size-5" />
 		</a>
+		<form method="POST" action={actionHref('skipItem')} use:enhance>
+			<input type="hidden" name="id" value={item.id} />
+			<button
+				type="submit"
+				class={[ENDED_BTN, 'text-red-700 hover:bg-red-50 dark:text-red-400 dark:hover:bg-red-950']}
+				aria-label="„{item.name}“ nicht übernehmen"
+				title="Nicht übernehmen (aus dieser Version entfernen)"
+			>
+				<Icon name="x" class="size-5" strokeWidth={2.5} />
+			</button>
+		</form>
 	</span>
-{/snippet}
-
-{#snippet extendForm(item: { id: string; name: string }, until: string)}
-	<form method="POST" action={actionHref('extendItem')} use:enhance class="shrink-0">
-		<input type="hidden" name="id" value={item.id} />
-		<button
-			type="submit"
-			class="min-h-11 rounded-lg px-2 text-sm font-semibold text-teal-700 hover:bg-teal-50 dark:text-teal-400 dark:hover:bg-teal-950"
-			aria-label="„{item.name}“ bis {monthShort(until)} übernehmen"
-			title="Gilt danach bis {monthShort(until)}"
-		>
-			Übernehmen
-		</button>
-	</form>
 {/snippet}
 
 {#snippet signed(cents: number, cls = '')}
@@ -297,7 +314,7 @@
 				</p>
 				<ul class="mt-1">
 					{#each p.ended as e (e.id)}
-						<!-- Am Handy rutschen die Knöpfe unter den Namen (zwei Knöpfe brauchen Platz). -->
+						<!-- Am Handy rutschen die Knöpfe unter den Namen (drei Knöpfe brauchen Platz). -->
 						<li class="flex flex-wrap items-center gap-x-2">
 							<span class="min-w-0 flex-1 basis-40 py-1">
 								<a href={itemHref(e.id)} class="font-semibold underline">{e.name}</a>

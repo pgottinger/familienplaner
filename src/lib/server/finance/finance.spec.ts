@@ -61,6 +61,7 @@ import {
 	replaceItem,
 	restoreDeletedItem,
 	setVersionLock,
+	skipItem,
 	successorValues,
 	updateItem,
 	updateVersion
@@ -1122,12 +1123,44 @@ describe('Posten (US-4, US-21)', () => {
 			expect(extendItem(db, crypto.randomUUID(), anna, NOW)).toMatchObject({ ok: false });
 		});
 
+		it('„Nicht übernehmen“ entfernt den Posten nur aus dieser Version, „Rückgängig“ holt ihn zurück', () => {
+			const others = listItems(db, plan).length;
+			const item = getItem(db, endItem(plan2027, '2026-12').id)!;
+			const r = skipItem(db, item.id, anna, NOW);
+			if (!r.ok) throw new Error(r.error);
+			expect(getItem(db, item.id)).toBeNull();
+			expect(listItems(db, plan)).toHaveLength(others);
+			expect(listAudit(db)[0].label).toBe(
+				`Posten „${item.name}“ nicht in Version „2027“ übernommen`
+			);
+			const back = restoreDeletedItem(db, r.token, anna, NOW);
+			if (!back.ok) throw new Error(back.error);
+			expect(getItem(db, back.id)).toMatchObject({
+				name: item.name,
+				validTo: '2026-12',
+				position: item.position,
+				legs: item.legs
+			});
+		});
+
+		it('„Nicht übernehmen“ lässt geltende Posten und gesperrte Versionen unverändert', () => {
+			const item = endItem(plan2027, '2027-06');
+			expect(skipItem(db, item.id, anna, NOW)).toEqual({
+				ok: false,
+				error: `„${item.name}“ gilt in dieser Version bereits.`
+			});
+			endItem(plan2027, '2026-12');
+			setVersionLock(db, plan2027, true, anna, NOW);
+			expect(skipItem(db, item.id, anna, NOW)).toMatchObject({ ok: false });
+			expect(getItem(db, item.id)).not.toBeNull();
+		});
+
 		describe('Nachfolger', () => {
 			const version27 = () => getVersion(db, plan2027, NOW)!;
 			const parse = (values: ReturnType<typeof itemValues>) =>
 				parseItemForm(values, cats, activeAccountIds(db)).fields!;
 
-			it('Formular: alle Werte, Beträge leer mit den bisherigen als Vorgabe, gültig bis 12/2027', () => {
+			it('Formular: alle Werte, Beträge leer mit den bisherigen als Vorgabe, gültig 01/2027 bis 12/2027', () => {
 				const item = endItem(plan2027, '2026-12');
 				const before = getItem(db, item.id)!;
 				const { values, defaults } = successorValues(before, version27());
@@ -1135,6 +1168,7 @@ describe('Posten (US-4, US-21)', () => {
 					...itemValues(before),
 					amount: '',
 					toAmount: values.toAmount,
+					validFrom: '2027-01',
 					validTo: '2027-12'
 				});
 				expect(values.toAmount.every((a) => a === '')).toBe(true);
