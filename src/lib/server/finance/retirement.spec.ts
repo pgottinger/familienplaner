@@ -8,7 +8,8 @@ import { itemKey, NO_WHAT_IF, withdrawal } from '../../finance/retirement.ts';
 import { BUILT_IN_RULES, type RetirementRules } from '../../finance/retirement-rules.ts';
 import { projectCurve } from '../../finance/savings.ts';
 import { createSection } from './savings-plans.ts';
-import { createAccount, deleteAccount } from './accounts.ts';
+import { accountWithdrawal, loadAccountSavings, withdrawalAssumptions } from './savings-view.ts';
+import { createAccount, deleteAccount, getAccount } from './accounts.ts';
 import { listAudit } from './audit.ts';
 import { saveBalances } from './balances.ts';
 import { listCategories } from './categories.ts';
@@ -524,6 +525,46 @@ describe('Rente berechnen', () => {
 			withdrawal(6_720_000, 3000, 0, null)
 		);
 	});
+
+	it.each([
+		['mit Verzehr', true],
+		['ohne Verzehr', false]
+	])(
+		'Depot und Rente nennen bei gleichem Beginn und gleicher Dauer dieselbe Entnahme: %s',
+		(_, consume) => {
+			const { etf } = pots();
+			const rate = {
+				fromMonth: '2026-01',
+				startBalanceCents: null,
+				rateCents: 30_000,
+				rateMonths: ALL_MONTHS,
+				returnMilliPct: 6000,
+				targetCents: null,
+				targetMonth: null,
+				comment: ''
+			};
+			const end = { ...rate, fromMonth: '2051-09', rateCents: 0 };
+			for (const x of [rate, end]) expect(createSection(db, etf, x, anna, NOW).ok).toBe(true);
+			// Anna ist 67 bei Rentenbeginn: Verzehr bis 92 sind 25 Jahre.
+			const rates = { inflationMilliPct: 2500, returnAfterMilliPct: 4000 };
+			setup({ ...rates, consume, consumeUntilAge: 92 });
+			const s = loadAccountSavings(db, getAccount(db, etf)!, NOW);
+			const plan = accountWithdrawal(s, NOW, withdrawalAssumptions(db))!.plan!;
+			const v = loadRetirement(db, NOW)!;
+			expect(plan.start.month).toBe(v.drawFrom);
+			const asset = v.assets.find((a) => a.id === etf)!;
+			expect(plan).toMatchObject({
+				nominalCents: asset.nominalCents,
+				capitalCents: asset.capitalCents
+			});
+			const { drawCents, flatCents } = v.draws.find((d) => d.id === etf)!;
+			expect(drawCents).toBeGreaterThan(0);
+			expect(plan.variants.find((x) => x.years === (consume ? 25 : null))).toMatchObject({
+				drawCents,
+				flatCents
+			});
+		}
+	);
 
 	it('ohne Inflationsausgleich ist die Entnahme am Anfang höher, der Saldo bleibt gleich', () => {
 		pots();

@@ -8,8 +8,10 @@ import {
 	listDeposits,
 	loadAccountSavings,
 	loadPensionView,
+	loadRetirement,
 	restoreBalance,
-	taxSettingsOf
+	taxSettingsOf,
+	withdrawalAssumptions
 } from '#lib/server/finance/index.ts';
 import { isUuid } from '#lib/server/finance/parse.ts';
 import { ACCOUNT_KIND_LABELS } from '#lib/finance/accounts.ts';
@@ -70,8 +72,13 @@ export const load: PageServerLoad = (event) => {
 	// Grundlage als Link (?entnahme=bisher|soll), Standard: ab Stand mit angenommener Rendite.
 	const withdrawal = accountWithdrawal(
 		s,
+		now,
+		withdrawalAssumptions(db),
 		toWithdrawalBasis(event.url.searchParams.get('entnahme'))
 	);
+	// Dasselbe Depot in der Rente: gleiche Rechnung, aber eigener Beginn, Dauer und Notgroschen.
+	const retirement = withdrawal ? loadRetirement(db, now) : null;
+	const draw = retirement?.draws.find((d) => d.id === a.id);
 	return {
 		account: {
 			id: a.id,
@@ -169,6 +176,15 @@ export const load: PageServerLoad = (event) => {
 			historic: c.historic?.returnMilliPct ?? null
 		},
 		withdrawal,
+		retirementDraw:
+			retirement && draw
+				? {
+						from: retirement.drawFrom,
+						until: retirement.settings.consume ? retirement.consumeUntil : null,
+						drawCents: draw.drawCents,
+						reserveCents: draw.reserveCents
+					}
+				: null,
 		/** Werte am Ende des Diagramms je Linie. */
 		ends: {
 			month: c.forecast.at(-1)?.month ?? null,

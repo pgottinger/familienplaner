@@ -107,7 +107,7 @@
 		}
 	];
 	const variantName = (years: number | null) =>
-		years === null ? 'ohne Verzehr' : `${years} Jahre`;
+		years === null ? 'Kein Verzehr' : `${years} Jahre`;
 	const withdrawalPlan = $derived(data.withdrawal?.plan ?? null);
 	const basisOptions = $derived(data.withdrawal?.options.filter((o) => o.available) ?? []);
 	const withdrawalRows = $derived(
@@ -120,18 +120,15 @@
 			: []
 	);
 	const withdrawalLines = $derived(
-		withdrawalRows
-			.filter((r) => r.curve.length)
-			.map((r) => ({ name: r.name, values: r.curve, cls: r.cls, dash: r.dash }))
+		withdrawalRows.map((r) => ({ name: r.name, values: r.curve, cls: r.cls, dash: r.dash }))
 	);
+	/** Vermögen in Jahrzehnten: auf 1.000 € gerundet (wie in der Rente). */
+	const rough = (cents: number) => euro(Math.round(cents / 100_000) * 100_000);
 	const withdrawalLabel = $derived(
 		withdrawalPlan
-			? `Entnahmeplan ${data.account.name}: Kapital ${formatEuro(withdrawalPlan.capitalCents, { whole: true })} ab ${monthShort(withdrawalPlan.start.month)}, ` +
+			? `Entnahmeplan ${data.account.name}: Kapital ${formatEuro(withdrawalPlan.capitalCents, { whole: true })} ab ${monthShort(withdrawalPlan.start.month)} in heutiger Kaufkraft, ` +
 					withdrawalRows
-						.map(
-							(r) =>
-								`${r.name} ${r.grossCents === null ? 'nicht möglich' : `${formatEuro(r.grossCents, { whole: true })} im Monat`}`
-						)
+						.map((r) => `${r.name} ${formatEuro(r.drawCents, { whole: true })} im Monat`)
 						.join(', ')
 			: ''
 	);
@@ -359,83 +356,101 @@
 						{@const hasNet = w.variants.some((v) => v.netAverageCents !== null)}
 						<p class="text-sm">
 							Ab <span class="font-semibold">{monthShort(w.start.month)}</span>
-							({START_REASONS[w.start.reason]}) aus
-							<span class="font-semibold tabular-nums">
-								{formatEuro(w.capitalCents, { whole: true })}
-							</span>
+							({START_REASONS[w.start.reason]}),
 							{w.basis === 'soll'
 								? 'laut Soll'
-								: `vom Stand ${data.latest ? monthShort(data.latest.month) : ''} fortgeschrieben`}
-							(nach Steuern), davon Einstand {formatEuro(w.basisCents, { whole: true })}; Rendite {formatMilliPct(
-								w.returnMilliPct
-							)} p. a.
+								: `vom Stand ${data.latest ? monthShort(data.latest.month) : ''} fortgeschrieben`}:
+							{w.start.month.slice(0, 4)} etwa {rough(w.nominalCents)} vor Steuern,
+							<span class="font-semibold whitespace-nowrap">
+								heute wert {rough(w.capitalCents)}
+							</span>
 						</p>
-						{#if withdrawalLines.length}
-							<WithdrawalChart
-								months={w.months}
-								lines={withdrawalLines}
-								startCents={w.capitalCents}
-								label={withdrawalLabel}
-							/>
-							<ul class="flex flex-wrap gap-x-4 gap-y-1 text-sm text-slate-600 dark:text-slate-400">
-								{#each withdrawalRows.filter((r) => r.curve.length) as r (r.name)}
-									<li class="flex gap-1.5">
-										<span aria-hidden="true" class={r.text}>
-											{r.mark}
-										</span>
-										{r.name}
-									</li>
-								{/each}
-							</ul>
-						{/if}
+						<WithdrawalChart
+							months={w.months}
+							lines={withdrawalLines}
+							startCents={w.capitalCents}
+							label={withdrawalLabel}
+						/>
+						<ul class="flex flex-wrap gap-x-4 gap-y-1 text-sm text-slate-600 dark:text-slate-400">
+							{#each withdrawalRows as r (r.name)}
+								<li class="flex gap-1.5">
+									<span aria-hidden="true" class={r.text}>
+										{r.mark}
+									</span>
+									{r.name}
+								</li>
+							{/each}
+						</ul>
+						<p class="text-sm text-slate-600 dark:text-slate-400">
+							Entnahme im Monat, in heutiger Kaufkraft; steigt jedes Jahr mit den Preisen
+						</p>
 						<table class="w-full text-sm tabular-nums">
-							<caption class="sr-only">Monatliche Entnahme je Variante, brutto und netto</caption>
+							<caption class="sr-only">
+								Monatliche Entnahme je Variante in heutiger Kaufkraft, vor und nach Steuern
+							</caption>
 							<thead class="text-xs text-slate-600 dark:text-slate-400">
 								<tr>
 									<th scope="col" class="py-1.5 pr-2 text-left font-medium">Variante</th>
-									<th scope="col" class="px-2 py-1.5 text-right font-medium">brutto</th>
+									<th scope="col" class="px-2 py-1.5 text-right font-medium">vor Steuern</th>
 									{#if hasNet}
-										<th scope="col" class="py-1.5 pl-2 text-right font-medium">netto Ø</th>
+										<th scope="col" class="py-1.5 pl-2 text-right font-medium">nach Steuern Ø</th>
 									{/if}
 								</tr>
 							</thead>
-							<tbody>
-								{#each withdrawalRows as r (r.name)}
-									<tr class="border-t border-slate-200 dark:border-slate-700">
-										<th scope="row" class="py-1.5 pr-2 text-left font-normal">
+							{#each withdrawalRows as r (r.name)}
+								<tbody class="border-t border-slate-200 dark:border-slate-700">
+									<tr>
+										<th scope="row" class="pt-1.5 pr-2 text-left align-top font-normal">
 											<span class="block font-medium">{r.name}</span>
 											<span class="block text-xs text-slate-600 dark:text-slate-400">
-												{r.years === null ? 'Kapital bleibt' : `bis ${monthShort(r.untilMonth)}`}
+												{r.years === null
+													? 'nur Erträge über der Inflation'
+													: `reicht bis ${monthShort(r.untilMonth)}`}
 											</span>
 										</th>
-										{#if r.grossCents === null}
-											<td
-												colspan={hasNet ? 2 : 1}
-												class="py-1.5 pl-2 text-right text-slate-600 dark:text-slate-400"
-											>
-												nicht möglich
+										<td class="px-2 pt-1.5 text-right align-top font-semibold">
+											{euro(r.drawCents)}
+										</td>
+										{#if r.netAverageCents !== null}
+											<td class="pt-1.5 pl-2 text-right align-top">
+												<span class="block font-semibold">{euro(r.netAverageCents)}</span>
+												<span
+													class="block text-xs whitespace-nowrap text-slate-600 dark:text-slate-400"
+												>
+													1. Jahr {euro(r.netFirstYearCents!)}
+												</span>
 											</td>
-										{:else}
-											<td class="px-2 py-1.5 text-right font-semibold">{euro(r.grossCents)}</td>
-											{#if r.netAverageCents !== null}
-												<td class="py-1.5 pl-2 text-right">
-													<span class="block font-semibold">{euro(r.netAverageCents)}</span>
-													<span class="block text-xs text-slate-600 dark:text-slate-400">
-														1. Jahr {euro(r.netFirstYearCents!)}
-													</span>
-												</td>
-											{/if}
 										{/if}
 									</tr>
-								{/each}
-							</tbody>
+									<tr class="text-xs text-slate-600 dark:text-slate-400">
+										<td colspan={hasNet ? 3 : 2} class="pb-1.5">
+											ohne Inflationsausgleich {euro(r.flatCents)} vor Steuern
+										</td>
+									</tr>
+								</tbody>
+							{/each}
 						</table>
-						{#if hasNet && data.tax}
-							<p class="text-sm text-slate-600 dark:text-slate-400">
-								Netto nach Abgeltungsteuer auf den Gewinnanteil jeder Entnahme, Freistellungsauftrag
-								{formatEuro(data.tax.allowanceCents, { whole: true })} im Jahr.
-							</p>
-						{/if}
+						<p class="text-sm text-slate-600 dark:text-slate-400">
+							Rendite in der Entnahme {formatMilliPct(w.assumptions.returnAfterMilliPct)}, Inflation
+							{formatMilliPct(w.assumptions.inflationMilliPct)}, wie in der Rente.
+							<a href={resolve('/(app)/finanzen/rente/einstellungen')} class="ui-link">
+								Annahmen ändern
+							</a>
+						</p>
+					{/if}
+					{#if data.retirementDraw}
+						{@const d = data.retirementDraw}
+						<p class="border-t border-slate-200 pt-3 text-sm dark:border-slate-700">
+							<a href={resolve('/(app)/finanzen/rente/einnahmen')} class="ui-link">In der Rente</a>
+							ab {monthShort(d.from)}:
+							<span class="font-semibold whitespace-nowrap tabular-nums">{euro(d.drawCents)}</span>
+							im Monat vor Abzügen,
+							{d.until
+								? `Verzehr, reicht bis ${monthShort(d.until)}`
+								: 'kein Verzehr, nur Erträge über der Inflation'}{d.reserveCents
+								? `; ${euro(d.reserveCents)} bleiben als Notgroschen`
+								: ''}.
+						</p>
 					{/if}
 				</section>
 			{/if}

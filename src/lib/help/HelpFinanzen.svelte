@@ -323,33 +323,49 @@
 		</li>
 		<li>
 			Depots mit Sparplan haben unter dem Diagramm einen <strong>Entnahmeplan</strong>: Wie viel
-			lässt sich nach der Sparphase jeden Monat entnehmen? <strong>Ohne Verzehr</strong> bleibt das
-			Kapital erhalten (nur der Ertrag wird ausgezahlt), <strong>mit Verzehr</strong> ist es nach 15,
-			20, 25 oder 30 Jahren aufgebraucht. Das Diagramm zeigt das Kapital je Variante, die Tabelle die
-			monatliche Entnahme.
+			lässt sich nach der Sparphase jeden Monat entnehmen? Er rechnet wie die
+			<strong>Rente</strong>: Alle Beträge stehen in heutiger Kaufkraft, und die Entnahme steigt
+			jedes Jahr mit den Preisen. <strong>Kein Verzehr</strong>: Ihr nehmt nur die Erträge über der
+			Inflation. <strong>15 bis 30 Jahre</strong>: Danach ist das Geld aufgebraucht. Das Diagramm
+			zeigt das Kapital je Variante, die Tabelle die monatliche Entnahme.
+		</li>
+		<li>
+			<strong>Ohne Inflationsausgleich</strong> ist der höhere Betrag, den viele Entnahmerechner im Internet
+			nennen: Er bleibt immer gleich und ist deshalb jedes Jahr weniger wert. Er dient nur zum Vergleich,
+			vor Steuern.
+		</li>
+		<li>
+			<strong>Annahmen:</strong> Bis zum Beginn wächst das Depot mit der Rendite des Sparplans,
+			danach gilt die <strong>Rendite in der Rente</strong>. Sie steht wie die Inflation in den
+			Einstellungen der Rente; solange dort nichts gespeichert ist, gelten 3 % Rendite und 2 %
+			Inflation.
+		</li>
+		<li>
+			Zählt das Depot in der Rente mit, steht dieser Betrag unter der Tabelle. Er weicht ab, wenn
+			Beginn oder Dauer anders sind oder ein Notgroschen zurückbleibt; die Rechnung ist dieselbe. In
+			der Rente laufen die Sparraten bis zum Rentenbeginn weiter, auch über einen Zielmonat hinaus.
 		</li>
 		<li>
 			Die Entnahme beginnt, wenn die Sparphase endet: mit einem letzten Abschnitt des Sparplans
 			<strong>ohne Rate</strong>, sonst im Monat nach dem <strong>Zielmonat</strong>, sonst nachdem
-			das Soll den <strong>Zielbetrag</strong> erreicht. Hat der Sparplan nichts davon, steht dort
-			ein Hinweis. Entnommen wird am Monatsanfang; die Sparphase rechnet der Plan immer
-			<strong>mit Steuern</strong>.
+			das Soll den <strong>Zielbetrag</strong> erreicht, frühestens heute. Hat der Sparplan nichts davon,
+			steht dort ein Hinweis. Entnommen wird am Monatsanfang.
 		</li>
 		<li>
 			Über dem Entnahmeplan wählt ihr, von welchem Kapital er ausgeht: <strong>ab Stand</strong>
-			(Standard) schreibt den neuesten Stand mit der angenommenen Rendite des Sparplans bis zum Ende der
-			Sparphase fort, <strong>ab Stand, bisher</strong> mit der bisherigen Rendite (die dann auch in
-			der Entnahme gilt), <strong>Prognose (Soll)</strong> nimmt das Soll laut Sparplan. Ohne Stand gibt
-			es nur die Prognose.
+			(Standard, wie in der Rente) schreibt den neuesten Stand mit der angenommenen Rendite des Sparplans
+			bis zum Ende der Sparphase fort, <strong>ab Stand, bisher</strong> mit der bisherigen Rendite,
+			<strong>Prognose (Soll)</strong> nimmt das Soll laut Sparplan. Ohne Stand gibt es nur die Prognose.
+			Das Kapital ist vor Steuern und deshalb höher als im Diagramm „mit Steuern“.
 		</li>
 		<li>
-			<strong>Brutto</strong> ist die Entnahme vor Steuern, gleich hoch in jedem Monat.
-			<strong>Netto</strong> zieht davon bei jeder Entnahme die Abgeltungsteuer auf ihren
-			Gewinnanteil ab (der Teil des Depots über dem <strong>Einstand</strong>: eingezahltes Geld und
-			schon versteuerte Erträge), nach Teilfreistellung und erst, wenn der Freistellungsauftrag des
-			Jahres verbraucht ist – im Januar ist er wieder voll. Weil der Gewinnanteil mit den Jahren
-			wächst, sinkt netto mit der Zeit; die Tabelle zeigt den
-			<strong>Durchschnitt</strong> über die Laufzeit und darunter das erste Jahr.
+			<strong>Nach Steuern</strong> zieht bei jeder Entnahme die Abgeltungsteuer auf ihren
+			Gewinnanteil ab (der Teil des Depots über dem eingezahlten Geld), nach Teilfreistellung und
+			erst, wenn der Freistellungsauftrag des Jahres verbraucht ist – im Januar ist er wieder voll.
+			Weil der Gewinnanteil mit den Jahren wächst, sinkt der Betrag mit der Zeit; die Tabelle zeigt
+			den
+			<strong>Durchschnitt</strong> über die Laufzeit und darunter das erste Jahr. In der Rente stehen
+			die Abzüge für alle Einnahmen zusammen unter „Nach Abzügen“.
 		</li>
 		<li>
 			Konten der Art <strong>Vermögenswirksame Leistungen</strong> zeigen die Laufzeit des Vertrags:
@@ -903,7 +919,7 @@
 			Neben jedem Konto steht die monatliche Entnahme. Sie steigt jedes Jahr mit den Preisen und
 			zählt im Ergebnis. <strong>Ohne Inflationsausgleich</strong> ist der höhere Betrag, den viele Entnahmerechner
 			im Internet nennen: Er bleibt immer gleich und ist deshalb jedes Jahr weniger wert. Er dient nur
-			zum Vergleich, vor Steuern.
+			zum Vergleich, vor Steuern. Der Entnahmeplan auf der Seite eines Depots rechnet genauso.
 		</li>
 		<li>
 			<strong>Nach Abzügen</strong> öffnet Steuern, Kranken- und Pflegeversicherung je Einnahme.

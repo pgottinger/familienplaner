@@ -5,6 +5,7 @@ import { createTestDb } from '../db/test-db.ts';
 import type { Db } from '../auth/db-type.ts';
 import { ALL_MONTHS } from '../../finance/months.ts';
 import { rhythmMask } from '../../finance/savings.ts';
+import type { WithdrawalBasis } from '../../finance/withdrawal.ts';
 import {
 	createAccount,
 	deleteAccount,
@@ -57,6 +58,8 @@ import {
 import {
 	lastClosedMonth,
 	accountWithdrawal,
+	withdrawalAssumptions,
+	type AccountSavings,
 	loadAccountSavings,
 	loadSavings,
 	savingsOverview,
@@ -903,51 +906,56 @@ describe('Steuern am Depot (Freistellungsauftrag, Ansicht „mit Steuern“)', (
 	});
 
 	it('Entnahmeplan nur für aktive Depots mit Sparplan, ab dem Monat nach dem Zielmonat (Issue #156)', () => {
+		const plan = (s: AccountSavings, basis?: WithdrawalBasis) =>
+			accountWithdrawal(s, NOW, withdrawalAssumptions(db), basis);
 		const a = account('ETF');
 		const depot = {
 			...accountFields('ETF', { kind: 'depot', isMain: true }),
 			taxAllowanceCents: 100_000
 		};
 		updateAccount(db, a, depot, anna, NOW);
-		expect(accountWithdrawal(loadAccountSavings(db, getAccount(db, a)!, NOW))).toBeUndefined();
+		expect(plan(loadAccountSavings(db, getAccount(db, a)!, NOW))).toBeUndefined();
 		createSection(db, a, sectionFields({ targetMonth: '2035-12' }), anna, NOW);
 		const s = loadAccountSavings(db, getAccount(db, a)!, NOW);
 		// Ohne Stand gibt es nur die Prognose (Soll) – auch wenn „ab Stand“ gewünscht ist.
-		const view = accountWithdrawal(s)!;
+		const view = plan(s)!;
 		expect(view.basis).toBe('soll');
 		expect(view.options.map((o) => [o.basis, o.available])).toEqual([
 			['stand', false],
 			['bisher', false],
 			['soll', true]
 		]);
-		const plan = view.plan!;
-		expect(plan.start).toEqual({ month: '2036-01', reason: 'targetMonth' });
-		// Kapital = Soll nach Steuern im Zielmonat (darunter ohne Steuern), ganz versteuert.
-		const taxed = loadAccountSavings(db, getAccount(db, a)!, NOW, true);
-		expect(plan.capitalCents).toBe(taxed.target!.sollAtTarget);
-		expect(plan.capitalCents).toBeLessThan(s.target!.sollAtTarget!);
-		expect(plan.basisCents).toBe(plan.capitalCents);
-		expect(plan.variants.map((v) => v.years)).toEqual([null, 15, 20, 25, 30]);
-		expect(plan.variants.every((v) => v.netAverageCents! < v.grossCents!)).toBe(true);
+		const soll = view.plan!;
+		expect(soll.start).toEqual({ month: '2036-01', reason: 'targetMonth' });
+		// Kapital = Soll ohne Steuern im Zielmonat, in heutiger Kaufkraft entsprechend weniger.
+		expect(soll.nominalCents).toBe(s.target!.sollAtTarget);
+		expect(soll.capitalCents).toBeLessThan(soll.nominalCents);
+		expect(soll.basisCents).toBeLessThan(soll.nominalCents);
+		// Ohne eingerichtete Rente gelten deren Vorbelegungen.
+		expect(soll.assumptions).toEqual({ inflationMilliPct: 2000, returnAfterMilliPct: 3000 });
+		expect(soll.variants.map((v) => v.years)).toEqual([null, 15, 20, 25, 30]);
+		expect(soll.variants.every((v) => v.netAverageCents! <= v.drawCents)).toBe(true);
 
 		// Mit Stand ist „ab Stand“ der Standard; die bisherige Rendite braucht drei Monate Abstand.
 		saveBalances(db, '2026-08', [row(a, 2_050_000)], anna, NOW);
 		saveBalances(db, '2026-11', [row(a, 2_200_000)], anna, NOW);
 		const withStand = loadAccountSavings(db, getAccount(db, a)!, NOW);
-		const standView = accountWithdrawal(withStand)!;
+		const standView = plan(withStand)!;
 		expect(standView.basis).toBe('stand');
 		expect(standView.options.every((o) => o.available)).toBe(true);
-		expect(standView.plan!.capitalCents).not.toBe(plan.capitalCents);
-		const historic = accountWithdrawal(withStand, 'bisher')!;
+		expect(standView.plan!.capitalCents).not.toBe(soll.capitalCents);
+		const historic = plan(withStand, 'bisher')!;
 		expect(historic.basis).toBe('bisher');
-		expect(historic.plan!.returnMilliPct).toBe(historic.options[1].returnMilliPct);
-		expect(accountWithdrawal(withStand, 'soll')!.plan!.capitalCents).toBe(plan.capitalCents);
+		// Die bisherige Rendite zählt bis zum Beginn, danach gilt für alle die Rendite der Rente.
+		expect(historic.plan!.nominalCents).not.toBe(standView.plan!.nominalCents);
+		expect(historic.plan!.assumptions).toEqual(standView.plan!.assumptions);
+		expect(plan(withStand, 'soll')!.plan!.capitalCents).toBe(soll.capitalCents);
 
 		const savings = getAccount(db, account('Tagesgeld'))!;
-		expect(accountWithdrawal({ ...s, account: savings })).toBeUndefined();
-		expect(accountWithdrawal({ ...s, account: { ...s.account, archivedAt: NOW } })).toBeUndefined();
+		expect(plan({ ...s, account: savings })).toBeUndefined();
+		expect(plan({ ...s, account: { ...s.account, archivedAt: NOW } })).toBeUndefined();
 		// Ohne Ende der Sparphase: vorgesehen, aber nicht berechenbar.
-		expect(accountWithdrawal({ ...s, target: null })).toMatchObject({ hasEnd: false, plan: null });
+		expect(plan({ ...s, target: null })).toMatchObject({ hasEnd: false, plan: null });
 	});
 });
 
@@ -1100,11 +1108,11 @@ describe('Einmalzahlungen in Depots', () => {
 		add(id, '2027-02', 500_000);
 		const after = loadAccountSavings(db, getAccount(db, id)!, NOW);
 		const last = (c: { cents: number }[]) => c.at(-1)!.cents;
+		const nominal = (s: AccountSavings) =>
+			accountWithdrawal(s, NOW, withdrawalAssumptions(db))!.plan!.nominalCents;
 		expect(last(after.forecast) - last(before.forecast)).toBe(500_000);
 		expect(last(after.projection) - last(before.projection)).toBe(500_000);
-		expect(
-			accountWithdrawal(after)!.plan!.capitalCents - accountWithdrawal(before)!.plan!.capitalCents
-		).toBe(500_000);
+		expect(nominal(after) - nominal(before)).toBe(500_000);
 	});
 
 	it('gelten nur für ihr Konto; vor dem Beginn des Sparplans ändern sie nichts', () => {
