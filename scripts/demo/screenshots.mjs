@@ -257,8 +257,11 @@ try {
 	await page.send('Emulation.setTimezoneOverride', { timezoneId: 'Europe/Berlin' });
 	await page.send('Emulation.setLocaleOverride', { locale: 'de-DE' });
 	// Dieselbe Demo-Uhr im Browser wie auf dem Server.
+	// SvelteKit merkt sich Scrollpositionen je Zeitstempel; mit der gestellten Uhr wiederholen sich
+	// diese, und eine Seite übernähme die Position einer früheren. Deshalb vorher leeren.
 	await page.send('Page.addScriptToEvaluateOnNewDocument', {
 		source: `(() => {
+			try { sessionStorage.clear(); } catch { /* about:blank hat keinen Speicher */ }
 			const RealDate = Date;
 			const offset = ${Date.parse(DEMO_NOW)} - RealDate.now();
 			class DemoDate extends RealDate {
