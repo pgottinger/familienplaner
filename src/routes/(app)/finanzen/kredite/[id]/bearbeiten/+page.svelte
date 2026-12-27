@@ -33,7 +33,7 @@
 	<title>{data.values.name} · Finanzen · Familienplaner</title>
 </svelte:head>
 
-<div class="max-w-xl space-y-4">
+<div class="max-w-xl space-y-4 lg:max-w-5xl">
 	<div>
 		<BackLink href={resolve('/(app)/finanzen/kredite/[id]', { id: data.id })}>
 			{data.values.name}
@@ -52,7 +52,7 @@
 	<form
 		method="POST"
 		action="?/delete"
-		class="space-y-3 border-t border-slate-200 pt-6 dark:border-slate-800"
+		class="max-w-xl space-y-3 border-t border-slate-200 pt-6 dark:border-slate-800"
 		use:enhance={({ cancel }) => {
 			const what = consequences ? ` mit ${consequences}` : '';
 			if (!confirm(`Kredit „${data.values.name}“${what} löschen?${items ? ` ${items}` : ''}`)) {

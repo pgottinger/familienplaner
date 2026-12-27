@@ -44,7 +44,7 @@
 	</div>
 {/snippet}
 
-<div class="max-w-xl space-y-4">
+<div class="space-y-4">
 	<div>
 		<BackLink href={resolve('/(app)/finanzen/rente')}>Rente</BackLink>
 		<h2 class="mt-1 text-2xl font-bold">Abzüge</h2>
@@ -54,36 +54,38 @@
 	</div>
 
 	{#if data.incomes.length}
-		<section class="space-y-3 ui-card" aria-label="Zusammen">
-			<dl class="space-y-2">
-				{@render line('Einnahmen vor Abzügen', data.grossCents)}
-				{#each sums as s (s.label)}{@render line(s.label, -s.cents)}{/each}
-				<div
-					class="flex justify-between gap-3 border-t border-slate-200 pt-2 text-lg font-semibold dark:border-slate-800"
-				>
-					<dt>Bleibt</dt>
-					<dd class="whitespace-nowrap tabular-nums">{whole(data.netCents)}</dd>
-				</div>
-			</dl>
-			<p class="text-sm text-slate-600 dark:text-slate-400">Zusammen gehen {percent} % ab.</p>
-		</section>
-
-		{#each data.incomes as i (i.id)}
-			<section class="space-y-2 ui-card" aria-labelledby="abzug-{i.id}">
-				<div class="flex items-baseline justify-between gap-3">
-					<h3 id="abzug-{i.id}" class="min-w-0 font-semibold break-words">{i.label}</h3>
-					<span class="font-semibold whitespace-nowrap tabular-nums">{whole(i.netCents)}</span>
-				</div>
-				<p class="text-sm text-slate-600 dark:text-slate-400">{i.hint}</p>
+		<div class="ui-columns">
+			<section class="space-y-3 ui-card" aria-label="Zusammen">
 				<dl class="space-y-2">
-					{@render line(
-						i.group === 'assets' || i.group === 'pension_account' ? 'Entnahme' : 'Vor Abzügen',
-						i.grossCents
-					)}
-					{#each i.lines as l (l.label)}{@render line(l.label, -l.cents, l.note)}{/each}
+					{@render line('Einnahmen vor Abzügen', data.grossCents)}
+					{#each sums as s (s.label)}{@render line(s.label, -s.cents)}{/each}
+					<div
+						class="flex justify-between gap-3 border-t border-slate-200 pt-2 text-lg font-semibold dark:border-slate-800"
+					>
+						<dt>Bleibt</dt>
+						<dd class="whitespace-nowrap tabular-nums">{whole(data.netCents)}</dd>
+					</div>
 				</dl>
+				<p class="text-sm text-slate-600 dark:text-slate-400">Zusammen gehen {percent} % ab.</p>
 			</section>
-		{/each}
+
+			{#each data.incomes as i (i.id)}
+				<section class="space-y-2 ui-card" aria-labelledby="abzug-{i.id}">
+					<div class="flex items-baseline justify-between gap-3">
+						<h3 id="abzug-{i.id}" class="min-w-0 font-semibold break-words">{i.label}</h3>
+						<span class="font-semibold whitespace-nowrap tabular-nums">{whole(i.netCents)}</span>
+					</div>
+					<p class="text-sm text-slate-600 dark:text-slate-400">{i.hint}</p>
+					<dl class="space-y-2">
+						{@render line(
+							i.group === 'assets' || i.group === 'pension_account' ? 'Entnahme' : 'Vor Abzügen',
+							i.grossCents
+						)}
+						{#each i.lines as l (l.label)}{@render line(l.label, -l.cents, l.note)}{/each}
+					</dl>
+				</section>
+			{/each}
+		</div>
 	{:else}
 		<p class="ui-empty">
 			Noch keine Einnahmen. Eintragen unter

@@ -72,13 +72,13 @@
 </svelte:head>
 
 <!-- eslint-disable svelte/no-navigation-without-resolve -- Pfad aus resolve(), nur Query ergänzt -->
-<div class="max-w-xl space-y-4">
+<div class="space-y-4">
 	<div>
 		<BackLink href={resolve('/(app)/finanzen/konten')}>Konten</BackLink>
 		<h2 class="mt-1 text-2xl font-bold">Stände eintragen</h2>
 	</div>
 
-	<nav aria-label="Monat" class="flex items-center justify-between gap-2 ui-card py-2">
+	<nav aria-label="Monat" class="flex max-w-xl items-center justify-between gap-2 ui-card py-2">
 		<a
 			href="{base}?monat={data.previousMonth}"
 			class="flex size-11 items-center justify-center rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800"
@@ -125,7 +125,8 @@
 					}}
 			>
 				<input type="hidden" name="month" value={data.month} />
-				<ul class="ui-list">
+				<!-- Ab Desktop Karten nebeneinander, in der Reihenfolge der Tab-Taste zeilenweise. -->
+				<ul class="max-lg:ui-list lg:grid lg:grid-cols-2 lg:gap-4 2xl:grid-cols-3">
 					{#each data.rows as r (r.id)}
 						{@const v = shown(r)}
 						{@const changed = balanceChangedMeanwhile(
@@ -134,7 +135,7 @@
 							!!(edits[r.id] || kept?.has(r.id))
 						)}
 						{@const cleared = balanceCleared(v)}
-						<li class="space-y-2 px-4 py-3">
+						<li class="space-y-2 max-lg:px-4 max-lg:py-3 lg:ui-card">
 							<input type="hidden" name="account" value={r.id} />
 							<input type="hidden" name="loaded" value={v.loaded} />
 							<input type="hidden" name="suggested" value={r.values.suggested} />
@@ -248,7 +249,7 @@
 				</ul>
 				{#if errors.form}<p role="alert" class="ui-alert-error">{errors.form}</p>{/if}
 				{#if errors.month}<p role="alert" class="ui-alert-error">{errors.month}</p>{/if}
-				<button type="submit" class="ui-btn-primary w-full">Speichern</button>
+				<button type="submit" class="ui-btn-primary w-full lg:w-auto lg:min-w-60">Speichern</button>
 			</form>
 		{/key}
 	{/if}

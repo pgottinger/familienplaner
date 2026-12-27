@@ -1202,6 +1202,12 @@ try {
 			]) {
 				const res = await request(path);
 				expect(res.status === 200, `${path}: Status ${res.status}`);
+				if (path === '/finanzen/kredite') {
+					const html = await res.text();
+					for (const text of ['getilgt', 'Rate im Monat', 'Zinsbindung bis']) {
+						expect(html.includes(text), `${path}: „${text}“ fehlt`);
+					}
+				}
 				expect(
 					(res.headers.get('cache-control') ?? '').includes('no-store'),
 					`${path}: ohne no-store`

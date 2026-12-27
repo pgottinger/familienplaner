@@ -624,8 +624,13 @@
 {:else if key === 'kredite'}
 	<ul>
 		<li>
-			Je Kredit steht die <strong>Restschuld</strong> nach der letzten gezahlten Rate und der Monat, in
-			dem er laut Plan abbezahlt ist („schuldenfrei“). Ein Tipp öffnet den Tilgungsplan.
+			Oben steht die Restschuld aller Kredite. Je Kredit seht ihr die <strong>Restschuld</strong> nach
+			der letzten gezahlten Rate, die Rate, das Ende der Zinsbindung und den Monat, in dem er laut Plan
+			abbezahlt ist („schuldenfrei“). Ein Tipp öffnet den Tilgungsplan.
+		</li>
+		<li>
+			Der Balken zeigt, wie viel vom Darlehen schon <strong>getilgt</strong> ist, mit Sondertilgungen.
+			Nach einer Anschlussfinanzierung steht dort die neue Rate.
 		</li>
 		<li>
 			Kredite sind keine Konten und keine Spalten im Plan. Rate und Sondertilgung bleiben Posten im

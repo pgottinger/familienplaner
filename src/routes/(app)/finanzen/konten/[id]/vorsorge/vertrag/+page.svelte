@@ -40,7 +40,7 @@
 	{#if errors[key]}<p id="pension-{key}-error" class="mt-1 ui-field-error">{errors[key]}</p>{/if}
 {/snippet}
 
-<div class="max-w-xl space-y-4">
+<div class="max-w-xl space-y-4 lg:max-w-5xl">
 	<div>
 		<BackLink href={backHref}>{data.account.name}</BackLink>
 		<h2 class="mt-1 text-2xl font-bold">
@@ -60,7 +60,7 @@
 		<form
 			method="POST"
 			action="?/save"
-			class="space-y-4"
+			class="space-y-4 lg:grid lg:grid-cols-2 lg:items-start lg:gap-4 lg:space-y-0"
 			use:enhance={() =>
 				async ({ update }) =>
 					update({ reset: false })}
@@ -202,8 +202,11 @@
 				{@render fieldError('children')}
 			</fieldset>
 
-			{#if errors.form}<p role="alert" class="ui-alert-error">{errors.form}</p>{/if}
-			<button type="submit" class="ui-btn-primary w-full">
+			{#if errors.form}<p role="alert" class="ui-alert-error lg:col-span-2">{errors.form}</p>{/if}
+			<button
+				type="submit"
+				class="ui-btn-primary w-full lg:col-span-2 lg:w-auto lg:min-w-60 lg:justify-self-start"
+			>
 				{data.exists ? 'Speichern' : 'Einrichten'}
 			</button>
 		</form>
@@ -213,7 +216,7 @@
 		<form
 			method="POST"
 			action="?/delete"
-			class="space-y-3 border-t border-slate-200 pt-6 dark:border-slate-800"
+			class="max-w-xl space-y-3 border-t border-slate-200 pt-6 dark:border-slate-800"
 			use:enhance={({ cancel }) => {
 				const what = data.years
 					? ` mit ${data.years === 1 ? '1 Beitragsjahr' : `${data.years} Beitragsjahren`}`

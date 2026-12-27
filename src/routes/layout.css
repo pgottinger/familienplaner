@@ -106,6 +106,16 @@
 @utility ui-list {
 	@apply divide-y divide-slate-200 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm dark:divide-slate-800 dark:border-slate-800 dark:bg-slate-900;
 }
+/* Karten und Listen nebeneinander, so viele Spalten wie passen (Finanzen, Issue #184).
+   Liest sich spaltenweise von oben nach unten; nicht für Formulare. */
+@utility ui-columns {
+	columns: 26rem;
+	column-gap: 1rem;
+	& > * {
+		break-inside: avoid;
+		margin-bottom: 1rem;
+	}
+}
 /* Leerer Zustand einer Liste: was fehlt, ggf. wie man anfängt. */
 @utility ui-empty {
 	@apply rounded-2xl border border-dashed border-slate-300 p-6 text-center text-slate-500 dark:border-slate-700 dark:text-slate-400;

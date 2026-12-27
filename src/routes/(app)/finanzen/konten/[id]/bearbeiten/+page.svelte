@@ -20,7 +20,7 @@
 	<title>{data.values.name} · Finanzen · Familienplaner</title>
 </svelte:head>
 
-<div class="max-w-xl space-y-4">
+<div class="max-w-xl space-y-4 lg:max-w-5xl">
 	<div>
 		<BackLink href={resolve('/(app)/finanzen/konten/[id]', { id: data.id })}>
 			{data.values.name}
@@ -36,7 +36,7 @@
 		/>
 	{/key}
 
-	<section class="space-y-3 border-t border-slate-200 pt-6 dark:border-slate-800">
+	<section class="max-w-xl space-y-3 border-t border-slate-200 pt-6 dark:border-slate-800">
 		{#if data.archived}
 			<form method="POST" action="?/unarchive" use:enhance>
 				<button type="submit" class="ui-btn-secondary w-full">Zurückholen</button>
