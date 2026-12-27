@@ -1,21 +1,30 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
 	import { resolve } from '$app/paths';
+	import { page } from '$app/state';
+	import { actionUrl } from '#lib/chores/links.ts';
 	import BackLink from '#lib/components/BackLink.svelte';
 	import ChoreForm from '#lib/components/ChoreForm.svelte';
 	import Icon from '#lib/components/Icon.svelte';
+	import { CHORE_FILTER, keepQuery } from '#lib/keep-query.ts';
 	import type { PageProps } from './$types';
 
 	let { data, form }: PageProps = $props();
+
+	/** Woche und Filter der Liste, aus der man kam. */
+	const query = $derived(keepQuery(page.url.searchParams, CHORE_FILTER));
 </script>
 
 <svelte:head>
 	<title>{data.values.name} · Wochenaufgaben · Familienplaner</title>
 </svelte:head>
 
+<!-- eslint-disable svelte/no-navigation-without-resolve -- Pfade aus resolve(), nur Query ergänzt -->
 <div class="mx-auto max-w-xl space-y-4">
 	<div>
-		<BackLink href={resolve('/(app)/aufgaben/[id]', { id: data.id })}>{data.values.name}</BackLink>
+		<BackLink href="{resolve('/(app)/aufgaben/[id]', { id: data.id })}{query}">
+			{data.values.name}
+		</BackLink>
 		<h2 class="mt-1 text-2xl font-bold">Aufgabe bearbeiten</h2>
 	</div>
 
@@ -25,13 +34,13 @@
 			errors={form?.errors}
 			persons={data.persons}
 			submitLabel="Speichern"
-			action="?/save"
+			action={actionUrl(query, 'save')}
 		/>
 	{/key}
 
 	<form
 		method="POST"
-		action="?/delete"
+		action={actionUrl(query, 'delete')}
 		class="space-y-3 border-t border-slate-200 pt-6 dark:border-slate-800"
 		use:enhance={({ cancel }) => {
 			if (!confirm(`Aufgabe „${data.values.name}“ löschen?`)) cancel();
@@ -45,3 +54,4 @@
 		</button>
 	</form>
 </div>
+<!-- eslint-enable svelte/no-navigation-without-resolve -->

@@ -36,7 +36,7 @@
 				aria-current={active ? 'page' : undefined}
 				data-sveltekit-reset="false"
 				class={[
-					'flex min-h-10 flex-1 items-center justify-center rounded-lg px-2 text-sm font-semibold whitespace-nowrap',
+					'flex min-h-10 flex-1 items-center justify-center rounded-lg px-1.5 text-sm font-semibold whitespace-nowrap',
 					active
 						? 'bg-white text-teal-800 shadow-sm dark:bg-slate-950 dark:text-teal-200'
 						: 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white'

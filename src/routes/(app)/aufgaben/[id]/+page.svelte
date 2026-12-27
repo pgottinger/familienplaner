@@ -6,17 +6,23 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
 	import { resolve } from '$app/paths';
+	import { page } from '$app/state';
 	import Avatar from '#lib/components/Avatar.svelte';
 	import BackLink from '#lib/components/BackLink.svelte';
 	import Icon from '#lib/components/Icon.svelte';
 	import { live } from '#lib/live.svelte.ts';
+	import { actionUrl } from '#lib/chores/links.ts';
 	import { noteLines, occurrenceLabel } from '#lib/chores/format.ts';
+	import { CHORE_FILTER, keepQuery } from '#lib/keep-query.ts';
 	import { reopenLock } from '#lib/score/undo.ts';
 	import type { PageProps } from './$types';
 
 	let { data, form }: PageProps = $props();
 
 	live('chores');
+
+	/** Woche und Filter der Liste, aus der man kam. */
+	const query = $derived(keepQuery(page.url.searchParams, CHORE_FILTER));
 
 	type Occurrence = (typeof data.chore.occurrences)[number];
 
@@ -61,9 +67,10 @@
 	{/if}
 {/snippet}
 
+<!-- eslint-disable svelte/no-navigation-without-resolve -- Pfade aus resolve(), nur Query ergänzt -->
 <div class="mx-auto max-w-xl space-y-6">
 	<div>
-		<BackLink href={resolve('/(app)/aufgaben')}>Wochenaufgaben</BackLink>
+		<BackLink href="{resolve('/(app)/aufgaben')}{query}">Wochenaufgaben</BackLink>
 		<div class="mt-1 flex items-start gap-3">
 			<div class="min-w-0 flex-1">
 				<h2 class="text-2xl font-bold break-words">{c.name}</h2>
@@ -72,7 +79,7 @@
 				</p>
 			</div>
 			<a
-				href={resolve('/(app)/aufgaben/[id]/bearbeiten', { id: c.id })}
+				href="{resolve('/(app)/aufgaben/[id]/bearbeiten', { id: c.id })}{query}"
 				class="ui-btn-secondary shrink-0 px-3 py-2 text-sm"
 			>
 				<Icon name="pencil" class="size-4" /> Bearbeiten
@@ -118,7 +125,7 @@
 		<div class="text-slate-700 dark:text-slate-300">{@render who(now)}</div>
 		<div class="flex flex-wrap gap-2">
 			{#if !nowLocked}
-				<form method="POST" action="?/done" use:enhance class="flex-1">
+				<form method="POST" action={actionUrl(query, 'done')} use:enhance class="flex-1">
 					<input type="hidden" name="chore" value={c.id} />
 					<input type="hidden" name="start" value={now.periodStart} />
 					<input type="hidden" name="done" value={now.done ? '0' : '1'} />
@@ -135,7 +142,7 @@
 				</form>
 			{/if}
 			{#if !now.done && (!now.mine || now.taken)}
-				<form method="POST" action="?/take" use:enhance class="flex-1">
+				<form method="POST" action={actionUrl(query, 'take')} use:enhance class="flex-1">
 					<input type="hidden" name="chore" value={c.id} />
 					<input type="hidden" name="start" value={now.periodStart} />
 					<input type="hidden" name="take" value={now.mine ? '0' : '1'} />
@@ -197,7 +204,7 @@
 						<span class="w-32 shrink-0 text-slate-600 dark:text-slate-400">{label(o)}</span>
 						<span class="min-w-0 flex-1">{@render who(o)}</span>
 						{#if !o.done && (!o.mine || o.taken)}
-							<form method="POST" action="?/take" use:enhance>
+							<form method="POST" action={actionUrl(query, 'take')} use:enhance>
 								<input type="hidden" name="chore" value={c.id} />
 								<input type="hidden" name="start" value={o.periodStart} />
 								<input type="hidden" name="take" value={o.mine ? '0' : '1'} />
@@ -222,3 +229,4 @@
 		</section>
 	{/if}
 </div>
+<!-- eslint-enable svelte/no-navigation-without-resolve -->

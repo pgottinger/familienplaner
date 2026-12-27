@@ -60,15 +60,15 @@
 		<ol class="ui-list">
 			{#each shown as row, i (i)}
 				{@const rowError = form?.rows?.[i]}
-				<li class="px-3 py-2">
-					<div class="flex items-center gap-2">
-						<span class="w-8 shrink-0 font-semibold tabular-nums">{i + 1}.</span>
+				<li class="px-2 py-2 sm:px-3">
+					<div class="flex items-center gap-1 sm:gap-2">
+						<span class="w-6 shrink-0 font-semibold tabular-nums">{i + 1}.</span>
 						<label class="sr-only" for="start-{i}">Beginn der {i + 1}. Stunde</label>
 						<input
 							id="start-{i}"
 							name="start"
 							type="time"
-							class="ui-input mt-0 min-w-0 flex-1"
+							class="ui-input mt-0 min-w-0 flex-1 px-2 sm:px-3"
 							bind:value={row.start}
 							aria-invalid={rowError ? true : undefined}
 						/>
@@ -78,7 +78,7 @@
 							id="end-{i}"
 							name="end"
 							type="time"
-							class="ui-input mt-0 min-w-0 flex-1"
+							class="ui-input mt-0 min-w-0 flex-1 px-2 sm:px-3"
 							bind:value={row.end}
 							aria-invalid={rowError ? true : undefined}
 						/>
@@ -93,7 +93,7 @@
 							</button>
 						{/if}
 					</div>
-					{#if rowError}<p class="mt-1 pl-10 ui-field-error">{rowError}</p>{/if}
+					{#if rowError}<p class="mt-1 pl-7 ui-field-error">{rowError}</p>{/if}
 				</li>
 			{/each}
 		</ol>

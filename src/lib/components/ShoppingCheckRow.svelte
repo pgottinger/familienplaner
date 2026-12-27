@@ -40,29 +40,32 @@
 	>
 		{#if checked}<Icon name="check" class="size-4" strokeWidth={3} />{/if}
 	</span>
-	<span
-		class={[
-			'min-w-0 flex-1 text-lg leading-snug break-words',
-			checked && 'text-slate-500 line-through decoration-slate-400 dark:text-slate-500'
-		]}
-	>
-		{name}
+	<!-- Passen Name und Menge nicht nebeneinander, rutscht die Menge unter den Namen. -->
+	<span class="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-3">
+		<span
+			class={[
+				'max-w-full flex-auto text-lg leading-snug break-words hyphens-auto',
+				checked && 'text-slate-500 line-through decoration-slate-400 dark:text-slate-500'
+			]}
+		>
+			{name}
+		</span>
+		{#if quantity}
+			<span
+				class={[
+					'max-w-full truncate text-base font-medium',
+					checked
+						? 'text-slate-400 line-through dark:text-slate-600'
+						: 'text-slate-600 dark:text-slate-300'
+				]}
+			>
+				{quantity}
+			</span>
+		{/if}
 	</span>
 	{#if pending}
 		<span class="shrink-0 text-slate-400 dark:text-slate-500" title="Noch nicht übertragen">
 			<Icon name="offline" class="size-4" label="noch nicht übertragen" />
-		</span>
-	{/if}
-	{#if quantity}
-		<span
-			class={[
-				'max-w-[40%] shrink-0 truncate text-base font-medium',
-				checked
-					? 'text-slate-400 line-through dark:text-slate-600'
-					: 'text-slate-600 dark:text-slate-300'
-			]}
-		>
-			{quantity}
 		</span>
 	{/if}
 </button>

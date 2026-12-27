@@ -52,9 +52,10 @@
 	const weekHref = (monday: string, onlyMine: boolean) =>
 		base + weekQuery(monday, data.currentMonday, onlyMine);
 	/** Action-URL, die Woche und Filter behält (auch ohne JavaScript). */
-	const act = (name: 'done' | 'take' | 'reorder') =>
-		actionUrl(weekQuery(data.monday, data.currentMonday, data.onlyMine), name);
-	const detailHref = (id: string) => resolve('/(app)/aufgaben/[id]', { id });
+	const act = (name: 'done' | 'take' | 'reorder') => actionUrl(query, name);
+	/** Woche und Filter gehen mit auf die Seiten der Aufgabe, damit der Rückweg hierher führt. */
+	const query = $derived(weekQuery(data.monday, data.currentMonday, data.onlyMine));
+	const detailHref = (id: string) => resolve('/(app)/aufgaben/[id]', { id }) + query;
 	const names = (persons: { name: string }[]) => persons.map((p) => p.name).join(', ');
 	/** Von jemand anderem erledigt: nur diese Person und Eltern öffnen wieder (TM-06). */
 	const lockOf = (occ: ChoreView['occurrences'][number]) =>
@@ -182,7 +183,7 @@
 				Diese Woche
 			</a>
 		{/if}
-		<a href={resolve('/(app)/aufgaben/neu')} class="ml-auto ui-btn-primary py-2 text-sm">
+		<a href="{resolve('/(app)/aufgaben/neu')}{query}" class="ml-auto ui-btn-primary py-2 text-sm">
 			<Icon name="plus" class="size-5" /> Neue Aufgabe
 		</a>
 	</div>
