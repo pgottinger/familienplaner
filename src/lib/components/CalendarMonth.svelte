@@ -112,7 +112,7 @@
 										day.today
 											? 'bg-teal-700 text-white hover:bg-teal-800 dark:bg-teal-500 dark:text-slate-950'
 											: !day.inMonth
-												? 'text-slate-400 dark:text-slate-600'
+												? 'text-slate-600 dark:text-slate-400'
 												: day.weekend || day.holiday
 													? 'text-red-700 dark:text-red-400'
 													: 'text-slate-800 dark:text-slate-200'
@@ -128,7 +128,7 @@
 										day.today
 											? 'bg-teal-700 text-white dark:bg-teal-500 dark:text-slate-950'
 											: !day.inMonth
-												? 'text-slate-400 dark:text-slate-600'
+												? 'text-slate-600 dark:text-slate-400'
 												: day.weekend || day.holiday
 													? 'text-red-700 dark:text-red-400'
 													: 'text-slate-800 dark:text-slate-200'
@@ -139,7 +139,7 @@
 							{/if}
 							{#if i === 0}
 								<span
-									class="text-[9px] text-slate-400 tabular-nums sm:text-[10px] dark:text-slate-500"
+									class="text-[9px] text-slate-600 tabular-nums sm:text-[10px] dark:text-slate-400"
 									title="Kalenderwoche {week.kw}"
 								>
 									{isCompact ? '' : 'KW '}{week.kw}
@@ -152,7 +152,7 @@
 									'truncate text-[9px] leading-tight sm:text-[10px]',
 									day.inMonth
 										? 'text-red-700 dark:text-red-400'
-										: 'text-slate-400 dark:text-slate-600'
+										: 'text-slate-600 dark:text-slate-400'
 								]}
 							>
 								{shortHolidayName(day.holiday)}
@@ -164,7 +164,7 @@
 									'truncate text-[9px] leading-tight sm:text-[10px]',
 									day.inMonth
 										? 'text-amber-800 dark:text-amber-300'
-										: 'text-slate-400 dark:text-slate-600'
+										: 'text-slate-600 dark:text-slate-400'
 								]}
 							>
 								<!-- Handy: nur „Ferien“, der volle Name passt nicht in die Zelle -->

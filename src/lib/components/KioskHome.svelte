@@ -114,7 +114,7 @@
 				>
 					<div class={sectionHead}>
 						<h3 id="k-termine" class="text-lg font-bold">Termine</h3>
-						<a href={resolve('/(app)/kalender')} class="text-sm ui-link">Kalender</a>
+						<a href={resolve('/(app)/kalender')} class="ui-link-tap text-sm">Kalender</a>
 					</div>
 					{#if calendarDays}
 						<ul class={listClass}>
@@ -196,7 +196,7 @@
 							</span>
 						{/if}
 					</h3>
-					<a href={resolve('/(app)/aufgaben')} class="text-sm ui-link">Wochenaufgaben</a>
+					<a href={resolve('/(app)/aufgaben')} class="ui-link-tap text-sm">Wochenaufgaben</a>
 				</div>
 				{#if openChores.length > 0}
 					<ul class={listClass}>
@@ -300,7 +300,7 @@
 							</span>
 						{/if}
 					</h3>
-					<a href={resolve('/(app)/todos')} class="text-sm ui-link">Alle Todos</a>
+					<a href={resolve('/(app)/todos')} class="ui-link-tap text-sm">Alle Todos</a>
 				</div>
 				{#if todos.upcoming.length > 0}
 					<ul class={listClass}>
@@ -318,7 +318,7 @@
 				{/if}
 				{#if todos.laterCount > 0}
 					<p class="text-sm text-slate-600 dark:text-slate-400">
-						<a href={resolve('/(app)/todos')} class="ui-link">
+						<a href={resolve('/(app)/todos')} class="ui-link-tap">
 							{todos.laterCount}
 							{todos.laterCount === 1 ? 'weiteres Todo' : 'weitere Todos'}
 						</a>
@@ -341,7 +341,7 @@
 			>
 				<div class={sectionHead}>
 					<h3 id="k-essen" class="text-lg font-bold">Essen</h3>
-					<a href={resolve('/(app)/essen')} class="text-sm ui-link">Essensplan</a>
+					<a href={resolve('/(app)/essen')} class="ui-link-tap text-sm">Essensplan</a>
 				</div>
 				<ul class={listClass}>
 					{#each meals as meal (meal.date)}
@@ -375,7 +375,7 @@
 				<section class="space-y-3" aria-labelledby="k-einkauf">
 					<div class={sectionHead}>
 						<h3 id="k-einkauf" class="text-lg font-bold">Einkauf</h3>
-						<a href={resolve('/(app)/einkauf')} class="text-sm ui-link">Alle Listen</a>
+						<a href={resolve('/(app)/einkauf')} class="ui-link-tap text-sm">Alle Listen</a>
 					</div>
 					{#if shoppingFilled.length > 0}
 						<ul class={listClass}>

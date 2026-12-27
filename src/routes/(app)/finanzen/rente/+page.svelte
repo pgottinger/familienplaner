@@ -383,7 +383,7 @@
 										{r.persons.length === 1 ? `${r.persons[0]} arbeitet` : `${all} arbeiten`}
 									</span>
 								</span>
-								<a href={resolve('/(app)/finanzen/plan')} class="self-center text-sm ui-link">
+								<a href={resolve('/(app)/finanzen/plan')} class="ui-link-tap self-center text-sm">
 									Plan
 								</a>
 							</li>

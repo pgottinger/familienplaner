@@ -43,7 +43,7 @@
 				<h3 id="kind-{child.id}" class="min-w-0 flex-1 truncate font-semibold">{child.name}</h3>
 				<a
 					href={`${resolve('/(app)/schule/neu')}?kind=${child.id}`}
-					class="flex min-h-11 items-center gap-1 text-sm ui-link"
+					class="ui-btn-secondary shrink-0 px-3 py-2 text-sm"
 				>
 					<Icon name="plus" class="size-4" /> Neuer Plan
 				</a>

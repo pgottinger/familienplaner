@@ -38,9 +38,10 @@
 	<form
 		method="POST"
 		action="{resolve('/(app)/schule/noten')}?kind={data.child.id}&/delete"
-		class="border-t border-slate-200 pt-6 dark:border-slate-800"
+		class="space-y-3 border-t border-slate-200 pt-6 dark:border-slate-800"
 	>
 		<input type="hidden" name="id" value={data.id} />
+		<p class="text-sm text-slate-600 dark:text-slate-400">Löscht die Note von {data.child.name}.</p>
 		<button type="submit" class="ui-btn-danger w-full">
 			<Icon name="trash" class="size-5" /> Note löschen
 		</button>

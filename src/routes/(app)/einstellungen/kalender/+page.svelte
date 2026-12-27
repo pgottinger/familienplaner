@@ -2,6 +2,7 @@
 	import { enhance } from '$app/forms';
 	import { resolve } from '$app/paths';
 	import BackLink from '#lib/components/BackLink.svelte';
+	import Icon from '#lib/components/Icon.svelte';
 	import Toast from '#lib/components/Toast.svelte';
 	import { formatTimestamp } from '#lib/calendar/format.ts';
 	import type { PageProps } from './$types';
@@ -112,7 +113,9 @@
 				Löscht Kalender-ID und Schlüssel aus der App; die Termine verschwinden aus dem
 				Familienplaner. Im Google Kalender selbst bleibt alles erhalten.
 			</p>
-			<button type="submit" class="ui-btn-danger w-full">Entfernen</button>
+			<button type="submit" class="ui-btn-danger w-full">
+				<Icon name="trash" class="size-5" /> Anbindung entfernen
+			</button>
 		</form>
 	{/if}
 </div>

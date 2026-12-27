@@ -262,16 +262,18 @@
 		<form
 			method="POST"
 			action="?kind={data.holder.id}&/deleteAccount"
-			class="space-y-2 pt-4"
+			class="space-y-3 border-t border-slate-200 pt-6 dark:border-slate-800"
 			use:enhance={({ cancel }) => {
 				if (!confirm(`Sparkonto von ${data.holder?.name} mit allen Buchungen löschen?`)) cancel();
 			}}
 		>
-			<button type="submit" class="ui-btn-danger w-full">Sparkonto löschen</button>
-			<p class="text-center ui-hint">
+			<p class="text-sm text-slate-600 dark:text-slate-400">
 				Löscht den Sparplan und alle Buchungen von {data.holder.name}. Das lässt sich nicht
 				rückgängig machen.
 			</p>
+			<button type="submit" class="ui-btn-danger w-full">
+				<Icon name="trash" class="size-5" /> Sparkonto löschen
+			</button>
 		</form>
 	{/if}
 </div>

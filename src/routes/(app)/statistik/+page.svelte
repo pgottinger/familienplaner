@@ -70,7 +70,7 @@
 							class={[
 								'w-6 shrink-0 text-center font-bold tabular-nums',
 								anyPoints && s.rank === 1 && s.points > 0
-									? 'text-amber-600 dark:text-amber-400'
+									? 'text-amber-700 dark:text-amber-400'
 									: 'text-slate-500 dark:text-slate-400'
 							]}
 						>
@@ -84,7 +84,7 @@
 									{#if isPrevWinner(s.person.id)}
 										<Icon
 											name="trophy"
-											class="ml-0.5 inline size-4 -translate-y-px text-amber-600 dark:text-amber-400"
+											class="ml-0.5 inline size-4 -translate-y-px text-amber-700 dark:text-amber-400"
 										/>
 										<span class="sr-only">(Sieger der Vorwoche)</span>
 									{/if}
@@ -179,7 +179,7 @@
 							<Avatar person={t.person} size="sm" />
 							<span class="font-medium">{t.person.name}</span>
 							<span
-								class="flex items-center gap-0.5 font-semibold text-amber-600 tabular-nums dark:text-amber-400"
+								class="flex items-center gap-0.5 font-semibold text-amber-700 tabular-nums dark:text-amber-400"
 							>
 								<Icon name="trophy" class="size-4" />
 								{t.count}
@@ -197,7 +197,7 @@
 							</span>
 							{#if w.winners.length > 0}
 								<span class="flex min-w-0 flex-1 items-center gap-2">
-									<Icon name="trophy" class="size-4 shrink-0 text-amber-600 dark:text-amber-400" />
+									<Icon name="trophy" class="size-4 shrink-0 text-amber-700 dark:text-amber-400" />
 									<span class="truncate font-medium">
 										{w.winners.map((p) => p.name).join(', ')}
 									</span>

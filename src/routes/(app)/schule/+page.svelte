@@ -120,7 +120,10 @@
 					{dayMonthShort(monday)} – {dayMonthShort(friday)}
 				</span>
 				{#if !data.thisWeek}
-					<a href={href({ tag: data.focus })} class="block text-sm ui-link font-normal">
+					<a
+						href={href({ tag: data.focus })}
+						class="flex min-h-11 items-center justify-center text-sm ui-link font-normal"
+					>
 						Diese Woche
 					</a>
 				{/if}

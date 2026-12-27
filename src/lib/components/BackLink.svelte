@@ -12,8 +12,7 @@
 </script>
 
 <!-- eslint-disable svelte/no-navigation-without-resolve -- href kommt bereits aufgelöst -->
-<!-- 44 px hoch zum Tippen; der negative Rand hält den Platz einer Textzeile. -->
-<a {href} class="-my-3 inline-flex min-h-11 items-center gap-1 pr-2 text-sm ui-link">
+<a {href} class="ui-link-tap pr-2 text-sm">
 	<Icon name="chevronRight" class="size-4 rotate-180" />
 	{@render children()}
 </a>

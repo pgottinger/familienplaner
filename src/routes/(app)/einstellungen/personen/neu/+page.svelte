@@ -12,13 +12,13 @@
 </script>
 
 <svelte:head>
-	<title>Person hinzufügen · Familienplaner</title>
+	<title>Neue Person · Familienplaner</title>
 </svelte:head>
 
 <div class="mx-auto max-w-xl space-y-6">
 	<div>
 		<BackLink href={resolve('/(app)/einstellungen/personen')}>Personen</BackLink>
-		<h2 class="mt-1 text-2xl font-bold">Person hinzufügen</h2>
+		<h2 class="mt-1 text-2xl font-bold">Neue Person</h2>
 	</div>
 
 	<form

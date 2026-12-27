@@ -2,6 +2,7 @@
 	import { enhance } from '$app/forms';
 	import { resolve } from '$app/paths';
 	import BackLink from '#lib/components/BackLink.svelte';
+	import Icon from '#lib/components/Icon.svelte';
 	import ShoppingListSelect from '#lib/components/ShoppingListSelect.svelte';
 	import type { PageProps } from './$types';
 
@@ -13,13 +14,13 @@
 </script>
 
 <svelte:head>
-	<title>{a.name} · Familienplaner</title>
+	<title>{a.name} bearbeiten · Familienplaner</title>
 </svelte:head>
 
 <div class="mx-auto max-w-xl space-y-6">
 	<div>
 		<BackLink href={resolve('/(app)/einkauf/stammartikel')}>Stammartikel</BackLink>
-		<h2 class="mt-1 text-2xl font-bold break-words">{a.name}</h2>
+		<h2 class="mt-1 text-2xl font-bold break-words">{a.name} bearbeiten</h2>
 		<p class="mt-1 ui-hint">
 			{#if a.daysSince === null}Noch nie gekauft.
 			{:else if a.daysSince === 0}Heute gekauft.
@@ -103,6 +104,8 @@
 		<p class="text-sm text-slate-600 dark:text-slate-400">
 			Der Artikel wird nicht mehr vorgeschlagen. Einträge auf Listen bleiben stehen.
 		</p>
-		<button type="submit" class="ui-btn-danger w-full">Löschen</button>
+		<button type="submit" class="ui-btn-danger w-full">
+			<Icon name="trash" class="size-5" /> Artikel löschen
+		</button>
 	</form>
 </div>

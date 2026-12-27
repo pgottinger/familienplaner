@@ -3,6 +3,7 @@
 	import { resolve } from '$app/paths';
 	import AdminPinField from '#lib/components/AdminPinField.svelte';
 	import BackLink from '#lib/components/BackLink.svelte';
+	import Icon from '#lib/components/Icon.svelte';
 	import Toast from '#lib/components/Toast.svelte';
 	import PersonFelder from '#lib/components/PersonFelder.svelte';
 	import PinFelder from '#lib/components/PinFelder.svelte';
@@ -26,7 +27,7 @@
 <div class="mx-auto max-w-xl space-y-6">
 	<div>
 		<BackLink href={resolve('/(app)/einstellungen/personen')}>Personen</BackLink>
-		<h2 class="mt-1 text-2xl font-bold break-words">{t.name}</h2>
+		<h2 class="mt-1 text-2xl font-bold break-words">{t.name} bearbeiten</h2>
 		{#if t.locked}
 			<p class="mt-2 ui-alert-warning">
 				Wegen zu vieler Fehlversuche gesperrt.
@@ -129,7 +130,9 @@
 					{form.deleteError}
 				</p>
 			{/if}
-			<button type="submit" class="ui-btn-danger w-full"> Löschen </button>
+			<button type="submit" class="ui-btn-danger w-full">
+				<Icon name="trash" class="size-5" /> Person löschen
+			</button>
 		</form>
 	{/if}
 </div>

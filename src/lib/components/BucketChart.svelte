@@ -77,7 +77,7 @@
 </div>
 
 <details class="text-sm">
-	<summary class="cursor-pointer ui-link">Als Tabelle anzeigen</summary>
+	<summary class="min-h-11 cursor-pointer content-center ui-link">Als Tabelle anzeigen</summary>
 	<table class="mt-2 w-full text-left">
 		<thead class="text-slate-500 dark:text-slate-400">
 			<tr>

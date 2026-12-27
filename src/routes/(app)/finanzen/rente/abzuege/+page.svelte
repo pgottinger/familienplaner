@@ -95,7 +95,7 @@
 
 	<p class="text-sm text-slate-600 dark:text-slate-400">
 		Gerechnet mit den
-		<a href={resolve('/(app)/finanzen/rente/regelwerte')} class="ui-link">
+		<a href={resolve('/(app)/finanzen/rente/regelwerte')} class="ui-link-tap">
 			Regeln von {data.rulesYear}
 		</a>{data.reform ? ' und dem Entwurf der Rentenreform' : ''}. Vereinfachte Rechnung, keine
 		Steuerberatung.

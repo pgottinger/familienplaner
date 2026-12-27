@@ -146,7 +146,7 @@
 				>
 					<div class={sectionHead}>
 						<h3 id="termine-heading" class="text-lg font-bold">Meine Termine</h3>
-						<a href={resolve('/(app)/kalender')} class="text-sm ui-link">Kalender</a>
+						<a href={resolve('/(app)/kalender')} class="ui-link-tap text-sm">Kalender</a>
 					</div>
 
 					{#if upcoming.length > 0}
@@ -232,7 +232,7 @@
 							</span>
 						{/if}
 					</h3>
-					<a href={resolve('/(app)/todos')} class="text-sm ui-link">Alle Todos</a>
+					<a href={resolve('/(app)/todos')} class="ui-link-tap text-sm">Alle Todos</a>
 				</div>
 
 				{#if data.todos.length > 0}
@@ -255,7 +255,7 @@
 
 				{#if data.todosLaterCount > 0}
 					<p class="text-sm text-slate-600 dark:text-slate-400">
-						<a href={resolve('/(app)/todos')} class="ui-link">
+						<a href={resolve('/(app)/todos')} class="ui-link-tap">
 							{data.todosLaterCount}
 							{data.todosLaterCount === 1 ? 'weiteres Todo' : 'weitere Todos'}
 						</a>
@@ -279,7 +279,7 @@
 							</span>
 						{/if}
 					</h3>
-					<a href={resolve('/(app)/aufgaben')} class="text-sm ui-link">Wochenaufgaben</a>
+					<a href={resolve('/(app)/aufgaben')} class="ui-link-tap text-sm">Wochenaufgaben</a>
 				</div>
 
 				{#if data.chores.mine.length > 0}
@@ -342,7 +342,7 @@
 			>
 				<div class={sectionHead}>
 					<h3 id="essen-heading" class="text-lg font-bold">Essen</h3>
-					<a href={resolve('/(app)/essen')} class="text-sm ui-link">Essensplan</a>
+					<a href={resolve('/(app)/essen')} class="ui-link-tap text-sm">Essensplan</a>
 				</div>
 				<ul class={listClass}>
 					{#each data.meals as meal, i (meal.date)}
@@ -382,7 +382,7 @@
 							<span class="font-normal text-slate-500 dark:text-slate-400">({shoppingOpen})</span>
 						{/if}
 					</h3>
-					<a href={resolve('/(app)/einkauf')} class="text-sm ui-link">Alle Listen</a>
+					<a href={resolve('/(app)/einkauf')} class="ui-link-tap text-sm">Alle Listen</a>
 				</div>
 
 				{#if shoppingFilled.length > 0}

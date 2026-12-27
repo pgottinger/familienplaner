@@ -132,8 +132,8 @@
 			einfach eine neue Datei auswählen; ohne Datei bleibt der gespeicherte.
 		</li>
 		<li>
-			<strong>Entfernen</strong> löscht Kalender-ID und Schlüssel aus der App. Im Google Kalender selbst
-			bleibt alles erhalten.
+			<strong>Anbindung entfernen</strong> löscht Kalender-ID und Schlüssel aus der App. Im Google Kalender
+			selbst bleibt alles erhalten.
 		</li>
 	</ul>
 {:else if key === 'anhaenge'}

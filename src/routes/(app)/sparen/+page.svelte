@@ -114,7 +114,9 @@
 		{#if data.editor}
 			<div class="flex items-center justify-end gap-4">
 				{#if data.missing.length}
-					<a href={resolve('/(app)/sparen/sparplan')} class="text-sm ui-link">Sparkonto anlegen</a>
+					<a href={resolve('/(app)/sparen/sparplan')} class="ui-link-tap text-sm">
+						Sparkonto anlegen
+					</a>
 				{/if}
 				<a
 					href="{resolve('/(app)/sparen/buchung')}?kind={holder.id}"
@@ -302,7 +304,7 @@
 					</div>
 					<Icon name="chevronRight" class="size-5 shrink-0 text-slate-400" />
 					<div>
-						<div class="text-xl font-bold text-slate-400">1 Jahr</div>
+						<div class="text-xl font-bold text-slate-500 dark:text-slate-400">1 Jahr</div>
 						<div class="text-xs text-slate-500 dark:text-slate-400">liegen lassen</div>
 					</div>
 					<Icon name="chevronRight" class="size-5 shrink-0 text-slate-400" />
@@ -400,7 +402,7 @@
 				</ul>
 				{#if !account.all && account.statementCount > account.statement.length}
 					<p class="text-center">
-						<a href={accountLink(base, holder.id, { all: true })} class="text-sm ui-link">
+						<a href={accountLink(base, holder.id, { all: true })} class="ui-link-tap text-sm">
 							Alle Buchungen ({account.statementCount})
 						</a>
 					</p>
