@@ -59,8 +59,9 @@
 					maxlength="40"
 					required
 					class="ui-input"
+					aria-describedby={errors.name ? 'v-name-error' : undefined}
 				/>
-				{#if errors.name}<p class="mt-1 ui-field-error">{errors.name}</p>{/if}
+				{#if errors.name}<p id="v-name-error" class="mt-1 ui-field-error">{errors.name}</p>{/if}
 			</div>
 			<div>
 				<label for="v-from" class="ui-label">Gilt ab</label>

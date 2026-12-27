@@ -33,6 +33,11 @@
 		{/each}
 	</nav>
 	{#key values.kind}
-		<RetirementIncomeForm {values} errors={failed?.errors ?? {}} persons={data.persons} />
+		<RetirementIncomeForm
+			{values}
+			errors={failed?.errors ?? {}}
+			persons={data.persons}
+			submitLabel="Anlegen"
+		/>
 	{/key}
 </div>

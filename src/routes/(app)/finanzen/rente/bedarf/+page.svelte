@@ -125,7 +125,7 @@
 			<button type="submit" class="ui-btn-primary py-2">{e ? 'Speichern' : 'Hinzufügen'}</button>
 			{#if e}
 				<button type="submit" formaction="?/deleteExtra" class="ui-btn-danger py-2">
-					Löschen
+					<Icon name="trash" class="size-5" /> Löschen
 				</button>
 			{/if}
 		</div>

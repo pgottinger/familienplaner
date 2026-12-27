@@ -13,6 +13,7 @@ import {
 	successorValues,
 	type ItemValues
 } from '#lib/server/finance/index.ts';
+import { planBlockHash, planQuery } from '#lib/finance/plan-links.ts';
 import { isUuid } from '#lib/server/finance/parse.ts';
 import { itemFormOptions, notifyFinance, requireFinance } from '../../../shared.server.ts';
 import type { Actions, PageServerLoad, RequestEvent } from './$types';
@@ -116,6 +117,7 @@ async function create(event: RequestEvent, next: boolean) {
 	const actor = requireFinance(event);
 	const version = versionFor(event.url);
 	if (!version || !getVersion(db, version.id)) error(404, 'Version nicht gefunden');
+	const query = planQuery(version.id, event.url.searchParams);
 	const before = predecessor(event.url);
 	const read = readItemValues(await event.request.formData());
 	// Leere Beträge beim Nachfolger = die bisherigen (grau im Feld).
@@ -130,18 +132,19 @@ async function create(event: RequestEvent, next: boolean) {
 		options.loans.map((l) => l.id)
 	);
 	if (!fields) return fail(400, { values: read, errors });
+	const back = `/finanzen/plan${query}${planBlockHash(event.url.searchParams, fields.categoryId)}`;
 	if (before) {
 		// Nachfolger: alten Posten an derselben Stelle ersetzen, zurück zur Version.
 		const replaced = replaceItem(db, before.id, fields, actor);
 		if (!replaced.ok) return fail(409, { values: read, errors: { form: replaced.error } });
 		notifyFinance();
-		redirect(303, `/finanzen/plan?version=${version.id}`);
+		redirect(303, back);
 	}
 	const result = createItem(db, version.id, fields, actor);
 	if (!result.ok) return fail(409, { values, errors: { form: result.error } });
 	notifyFinance();
-	if (next) redirect(303, `/finanzen/plan/posten/neu?version=${version.id}&angelegt=${result.id}`);
-	redirect(303, `/finanzen/plan?version=${version.id}`);
+	if (next) redirect(303, `/finanzen/plan/posten/neu${query}&angelegt=${result.id}`);
+	redirect(303, back);
 }
 
 export const actions: Actions = {

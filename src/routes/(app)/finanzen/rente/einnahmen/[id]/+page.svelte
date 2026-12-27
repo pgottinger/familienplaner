@@ -3,6 +3,7 @@
 	import { enhance } from '$app/forms';
 	import { resolve } from '$app/paths';
 	import BackLink from '#lib/components/BackLink.svelte';
+	import Icon from '#lib/components/Icon.svelte';
 	import RetirementIncomeForm from '#lib/components/finance/RetirementIncomeForm.svelte';
 	import { formatEuro } from '#lib/finance/money.ts';
 	import { monthShort } from '#lib/finance/months.ts';
@@ -20,7 +21,7 @@
 <div class="max-w-xl space-y-4">
 	<div>
 		<BackLink href={resolve('/(app)/finanzen/rente/einnahmen')}>Einnahmen</BackLink>
-		<h2 class="mt-1 text-2xl font-bold break-words">{data.title}</h2>
+		<h2 class="mt-1 text-2xl font-bold break-words">{data.title} bearbeiten</h2>
 	</div>
 
 	{#if data.result}
@@ -58,10 +59,20 @@
 		loaded={failed?.loaded ?? data.loaded}
 	/>
 
-	{#if form && 'deleteError' in form}
-		<p role="alert" class="ui-alert-error">{form.deleteError}</p>
-	{/if}
-	<form method="POST" action="?/delete" use:enhance>
-		<button type="submit" class="ui-btn-danger w-full">Einnahme löschen</button>
+	<form
+		method="POST"
+		action="?/delete"
+		use:enhance
+		class="space-y-3 border-t border-slate-200 pt-6 dark:border-slate-800"
+	>
+		{#if form && 'deleteError' in form}
+			<p role="alert" class="ui-alert-error">{form.deleteError}</p>
+		{/if}
+		<p class="text-sm text-slate-600 dark:text-slate-400">
+			Löscht die Einnahme aus der Rentenrechnung.
+		</p>
+		<button type="submit" class="ui-btn-danger w-full">
+			<Icon name="trash" class="size-5" /> Einnahme löschen
+		</button>
 	</form>
 </div>

@@ -42,7 +42,7 @@
 
 <div class="max-w-xl space-y-4 lg:max-w-5xl">
 	<div>
-		<BackLink href={backHref}>{data.account.name}</BackLink>
+		<BackLink href={backHref}>{data.exists ? 'Altersvorsorge' : data.account.name}</BackLink>
 		<h2 class="mt-1 text-2xl font-bold">
 			{data.exists ? 'Vertrag bearbeiten' : 'Vertrag einrichten'}
 		</h2>

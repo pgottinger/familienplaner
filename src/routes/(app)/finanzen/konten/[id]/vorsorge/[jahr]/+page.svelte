@@ -52,7 +52,10 @@
 <div class="max-w-xl space-y-4">
 	<div>
 		<BackLink href={back}>Altersvorsorge</BackLink>
-		<h2 class="mt-1 text-2xl font-bold">Beitragsjahr {data.year}</h2>
+		<h2 class="mt-1 text-2xl font-bold">
+			Beitragsjahr {data.year}
+			{data.exists ? 'bearbeiten' : 'eintragen'}
+		</h2>
 		<p class="text-sm text-slate-600 dark:text-slate-400">{data.account.name}</p>
 		{#if data.expectedCents !== null}
 			<p class="text-sm text-slate-600 dark:text-slate-400">
@@ -141,6 +144,9 @@
 			class="space-y-3 border-t border-slate-200 pt-6 dark:border-slate-800"
 		>
 			<input type="hidden" name="year" value={data.year} />
+			<p class="text-sm text-slate-600 dark:text-slate-400">
+				Löscht, was von Hand eingetragen ist. Danach gilt wieder der Plan.
+			</p>
 			<button type="submit" class="ui-btn-danger w-full">
 				<Icon name="trash" class="size-5" /> Angaben {data.year} löschen
 			</button>

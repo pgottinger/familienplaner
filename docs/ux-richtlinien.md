@@ -59,7 +59,7 @@ Erledigte Einträge stehen **unter** den offenen in einem aufklappbaren Abschnit
 
 - Bearbeiten-Seiten: Kopf `BackLink` (zurück zur Herkunft) + Überschrift „*X* bearbeiten“, darunter **ein** Formular, Primärknopf „Speichern“ in voller Breite.
 - **Monat wählen** immer mit `MonthInput.svelte` (Monat als Liste, Jahr als Zahl zum Tippen), nie mit `<input type="month">`: Dessen Auswahl blättert Jahre einzeln durch und ist bei weit entfernten Monaten (Rente, Kredit) sehr langsam. Der Parser liest das Feld mit `monthField()` aus `#lib/month-input.ts`; so geht es auch ohne JavaScript.
-- Nach dem Speichern zurück zur Herkunft (Liste/Detail), nicht auf der Seite bleiben.
+- Nach dem Speichern zurück zur Herkunft (Liste/Detail), nicht auf der Seite bleiben. **Filter, Suche und Ansicht der Liste bleiben dabei erhalten**; Beispiel Finanzplan: Der Link zum Posten trägt sie in der Adresse (`plan-links.ts`), Zurück, Speichern und Löschen führen wieder dorthin, in der Liste zur Kategorie des Postens.
 - Kein separater „Abbrechen“-Knopf – der `BackLink` ist der Abbrechen-Weg.
 - Listen-Einstellungen (umbenennen, löschen, sortieren per ↑↓) an **einem** Ort: Übersicht → „Bearbeiten“ neben der Überschrift „Listen“ (`?bearbeiten`).
 
@@ -85,6 +85,7 @@ Erledigte Einträge stehen **unter** den offenen in einem aufklappbaren Abschnit
 
 - Symbol: Mülleimer für Löschen, ✕ nur für „aus Auswahl/Plan entfernen“ ohne dass etwas verloren geht.
 - Löschknöpfe: `ui-btn-danger`, auf Bearbeiten-Seiten ganz unten, mit einer Zeile, was verloren geht.
+- Meldungen in der Leiste brechen um und werden nie abgeschnitten.
 - Rückgängig-Leiste: immer `Toast.svelte` mit `undo` (blendet sich nach 8 s aus). Wird auf einer Bearbeiten-Seite gelöscht, sendet das Formular an die Action der Liste (ohne `use:enhance`), damit die Leiste dort erscheint.
 
 ## Seitenkopf und Navigation
@@ -102,7 +103,7 @@ Erledigte Einträge stehen **unter** den offenen in einem aufklappbaren Abschnit
 
 ## Rückmeldungen
 
-- Fehler zu einem Feld: `ui-field-error` direkt unter dem Feld.
+- Fehler zu einem Feld: `ui-field-error` direkt unter dem Feld, per `aria-describedby` mit ihm verbunden. In den Finanzen blättert die Seite nach einem abgelehnten Formular zum ersten Fehler und fokussiert das Feld (`first-error.ts`, im Layout des Bereichs).
 - Fehler zur ganzen Aktion: `ui-alert-error` oben im Inhalt.
 - Erfolg: kein Hinweis, wenn das Ergebnis an Ort und Stelle sichtbar ist (Eintrag steht in der Liste, Gerät ist weg). Sonst kurze Hinweisleiste unten: `Toast.svelte` ohne `undo` („Gespeichert.“, „Termin angelegt.“).
 - Offline nicht mögliche Aktionen: ausgegraut, `title="Offline nicht möglich"`.

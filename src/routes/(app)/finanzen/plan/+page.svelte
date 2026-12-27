@@ -12,6 +12,7 @@
 	import FinanzTabs from '#lib/components/finance/FinanzTabs.svelte';
 	import { live } from '#lib/live.svelte.ts';
 	import { monthShort } from '#lib/finance/months.ts';
+	import { planFilterParams } from '#lib/finance/plan-links.ts';
 	import EndedActions from './EndedActions.svelte';
 	import PlanLiquidity from './PlanLiquidity.svelte';
 	import PlanList from './PlanList.svelte';
@@ -53,12 +54,30 @@
 					});
 		return `${h}${h.includes('?') ? '&' : '?'}/${name}`;
 	}
-	const itemHref = (id: string) => resolve('/(app)/finanzen/plan/posten/[id]', { id });
-	const newItemHref = $derived(
-		data.plan
-			? `${resolve('/(app)/finanzen/plan/posten/neu')}?version=${data.plan.version.id}`
-			: resolve('/(app)/finanzen/plan/posten/neu')
-	);
+	/** Ansicht und Filter für die Seiten der Posten, damit der Rückweg wieder hierher führt. */
+	const filterQuery = (suche: string) =>
+		planFilterParams({
+			ansicht: view,
+			konto: data.konto,
+			suche,
+			alle: data.alle,
+			auf: data.auf,
+			sortieren: data.sortieren
+		}).toString();
+	function itemHref(id: string, suche = data.suche): string {
+		const q = filterQuery(suche);
+		return `${resolve('/(app)/finanzen/plan/posten/[id]', { id })}${q && `?${q}`}`;
+	}
+	function successorHref(id: string): string {
+		const q = filterQuery(data.suche);
+		return `${resolve('/(app)/finanzen/plan/posten/neu')}?nachfolger=${id}${q && `&${q}`}`;
+	}
+	const newItemHref = $derived.by(() => {
+		const q = filterQuery(data.suche);
+		return data.plan
+			? `${resolve('/(app)/finanzen/plan/posten/neu')}?version=${data.plan.version.id}${q && `&${q}`}`
+			: resolve('/(app)/finanzen/plan/posten/neu');
+	});
 
 	/** Zustand wie in Bild 4: „gilt jetzt“, „ab 01/2027“ (Zukunft), „abgeschlossen“. */
 	function statusLabel(v: { status: string; validFrom: string }): string {
@@ -201,7 +220,12 @@
 									</span>{/if}
 							</span>
 							<span class="ml-auto">
-								<EndedActions item={e} until={p.version.extendTo} action={actionHref} />
+								<EndedActions
+									item={e}
+									until={p.version.extendTo}
+									action={actionHref}
+									{successorHref}
+								/>
 							</span>
 						</li>
 					{/each}
@@ -229,6 +253,8 @@
 					search={data.suche}
 					sorting={data.sortieren}
 					{newItemHref}
+					{itemHref}
+					{successorHref}
 					listHref={href('liste')}
 					sortHref={href('liste', { sortieren: '' })}
 					action={actionHref}
@@ -240,6 +266,8 @@
 				allAccounts={data.alle}
 				allOpen={data.auf}
 				{tableHref}
+				{itemHref}
+				{successorHref}
 				action={actionHref}
 			/>
 		{:else}

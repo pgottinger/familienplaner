@@ -39,6 +39,9 @@
 		{#if form && 'deleteError' in form && form.deleteError}
 			<p role="alert" class="ui-alert-error">{form.deleteError}</p>
 		{/if}
+		<p class="text-sm text-slate-600 dark:text-slate-400">
+			Löscht den Abgleich mit der Bank für diesen Tag.
+		</p>
 		<button type="submit" class="ui-btn-danger w-full">
 			<Icon name="trash" class="size-5" /> Eintrag löschen
 		</button>

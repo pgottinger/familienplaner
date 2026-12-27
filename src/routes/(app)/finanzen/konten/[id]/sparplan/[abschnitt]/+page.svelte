@@ -19,7 +19,9 @@
 <div class="max-w-xl space-y-4">
 	<div>
 		<BackLink href={planHref}>Sparplan {data.account.name}</BackLink>
-		<h2 class="mt-1 text-2xl font-bold">Abschnitt ab {monthShort(data.values.fromMonth)}</h2>
+		<h2 class="mt-1 text-2xl font-bold">
+			Abschnitt ab {monthShort(data.values.fromMonth)} bearbeiten
+		</h2>
 	</div>
 	{#key data.id}
 		<SectionForm
@@ -37,6 +39,7 @@
 		class="space-y-3 border-t border-slate-200 pt-6 dark:border-slate-800"
 	>
 		<input type="hidden" name="id" value={data.id} />
+		<p class="text-sm text-slate-600 dark:text-slate-400">Löscht den Abschnitt aus dem Sparplan.</p>
 		<button type="submit" class="ui-btn-danger w-full">
 			<Icon name="trash" class="size-5" /> Abschnitt löschen
 		</button>

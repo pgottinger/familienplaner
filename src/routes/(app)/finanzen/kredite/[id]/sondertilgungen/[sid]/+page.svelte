@@ -41,6 +41,9 @@
 		{#if form && 'deleteError' in form && form.deleteError}
 			<p role="alert" class="ui-alert-error">{form.deleteError}</p>
 		{/if}
+		<p class="text-sm text-slate-600 dark:text-slate-400">
+			Löscht die Sondertilgung aus dem Tilgungsplan.
+		</p>
 		<button type="submit" class="ui-btn-danger w-full">
 			<Icon name="trash" class="size-5" /> Sondertilgung löschen
 		</button>

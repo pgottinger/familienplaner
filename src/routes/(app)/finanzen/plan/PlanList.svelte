@@ -27,6 +27,9 @@
 		search: string;
 		sorting: boolean;
 		newItemHref: string;
+		/** Seite eines Postens, mit Filter und Suche für den Rückweg. */
+		itemHref: (id: string, search?: string) => string;
+		successorHref: (id: string) => string;
 		listHref: string;
 		sortHref: string;
 		action: (name: string) => string;
@@ -38,6 +41,8 @@
 		search,
 		sorting,
 		newItemHref,
+		itemHref,
+		successorHref,
 		listHref,
 		sortHref,
 		action
@@ -59,7 +64,6 @@
 	);
 	const count = $derived(blocks.reduce((s, b) => s + b.rows.length, 0));
 
-	const itemHref = (id: string) => resolve('/(app)/finanzen/plan/posten/[id]', { id });
 	/** „Umbuchung, wird unten ausgegeben“: Geld geht nur auf ein Kostenkonto (U-4). */
 	const movesOnly = (b: Block) =>
 		b.stage === 'running' && b.rows.some((r) => r.kind === 'transfer') && !accountId;
@@ -72,6 +76,9 @@
 		const media = matchMedia('(min-width: 64rem)');
 		const update = () => (desktop = media.matches);
 		update();
+		// Nach dem Speichern eines Postens: seine Kategorie (`#block-…`) offen zeigen.
+		const target = /^#block-(.+)$/.exec(location.hash)?.[1];
+		if (target) touched.set(target, true);
 		mounted = true;
 		media.addEventListener('change', update);
 		return () => media.removeEventListener('change', update);
@@ -112,9 +119,10 @@
 {/snippet}
 
 {#snippet rowView(r: Row)}
+	<!-- eslint-disable svelte/no-navigation-without-resolve -- Pfad aus resolve() der Seite -->
 	<div class="flex items-center">
 		<a
-			href={itemHref(r.id)}
+			href={itemHref(r.id, query)}
 			class={[
 				'flex min-h-11 min-w-0 flex-1 items-center gap-3 py-1.5 pr-4 hover:bg-slate-50 dark:hover:bg-slate-800/50',
 				// Mit Griff davor weniger Einzug.
@@ -141,7 +149,9 @@
 			{/if}
 		</a>
 		{#if r.ended}
-			<span class="pr-2"><EndedActions item={r} until={p.version.extendTo} {action} /></span>
+			<span class="pr-2">
+				<EndedActions item={r} until={p.version.extendTo} {action} {successorHref} />
+			</span>
 		{/if}
 	</div>
 {/snippet}
