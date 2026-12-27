@@ -723,14 +723,33 @@ describe('Sicht auf die Sparkonten (Bilder 1, 6)', () => {
 				expect.objectContaining({ name: 'Tagesgeld' }),
 				expect.objectContaining({ name: 'ETF-Depot' })
 			],
-			withPlan: 2
+			withPlan: 2,
+			missingAttorney: overview.missingAttorney
 		});
+		expect(overview.missingAttorney.map((x) => x.name)).toEqual([
+			'Hauptgiro',
+			'Fixkosten',
+			'Tagesgeld',
+			'ETF-Depot',
+			'Giro Tom',
+			'Giro Mia'
+		]);
 		expect(overview.belowTarget.every((x) => x.missingCents > 0)).toBe(true);
 		const january = savingsOverview(
 			loadSavings(db, new Date('2027-01-05T10:00:00Z')),
 			new Date('2027-01-05T10:00:00Z')
 		);
 		expect(january.missing).toEqual(['Hauptgiro', 'Tagesgeld', 'ETF-Depot']);
+	});
+
+	it('Übersicht nennt aktive Konten ohne Vollmacht, archivierte nicht', () => {
+		const [open, done, old] = ['Ohne', 'Mit', 'Archiviert'].map(account);
+		db.update(finAccount).set({ powerOfAttorney: 'Ben' }).where(eq(finAccount.id, done)).run();
+		expect(setAccountArchived(db, old, true, anna, NOW).ok).toBe(true);
+		const ids = savingsOverview(loadSavings(db, NOW), NOW).missingAttorney.map((a) => a.id);
+		expect(ids).toContain(open);
+		expect(ids).not.toContain(done);
+		expect(ids).not.toContain(old);
 	});
 
 	it('fehlende Stände: früherer Stand oder laufender Sparplan nötig, spätere zählen nicht (F-M3)', () => {

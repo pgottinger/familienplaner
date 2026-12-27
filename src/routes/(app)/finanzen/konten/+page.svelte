@@ -71,6 +71,11 @@
 					{whole(a.deviation.cents)} über Soll{percent(a) ? ` (${percent(a)})` : ''}
 				</span>
 			{/if}
+			{#if a.attorneyMissing}
+				<span class="block text-sm font-medium text-amber-800 dark:text-amber-300">
+					Vollmacht fehlt
+				</span>
+			{/if}
 		</span>
 		{#if a.latest}
 			<span class="shrink-0 text-right tabular-nums">

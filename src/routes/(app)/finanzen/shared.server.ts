@@ -66,7 +66,7 @@ export function itemFormOptions(own: string[] = []) {
 	return { categories, accounts, loans };
 }
 
-/** Personen als mögliche Inhaber eines Kontos. */
+/** Personen als mögliche Inhaber eines Kontos; `isParent` für die Chips der Vollmacht. */
 export function ownerOptions() {
-	return listPersons(db).map((p) => ({ id: p.id, name: p.name }));
+	return listPersons(db).map((p) => ({ id: p.id, name: p.name, isParent: p.role === 'parent' }));
 }

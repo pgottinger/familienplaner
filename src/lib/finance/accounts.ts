@@ -27,6 +27,32 @@ export function toAccountKind(value: string): AccountKind {
 	return (ACCOUNT_KINDS as readonly string[]).includes(value) ? (value as AccountKind) : 'other';
 }
 
+/** Einzelne Namen aus dem Freitext „Vollmacht“ (getrennt durch Komma, Semikolon oder „und“). */
+function attorneyNames(text: string): string[] {
+	return text
+		.split(/[,;]|\s+und\s+/)
+		.map((n) => n.trim())
+		.filter(Boolean);
+}
+
+const sameName = (a: string, b: string) => a.toLocaleLowerCase('de') === b.toLocaleLowerCase('de');
+
+/** Steht die Person als eigener Name im Freitext „Vollmacht“? */
+export function hasAttorney(text: string, name: string): boolean {
+	return attorneyNames(text).some((n) => sameName(n, name));
+}
+
+/** Chip „Vollmacht“: Name anhängen oder, wenn er schon dasteht, entfernen; der Rest bleibt. */
+export function toggleAttorney(text: string, name: string): string {
+	if (hasAttorney(text, name)) {
+		return attorneyNames(text)
+			.filter((n) => !sameName(n, name))
+			.join(', ');
+	}
+	const rest = text.trim().replace(/[,;]$/, '');
+	return rest ? `${rest}, ${name}` : name;
+}
+
 export type AccountGroupKey = 'giro' | 'saving' | 'depot' | 'pension' | 'other';
 
 /** Gruppen der Kontenübersicht (Issue #184); Konten der Kinder bleiben bei den Girokonten. */
