@@ -95,7 +95,9 @@
 					href={(id: string) => href({ kind: id })}
 				/>
 			</div>
-			<a href={editHref} class="flex min-h-9 shrink-0 items-center text-sm ui-link"> Bearbeiten </a>
+			<a href={editHref} class="ui-btn-secondary shrink-0 px-3 py-2 text-sm">
+				<Icon name="pencil" class="size-4" /> Bearbeiten
+			</a>
 		</div>
 
 		<div class="flex items-center justify-end gap-2">
