@@ -185,6 +185,9 @@
 		</a>
 	</div>
 
+	{#if data.account.powerOfAttorney}
+		<p class="text-slate-700 dark:text-slate-300">Vollmacht: {data.account.powerOfAttorney}</p>
+	{/if}
 	{#if data.account.description}
 		<p class="whitespace-pre-line text-slate-700 dark:text-slate-300">{data.account.description}</p>
 	{/if}

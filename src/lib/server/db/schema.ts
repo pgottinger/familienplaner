@@ -753,6 +753,8 @@ export const finAccount = sqliteTable('fin_account', {
 	bank: text('bank').notNull().default(''),
 	/** Inhaber; null = gemeinsam. */
 	ownerPersonId: text('owner_person_id').references(() => person.id, { onDelete: 'set null' }),
+	/** Wer eine Vollmacht hat, als freier Text (auch Personen außerhalb der App, Issue #185). */
+	powerOfAttorney: text('power_of_attorney').notNull().default(''),
 	description: text('description').notNull().default(''),
 	/** Spaltenreihenfolge im Plan. */
 	position: real('position').notNull(),
@@ -891,6 +893,9 @@ export const finPlanItem = sqliteTable(
 		validTo: text('valid_to'),
 		/** Ende ist unsicher (E-22): zählt weiter, wird als Hinweis gezeigt. */
 		endUncertain: integer('end_uncertain', { mode: 'boolean' }).notNull().default(false),
+		/** Anbieter und Vertrags- oder Mitgliedsnummer (Issue #185), leer = nicht angegeben. */
+		provider: text('provider').notNull().default(''),
+		contractNumber: text('contract_number').notNull().default(''),
 		description: text('description').notNull().default(''),
 		position: real('position').notNull(),
 		/**

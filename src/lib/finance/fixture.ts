@@ -14,6 +14,7 @@ export interface FixtureAccount {
 	name: string;
 	kind: 'giro' | 'savings' | 'depot';
 	bank: string;
+	powerOfAttorney?: string;
 	owner: string | null;
 	isMain?: boolean;
 	liquidity?: boolean;
@@ -35,7 +36,14 @@ export const FIXTURE_ACCOUNTS: FixtureAccount[] = [
 		startBalanceCents: 120000,
 		bufferCents: 100000
 	},
-	{ key: 'joint', name: 'Gemeinschaft', kind: 'giro', bank: 'Beispielbank', owner: null },
+	{
+		key: 'joint',
+		name: 'Gemeinschaft',
+		kind: 'giro',
+		bank: 'Beispielbank',
+		owner: null,
+		powerOfAttorney: 'Oma Inge'
+	},
 	{ key: 'fixed', name: 'Fixkosten', kind: 'giro', bank: 'Direktbank', owner: null },
 	{ key: 'savings', name: 'Tagesgeld', kind: 'savings', bank: 'Direktbank', owner: null },
 	{ key: 'etf', name: 'ETF-Depot', kind: 'depot', bank: 'Depotbank', owner: null },
@@ -67,6 +75,8 @@ export interface FixtureItem {
 	validFrom?: string | null;
 	validTo?: string | null;
 	endUncertain?: boolean;
+	provider?: string;
+	contractNumber?: string;
 	description?: string;
 }
 
@@ -116,9 +126,15 @@ export const FIXTURE_ITEMS_2026: FixtureItem[] = [
 	expense('Wohngebäudeversicherung', 'house', 'fixed', 76200, {
 		...year,
 		day: 1,
+		provider: 'Musterversicherung',
+		contractNumber: 'WG-100200',
 		description: 'Beitrag steigt jährlich mit dem Baupreisindex.'
 	}),
-	expense('Strom', 'house', 'fixed', 19000, { day: 5 }),
+	expense('Strom', 'house', 'fixed', 19000, {
+		day: 5,
+		provider: 'Stadtwerke Musterstadt',
+		contractNumber: '4711-0815'
+	}),
 	expense('Wasser, Abwasser', 'house', 'fixed', 61200, { ...year, day: 15 }),
 	expense('Wartung Wärmepumpe', 'house', 'fixed', 31000, year),
 	expense('Schornsteinfeger', 'house', 'fixed', 9500, year),

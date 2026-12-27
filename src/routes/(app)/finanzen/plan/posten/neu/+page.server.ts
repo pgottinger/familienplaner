@@ -92,6 +92,8 @@ export const load: PageServerLoad = (event) => {
 		validFrom: '',
 		validTo: '',
 		endUncertain: false,
+		provider: '',
+		contractNumber: '',
 		description: '',
 		loan: '',
 		loanPart: 'payment'
