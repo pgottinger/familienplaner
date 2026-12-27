@@ -104,9 +104,14 @@
 		{@render children()}
 	</KioskShell>
 {:else}
-	<!-- `--sidebar`: Breite der Seitenleiste, auch für Festes daneben (Toast). -->
+	<!-- `--sidebar`: Breite der Seitenleiste, auch für Festes daneben (Toast).
+	     `--app-header`: Höhe der Kopfzeile (mit Hinweis auf die Anmeldung am Familiengerät),
+	     für alles, was darunter stehen bleibt. -->
 	<div
 		class={[
+			data.person && data.deviceSessionEndsAt
+				? '[--app-header:calc(5.5rem+env(safe-area-inset-top))]'
+				: '[--app-header:calc(3.5rem+env(safe-area-inset-top))]',
 			'md:flex md:min-h-dvh short:md:[--sidebar:calc(5rem+env(safe-area-inset-left))]',
 			collapsed
 				? 'md:[--sidebar:calc(5rem+env(safe-area-inset-left))]'

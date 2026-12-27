@@ -47,7 +47,8 @@
 	<p>
 		Mit den Pfeilen blätterst du durch die Monate, <strong>Heute</strong> springt zurück. Der
 		Kreispfeil <Icon name="refresh" class="inline size-4" /> gleicht sofort mit Google Kalender ab; sonst
-		geschieht das regelmäßig von selbst. Wochenenden und Feiertage sind grau hinterlegt.
+		geschieht das regelmäßig von selbst. Diese Knöpfe bleiben beim Scrollen oben stehen. Wochenenden und
+		Feiertage sind grau hinterlegt.
 	</p>
 	<p>
 		<strong>Schulferien</strong> (Baden-Württemberg) erkennst du an einem gelben Streifen: im Plan links
@@ -58,8 +59,9 @@
 	<ul>
 		<li>
 			<strong>Anlegen:</strong> im Plan die Zelle eines Tages (bei der passenden Person) antippen,
-			in der Monatsansicht den Tag, in der Liste <strong>Neuer Termin</strong>. Fotos kannst du
-			gleich beim Anlegen mitgeben; bei einer Serie hängen sie am ersten Termin.
+			in der Monatsansicht den Tag, in der Liste oben <strong>Neuer Termin</strong> (am Handy
+			<strong>Termin</strong>). Fotos kannst du gleich beim Anlegen mitgeben; bei einer Serie hängen
+			sie am ersten Termin.
 		</li>
 		<li>
 			<strong>Ändern oder löschen:</strong> Termin antippen – es öffnen sich die Details mit

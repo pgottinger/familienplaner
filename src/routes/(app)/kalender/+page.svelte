@@ -119,159 +119,176 @@
 		</div>
 	</div>
 {:else}
-	<div class="space-y-3 pb-16 md:pb-12">
+	<!--
+		Der Kopf bleibt beim Scrollen unter der App-Kopfzeile stehen. `--calendar-banner`: Höhe des
+		Monatsbilds; `--calendar-head`: samt Rand, für alles, was darunter stehen bleibt oder
+		angesprungen wird (Personen-Kopfzeile, heutiger Tag).
+	-->
+	<div
+		class="pb-16 [--calendar-banner:6.5rem] [--calendar-head:calc(var(--calendar-banner)+1rem)] sm:[--calendar-banner:8rem] md:pb-12 short:[--calendar-banner:3.5rem]"
+	>
 		<!-- Monatsbild mit Monatsnavigation und Ansicht (feste Höhe, kein Layout-Sprung) -->
 		<div
-			class="relative h-28 overflow-hidden rounded-2xl bg-slate-200 shadow-sm sm:h-36 md:h-44 dark:bg-slate-800 short:h-24"
+			class="sticky top-(--app-header) z-[16] -mx-1 -mt-2 bg-slate-50 px-1 py-2 dark:bg-slate-950"
 		>
-			<img
-				src={data.image}
-				alt=""
-				aria-hidden="true"
-				class="absolute inset-0 size-full object-cover object-[50%_60%] md:object-[50%_66%] dark:brightness-[.72] dark:saturate-[.85]"
-			/>
 			<div
-				class="absolute inset-0 bg-gradient-to-t from-slate-950/55 via-transparent to-transparent"
-			></div>
+				class="relative h-(--calendar-banner) overflow-hidden rounded-2xl bg-slate-200 shadow-sm dark:bg-slate-800"
+			>
+				<img
+					src={data.image}
+					alt=""
+					aria-hidden="true"
+					class="absolute inset-0 size-full object-cover object-[50%_60%] md:object-[50%_66%] dark:brightness-[.72] dark:saturate-[.85]"
+				/>
+				<div
+					class="absolute inset-0 bg-gradient-to-t from-slate-950/55 via-transparent to-transparent"
+				></div>
 
-			<!-- Steuerung oben in den Ecken, Titel unten links – die Bildmitte bleibt frei -->
-			<div class="absolute top-2 left-2 flex items-center gap-1 sm:gap-1.5">
-				<a
-					href={href({ monat: shiftMonth(data.month, -1) })}
-					class="{onImage} w-9 sm:w-10"
-					data-sveltekit-reset="false"
+				<!-- Steuerung oben, Titel und „Neuer Termin“ unten; auf niedrigen Bildschirmen eine Zeile -->
+				<div
+					class="absolute inset-0 grid grid-cols-[minmax(0,1fr)_auto] content-between gap-x-2 p-2 short:flex short:items-center"
 				>
-					<Icon name="chevronLeft" class="size-5" label="Vorheriger Monat" />
-				</a>
-				<a
-					href={href({ monat: shiftMonth(data.month, 1) })}
-					class="{onImage} w-9 sm:w-10"
-					data-sveltekit-reset="false"
-				>
-					<Icon name="chevronRight" class="size-5" label="Nächster Monat" />
-				</a>
-				{#if data.month !== currentMonth}
-					<a
-						href={href({ monat: currentMonth }, '#heute')}
-						class="{onImage} px-2.5 text-sm font-semibold sm:px-3"
+					<div class="flex items-center gap-1 sm:gap-1.5">
+						<a
+							href={href({ monat: shiftMonth(data.month, -1) })}
+							class="{onImage} w-9 sm:w-10"
+							data-sveltekit-reset="false"
+						>
+							<Icon name="chevronLeft" class="size-5" label="Vorheriger Monat" />
+						</a>
+						<a
+							href={href({ monat: shiftMonth(data.month, 1) })}
+							class="{onImage} w-9 sm:w-10"
+							data-sveltekit-reset="false"
+						>
+							<Icon name="chevronRight" class="size-5" label="Nächster Monat" />
+						</a>
+						{#if data.month !== currentMonth}
+							<a
+								href={href({ monat: currentMonth }, '#heute')}
+								class="{onImage} px-2.5 text-sm font-semibold sm:px-3"
+							>
+								Heute
+							</a>
+						{/if}
+						<form
+							method="POST"
+							action={refreshAction}
+							use:enhance={() => {
+								refreshing = true;
+								return async ({ update }) => {
+									await update({ reset: false });
+									refreshing = false;
+								};
+							}}
+						>
+							<button
+								type="submit"
+								class="{onImage} w-9 disabled:opacity-70 sm:w-10"
+								disabled={refreshing}
+								title="Jetzt mit Google Kalender abgleichen"
+							>
+								<Icon
+									name="refresh"
+									class={['size-5', refreshing && 'animate-spin'].filter(Boolean).join(' ')}
+									label="Jetzt mit Google Kalender abgleichen"
+								/>
+							</button>
+						</form>
+					</div>
+					<div class="{onImage} p-0.5 short:order-last" role="group" aria-label="Ansicht">
+						<a
+							href={href({ ansicht: 'raster' })}
+							data-sveltekit-reset="false"
+							aria-current={data.view === 'raster' ? 'page' : undefined}
+							class={[segment, data.view === 'raster' ? segmentActive : segmentIdle]}
+						>
+							<Icon name="grid" class="size-4" />
+							<span class="max-sm:sr-only">Plan</span>
+						</a>
+						<a
+							href={href({ ansicht: 'monat' })}
+							data-sveltekit-reset="false"
+							aria-current={data.view === 'monat' ? 'page' : undefined}
+							class={[segment, data.view === 'monat' ? segmentActive : segmentIdle]}
+						>
+							<Icon name="calendar" class="size-4" />
+							<span class="max-sm:sr-only">Monat</span>
+						</a>
+						<a
+							href={href({ ansicht: 'liste' })}
+							data-sveltekit-reset="false"
+							aria-current={data.view === 'liste' ? 'page' : undefined}
+							class={[segment, data.view === 'liste' ? segmentActive : segmentIdle]}
+						>
+							<Icon name="list" class="size-4" />
+							<span class="max-sm:sr-only">Liste</span>
+						</a>
+					</div>
+					<h2
+						class="min-w-0 self-end truncate pl-1 text-2xl font-bold text-white [text-shadow:0_1px_6px_rgb(0_0_0/0.5)] sm:pl-2 sm:text-3xl short:flex-1 short:self-center short:text-xl"
 					>
-						Heute
-					</a>
-				{/if}
-				<form
-					method="POST"
-					action={refreshAction}
-					use:enhance={() => {
-						refreshing = true;
-						return async ({ update }) => {
-							await update({ reset: false });
-							refreshing = false;
-						};
-					}}
-				>
-					<button
-						type="submit"
-						class="{onImage} w-9 disabled:opacity-70 sm:w-10"
-						disabled={refreshing}
-						title="Jetzt mit Google Kalender abgleichen"
-					>
-						<Icon
-							name="refresh"
-							class={['size-5', refreshing && 'animate-spin'].filter(Boolean).join(' ')}
-							label="Jetzt mit Google Kalender abgleichen"
-						/>
-					</button>
-				</form>
+						{monthLabel(data.month)}
+					</h2>
+					{#if data.view === 'liste'}
+						<!-- Raster und Monat legen per Tipp auf Tag/Zeit an; die Liste braucht dafür einen Knopf. -->
+						<a
+							href={newEventHref}
+							class="ui-btn-primary min-h-11 justify-self-end px-3 py-2 text-sm shadow-sm short:min-h-10"
+						>
+							<Icon name="plus" class="size-5" />
+							<span><span class="max-sm:sr-only">Neuer</span> Termin</span>
+						</a>
+					{/if}
+				</div>
 			</div>
-			<div
-				class="absolute top-2 right-2 flex rounded-lg {onImage} p-0.5"
-				role="group"
-				aria-label="Ansicht"
-			>
-				<a
-					href={href({ ansicht: 'raster' })}
-					data-sveltekit-reset="false"
-					aria-current={data.view === 'raster' ? 'page' : undefined}
-					class={[segment, data.view === 'raster' ? segmentActive : segmentIdle]}
-				>
-					<Icon name="grid" class="size-4" />
-					<span class="max-sm:sr-only">Plan</span>
-				</a>
-				<a
-					href={href({ ansicht: 'monat' })}
-					data-sveltekit-reset="false"
-					aria-current={data.view === 'monat' ? 'page' : undefined}
-					class={[segment, data.view === 'monat' ? segmentActive : segmentIdle]}
-				>
-					<Icon name="calendar" class="size-4" />
-					<span class="max-sm:sr-only">Monat</span>
-				</a>
-				<a
-					href={href({ ansicht: 'liste' })}
-					data-sveltekit-reset="false"
-					aria-current={data.view === 'liste' ? 'page' : undefined}
-					class={[segment, data.view === 'liste' ? segmentActive : segmentIdle]}
-				>
-					<Icon name="list" class="size-4" />
-					<span class="max-sm:sr-only">Liste</span>
-				</a>
-			</div>
-			<h2
-				class="absolute bottom-2.5 left-3 max-w-[calc(100%-1.5rem)] truncate text-2xl font-bold text-white [text-shadow:0_1px_6px_rgb(0_0_0/0.5)] sm:bottom-3 sm:left-4 sm:text-3xl short:bottom-2 short:text-xl"
-			>
-				{monthLabel(data.month)}
-			</h2>
 		</div>
 
-		{#if data.status.lastError}
-			<p role="status" class="ui-alert-warning">
-				Abgleich mit Google Kalender fehlgeschlagen: {data.status.lastError}
-				{#if data.status.lastSyncAt}
-					Angezeigt wird der Stand vom {formatTimestamp(data.status.lastSyncAt)} Uhr.
-				{:else}
-					Es gab noch keinen erfolgreichen Abgleich.
-				{/if}
-			</p>
-		{/if}
+		<div class="mt-1 space-y-3">
+			{#if data.status.lastError}
+				<p role="status" class="ui-alert-warning">
+					Abgleich mit Google Kalender fehlgeschlagen: {data.status.lastError}
+					{#if data.status.lastSyncAt}
+						Angezeigt wird der Stand vom {formatTimestamp(data.status.lastSyncAt)} Uhr.
+					{:else}
+						Es gab noch keinen erfolgreichen Abgleich.
+					{/if}
+				</p>
+			{/if}
 
-		{#if data.view === 'liste'}
-			<!-- Raster und Monat legen per Tipp auf Tag/Zeit an; die Liste braucht dafür einen Knopf. -->
-			<div class="flex justify-end">
-				<a href={newEventHref} class="ui-btn-primary py-2 text-sm">
-					<Icon name="plus" class="size-5" /> Neuer Termin
-				</a>
-			</div>
-			<CalendarList
-				days={planner.days}
-				events={data.events}
-				persons={data.persons}
-				today={data.today}
-				{eventHref}
-			/>
-		{:else if data.view === 'monat'}
-			<CalendarMonth
-				month={data.month}
-				today={data.today}
-				events={data.events}
-				persons={data.persons}
-				{eventHref}
-				{dayHref}
-				{newHref}
-			/>
-		{:else}
-			<CalendarGrid
-				{planner}
-				persons={data.persons}
-				{eventHref}
-				{newHref}
-				meals={data.meals}
-				{mealHref}
-			/>
-		{/if}
+			{#if data.view === 'liste'}
+				<CalendarList
+					days={planner.days}
+					events={data.events}
+					persons={data.persons}
+					today={data.today}
+					{eventHref}
+				/>
+			{:else if data.view === 'monat'}
+				<CalendarMonth
+					month={data.month}
+					today={data.today}
+					events={data.events}
+					persons={data.persons}
+					{eventHref}
+					{dayHref}
+					{newHref}
+				/>
+			{:else}
+				<CalendarGrid
+					{planner}
+					persons={data.persons}
+					{eventHref}
+					{newHref}
+					meals={data.meals}
+					{mealHref}
+				/>
+			{/if}
 
-		{#if data.status.lastSyncAt && !data.status.lastError}
-			<p class="ui-hint">Zuletzt abgeglichen: {formatTimestamp(data.status.lastSyncAt)} Uhr.</p>
-		{/if}
+			{#if data.status.lastSyncAt && !data.status.lastError}
+				<p class="ui-hint">Zuletzt abgeglichen: {formatTimestamp(data.status.lastSyncAt)} Uhr.</p>
+			{/if}
+		</div>
 	</div>
 
 	{#if selected}
