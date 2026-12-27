@@ -28,6 +28,7 @@ import {
 	WITHDRAWAL_BASES,
 	withdrawalPlan,
 	withdrawalStart,
+	type WithdrawalAssumptions,
 	type WithdrawalBasis,
 	type WithdrawalPlan
 } from '../../finance/withdrawal.ts';
@@ -36,6 +37,7 @@ import { listAccounts, type Account } from './accounts.ts';
 import { depositInflows } from './deposits.ts';
 import { balancesByAccount, listBalances, type Balance } from './balances.ts';
 import { calendarYear, loadSubsidyInflows, type PlanData } from './pension-view.ts';
+import { DEFAULT_SETTINGS, getRetirementSettings } from './retirement.ts';
 import { listSections, sectionsByAccount, type Section } from './savings-plans.ts';
 
 export interface AccountSavings {
@@ -245,6 +247,12 @@ export function savingsOverview(list: AccountSavings[], now: Date): SavingsOverv
 	};
 }
 
+/** Annahmen der Entnahme: aus den Einstellungen der Rente, ohne sie deren Vorbelegung. */
+export function withdrawalAssumptions(db: Db): WithdrawalAssumptions {
+	const { inflationMilliPct, returnAfterMilliPct } = getRetirementSettings(db) ?? DEFAULT_SETTINGS;
+	return { inflationMilliPct, returnAfterMilliPct };
+}
+
 /** Grundlagen des Entnahmeplans zur Auswahl: verfügbar nur mit Stand bzw. bisheriger Rendite. */
 export interface WithdrawalView {
 	/** Gewählte Grundlage (die erste verfügbare, wenn die gewünschte fehlt). */
@@ -256,13 +264,16 @@ export interface WithdrawalView {
 }
 
 /**
- * Entnahmeplan (Issue #156) nur für aktive Depots mit Sparplan, immer mit dem Sparplan „mit
- * Steuern“ ({@link taxSettingsOf}). Grundlage `basis` (Standard: ab Stand mit angenommener
- * Rendite); ist sie nicht verfügbar, die erste verfügbare. `undefined` = für dieses Konto
+ * Entnahmeplan (Issue #156) nur für aktive Depots mit Sparplan, gerechnet wie die Rente
+ * mit deren Annahmen ({@link withdrawalAssumptions}). `s` ist die Sicht ohne Steuern. Grundlage
+ * `basis` (Standard: ab Stand mit angenommener Rendite); ist sie nicht verfügbar, die erste
+ * verfügbare. `undefined` = für dieses Konto
  * nicht vorgesehen, `plan: null` = die Sparphase hat kein Ende oder kein Kapital.
  */
 export function accountWithdrawal(
 	s: AccountSavings,
+	now: Date,
+	assumptions: WithdrawalAssumptions,
 	basis: WithdrawalBasis = 'stand'
 ): WithdrawalView | undefined {
 	if (s.account.kind !== 'depot' || s.account.archivedAt || !s.sections.length) return undefined;
@@ -283,6 +294,8 @@ export function accountWithdrawal(
 			s.target,
 			s.inflows,
 			taxSettingsOf(s.account),
+			monthOfDate(now),
+			assumptions,
 			chosen.basis,
 			latest,
 			historic

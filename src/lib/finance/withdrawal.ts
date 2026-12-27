@@ -1,21 +1,21 @@
 /**
  * Entnahmeplan eines Depots (Issue #156): Wie viel lässt sich nach der Sparphase jeden Monat
- * entnehmen – ohne Verzehr (das Kapital bleibt erhalten) oder mit Verzehr über 15, 20, 25 oder
- * 30 Jahre. Rein und deterministisch, nur ganze Cent.
+ * entnehmen – kein Verzehr oder Verzehr über 15, 20, 25 oder 30 Jahre.
  *
- * Konvention wie beim Soll (T-2), nur umgekehrt: Die Entnahme (brutto, gleich hoch in jedem
- * Monat) geht am **Monatsanfang** ab, danach verzinst sich der Rest einen Monat mit
- * Jahresrendite ÷ 12 (je Monat auf Cent gerundet).
+ * Gerechnet wird **genau wie in der Rente** (`retirement.ts`, dieselben Funktionen und Annahmen):
+ * Die Entnahme geht am Monatsanfang ab und steigt mit der Inflation, alle Ergebnisse stehen in
+ * heutiger Kaufkraft (Monat `now`). „Kein Verzehr“ heißt: nur der Ertrag über der Inflation. In
+ * der Entnahme gilt die Rendite in der Rente, in der Sparphase die des Sparplans ohne Steuern.
  *
  * Steuern (netto): Jede Entnahme ist ein Verkauf. Versteuert wird nur ihr Gewinnanteil –
  * der Anteil des Depots, der über dem Einstand (eingezahltes Geld) liegt, Durchschnittsmethode –
  * nach Teilfreistellung und abzüglich des im Kalenderjahr noch freien Freistellungsauftrags
- * (jeden Januar wieder voll), darauf Abgeltungsteuer ({@link capitalGainsTax}). Die Steuer
- * mindert die Auszahlung, nicht das Kapital. In der Sparphase rechnet der Plan mit dem
- * Sparplan „mit Steuern“ ({@link startCapital}).
+ * (jeden Januar wieder voll), darauf Abgeltungsteuer ({@link capitalGainsTax}). Gerechnet wird
+ * sie in Euro des Jahres; sie mindert die Auszahlung, nicht das Kapital.
  */
 import { roundDiv } from './money.ts';
 import { addMonths, monthRange } from './months.ts';
+import { growth, monthsBetween, remainingCapital, toReal, withdrawal } from './retirement.ts';
 import {
 	capitalGainsTax,
 	projectCurve,
@@ -35,6 +35,12 @@ export const WITHDRAWAL_HORIZON_YEARS = 30;
 
 /** Woran das Ende der Sparphase erkannt wurde. */
 export type WithdrawalStartReason = 'planEnd' | 'targetMonth' | 'targetReached';
+
+/** Annahmen aus der Rente (mittleres Szenario), in Tausendstel Prozent. */
+export interface WithdrawalAssumptions {
+	inflationMilliPct: number;
+	returnAfterMilliPct: number;
+}
 
 export interface WithdrawalStart {
 	/** Erster Monat der Entnahme. */
@@ -70,7 +76,7 @@ export function withdrawalStart(
 /**
  * Grundlage des Entnahmeplans: vom neuesten Stand mit der angenommenen Rendite des Sparplans
  * (`stand`, Standard), vom neuesten Stand mit der bisherigen Rendite (`bisher`) oder das Soll
- * laut Sparplan (`soll`, reine Prognose).
+ * laut Sparplan (`soll`, reine Prognose). Sie bestimmt nur das Kapital zu Beginn.
  */
 export const WITHDRAWAL_BASES = ['stand', 'bisher', 'soll'] as const;
 export type WithdrawalBasis = (typeof WITHDRAWAL_BASES)[number];
@@ -105,132 +111,72 @@ export function plannedContributions(
 }
 
 export interface WithdrawalCapital {
-	/** Kapital am Monatsletzten vor dem Beginn der Entnahme. */
-	capitalCents: number;
-	/** Einstand: der Teil des Kapitals, auf den bei der Entnahme keine Steuer mehr anfällt. */
+	/** Kapital am Monatsletzten vor dem Beginn der Entnahme, in Euro des Jahres. */
+	nominalCents: number;
+	/** Einstand: der Teil davon, auf den bei der Entnahme keine Steuer anfällt. */
 	basisCents: number;
-	/** Rendite in der Entnahme. */
-	returnMilliPct: number;
 }
 
 /**
- * Kapital und Einstand zu Beginn der Entnahme je Grundlage, in der Sparphase mit `tax`
- * versteuert (Konvention von {@link targetCurve}: der Jahresertrag gilt im Dezember als
- * versteuert und zählt danach zum Einstand).
+ * Kapital und Einstand vor der Entnahme ab `startMonth`, ohne Steuern in der Sparphase (sie
+ * fallen beim Verkauf an, wie in der Rente).
  *
- * - `soll`: Soll am Ende der Sparphase, Rendite des letzten Abschnitts. Einstand mit Steuern
- *   das ganze Kapital, ohne die Einzahlungen.
+ * - `soll`: Soll am Ende der Sparphase, Einstand = Einzahlungen laut Sparplan.
  * - `stand`/`bisher`: Fortschreibung vom neuesten Stand ({@link projectCurve}) mit den
- *   Renditen der Abschnitte bzw. der bisherigen Rendite, die auch in der Entnahme gilt.
- *   Einstand = Einzahlungen laut Sparplan bis zum Stand (höchstens der Stand: dessen
- *   Wertzuwachs ist noch nicht versteuert) plus der Zuwachs danach (mit Steuern) bzw. die
- *   Einzahlungen danach (ohne). Liegt der Stand schon am Ende der Sparphase oder danach, ist
- *   er das Kapital.
+ *   Renditen der Abschnitte bzw. der bisherigen Rendite. Einstand = Einzahlungen laut Sparplan
+ *   bis zum Stand (höchstens der Stand; ohne Sparplan bis dahin der ganze Stand) plus die
+ *   Einzahlungen danach. Liegt der Stand schon am Ende der Sparphase oder danach, ist er das
+ *   Kapital.
  *
  * Null ohne Soll, ohne Stand bzw. ohne bisherige Rendite.
  */
 export function startCapital(
 	sections: SavingsSection[],
-	start: WithdrawalStart,
+	startMonth: string,
 	extras: ExtraInflows,
-	tax: TaxSettings | null,
 	basis: WithdrawalBasis = 'soll',
 	latest: { month: string; cents: number } | null = null,
 	historicMilliPct: number | null = null
 ): WithdrawalCapital | null {
 	const sorted = sortSections(sections);
-	const last = sorted.at(-1);
-	if (!last) return null;
-	const end = addMonths(start.month, -1);
+	const end = addMonths(startMonth, -1);
 	if (basis === 'soll') {
-		const point = targetCurve(sorted, end, extras, tax).at(-1);
+		const point = targetCurve(sorted, end, extras).at(-1);
 		if (!point) return null;
 		return {
-			capitalCents: point.cents,
-			basisCents: tax ? point.cents : plannedContributions(sorted, end, extras),
-			returnMilliPct: last.returnMilliPct
+			nominalCents: point.cents,
+			basisCents: plannedContributions(sorted, end, extras)
 		};
 	}
 	if (!latest || (basis === 'bisher' && historicMilliPct === null)) return null;
 	const override = basis === 'bisher' ? historicMilliPct : null;
-	const curve = projectCurve(sorted, latest, end, extras, tax, override);
-	const capital = curve.at(-1)?.cents ?? latest.cents;
-	const atStand = Math.min(
-		Math.max(0, latest.cents),
-		plannedContributions(sorted, latest.month, extras)
-	);
-	const after = tax ? capital - latest.cents : curve.reduce((sum, p) => sum + p.rate + p.extra, 0);
+	const curve = projectCurve(sorted, latest, end, extras, null, override);
+	const planned = plannedContributions(sorted, latest.month, extras);
+	const atStand = planned > 0 ? Math.min(planned, latest.cents) : latest.cents;
 	return {
-		capitalCents: capital,
-		basisCents: Math.max(0, atStand + after),
-		returnMilliPct: override ?? last.returnMilliPct
+		nominalCents: curve.at(-1)?.cents ?? latest.cents,
+		basisCents: Math.max(0, atStand + curve.reduce((sum, p) => sum + p.rate + p.extra, 0))
 	};
 }
 
 /**
- * Kapital am Ende jedes Monats bei gleichbleibender Entnahme `payoutCents` (Konvention oben).
- * Ein negativer Rest wird nicht verzinst, er bleibt als Fehlbetrag stehen.
- */
-export function withdrawalCurve(
-	capitalCents: number,
-	payoutCents: number,
-	months: number,
-	returnMilliPct: number
-): number[] {
-	const out: number[] = [];
-	let balance = capitalCents;
-	for (let k = 0; k < months; k++) {
-		const base = balance - payoutCents;
-		balance = base + (base > 0 ? roundDiv(BigInt(base) * BigInt(returnMilliPct), 1_200_000n) : 0);
-		out.push(balance);
-	}
-	return out;
-}
-
-/**
- * Höchste Entnahme je Monat in Cent, bei der das Kapital nach `months` Monaten noch mindestens
- * `targetCents` beträgt (Bisektion über ganze Cent). Null, wenn schon ohne Entnahme weniger
- * übrig bliebe (z. B. ohne Verzehr bei negativer Rendite) oder kein Kapital da ist.
- */
-export function solvePayout(
-	capitalCents: number,
-	months: number,
-	returnMilliPct: number,
-	targetCents: number
-): number | null {
-	const end = (payout: number) =>
-		withdrawalCurve(capitalCents, payout, months, returnMilliPct).at(-1) ?? capitalCents;
-	if (capitalCents <= 0 || end(0) < targetCents) return null;
-	let lo = 0;
-	let hi = capitalCents;
-	while (lo < hi) {
-		const mid = Math.ceil((lo + hi) / 2);
-		if (end(mid) >= targetCents) lo = mid;
-		else hi = mid - 1;
-	}
-	return lo;
-}
-
-/**
- * Steuer auf jede Entnahme (Cent je Monat), Konvention oben. `curve` ist das Kapital am Ende
- * jedes Monats ({@link withdrawalCurve}); vor einer Entnahme steht also das Kapital des
- * Vormonats (im ersten Monat `capitalCents`).
+ * Steuer auf jede Entnahme (Cent je Monat), Konvention oben, alles in Euro des jeweiligen
+ * Jahres: `values` ist das Kapital vor der Entnahme, `payouts` die Entnahme je Monat.
  */
 export function withdrawalTaxes(
-	capitalCents: number,
+	values: number[],
 	basisCents: number,
-	payoutCents: number,
+	payouts: number[],
 	months: string[],
-	curve: number[],
 	tax: TaxSettings
 ): number[] {
 	let basis = Math.max(0, basisCents);
 	let allowance = tax.allowanceCents;
 	return months.map((month, k) => {
 		if (k > 0 && month.endsWith('-01')) allowance = tax.allowanceCents;
-		const value = k === 0 ? capitalCents : curve[k - 1];
-		if (value <= 0 || payoutCents <= 0) return 0;
-		const sold = Math.min(payoutCents, value);
+		const value = values[k];
+		if (value <= 0 || payouts[k] <= 0) return 0;
+		const sold = Math.min(payouts[k], value);
 		// Durchschnittsmethode: Der Verkauf trägt anteilig Einstand und Gewinn.
 		const basisSold = Math.min(basis, roundDiv(BigInt(sold) * BigInt(basis), value));
 		basis -= basisSold;
@@ -243,99 +189,99 @@ export function withdrawalTaxes(
 	});
 }
 
+/** Alle Beträge in heutiger Kaufkraft. */
 export interface WithdrawalVariant {
-	/** Laufzeit in Jahren; null = ohne Verzehr. */
+	/** Laufzeit in Jahren; null = kein Verzehr. */
 	years: number | null;
-	/** Letzter Monat der Entnahme (ohne Verzehr: Ende des Diagramms). */
+	/** Letzter Monat der Entnahme (kein Verzehr: Ende des Diagramms). */
 	untilMonth: string;
-	/** Entnahme je Monat vor Steuern; null, wenn keine möglich ist. */
-	grossCents: number | null;
+	/** Entnahme je Monat vor Steuern; steigt mit der Inflation. */
+	drawCents: number;
+	/** Entnahme, die nie steigt (ohne Inflationsausgleich); nur zum Vergleich, wie in der Rente. */
+	flatCents: number;
 	/** Auszahlung nach Steuern: Durchschnitt über die Laufzeit und im ersten Jahr (ohne Steuern null). */
 	netAverageCents: number | null;
 	netFirstYearCents: number | null;
-	/** Steuern über die ganze Laufzeit (ohne Steuern null). */
-	taxTotalCents: number | null;
-	/** Kapital am Ende jedes Monats über den ganzen Zeitraum des Diagramms (nach Ende 0). */
+	/** Kapital am Anfang jedes Monats des Diagramms, vor der Entnahme (nach Ende 0). */
 	curve: number[];
 }
 
 export interface WithdrawalPlan extends WithdrawalCapital {
 	start: WithdrawalStart;
-	/** Grundlage von Kapital, Einstand und Rendite ({@link startCapital}). */
+	/** Grundlage von Kapital und Einstand ({@link startCapital}). */
 	basis: WithdrawalBasis;
-	/** Monate des Diagramms ab Beginn ({@link WITHDRAWAL_HORIZON_YEARS} Jahre). */
+	/** Kapital zu Beginn in heutiger Kaufkraft. */
+	capitalCents: number;
+	assumptions: WithdrawalAssumptions;
+	/** Monate des Diagramms: {@link WITHDRAWAL_HORIZON_YEARS} Jahre ab Beginn und der Monat danach. */
 	months: string[];
-	/** Ohne Verzehr, dann mit Verzehr über {@link WITHDRAWAL_YEARS}. */
+	/** Kein Verzehr, dann Verzehr über {@link WITHDRAWAL_YEARS}. */
 	variants: WithdrawalVariant[];
 }
 
-/** Durchschnitt ganzer Cent, kaufmännisch gerundet. */
-const average = (values: number[]) =>
-	values.length
-		? roundDiv(
-				values.reduce((s, v) => s + v, 0),
-				values.length
-			)
-		: 0;
+const average = (values: number[]) => Math.round(values.reduce((s, v) => s + v, 0) / values.length);
 
 /**
- * Entnahmeplan eines Depots mit Sparplan: ohne Verzehr (Kapital nach
- * {@link WITHDRAWAL_HORIZON_YEARS} Jahren mindestens so hoch wie zu Beginn) und mit Verzehr
- * (Kapital am Ende mindestens 0). Null, wenn die Sparphase kein Ende hat
- * ({@link withdrawalStart}) oder für die Grundlage am Ende kein Kapital da ist. `tax` gilt in
- * der Sparphase und für die Nettowerte; ohne `tax` keine Nettowerte.
+ * Entnahmeplan eines Depots mit Sparplan. Null, wenn die Sparphase kein Ende hat
+ * ({@link withdrawalStart}) oder für die Grundlage am Ende kein Kapital da ist. Ist die
+ * Sparphase schon vorbei, beginnt die Entnahme heute (`now`), wie in der Rente. `tax` gilt für
+ * die Nettowerte; ohne `tax` keine Nettowerte.
  */
 export function withdrawalPlan(
 	sections: SavingsSection[],
 	target: TargetStatus | null,
 	extras: ExtraInflows,
 	tax: TaxSettings | null,
+	now: string,
+	assumptions: WithdrawalAssumptions,
 	basis: WithdrawalBasis = 'soll',
 	latest: { month: string; cents: number } | null = null,
 	historicMilliPct: number | null = null
 ): WithdrawalPlan | null {
-	const start = withdrawalStart(sections, target);
-	if (!start) return null;
-	const capital = startCapital(sections, start, extras, tax, basis, latest, historicMilliPct);
-	if (!capital || capital.capitalCents <= 0) return null;
-	const { capitalCents, basisCents, returnMilliPct } = capital;
-	const months = monthRange(start.month, addMonths(start.month, WITHDRAWAL_HORIZON_YEARS * 12 - 1));
+	const planned = withdrawalStart(sections, target);
+	if (!planned) return null;
+	const start = { ...planned, month: planned.month < now ? now : planned.month };
+	const capital = startCapital(sections, start.month, extras, basis, latest, historicMilliPct);
+	if (!capital || capital.nominalCents <= 0) return null;
+	const { inflationMilliPct: inflation, returnAfterMilliPct: rate } = assumptions;
+	const capitalCents = Math.round(toReal(capital.nominalCents, start.month, now, inflation));
+	const horizon = WITHDRAWAL_HORIZON_YEARS * 12;
+	const months = monthRange(start.month, addMonths(start.month, horizon));
+	const before = monthsBetween(now, start.month);
+	/** Preise im Monat `k` der Entnahme gegenüber heute. */
+	const prices = months.map((_, k) => growth(inflation, before + k));
 	const variant = (years: number | null): WithdrawalVariant => {
-		const span = years === null ? months : months.slice(0, years * 12);
-		const gross = solvePayout(
-			capitalCents,
-			span.length,
-			returnMilliPct,
-			years === null ? capitalCents : 0
+		const duration = years === null ? null : years * 12;
+		const span = months.slice(0, duration ?? horizon);
+		const drawCents = withdrawal(capitalCents, rate, inflation, duration);
+		const curve = months.map((_, k) =>
+			Math.round(remainingCapital(capitalCents, drawCents, rate, inflation, k, duration))
 		);
-		const base = { years, untilMonth: span.at(-1)!, grossCents: gross };
-		if (gross === null) {
-			return {
-				...base,
-				netAverageCents: null,
-				netFirstYearCents: null,
-				taxTotalCents: null,
-				curve: []
-			};
-		}
-		const curve = withdrawalCurve(capitalCents, gross, span.length, returnMilliPct);
-		const taxes = tax ? withdrawalTaxes(capitalCents, basisCents, gross, span, curve, tax) : null;
+		const net = tax
+			? withdrawalTaxes(
+					span.map((_, k) => Math.round(curve[k] * prices[k])),
+					capital.basisCents,
+					span.map((_, k) => Math.round(drawCents * prices[k])),
+					span,
+					tax
+				).map((t, k) => drawCents - t / prices[k])
+			: null;
 		return {
-			...base,
-			netAverageCents: taxes && gross - average(taxes),
-			netFirstYearCents: taxes && gross - average(taxes.slice(0, 12)),
-			taxTotalCents: taxes && taxes.reduce((s, t) => s + t, 0),
-			curve: curve
-				.map((c) => Math.max(0, c))
-				.concat(new Array<number>(months.length - span.length).fill(0))
+			years,
+			untilMonth: span.at(-1)!,
+			drawCents,
+			flatCents: withdrawal(capitalCents, rate, 0, duration),
+			netAverageCents: net && average(net),
+			netFirstYearCents: net && average(net.slice(0, 12)),
+			curve
 		};
 	};
 	return {
+		...capital,
 		start,
 		basis,
 		capitalCents,
-		basisCents,
-		returnMilliPct,
+		assumptions,
 		months,
 		variants: [variant(null), ...WITHDRAWAL_YEARS.map(variant)]
 	};
