@@ -1,6 +1,6 @@
 <!--
 	Entnahmeplan eines Depots (Issue #156): Kapital je Variante über 30 Jahre ab Beginn der
-	Entnahme – ohne Verzehr (bleibt etwa gleich) und mit Verzehr über 15 bis 30 Jahre (fällt auf
+	Entnahme in heutiger Kaufkraft – kein Verzehr (bleibt etwa gleich) und Verzehr über 15 bis 30 Jahre (fällt auf
 	0). Jede Linie hat eigene Farbe und Strichart (Bedeutung nicht nur über Farbe). Tippen oder
 	Zeigen zeigt die Werte des Monats; die Zahlen stehen zusätzlich in der Tabelle darunter.
 	Geometrie in finance/charts.ts.
@@ -12,7 +12,7 @@
 
 	export interface WithdrawalLine {
 		name: string;
-		/** Kapital am Ende jedes Monats (gleich lang wie `months`). */
+		/** Kapital am Anfang jedes Monats (gleich lang wie `months`). */
 		values: number[];
 		cls: string;
 		dash: string;
