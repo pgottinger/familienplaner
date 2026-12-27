@@ -3,6 +3,7 @@
 	negative Beträge rot und – mit `positive` – positive grün.
 -->
 <script lang="ts">
+	import type { ClassValue } from 'svelte/elements';
 	import { formatEuro } from '#lib/finance/money.ts';
 
 	interface Props {
@@ -12,7 +13,7 @@
 		whole?: boolean;
 		tone?: boolean;
 		positive?: boolean;
-		class?: string;
+		class?: ClassValue;
 	}
 
 	let {
