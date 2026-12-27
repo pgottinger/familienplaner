@@ -79,7 +79,11 @@
 						bind:value={amount}
 						aria-invalid={errors.amount ? 'true' : undefined}
 					/>
-					<span class="absolute top-1/2 right-3 -translate-y-1/3 text-slate-500">€</span>
+					<span
+						class="absolute top-1/2 right-3 -translate-y-1/3 text-slate-500 dark:text-slate-400"
+					>
+						€
+					</span>
 				</span>
 				{#if errors.amount}<span class="mt-1 block ui-field-error">{errors.amount}</span>{/if}
 			</label>

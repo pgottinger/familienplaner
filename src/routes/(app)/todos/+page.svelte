@@ -188,7 +188,7 @@
 									'rounded-full px-2.5 py-0.5 text-sm font-semibold',
 									list.openCount > 0
 										? 'bg-teal-50 text-teal-800 dark:bg-teal-950 dark:text-teal-200'
-										: 'text-slate-400 dark:text-slate-500'
+										: 'text-slate-600 dark:text-slate-400'
 								]}
 							>
 								{list.openCount}

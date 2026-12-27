@@ -11,8 +11,9 @@
 	let { href, children }: Props = $props();
 </script>
 
-<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- href kommt bereits aufgelöst -->
-<a {href} class="inline-flex items-center gap-1 text-sm ui-link">
+<!-- eslint-disable svelte/no-navigation-without-resolve -- href kommt bereits aufgelöst -->
+<!-- 44 px hoch zum Tippen; der negative Rand hält den Platz einer Textzeile. -->
+<a {href} class="-my-3 inline-flex min-h-11 items-center gap-1 pr-2 text-sm ui-link">
 	<Icon name="chevronRight" class="size-4 rotate-180" />
 	{@render children()}
 </a>

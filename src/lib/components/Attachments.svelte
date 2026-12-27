@@ -406,7 +406,7 @@
 						class={[
 							'flex min-h-11 w-full items-center justify-center gap-2 rounded-lg border px-4 font-semibold',
 							current.keep
-								? 'border-teal-600 bg-teal-600 text-white'
+								? 'border-teal-700 bg-teal-700 text-white'
 								: 'border-slate-600 text-slate-200 hover:bg-white/5'
 						]}
 					>

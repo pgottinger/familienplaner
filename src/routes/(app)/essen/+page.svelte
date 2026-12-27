@@ -212,7 +212,7 @@
 											/>
 											<!-- peer-checked statt Zustand: färbt auch ohne JavaScript um. -->
 											<span
-												class="ui-chip ui-chip-off peer-checked:border-teal-700 peer-checked:bg-teal-700 peer-checked:font-medium peer-checked:text-white peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-teal-600 dark:peer-checked:border-teal-500 dark:peer-checked:bg-teal-600 peer-checked:[&_svg]:block"
+												class="ui-chip ui-chip-off peer-checked:border-teal-700 peer-checked:bg-teal-700 peer-checked:font-medium peer-checked:text-white peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-teal-600 dark:peer-checked:border-teal-500 peer-checked:[&_svg]:block"
 											>
 												<Icon name="check" class="hidden size-4" strokeWidth={2.5} />
 												{t}
@@ -275,14 +275,14 @@
 					class={[
 						'flex w-14 shrink-0 flex-col items-center justify-center',
 						today
-							? 'bg-teal-700 text-white dark:bg-teal-600'
+							? 'bg-teal-700 text-white'
 							: isWeekend(day.date)
 								? 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-200'
 								: 'bg-slate-50 text-slate-700 dark:bg-slate-800/50 dark:text-slate-200'
 					]}
 				>
 					<span class="text-lg leading-tight font-bold">{weekday(day.date)}</span>
-					<span class={['text-xs', today ? 'text-teal-50' : 'text-slate-500 dark:text-slate-400']}>
+					<span class={['text-xs', today ? 'text-teal-50' : 'text-slate-600 dark:text-slate-400']}>
 						{today ? 'heute' : dayMonth(day.date)}
 					</span>
 				</a>
@@ -370,7 +370,7 @@
 								class={[
 									'font-semibold tabular-nums',
 									today
-										? 'rounded-full bg-teal-700 px-2 text-white dark:bg-teal-600'
+										? 'rounded-full bg-teal-700 px-2 text-white'
 										: 'text-slate-700 dark:text-slate-300'
 								]}
 							>

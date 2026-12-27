@@ -497,7 +497,7 @@
 						class={[
 							'shrink-0 rounded-lg px-3 py-2 text-sm font-semibold',
 							data.editing
-								? 'bg-teal-700 text-white dark:bg-teal-600'
+								? 'bg-teal-700 text-white'
 								: 'text-teal-700 hover:bg-teal-50 dark:text-teal-300 dark:hover:bg-teal-950'
 						]}
 					>
@@ -663,7 +663,7 @@
 									<button
 										type="submit"
 										aria-label="Speichern"
-										class="flex size-10 shrink-0 items-center justify-center rounded-lg bg-teal-700 text-white hover:bg-teal-800 dark:bg-teal-600 dark:hover:bg-teal-500"
+										class="flex size-10 shrink-0 items-center justify-center rounded-lg bg-teal-700 text-white hover:bg-teal-800"
 									>
 										<Icon name="check" class="size-5" strokeWidth={2.5} />
 									</button>

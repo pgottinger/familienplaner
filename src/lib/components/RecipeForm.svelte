@@ -63,7 +63,9 @@
 		</div>
 		<div>
 			<label for="sourceUrl" class="ui-label">
-				Link zum Rezept <span class="font-normal text-slate-500">(optional)</span>
+				Link zum Rezept <span class="font-normal text-slate-500 dark:text-slate-400">
+					(optional)
+				</span>
 			</label>
 			<input
 				id="sourceUrl"

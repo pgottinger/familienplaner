@@ -76,7 +76,7 @@
 			<a
 				href={resolve('/(app)/einstellungen/status')}
 				onclick={refresh}
-				class="inline-flex items-center gap-1 text-sm ui-link"
+				class="inline-flex min-h-11 items-center gap-1 text-sm ui-link"
 				aria-busy={refreshing}
 			>
 				<Icon name="refresh" class={refreshing ? 'size-4 animate-spin' : 'size-4'} />

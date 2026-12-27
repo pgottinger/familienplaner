@@ -173,7 +173,7 @@
 								aria-describedby={err('amount')}
 							/>
 							<span
-								class="pointer-events-none absolute top-1/2 right-3 mt-0.5 -translate-y-1/2 text-slate-500"
+								class="pointer-events-none absolute top-1/2 right-3 mt-0.5 -translate-y-1/2 text-slate-500 dark:text-slate-400"
 							>
 								€
 							</span>
@@ -320,7 +320,7 @@
 						<div class="mt-1 grid grid-cols-4 gap-1.5 sm:grid-cols-6">
 							{#each MONTH_NAMES as m, i (m)}
 								<label
-									class="flex min-h-11 cursor-pointer items-center justify-center rounded-lg border border-slate-300 text-sm has-checked:border-teal-700 has-checked:bg-teal-700 has-checked:font-semibold has-checked:text-white dark:border-slate-700 dark:has-checked:border-teal-500 dark:has-checked:bg-teal-600"
+									class="flex min-h-11 cursor-pointer items-center justify-center rounded-lg border border-slate-300 text-sm has-checked:border-teal-700 has-checked:bg-teal-700 has-checked:font-semibold has-checked:text-white dark:border-slate-700 dark:has-checked:border-teal-500"
 								>
 									<input
 										type="checkbox"
