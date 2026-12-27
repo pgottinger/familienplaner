@@ -1054,7 +1054,7 @@ try {
 		async () => {
 			const konten = await (await request('/finanzen/konten')).text();
 			const accountId = firstId(konten, '/finanzen/konten/');
-			// Vormonat: lässt sich immer eintragen (der laufende erst ab dem 25., E2).
+			// Vormonat zum Eintragen; ohne Auswahl zeigt die Seite den laufenden Monat.
 			const current = new Intl.DateTimeFormat('en-CA', {
 				timeZone: 'Europe/Berlin',
 				year: 'numeric',
@@ -1064,6 +1064,11 @@ try {
 				.slice(0, 7);
 			const [y, m] = current.split('-').map(Number);
 			const month = m === 1 ? `${y - 1}-12` : `${y}-${String(m - 1).padStart(2, '0')}`;
+			const entry = await (await request('/finanzen/konten/staende')).text();
+			expect(
+				entry.includes(`name="month" value="${current}"`),
+				'Stände eintragen: laufender Monat nicht vorgewählt'
+			);
 			const save = await request('/finanzen/konten/staende', {
 				form: {
 					month,

@@ -2,14 +2,13 @@ import { fail } from '@sveltejs/kit';
 import { db } from '#lib/server/db/index.ts';
 import {
 	depositInflows,
-	lastClosedMonth,
-	latestEntryMonth,
+	entryMonth,
 	loadSavings,
 	parseBalanceForm,
 	saveBalances
 } from '#lib/server/finance/index.ts';
 import { euroInput } from '#lib/finance/money.ts';
-import { addMonths, isMonth, MIN_YEAR } from '#lib/finance/months.ts';
+import { addMonths, monthOfDate } from '#lib/finance/months.ts';
 import { sectionAt, targetAt, targetCurve } from '#lib/finance/savings.ts';
 import { maskHas } from '#lib/finance/months.ts';
 import { notifyFinance, requireFinance } from '../../shared.server.ts';
@@ -17,25 +16,20 @@ import type { Actions, PageServerLoad } from './$types';
 
 /**
  * Stände eintragen (US-9, Bild 7): alle aktiven Konten eines Monats auf einer Seite, ein
- * Speichern für alles. Standard ist der Vormonat (Stichtag Monatsletzter), `?monat=` wählt;
- * den laufenden Monat erst ab dem 25. (E2).
+ * Speichern für alles. Standard ist immer der laufende Monat (Stichtag Monatsletzter),
+ * `?monat=` wählt einen früheren.
  */
 export const load: PageServerLoad = (event) => {
 	requireFinance(event);
 	event.depends('live:finance');
 	const now = new Date();
-	const latest = latestEntryMonth(now);
-	const requested = event.url.searchParams.get('monat');
-	const month =
-		requested && isMonth(requested) && requested <= latest && requested >= `${MIN_YEAR}-01`
-			? requested
-			: lastClosedMonth(now);
+	const month = entryMonth(event.url.searchParams.get('monat'), now);
 	const deposits = depositInflows(db, month);
 	const savings = loadSavings(db, now).filter((s) => !s.account.archivedAt);
 	return {
 		month,
 		previousMonth: addMonths(month, -1),
-		nextMonth: month < latest ? addMonths(month, 1) : null,
+		nextMonth: month < monthOfDate(now) ? addMonths(month, 1) : null,
 		rows: savings.map((s) => {
 			const b = s.balances.find((x) => x.month === month);
 			const prev = s.balances.find((x) => x.month === addMonths(month, -1));

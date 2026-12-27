@@ -20,7 +20,7 @@ import {
 	getBalance,
 	listBalances,
 	restoreBalance,
-	latestEntryMonth,
+	entryMonth,
 	saveBalances
 } from './balances.ts';
 import {
@@ -214,21 +214,30 @@ describe('Monatsabschluss (US-9, T-179)', () => {
 		expect(getBalance(db, c, '2026-11')).toBeNull();
 	});
 
-	it('laufender Monat erst ab dem 25. (Berliner Zeit), künftige nie (E2)', () => {
+	it('„Stände eintragen“ zeigt ohne Auswahl immer den laufenden Monat (Berliner Zeit)', () => {
+		expect(entryMonth(null, new Date('2026-12-01T08:00:00Z'))).toBe('2026-12');
+		expect(entryMonth(null, new Date('2026-12-27T08:00:00Z'))).toBe('2026-12');
+		// 1.1. 0:00 in Berlin = 31.12. 23:00 UTC.
+		expect(entryMonth(null, new Date('2026-12-31T22:59:00Z'))).toBe('2026-12');
+		expect(entryMonth(null, new Date('2026-12-31T23:00:00Z'))).toBe('2027-01');
+	});
+
+	it('„Stände eintragen“ nimmt frühere Monate an, künftige und ungültige nicht', () => {
+		const now = new Date('2026-12-10T08:00:00Z');
+		expect(entryMonth('2026-10', now)).toBe('2026-10');
+		for (const month of ['2027-01', '2026-13', '0001-01', 'quatsch', '']) {
+			expect(entryMonth(month, now)).toBe('2026-12');
+		}
+	});
+
+	it('laufender Monat ab dem Monatsersten, künftige nie', () => {
 		const a = account('Tagesgeld');
 		expect(saveBalances(db, '2027-01', [row(a, 1)], anna, NOW)).toEqual({
 			ok: false,
 			error: 'Für künftige Monate lassen sich keine Stände eintragen.'
 		});
-		expect(saveBalances(db, '2026-12', [row(a, 1)], anna, NOW)).toEqual({
-			ok: false,
-			error: 'Dezember 2026 lässt sich erst ab dem 25. eintragen.'
-		});
-		expect(latestEntryMonth(new Date('2026-12-24T22:59:00Z'))).toBe('2026-11');
-		// 25.12. 0:00 in Berlin = 24.12. 23:00 UTC.
-		expect(latestEntryMonth(new Date('2026-12-24T23:00:00Z'))).toBe('2026-12');
 		expect(
-			saveBalances(db, '2026-12', [row(a, 1)], anna, new Date('2026-12-25T08:00:00Z')).ok
+			saveBalances(db, '2026-12', [row(a, 1)], anna, new Date('2026-12-01T08:00:00Z')).ok
 		).toBe(true);
 		expect(
 			saveBalances(db, '2026-11', [row('00000000-0000-4000-8000-000000000000', 1)], anna, NOW)

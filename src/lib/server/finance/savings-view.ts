@@ -75,7 +75,7 @@ export interface AccountSavings {
 	historic: { returnMilliPct: number; curve: TargetPoint[] } | null;
 }
 
-/** Letzter abgeschlossener Monat (Standard für „Stände eintragen“). */
+/** Letzter abgeschlossener Monat (bis hier werden Stände erwartet). */
 export function lastClosedMonth(now: Date): string {
 	return addMonths(monthOfDate(now), -1);
 }

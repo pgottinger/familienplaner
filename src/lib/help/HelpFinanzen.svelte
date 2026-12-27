@@ -403,8 +403,8 @@
 	<ul>
 		<li>
 			Am Monatsende alle Stände auf einer Seite eintragen und einmal speichern. Stichtag ist der
-			Monatsletzte; mit den Pfeilen wählt ihr einen anderen Monat. Vorgewählt ist der Vormonat, den
-			laufenden Monat gibt es ab dem 25.
+			Monatsletzte; mit den Pfeilen wählt ihr einen anderen Monat. Vorgewählt ist immer der laufende
+			Monat. Wer früher im Monat einträgt, passt den Stand am Monatsende noch einmal an.
 		</li>
 		<li>
 			Ein <strong>leeres Feld speichert nichts</strong>. Grau steht dort der Stand des Vormonats als

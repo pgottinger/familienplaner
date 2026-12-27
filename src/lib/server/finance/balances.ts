@@ -6,8 +6,7 @@
  * von jemand anderem geändert), bekommt eine Fehlermeldung statt still zu überschreiben.
  */
 import { and, asc, count, eq } from 'drizzle-orm';
-import { addMonths, monthLabel, monthOfDate, monthShort } from '../../finance/months.ts';
-import { berlinDay } from '../../dates.ts';
+import { isMonth, MIN_YEAR, monthOfDate, monthShort } from '../../finance/months.ts';
 import { finAccount, finBalance, person } from '../db/schema.ts';
 import type { Db } from '../auth/db-type.ts';
 import { writeAudit, type Actor } from './audit.ts';
@@ -73,23 +72,21 @@ export function balanceCount(db: Db, accountId: string): number {
 	);
 }
 
-/** Ab diesem Tag (Berliner Zeit) lässt sich der laufende Monat eintragen (Entscheidung E2). */
-export const ENTRY_FROM_DAY = 25;
-
 /**
- * Neuester Monat, für den sich ein Stand eintragen lässt: der laufende ab dem 25., vorher der
- * Vormonat. Ein Stand gilt zum Monatsletzten; früher wäre er nur eine Schätzung.
+ * Monat für „Stände eintragen“: der gewünschte (`?monat=`), sonst immer der laufende (Berliner
+ * Zeit). Künftige und ungültige Monate fallen auf den laufenden zurück.
  */
-export function latestEntryMonth(now: Date): string {
+export function entryMonth(requested: string | null, now: Date): string {
 	const current = monthOfDate(now);
-	return Number(berlinDay(now).slice(8, 10)) >= ENTRY_FROM_DAY ? current : addMonths(current, -1);
+	return requested && isMonth(requested) && requested <= current && requested >= `${MIN_YEAR}-01`
+		? requested
+		: current;
 }
 
-/** Fehlertext, wenn sich für den Monat (noch) kein Stand eintragen lässt, sonst null. */
+/** Fehlertext, wenn sich für den Monat kein Stand eintragen lässt (Zukunft), sonst null. */
 export function entryMonthError(month: string, now: Date): string | null {
-	if (month <= latestEntryMonth(now)) return null;
-	return month === monthOfDate(now)
-		? `${monthLabel(month)} lässt sich erst ab dem ${ENTRY_FROM_DAY}. eintragen.`
+	return month <= monthOfDate(now)
+		? null
 		: 'Für künftige Monate lassen sich keine Stände eintragen.';
 }
 
