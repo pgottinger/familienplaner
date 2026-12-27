@@ -115,7 +115,9 @@
 						<li class="flex justify-between gap-3 py-2">
 							<span>
 								{x.name}
-								<span class="text-slate-500">({x.fields.map((f) => FIELD[f]).join(', ')})</span>
+								<span class="text-slate-600 dark:text-slate-400">
+									({x.fields.map((f) => FIELD[f]).join(', ')})
+								</span>
 							</span>
 							{#if x.delta}<span class="shrink-0 tabular-nums">
 									{formatEuro(x.delta, { plus: true })}

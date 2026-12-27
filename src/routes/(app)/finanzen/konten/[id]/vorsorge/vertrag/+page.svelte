@@ -52,7 +52,10 @@
 		<div class="ui-empty">
 			<p class="font-medium">Noch kein Fördermodell</p>
 			<p class="text-sm">Zuerst ein Fördermodell anlegen oder eine Vorlage übernehmen.</p>
-			<a href={resolve('/(app)/finanzen/foerdermodelle')} class="mt-2 inline-flex ui-link">
+			<a
+				href={resolve('/(app)/finanzen/foerdermodelle')}
+				class="inline-flex min-h-11 items-center ui-link"
+			>
 				Zu den Fördermodellen
 			</a>
 		</div>
@@ -83,7 +86,7 @@
 					{@render fieldError('modelId')}
 					<a
 						href={resolve('/(app)/finanzen/foerdermodelle')}
-						class="mt-1 inline-flex text-sm ui-link"
+						class="inline-flex min-h-11 items-center text-sm ui-link"
 					>
 						Fördermodelle ansehen und ändern
 					</a>

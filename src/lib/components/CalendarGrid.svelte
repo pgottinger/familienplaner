@@ -129,7 +129,7 @@
 						<span class="truncate font-semibold">{p.name}</span>
 					{:else}
 						<span
-							class="inline-flex size-7 shrink-0 items-center justify-center rounded-full bg-teal-600 text-white"
+							class="inline-flex size-7 shrink-0 items-center justify-center rounded-full bg-teal-700 text-white"
 						>
 							<Icon name="users" class="size-4" />
 						</span>

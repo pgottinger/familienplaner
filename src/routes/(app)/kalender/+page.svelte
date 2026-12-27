@@ -89,7 +89,7 @@
 		'inline-flex h-9 items-center justify-center rounded-lg bg-white/85 sm:h-10 text-slate-800 shadow-sm backdrop-blur hover:bg-white dark:bg-slate-900/75 dark:text-slate-100 dark:hover:bg-slate-900';
 	const segment =
 		'flex min-h-8 min-w-9 items-center justify-center gap-1.5 rounded-md px-2 text-sm font-medium sm:min-h-9 sm:min-w-10 sm:px-2.5';
-	const segmentActive = 'bg-teal-700 text-white dark:bg-teal-600';
+	const segmentActive = 'bg-teal-700 text-white';
 	const segmentIdle =
 		'text-slate-700 hover:text-slate-950 dark:text-slate-300 dark:hover:text-white';
 </script>

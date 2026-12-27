@@ -129,7 +129,7 @@
 							class="peer sr-only"
 						/>
 						<span
-							class="ui-chip flex min-h-11 flex-col justify-center ui-chip-off text-left leading-tight peer-checked:border-teal-700 peer-checked:bg-teal-700 peer-checked:text-white peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-teal-600 dark:peer-checked:border-teal-500 dark:peer-checked:bg-teal-600"
+							class="ui-chip flex min-h-11 flex-col justify-center ui-chip-off text-left leading-tight peer-checked:border-teal-700 peer-checked:bg-teal-700 peer-checked:text-white peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-teal-600 dark:peer-checked:border-teal-500"
 						>
 							<span class="font-semibold">{o.number}. {o.subject ?? 'frei'}</span>
 							<span class="text-xs opacity-80">{timeRange(o.start, o.end)}</span>

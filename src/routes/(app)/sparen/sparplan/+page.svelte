@@ -184,7 +184,11 @@
 						autocomplete="off"
 						bind:value={rate}
 					/>
-					<span class="absolute top-1/2 right-3 -translate-y-1/3 text-slate-500">€</span>
+					<span
+						class="absolute top-1/2 right-3 -translate-y-1/3 text-slate-500 dark:text-slate-400"
+					>
+						€
+					</span>
 				</span>
 				{#if errors.rate}<span class="mt-1 block ui-field-error">{errors.rate}</span>{/if}
 			</label>
@@ -198,7 +202,11 @@
 						autocomplete="off"
 						bind:value={interest}
 					/>
-					<span class="absolute top-1/2 right-3 -translate-y-1/3 text-slate-500">%</span>
+					<span
+						class="absolute top-1/2 right-3 -translate-y-1/3 text-slate-500 dark:text-slate-400"
+					>
+						%
+					</span>
 				</span>
 				{#if errors.interest}<span class="mt-1 block ui-field-error">{errors.interest}</span>{/if}
 			</label>
