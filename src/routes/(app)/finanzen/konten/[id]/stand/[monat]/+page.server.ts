@@ -21,7 +21,7 @@ import type { Actions, PageServerLoad } from './$types';
 function target(id: string, month: string) {
 	const a = isUuid(id) ? getAccount(db, id) : null;
 	if (!a || !isMonth(month)) error(404, 'Monat nicht gefunden');
-	// Laufender Monat erst ab dem 25., künftige nie (E2).
+	// Künftige Monate lassen sich nicht eintragen.
 	const monthError = entryMonthError(month, new Date());
 	if (monthError) error(404, monthError);
 	return a;
