@@ -125,7 +125,7 @@
 		angesprungen wird (Personen-Kopfzeile, heutiger Tag).
 	-->
 	<div
-		class="pb-16 [--calendar-banner:6.5rem] [--calendar-head:calc(var(--calendar-banner)+1rem)] sm:[--calendar-banner:8rem] md:pb-12 short:[--calendar-banner:3.5rem]"
+		class="pb-16 [--calendar-banner:7rem] [--calendar-head:calc(var(--calendar-banner)+1rem)] sm:[--calendar-banner:9rem] md:pb-12 md:[--calendar-banner:11rem] short:[--calendar-banner:6rem]"
 	>
 		<!-- Monatsbild mit Monatsnavigation und Ansicht (feste Höhe, kein Layout-Sprung) -->
 		<div
@@ -144,9 +144,9 @@
 					class="absolute inset-0 bg-gradient-to-t from-slate-950/55 via-transparent to-transparent"
 				></div>
 
-				<!-- Steuerung oben, Titel und „Neuer Termin“ unten; auf niedrigen Bildschirmen eine Zeile -->
+				<!-- Steuerung oben, Titel und „Neuer Termin“ unten in den Ecken – die Bildmitte bleibt frei -->
 				<div
-					class="absolute inset-0 grid grid-cols-[minmax(0,1fr)_auto] content-between gap-x-2 p-2 short:flex short:items-center"
+					class="absolute inset-0 grid grid-cols-[minmax(0,1fr)_auto] content-between gap-x-2 p-2"
 				>
 					<div class="flex items-center gap-1 sm:gap-1.5">
 						<a
@@ -196,7 +196,7 @@
 							</button>
 						</form>
 					</div>
-					<div class="{onImage} p-0.5 short:order-last" role="group" aria-label="Ansicht">
+					<div class="{onImage} p-0.5" role="group" aria-label="Ansicht">
 						<a
 							href={href({ ansicht: 'raster' })}
 							data-sveltekit-reset="false"
@@ -226,7 +226,7 @@
 						</a>
 					</div>
 					<h2
-						class="min-w-0 self-end truncate pl-1 text-2xl font-bold text-white [text-shadow:0_1px_6px_rgb(0_0_0/0.5)] sm:pl-2 sm:text-3xl short:flex-1 short:self-center short:text-xl"
+						class="min-w-0 self-end truncate pl-1 text-2xl font-bold text-white [text-shadow:0_1px_6px_rgb(0_0_0/0.5)] sm:pl-2 sm:text-3xl short:text-xl"
 					>
 						{monthLabel(data.month)}
 					</h2>
@@ -234,10 +234,11 @@
 						<!-- Raster und Monat legen per Tipp auf Tag/Zeit an; die Liste braucht dafür einen Knopf. -->
 						<a
 							href={newEventHref}
-							class="ui-btn-primary min-h-11 justify-self-end px-3 py-2 text-sm shadow-sm short:min-h-10"
+							class="{onImage} relative w-9 gap-1.5 self-end justify-self-end text-sm font-semibold before:absolute before:-inset-1 sm:w-auto sm:px-3 short:w-10 short:px-0"
+							title="Neuer Termin"
 						>
 							<Icon name="plus" class="size-5" />
-							<span><span class="max-sm:sr-only">Neuer</span> Termin</span>
+							<span class="max-sm:sr-only short:sr-only">Neuer Termin</span>
 						</a>
 					{/if}
 				</div>

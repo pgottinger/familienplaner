@@ -59,9 +59,9 @@
 	<ul>
 		<li>
 			<strong>Anlegen:</strong> im Plan die Zelle eines Tages (bei der passenden Person) antippen,
-			in der Monatsansicht den Tag, in der Liste oben <strong>Neuer Termin</strong> (am Handy
-			<strong>Termin</strong>). Fotos kannst du gleich beim Anlegen mitgeben; bei einer Serie hängen
-			sie am ersten Termin.
+			in der Monatsansicht den Tag, in der Liste oben <strong>Neuer Termin</strong> (am Handy das
+			Plus <Icon name="plus" class="inline size-4" />). Fotos kannst du gleich beim Anlegen
+			mitgeben; bei einer Serie hängen sie am ersten Termin.
 		</li>
 		<li>
 			<strong>Ändern oder löschen:</strong> Termin antippen – es öffnen sich die Details mit
