@@ -1003,7 +1003,9 @@ try {
 					amount: '3.420,00',
 					basis: 'month',
 					account: accountId,
-					bookingDay: '28'
+					bookingDay: '28',
+					provider: 'Arbeitgeber Smoke',
+					contractNumber: 'PN-4711'
 				}
 			});
 			expect(item.status === 303, `Posten: Status ${item.status}`);
@@ -1040,6 +1042,8 @@ try {
 				const res = await request(page);
 				expect(res.status === 200, `${page}: Status ${res.status}`);
 			}
+			const form = await (await request(`/finanzen/plan/posten/${itemId}`)).text();
+			expect(form.includes('PN-4711'), 'Vertragsnummer fehlt im Formular');
 			const unknown = await request(`/finanzen/plan/posten/neu?nachfolger=${crypto.randomUUID()}`);
 			expect(unknown.status === 404, `Nachfolger ohne Vorgänger: Status ${unknown.status}`);
 		}

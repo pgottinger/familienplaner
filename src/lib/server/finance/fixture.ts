@@ -60,6 +60,8 @@ function itemFields(
 		validFrom: i.validFrom ?? null,
 		validTo: i.validTo ?? null,
 		endUncertain: i.endUncertain ?? false,
+		provider: i.provider ?? '',
+		contractNumber: i.contractNumber ?? '',
 		description: i.description ?? '',
 		loanId: null,
 		loanPart: null
@@ -99,6 +101,7 @@ export function seedFinanceFixture(
 				kind: a.kind,
 				bank: a.bank,
 				ownerPersonId: a.owner ? (persons.get(a.owner) ?? null) : null,
+				powerOfAttorney: a.powerOfAttorney ?? '',
 				description: '',
 				isMain: a.isMain ?? false,
 				liquidity: a.liquidity ?? false,
@@ -316,6 +319,8 @@ export function seedPensionFixture(
 			validFrom: null,
 			validTo: null,
 			endUncertain: false,
+			provider: '',
+			contractNumber: '',
 			description: '',
 			loanId: null,
 			loanPart: null
