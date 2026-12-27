@@ -81,6 +81,11 @@
 			wohin (Hauptgiro → Tagesgeld). Die Suche findet Posten, Kategorien und Konten.
 		</li>
 		<li>
+			<strong>Zeichen vor den Posten:</strong> ＋ ist eine Einnahme, − eine Ausgabe, ⇄ eine Umbuchung
+			zwischen euren Konten. Umbuchungen haben kein Vorzeichen, weil das Geld bei euch bleibt. Sind nur
+			die Posten eines Kontos zu sehen, zeigt das Vorzeichen, ob das Geld dort ein- oder abgeht.
+		</li>
+		<li>
 			<strong>Konten:</strong> Neben den Posten (am Handy darüber) steht je Konto, was im Monat bleibt;
 			ein Kostenkonto sollte knapp über null liegen. Ein Tipp zeigt nur die Posten dieses Kontos mit Eingang
 			und Ausgang, ein zweiter oder das ✕ zeigt wieder alle.

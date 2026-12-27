@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
 	cascadeSteps,
+	blockFlow,
 	filterBlocks,
 	isOpposite,
 	rowAccounts,
@@ -69,6 +70,34 @@ describe('filterBlocks', () => {
 	it('summiert bei einer Suche nur die Treffer, bei allen Posten bleibt die Blocksumme', () => {
 		expect(filterBlocks(BLOCKS, { query: 'musik' }, nameOf)[0].sum).toBe(45_00);
 		expect(filterBlocks(BLOCKS, { query: 'kinder' }, nameOf)[0].sum).toBe(60_00);
+	});
+});
+
+describe('blockFlow', () => {
+	it('zeigt Ausgaben mit Minus, reine Umbuchungen ohne Vorzeichen', () => {
+		expect(BLOCKS.map(blockFlow)).toEqual([
+			{ kind: 'expense', cents: -60_00 },
+			{ kind: 'transfer', cents: 80_00 }
+		]);
+	});
+
+	it('zeigt Einnahmen mit Plus, auch wenn die Suche nur Kindergeld unter „Kinder“ findet', () => {
+		const income = {
+			stage: 'income' as const,
+			sum: 90_00,
+			rows: [row('Gehalt', { kind: 'income' })]
+		};
+		expect(blockFlow(income)).toEqual({ kind: 'income', cents: 90_00 });
+		const [found] = filterBlocks(BLOCKS, { query: 'kindergeld' }, nameOf);
+		expect(blockFlow(found)).toEqual({ kind: 'income', cents: 500_00 });
+	});
+
+	it('zählt gemischte Kategorien nach ihrer Richtung', () => {
+		const rows = [row('Hort'), row('Taschengeld', { kind: 'transfer' })];
+		expect(blockFlow({ stage: 'other', sum: 30_00, rows })).toEqual({
+			kind: 'expense',
+			cents: -30_00
+		});
 	});
 });
 

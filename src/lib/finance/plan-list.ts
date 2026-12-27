@@ -33,7 +33,8 @@ const fold = (text: string) => text.normalize('NFD').replace(/\p{M}/gu, '').toLo
  * Blöcke für die Liste: nur Posten, die auf `accountId` buchen, und nur Treffer der Suche.
  * Jedes Wort muss im Namen, in der Kategorie oder in einem Konto vorkommen. Leere Blöcke
  * entfallen. Mit Konto ist die Summe die Veränderung dieses Kontos (mit Vorzeichen), bei
- * einer Suche ohne Konto die Summe der gezeigten Beträge.
+ * einer Suche ohne Konto die Summe der gezeigten Beträge (negativ, wenn sie gegen die
+ * Richtung des Blocks läuft, z. B. nur Kindergeld unter „Kinder“).
  */
 export function filterBlocks<R extends ListRow, B extends ListBlock<R>>(
 	blocks: B[],
@@ -59,7 +60,7 @@ export function filterBlocks<R extends ListRow, B extends ListBlock<R>>(
 				? counted.reduce((s, r) => s + r.monthly[accountId], 0)
 				: rows.length === block.rows.length
 					? block.sum
-					: Math.abs(counted.reduce((s, r) => s + signedAmount(r, block.stage), 0));
+					: counted.reduce((s, r) => s + signedAmount(r, block.stage), 0);
 			return { ...block, rows, sum };
 		})
 		.filter((b) => b.rows.length > 0);
@@ -75,6 +76,21 @@ export function rowAmount(row: Pick<ListRow, 'monthly'>): number {
 /** Läuft der Posten gegen die Richtung seines Blocks, z. B. Kindergeld unter „Kinder“? */
 export function isOpposite(kind: ItemKind, stage: Stage): boolean {
 	return stage === 'income' ? kind === 'expense' : kind === 'income';
+}
+
+/**
+ * Summe eines Blocks (ohne Kontofilter) als Einnahme, Ausgabe oder Umbuchung: mit Vorzeichen,
+ * nur wenn alle Posten umbuchen, ohne. Gemischte Blöcke zählen nach ihrer Richtung.
+ */
+export function blockFlow(block: Pick<ListBlock, 'stage' | 'sum' | 'rows'>): {
+	kind: ItemKind;
+	cents: number;
+} {
+	if (block.rows.length > 0 && block.rows.every((r) => r.kind === 'transfer')) {
+		return { kind: 'transfer', cents: block.sum };
+	}
+	const cents = block.stage === 'income' ? block.sum : 0 - block.sum;
+	return { kind: cents > 0 ? 'income' : 'expense', cents };
 }
 
 const signedAmount = (row: ListRow, stage: Stage) =>

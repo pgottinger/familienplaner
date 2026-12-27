@@ -62,6 +62,7 @@ export const icons = {
 	chevronUp: ['m6 15 6-6 6 6'],
 	chevronDown: ['m6 9 6 6 6-6'],
 	plus: ['M12 5v14', 'M5 12h14'],
+	minus: ['M5 12h14'],
 	x: ['M18 6 6 18', 'm6 6 12 12'],
 	check: ['M20 6 9 17l-5-5'],
 	pencil: ['M17 3a2.85 2.85 0 0 1 4 4L7.5 20.5 2 22l1.5-5.5z', 'm15 5 4 4'],

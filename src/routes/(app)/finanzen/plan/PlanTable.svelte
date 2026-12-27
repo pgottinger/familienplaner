@@ -6,6 +6,8 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
 	import Icon from '#lib/components/Icon.svelte';
+	import ItemKindBadge from '#lib/components/finance/ItemKindBadge.svelte';
+	import ItemKindLegend from '#lib/components/finance/ItemKindLegend.svelte';
 	import { formatEuro } from '#lib/finance/money.ts';
 	import { usedAccounts } from '#lib/finance/plan-list.ts';
 	import EndedActions from './EndedActions.svelte';
@@ -72,6 +74,7 @@
 	>
 		{allOpen ? 'Alle zuklappen' : 'Alle aufklappen'}
 	</a>
+	{#if p.blocks.length}<ItemKindLegend />{/if}
 </div>
 
 <div
@@ -124,6 +127,7 @@
 								scope="row"
 								class={[STICKY, 'bg-slate-50 py-1.5 pr-4 pl-8 font-normal dark:bg-slate-950']}
 							>
+								<ItemKindBadge kind={r.kind} class="mr-1 align-middle" />
 								<a href={itemHref(r.id)} class="hover:underline">{r.name}</a>
 								{#if r.loan}<a
 										href={resolve('/(app)/finanzen/kredite/[id]', { id: r.loan.id })}

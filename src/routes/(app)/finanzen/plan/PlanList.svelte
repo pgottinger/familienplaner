@@ -10,10 +10,13 @@
 	import { SvelteMap } from 'svelte/reactivity';
 	import Icon from '#lib/components/Icon.svelte';
 	import SortableList from '#lib/components/SortableList.svelte';
+	import ItemKindBadge from '#lib/components/finance/ItemKindBadge.svelte';
+	import ItemKindLegend from '#lib/components/finance/ItemKindLegend.svelte';
 	import Money from '#lib/components/finance/Money.svelte';
 	import { formatEuro } from '#lib/finance/money.ts';
 	import { monthLabel, monthShort } from '#lib/finance/months.ts';
-	import { filterBlocks, isOpposite, rowAccounts, rowAmount } from '#lib/finance/plan-list.ts';
+	import { blockFlow, filterBlocks, rowAccounts, rowAmount } from '#lib/finance/plan-list.ts';
+	import type { ItemKind } from '#lib/finance/plan.ts';
 	import EndedActions from './EndedActions.svelte';
 	import type { PageData } from './$types';
 
@@ -94,7 +97,21 @@
 	}
 </script>
 
-{#snippet rowView(r: Row, stage: Block['stage'])}
+<!-- Einnahme „+“ und grün, Ausgabe „−“, Umbuchung ohne Vorzeichen (das Geld bleibt da). -->
+{#snippet flow(kind: ItemKind, cents: number, cls: string)}
+	<Money
+		{cents}
+		plus={kind !== 'transfer'}
+		class={[
+			kind === 'income' && 'text-green-800 dark:text-green-400',
+			kind === 'transfer' && 'text-sky-800 dark:text-sky-300',
+			cls
+		]}
+		tone={false}
+	/>
+{/snippet}
+
+{#snippet rowView(r: Row)}
 	<div class="flex items-center">
 		<a
 			href={itemHref(r.id)}
@@ -105,6 +122,7 @@
 				!r.active && 'opacity-60'
 			]}
 		>
+			<ItemKindBadge kind={r.kind} />
 			<span class="min-w-0 flex-1 sm:flex sm:flex-wrap sm:items-baseline sm:gap-x-2">
 				<span class="block">{r.name}</span>
 				<span class="block text-sm text-slate-600 dark:text-slate-400">{details(r)}</span>
@@ -117,11 +135,9 @@
 				{/if}
 			</span>
 			{#if accountId}
-				<Money cents={r.monthly[accountId] ?? 0} plus class="shrink-0" />
+				<Money cents={r.monthly[accountId] ?? 0} plus tone={false} class="shrink-0" />
 			{:else}
-				<span class="shrink-0 tabular-nums">
-					{isOpposite(r.kind, stage) ? (stage === 'income' ? '−' : '+') : ''}{amount(rowAmount(r))}
-				</span>
+				{@render flow(r.kind, r.kind === 'expense' ? -rowAmount(r) : rowAmount(r), 'shrink-0')}
 			{/if}
 		</a>
 		{#if r.ended}
@@ -195,6 +211,8 @@
 		</div>
 	{/if}
 
+	{#if blocks.length}<ItemKindLegend />{/if}
+
 	{#if p.blocks.length === 0}
 		<div class="ui-empty">
 			<p>Noch keine Posten in dieser Version.</p>
@@ -250,13 +268,14 @@
 						{/if}
 					</span>
 					{#if accountId && !sorting}
-						<Money cents={b.sum} plus class="font-semibold" />
+						<Money cents={b.sum} plus tone={false} class="font-semibold" />
 					{:else}
-						<span class="font-semibold tabular-nums">{b.sum ? amount(b.sum) : '–'}</span>
+						{@const f = blockFlow(b)}
+						{#if f.cents}{@render flow(f.kind, f.cents, 'font-semibold')}{:else}–{/if}
 					{/if}
 				</summary>
 				{#if sorting}
-					{#snippet sortRow(r: Row)}{@render rowView(r, b.stage)}{/snippet}
+					{#snippet sortRow(r: Row)}{@render rowView(r)}{/snippet}
 					<SortableList
 						items={b.rows}
 						action={action('reorderItem')}
@@ -268,7 +287,7 @@
 					<ul
 						class="divide-y divide-slate-100 border-t border-slate-200 dark:divide-slate-800 dark:border-slate-800"
 					>
-						{#each b.rows as r (r.id)}<li>{@render rowView(r, b.stage)}</li>{/each}
+						{#each b.rows as r (r.id)}<li>{@render rowView(r)}</li>{/each}
 					</ul>
 				{/if}
 			</details>
