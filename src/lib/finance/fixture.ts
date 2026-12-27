@@ -30,6 +30,7 @@ export const FIXTURE_ACCOUNTS: FixtureAccount[] = [
 		kind: 'giro',
 		bank: 'Beispielbank',
 		owner: 'Anna',
+		powerOfAttorney: 'Ben',
 		isMain: true,
 		liquidity: true,
 		cycleStartDay: 28,
@@ -44,11 +45,46 @@ export const FIXTURE_ACCOUNTS: FixtureAccount[] = [
 		owner: null,
 		powerOfAttorney: 'Oma Inge'
 	},
-	{ key: 'fixed', name: 'Fixkosten', kind: 'giro', bank: 'Direktbank', owner: null },
-	{ key: 'savings', name: 'Tagesgeld', kind: 'savings', bank: 'Direktbank', owner: null },
-	{ key: 'etf', name: 'ETF-Depot', kind: 'depot', bank: 'Depotbank', owner: null },
-	{ key: 'tom', name: 'Giro Tom', kind: 'giro', bank: 'Beispielbank', owner: 'Tom' },
-	{ key: 'mia', name: 'Giro Mia', kind: 'giro', bank: 'Beispielbank', owner: 'Mia' }
+	{
+		key: 'fixed',
+		name: 'Fixkosten',
+		kind: 'giro',
+		bank: 'Direktbank',
+		owner: null,
+		powerOfAttorney: 'Oma Inge'
+	},
+	{
+		key: 'savings',
+		name: 'Tagesgeld',
+		kind: 'savings',
+		bank: 'Direktbank',
+		owner: null,
+		powerOfAttorney: 'Oma Inge'
+	},
+	{
+		key: 'etf',
+		name: 'ETF-Depot',
+		kind: 'depot',
+		bank: 'Depotbank',
+		owner: null,
+		powerOfAttorney: 'Oma Inge'
+	},
+	{
+		key: 'tom',
+		name: 'Giro Tom',
+		kind: 'giro',
+		bank: 'Beispielbank',
+		owner: 'Tom',
+		powerOfAttorney: 'Anna, Ben'
+	},
+	{
+		key: 'mia',
+		name: 'Giro Mia',
+		kind: 'giro',
+		bank: 'Beispielbank',
+		owner: 'Mia',
+		powerOfAttorney: 'Anna, Ben'
+	}
 ];
 
 /** Startliste der Kategorien wie in Migration 0018 (E-9). */
@@ -197,6 +233,7 @@ export const FIXTURE_SECOND_MAIN: FixtureAccount = {
 	kind: 'giro',
 	bank: 'Direktbank',
 	owner: 'Ben',
+	powerOfAttorney: 'Anna',
 	isMain: true,
 	liquidity: true,
 	cycleStartDay: 15,

@@ -274,7 +274,7 @@ export function seedPensionFixture(
 		if (!r.ok) throw new Error(r.error);
 	}
 	const models = new Map(listSubsidyModels(db).map((m) => [m.key, m.id]));
-	const account = (name: string, owner: string, bank: string) => {
+	const account = (name: string, owner: string, bank: string, powerOfAttorney: string) => {
 		const r = createAccount(
 			db,
 			{
@@ -282,6 +282,7 @@ export function seedPensionFixture(
 				kind: 'pension',
 				bank,
 				ownerPersonId: persons.get(owner) ?? null,
+				powerOfAttorney,
 				description: '',
 				isMain: false,
 				liquidity: false,
@@ -300,7 +301,7 @@ export function seedPensionFixture(
 		const id = persons.get(name);
 		return id ? [{ personId: id, name, birthYear, untilYear: null }] : [];
 	};
-	const avd = account('Altersvorsorgedepot Anna', 'Anna', 'Fondsbank');
+	const avd = account('Altersvorsorgedepot Anna', 'Anna', 'Fondsbank', 'Ben');
 	const categories = seeded.categories;
 	const item = createItem(
 		db,
@@ -345,7 +346,7 @@ export function seedPensionFixture(
 	);
 	if (!contract.ok) throw new Error(contract.error);
 
-	const fruehstart = account('Frühstart Mia', 'Mia', 'Depotbank');
+	const fruehstart = account('Frühstart Mia', 'Mia', 'Depotbank', 'Anna, Ben');
 	const child = savePension(
 		db,
 		fruehstart,
