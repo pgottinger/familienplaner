@@ -25,6 +25,7 @@ Entstanden aus Issue #22; der Bestand wurde im Dezember 2026 an diese Regeln ang
 - **Titel/Zeilenfläche antippen = öffnen** (Detail- oder Bearbeiten-Seite). Ausnahme Einkaufsliste: dort ist Antippen = in den Wagen, weil das im Laden die einzige häufige Aktion ist.
 - Rechts höchstens **eine** sichtbare Zeilenaktion (z. B. Übernehmen). Weitere Aktionen (Bearbeiten, Löschen) liegen hinter dem Öffnen der Zeile.
 - Ausnahme Einkaufsliste: Da Antippen dort abhakt, braucht die Zeile Stift (inline bearbeiten) **und** Mülleimer (sofort löschen mit Rückgängig).
+- Ausnahme Finanzplan nach dem Kopieren: Posten, die vor der Version enden, haben drei Symbolknöpfe (Häkchen = übernehmen, Tauschpfeile = Nachfolger, ✕ = nicht übernehmen, mit Rückgängig), weil jeder Posten genau eine Entscheidung braucht. Symbolknöpfe immer 44 × 44 px mit `aria-label` und `title`, erklärt in der Hilfe.
 - Listen-Container: Klasse `ui-list` (abgerundete Karte mit Trennlinien) statt kopierter Klassenketten.
 
 ### Sortieren per Ziehen

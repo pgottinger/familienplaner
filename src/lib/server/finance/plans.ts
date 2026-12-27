@@ -736,8 +736,8 @@ export function reorderItem(
 }
 
 /**
- * Formular für einen Nachfolger (z. B. neues Gehalt): alle Werte des alten Postens, gültig
- * bis zum Ende der Version wie beim Übernehmen (`extendedValidTo`). Die Beträge bleiben leer
+ * Formular für einen Nachfolger (z. B. neues Gehalt): alle Werte des alten Postens, gültig ab
+ * Beginn der Version bis zu ihrem Ende wie beim Übernehmen (`extendedValidTo`). Die Beträge bleiben leer
  * und stehen als `defaults` grau im Feld; leer gespeichert gelten sie (`fillSuccessorDefaults`).
  */
 export function successorValues(
@@ -750,6 +750,7 @@ export function successorValues(
 			...old,
 			amount: '',
 			toAmount: old.toAmount.map(() => ''),
+			validFrom: version.validFrom,
 			validTo: extendedValidTo(version, version.state)
 		},
 		defaults: { amount: old.amount, toAmount: old.toAmount }
@@ -837,25 +838,43 @@ function rememberDeleted(db: Db, deleted: DeletedItem, now: Date): string {
 	return token;
 }
 
+type DeleteResult =
+	{ ok: true; deleted: DeletedItem; token: string } | { ok: false; error: string };
+
 /** Löscht einen Posten sofort und gibt zurück, was „Rückgängig“ braucht (US-21). */
-export function deleteItem(
-	db: Db,
-	id: string,
-	actor: Actor,
-	now = new Date()
-): { ok: true; deleted: DeletedItem; token: string } | { ok: false; error: string } {
+export function deleteItem(db: Db, id: string, actor: Actor, now = new Date()): DeleteResult {
+	return removeItem(db, id, actor, now, false);
+}
+
+/**
+ * Posten nicht in die Version übernehmen (Gegenstück zu `extendItem`): entfernt ihn nur aus
+ * dieser Version, mit „Rückgängig“ wie beim Löschen. Gilt er inzwischen (z. B. auf einem
+ * anderen Gerät übernommen), bleibt er stehen.
+ */
+export function skipItem(db: Db, id: string, actor: Actor, now = new Date()): DeleteResult {
+	return removeItem(db, id, actor, now, true);
+}
+
+function removeItem(db: Db, id: string, actor: Actor, now: Date, skip: boolean): DeleteResult {
 	const result = db.transaction(
 		(tx): { ok: true; deleted: DeletedItem } | { ok: false; error: string } => {
 			const item = getItem(tx, id);
 			if (!item) return { ok: false, error: 'Posten nicht gefunden.' };
-			if (versionLocked(tx, item.planId, now)) return { ok: false, error: LOCKED_ERROR };
+			const version = getVersion(tx, item.planId, now);
+			if (!version) return { ok: false, error: 'Version nicht gefunden.' };
+			if (version.state.locked) return { ok: false, error: LOCKED_ERROR };
+			if (skip && !endsBeforeVersion(item, version.validFrom)) {
+				return { ok: false, error: `„${item.name}“ gilt in dieser Version bereits.` };
+			}
 			tx.delete(finPlanItem).where(eq(finPlanItem.id, id)).run();
 			writeAudit(tx, {
 				actor,
 				action: 'delete',
 				entity: 'item',
 				entityId: id,
-				label: `Posten „${item.name}“ gelöscht`,
+				label: skip
+					? `Posten „${item.name}“ nicht in Version „${version.name}“ übernommen`
+					: `Posten „${item.name}“ gelöscht`,
 				at: now
 			});
 			return {

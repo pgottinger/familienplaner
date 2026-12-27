@@ -7,7 +7,8 @@ import {
 	listLoans,
 	loadPlanView,
 	reorderItem,
-	restoreDeletedItem
+	restoreDeletedItem,
+	skipItem
 } from '#lib/server/finance/index.ts';
 import { isUuid } from '#lib/server/finance/parse.ts';
 import { endsBeforeVersion, extendedValidTo } from '#lib/finance/plan.ts';
@@ -158,7 +159,9 @@ export const actions: Actions = {
 		if (!result.ok) return fail(409, { itemError: result.error });
 		notifyFinance();
 		// Nur Name und Schlüssel an den Browser: Die Werte merkt sich der Server (K-b).
-		return { deleted: { name: result.deleted.values.name, token: result.token } };
+		return {
+			deleted: { name: result.deleted.values.name, token: result.token, skipped: false }
+		};
 	},
 
 	/** Posten für den Zeitraum der Version übernehmen (Issue #154). */
@@ -170,6 +173,19 @@ export const actions: Actions = {
 		if (!result.ok) return fail(409, { itemError: result.error });
 		// Ergebnis steht an Ort und Stelle (Posten fällt aus dem Hinweis), daher keine Leiste.
 		if (result.changed) notifyFinance();
+	},
+
+	/** Posten nicht übernehmen: aus dieser Version entfernen, mit „Rückgängig“. */
+	skipItem: async (event) => {
+		const actor = requireFinance(event);
+		const id = formId(await event.request.formData(), 'id');
+		if (!id || !isUuid(id)) return fail(400, { itemError: 'Posten nicht gefunden.' });
+		const result = skipItem(db, id, actor);
+		if (!result.ok) return fail(409, { itemError: result.error });
+		notifyFinance();
+		return {
+			deleted: { name: result.deleted.values.name, token: result.token, skipped: true }
+		};
 	},
 
 	/** Posten innerhalb seiner Kategorie verschieben (Ziehen bzw. ↑↓ ohne JavaScript). */

@@ -120,6 +120,8 @@ export const icons = {
 		'M12 17h.01'
 	],
 	refresh: ['M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8', 'M21 3v5h-5'],
+	/** Ersetzen (Pfeile hin und her): Nachfolger für einen Posten. */
+	swap: ['m16 3 4 4-4 4', 'M20 7H4', 'm8 21-4-4 4-4', 'M4 17h16'],
 	grid: [
 		'M3 5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z',
 		'M3 9h18',
