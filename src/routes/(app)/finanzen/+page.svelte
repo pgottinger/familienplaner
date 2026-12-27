@@ -96,12 +96,14 @@
 						{#if data.plan.short.length}
 							<li>
 								<a
-									href="{planHref}?ansicht=konten"
+									href="{planHref}{data.plan.short.length === 1
+										? `?konto=${data.plan.short[0].id}`
+										: '#konten'}"
 									class="flex items-center gap-2 ui-alert-warning"
 								>
 									<span class="flex-1">
 										{data.plan.short.length === 1
-											? `1 Konto geht nicht auf: ${data.plan.short[0]}`
+											? `1 Konto geht nicht auf: ${data.plan.short[0].name}`
 											: `${data.plan.short.length} Konten gehen nicht auf`}
 									</span>
 									<Icon name="chevronRight" class="size-4" />
@@ -111,7 +113,7 @@
 						{#each data.plan.liquidity as l (l.accountId)}
 							<li>
 								<a
-									href="{planHref}?ansicht=verlauf"
+									href="{planHref}?ansicht=verlauf&konto={l.accountId}"
 									class="flex items-center gap-2 ui-alert-warning"
 								>
 									<span class="flex-1">
@@ -124,10 +126,7 @@
 						{/each}
 						{#if data.plan.uncertain}
 							<li>
-								<a
-									href="{planHref}?ansicht=kaskade#unsicher"
-									class="flex items-center gap-2 ui-alert-warning"
-								>
+								<a href="{planHref}#unsicher" class="flex items-center gap-2 ui-alert-warning">
 									<span class="flex-1">
 										{data.plan.uncertain === 1
 											? '1 Posten mit unsicherem Ende'

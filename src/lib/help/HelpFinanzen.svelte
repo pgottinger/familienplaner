@@ -6,7 +6,7 @@
 {#if key === 'uebersicht'}
 	<p>
 		Die Finanzen der Familie an einem Ort: der Monatsplan wie bisher in der Excel-Tabelle, mit
-		Kaskade, Konten als Spalten und Liquiditätsverlauf, dazu die Monatsstände der Konten mit
+		Kaskade, Posten je Kategorie und Liquiditätsverlauf, dazu die Monatsstände der Konten mit
 		Sparplan, die Kredite mit Tilgungsplan und die geförderte Altersvorsorge mit erwarteten Zulagen.
 	</p>
 	<ul>
@@ -72,9 +72,23 @@
 	</p>
 	<ul>
 		<li>
-			<strong>Kaskade:</strong> Aus Sicht der Hauptkonten der Version: Einnahmen, abzüglich der
-			Kategorie „Laufende Kosten“ (Daueraufträge auf die Kostenkonten), abzüglich „Sparen“,
-			abzüglich aller übrigen Posten, die direkt von einem Hauptkonto abgehen =
+			<strong>Liste:</strong> Die Posten stehen nach Kategorie; ein Tipp auf den Namen einer Kategorie
+			klappt sie auf oder zu. Unter jedem Posten steht, von welchem Konto er abgeht, bei Umbuchungen auch
+			wohin (Hauptgiro → Tagesgeld). Die Suche findet Posten, Kategorien und Konten.
+		</li>
+		<li>
+			<strong>Konten:</strong> Neben den Posten (am Handy darüber) steht je Konto, was im Monat bleibt;
+			ein Kostenkonto sollte knapp über null liegen. Ein Tipp zeigt nur die Posten dieses Kontos mit Eingang
+			und Ausgang, ein zweiter oder das ✕ zeigt wieder alle.
+		</li>
+		<li>
+			<strong>Umbuchung, wird unten ausgegeben:</strong> Dieses Geld wechselt nur auf ein Kostenkonto.
+			Wofür es ausgegeben wird, steht in den Kategorien darunter – nicht doppelt zählen.
+		</li>
+		<li>
+			<strong>So geht der Monat auf</strong> (Kaskade): Aus Sicht der Hauptkonten der Version:
+			Einnahmen, abzüglich der Kategorie „Laufende Kosten“ (Daueraufträge auf die Kostenkonten),
+			abzüglich „Sparen“, abzüglich aller übrigen Posten, die direkt von einem Hauptkonto abgehen =
 			<strong>frei verfügbar</strong>. Welche Stufe ein Posten hat, bestimmt seine Kategorie.
 		</li>
 		<li>
@@ -88,14 +102,9 @@
 			eines Blocks lässt Umbuchungen zwischen Hauptkonten weg.
 		</li>
 		<li>
-			<strong>Tabelle</strong> (ab Tablet): wie die Excel-Tabelle, jedes Konto eine Spalte. Die
-			Zeile
-			<strong>Gesamt</strong> ist die Veränderung je Konto im Monat; ein Kostenkonto sollte knapp über
-			null liegen. Ein Tipp auf den Namen eines Blocks klappt ihn zu und zeigt nur seine Summen.
-		</li>
-		<li>
-			<strong>Konten:</strong> Eingang, Ausgang und Saldo je Konto, darunter die Umbuchungen zwischen
-			den Konten.
+			<strong>Tabelle</strong> (ab Tablet): jedes Konto eine Spalte, je Kategorie eine Zeile mit den
+			Summen; ein Tipp auf den Namen zeigt ihre Posten. Konten ohne Buchung sind ausgeblendet,
+			<strong>Alle zeigen</strong> blendet sie ein. Die letzte Zeile zeigt, was je Konto übrig bleibt.
 		</li>
 		<li>
 			<strong>Verlauf:</strong> Der Stand des Kontos vom Gehaltstag bis zum Vortag des nächsten Gehalts;
@@ -123,10 +132,9 @@
 			Version an.
 		</li>
 		<li>
-			<strong>Reihenfolge:</strong> Am Griff links ziehen verschiebt einen Posten innerhalb seiner Kategorie
-			(in der Kaskade im aufgeklappten Block, in der Tabelle in der Zeile). Mit der Tastatur am Griff
-			Pfeil hoch/runter. In eine andere Kategorie wechselt er nur über das Formular. Gesperrte Versionen
-			lassen sich nicht umsortieren.
+			<strong>Reihenfolge:</strong> <strong>Sortieren</strong> über der Liste zeigt Griffe. Am Griff ziehen
+			(oder Pfeil hoch/runter auf der Tastatur) verschiebt einen Posten innerhalb seiner Kategorie. In
+			eine andere Kategorie wechselt er nur über das Formular. Gesperrte Versionen lassen sich nicht umsortieren.
 		</li>
 		<li>
 			<strong>Nach dem Kopieren:</strong> Posten, deren Gültigkeit vor der Version endet (z. B. „bis

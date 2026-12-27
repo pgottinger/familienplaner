@@ -44,7 +44,9 @@ export const load: PageServerLoad = (event) => {
 							}))
 						: []
 			},
-			short: view.columns.filter((a) => (view.totals.get(a.id)?.net ?? 0) < 0).map((a) => a.name),
+			short: view.columns
+				.filter((a) => (view.totals.get(a.id)?.net ?? 0) < 0)
+				.map((a) => ({ id: a.id, name: a.name })),
 			uncertain: view.uncertain.length,
 			liquidity: view.liquidity
 				.filter((l) => l.result.min < l.result.bufferCents || l.result.min < 0)

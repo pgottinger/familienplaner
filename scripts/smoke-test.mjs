@@ -1009,12 +1009,27 @@ try {
 				}
 			});
 			expect(item.status === 303, `Posten: Status ${item.status}`);
-			for (const ansicht of ['kaskade', 'tabelle', 'konten', 'verlauf']) {
+			for (const ansicht of ['liste', 'tabelle', 'verlauf']) {
 				const res = await request(`/finanzen/plan?version=${versionId}&ansicht=${ansicht}`);
 				const html = await res.text();
 				expect(res.status === 200, `${ansicht}: Status ${res.status}`);
 				expect(html.includes('3.420,00'), `${ansicht}: Betrag fehlt`);
 			}
+			// Adressen von vor #184 führen zur Liste, die Version bleibt.
+			const old = await request(`/finanzen/plan?version=${versionId}&ansicht=konten`);
+			const target = old.headers.get('location');
+			expect(
+				old.status === 303 && target === `/finanzen/plan?version=${versionId}#konten`,
+				`Alte Ansicht: ${old.status} ${target}`
+			);
+			const found = async (query) =>
+				// Als Text im Markup: In den Daten der Seite steht der Posten immer.
+				(await (await request(`/finanzen/plan?version=${versionId}&${query}`)).text()).includes(
+					'>Gehalt Smoke<'
+				);
+			expect(await found(`konto=${accountId}`), 'Kontofilter: Posten fehlt');
+			expect(await found('suche=smoke'), 'Suche: Posten fehlt');
+			expect(!(await found('suche=gibtsnicht')), 'Suche filtert nicht');
 			const plan = await (await request(`/finanzen/plan?version=${versionId}`)).text();
 			const itemId = firstId(plan, '/finanzen/plan/posten/');
 			Object.assign(ids, { version: versionId, planItem: itemId, account: accountId });
