@@ -4,7 +4,7 @@
 	import BackLink from '#lib/components/BackLink.svelte';
 	import Icon from '#lib/components/Icon.svelte';
 	import { formatEuro } from '#lib/finance/money.ts';
-	import { monthLabel } from '#lib/finance/months.ts';
+	import { monthLabel, monthShort } from '#lib/finance/months.ts';
 	import type { PageProps } from './$types';
 
 	let { data, form }: PageProps = $props();
@@ -27,7 +27,10 @@
 <div class="max-w-xl space-y-4">
 	<div>
 		<BackLink href={accountHref}>{data.account.name}</BackLink>
-		<h2 class="mt-1 text-2xl font-bold">{monthLabel(data.month)}</h2>
+		<h2 class="mt-1 text-2xl font-bold">
+			Stand {monthShort(data.month)}
+			{data.exists ? 'bearbeiten' : 'eintragen'}
+		</h2>
 		<p class="text-sm text-slate-600 dark:text-slate-400">
 			{[
 				data.previous !== null ? `Vormonat ${formatEuro(data.previous)}` : 'Vormonat –',
@@ -112,6 +115,9 @@
 		>
 			<input type="hidden" name="month" value={data.month} />
 			<input type="hidden" name="loaded" value={data.values.loaded} />
+			<p class="text-sm text-slate-600 dark:text-slate-400">
+				Löscht den Stand dieses Monats mit Einzahlung und Kommentar.
+			</p>
 			<button type="submit" class="ui-btn-danger w-full">
 				<Icon name="trash" class="size-5" /> Stand löschen
 			</button>

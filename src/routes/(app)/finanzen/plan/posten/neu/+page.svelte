@@ -6,14 +6,14 @@
 	import Toast from '#lib/components/Toast.svelte';
 	import BackLink from '#lib/components/BackLink.svelte';
 	import ItemForm from '#lib/components/finance/ItemForm.svelte';
+	import { planQuery } from '#lib/finance/plan-links.ts';
 	import type { PageProps } from './$types';
 
 	let { data, form }: PageProps = $props();
-	// Version im Ziel der Actions behalten (sonst fiele die Seite auf die geltende zurück).
+	// Version und Filter behalten (sonst fiele die Seite auf die geltende Version zurück).
+	const query = $derived(planQuery(data.version.id, page.url.searchParams));
 	const action = (name: string) =>
-		data.predecessor
-			? `?nachfolger=${data.predecessor.id}&/${name}`
-			: `?version=${data.version.id}&/${name}`;
+		data.predecessor ? `${query}&nachfolger=${data.predecessor.id}&/${name}` : `${query}&/${name}`;
 
 	// Nach „Anlegen und nächster“: Meldung einmal zeigen und `?angelegt=` aus der Adresse
 	// nehmen (Review N-3), damit Neuladen oder Teilen sie nicht wiederholt.
@@ -40,7 +40,7 @@
 
 <div class="max-w-xl space-y-4 lg:max-w-5xl">
 	<div>
-		<BackLink href="{resolve('/(app)/finanzen/plan')}?version={data.version.id}">Plan</BackLink>
+		<BackLink href="{resolve('/(app)/finanzen/plan')}{query}">Plan {data.version.name}</BackLink>
 		{#if data.predecessor}
 			<h2 class="mt-1 text-2xl font-bold">Nachfolger für „{data.predecessor.name}“</h2>
 			<p class="mt-1 text-sm text-slate-600 dark:text-slate-400">

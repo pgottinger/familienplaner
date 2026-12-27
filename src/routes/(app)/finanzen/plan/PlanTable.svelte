@@ -19,10 +19,21 @@
 		allOpen: boolean;
 		/** Adresse der Tabelle mit diesen beiden Schaltern. */
 		tableHref: (allAccounts: boolean, allOpen: boolean) => string;
+		/** Seite eines Postens, mit Ansicht und Filter für den Rückweg. */
+		itemHref: (id: string) => string;
+		successorHref: (id: string) => string;
 		action: (name: string) => string;
 	}
 
-	let { plan: p, allAccounts, allOpen, tableHref, action }: Props = $props();
+	let {
+		plan: p,
+		allAccounts,
+		allOpen,
+		tableHref,
+		itemHref,
+		successorHref,
+		action
+	}: Props = $props();
 
 	const used = $derived(usedAccounts(p.columns, p.totals));
 	const cols = $derived(allAccounts ? p.columns : used);
@@ -41,7 +52,6 @@
 	const joint = (values: Record<string, number | undefined>) =>
 		p.mains.reduce((s, m) => s + (values[m.id] ?? 0), 0);
 	const net = $derived(Object.fromEntries(p.columns.map((a) => [a.id, p.totals[a.id]?.net ?? 0])));
-	const itemHref = (id: string) => resolve('/(app)/finanzen/plan/posten/[id]', { id });
 	const STICKY = 'sticky left-0 text-left';
 </script>
 
@@ -149,7 +159,7 @@
 									</span>{/if}
 								{#if !r.active}<span class="ml-1 text-xs">nicht gültig</span>{/if}
 								{#if r.ended}<span class="ml-1 inline-block align-middle">
-										<EndedActions item={r} until={p.version.extendTo} {action} />
+										<EndedActions item={r} until={p.version.extendTo} {action} {successorHref} />
 									</span>{/if}
 							</th>
 							{@render cells(r.monthly, 'py-1.5')}

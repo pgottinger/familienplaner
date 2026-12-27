@@ -10,9 +10,17 @@
 		persons: { id: string; name: string }[];
 		loaded?: string;
 		action?: string;
+		submitLabel?: string;
 	}
 
-	let { values, errors, persons, loaded = '', action = '?/save' }: Props = $props();
+	let {
+		values,
+		errors,
+		persons,
+		loaded = '',
+		action = '?/save',
+		submitLabel = 'Speichern'
+	}: Props = $props();
 	const statutory = $derived(values.kind === 'statutory');
 	const err = (key: string) => (errors[key] ? `income-${key}-error` : undefined);
 </script>
@@ -195,5 +203,5 @@
 			{@render fieldError('note')}
 		</div>
 	</div>
-	<button type="submit" class="ui-btn-primary w-full">Speichern</button>
+	<button type="submit" class="ui-btn-primary w-full">{submitLabel}</button>
 </form>

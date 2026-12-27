@@ -66,7 +66,8 @@
 			role="status"
 			class="flex min-h-13 w-full max-w-md items-center gap-3 rounded-xl bg-slate-900 py-2 pr-2 pl-4 text-white shadow-lg dark:bg-slate-100 dark:text-slate-900"
 		>
-			<span class="min-w-0 flex-1 truncate">{message}</span>
+			<!-- Umbrechen statt abschneiden: „… gelöscht“ steht am Ende und muss lesbar bleiben. -->
+			<span class="min-w-0 flex-1 break-words">{message}</span>
 			{#if undo}
 				<form method="POST" action={undo.action} use:enhance={onSubmit}>
 					{#each entries as [name, value], i (i)}

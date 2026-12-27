@@ -51,7 +51,7 @@
 		</a>
 	</div>
 
-	<div class="grid items-start gap-4 lg:grid-cols-2">
+	<div class="grid grid-cols-1 items-start gap-4 lg:grid-cols-2">
 		{#if data.versions.length === 0}
 			<div class="ui-empty">Noch keine Version. Die erste Version beginnt meist im Januar.</div>
 		{:else}
@@ -151,9 +151,9 @@
 					<thead>
 						<tr class="text-slate-600 dark:text-slate-400">
 							<th scope="col" class="py-1 text-left font-medium">Kaskade je Monat</th>
-							<th scope="col" class="py-1 pl-3 text-right font-medium">{c.from}</th>
-							<th scope="col" class="py-1 pl-3 text-right font-medium">{c.to}</th>
-							<th scope="col" class="py-1 pl-3 text-right font-medium">Änderung</th>
+							<th scope="col" class="py-1 pl-2 text-right font-medium sm:pl-3">{c.from}</th>
+							<th scope="col" class="py-1 pl-2 text-right font-medium sm:pl-3">{c.to}</th>
+							<th scope="col" class="py-1 pl-2 text-right font-medium sm:pl-3">Änderung</th>
 						</tr>
 					</thead>
 					<tbody class="divide-y divide-slate-200 dark:divide-slate-800">
@@ -161,14 +161,16 @@
 							{@const strong =
 								row.key === 'afterRunning' || row.key === 'afterSaving' || row.key === 'free'}
 							<tr class={strong ? 'font-semibold' : ''}>
-								<th scope="row" class="py-1.5 text-left font-[inherit]">{CASCADE[row.key]}</th>
-								<td class="py-1.5 pl-3 text-right whitespace-nowrap">
+								<th scope="row" class="py-1.5 text-left font-[inherit] break-words hyphens-auto">
+									{CASCADE[row.key]}
+								</th>
+								<td class="py-1.5 pl-2 text-right whitespace-nowrap sm:pl-3">
 									{row.before === null ? '–' : formatEuro(row.before, { symbol: false })}
 								</td>
-								<td class="py-1.5 pl-3 text-right whitespace-nowrap">
+								<td class="py-1.5 pl-2 text-right whitespace-nowrap sm:pl-3">
 									{row.after === null ? '–' : formatEuro(row.after, { symbol: false })}
 								</td>
-								<td class="py-1.5 pl-3 text-right whitespace-nowrap">
+								<td class="py-1.5 pl-2 text-right whitespace-nowrap sm:pl-3">
 									{row.before === null || row.after === null || row.after === row.before
 										? ''
 										: formatEuro(row.after - row.before, { symbol: false, plus: true })}
@@ -180,13 +182,13 @@
 								<th scope="row" class="py-1.5 pl-3 text-left font-normal">
 									frei {row.name}
 								</th>
-								<td class="py-1.5 pl-3 text-right whitespace-nowrap">
+								<td class="py-1.5 pl-2 text-right whitespace-nowrap sm:pl-3">
 									{row.before === null ? '–' : formatEuro(row.before, { symbol: false })}
 								</td>
-								<td class="py-1.5 pl-3 text-right whitespace-nowrap">
+								<td class="py-1.5 pl-2 text-right whitespace-nowrap sm:pl-3">
 									{row.after === null ? '–' : formatEuro(row.after, { symbol: false })}
 								</td>
-								<td class="py-1.5 pl-3 text-right whitespace-nowrap">
+								<td class="py-1.5 pl-2 text-right whitespace-nowrap sm:pl-3">
 									{row.before === null || row.after === null || row.after === row.before
 										? ''
 										: formatEuro(row.after - row.before, { symbol: false, plus: true })}

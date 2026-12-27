@@ -8,6 +8,7 @@ import {
 	readItemValues,
 	updateItem
 } from '#lib/server/finance/index.ts';
+import { planBlockHash, planQuery } from '#lib/finance/plan-links.ts';
 import { isUuid } from '#lib/server/finance/parse.ts';
 import { itemFormOptions, notifyFinance, requireFinance } from '../../../shared.server.ts';
 import type { Actions, PageServerLoad } from './$types';
@@ -48,6 +49,10 @@ export const actions: Actions = {
 		const result = updateItem(db, item.id, fields, actor);
 		if (!result.ok) return fail(409, { values, errors: { form: result.error } });
 		notifyFinance();
-		redirect(303, `/finanzen/plan?version=${item.planId}`);
+		const from = event.url.searchParams;
+		redirect(
+			303,
+			`/finanzen/plan${planQuery(item.planId, from)}${planBlockHash(from, fields.categoryId)}`
+		);
 	}
 };

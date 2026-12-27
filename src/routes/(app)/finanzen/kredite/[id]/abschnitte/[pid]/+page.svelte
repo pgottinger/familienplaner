@@ -20,7 +20,9 @@
 <div class="max-w-xl space-y-4">
 	<div>
 		<BackLink href={listHref}>Anschlussfinanzierung</BackLink>
-		<h2 class="mt-1 text-2xl font-bold">Abschnitt ab {monthShort(data.values.fromMonth)}</h2>
+		<h2 class="mt-1 text-2xl font-bold">
+			Abschnitt ab {monthShort(data.values.fromMonth)} bearbeiten
+		</h2>
 	</div>
 	{#key data.values.loaded}
 		<PeriodForm
@@ -42,6 +44,9 @@
 		{#if form && 'deleteError' in form && form.deleteError}
 			<p role="alert" class="ui-alert-error">{form.deleteError}</p>
 		{/if}
+		<p class="text-sm text-slate-600 dark:text-slate-400">
+			Löscht den Abschnitt aus dem Tilgungsplan.
+		</p>
 		<button type="submit" class="ui-btn-danger w-full">
 			<Icon name="trash" class="size-5" /> Abschnitt löschen
 		</button>

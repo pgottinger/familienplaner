@@ -32,19 +32,20 @@
 </svelte:head>
 
 <div class="max-w-xl space-y-4">
-	<div class="flex items-start justify-between gap-2">
-		<div>
-			<BackLink href={resolve('/(app)/finanzen/kredite/[id]', { id: data.loan.id })}>
-				{data.loan.name}
-			</BackLink>
-			<h2 class="mt-1 text-xl font-bold sm:text-2xl">Anschlussfinanzierung</h2>
+	<div>
+		<BackLink href={resolve('/(app)/finanzen/kredite/[id]', { id: data.loan.id })}>
+			{data.loan.name}
+		</BackLink>
+		<!-- Passt beides nicht nebeneinander, rutscht der Knopf unter die Überschrift. -->
+		<div class="mt-1 flex flex-wrap items-center justify-between gap-2">
+			<h2 class="text-2xl font-bold">Anschlussfinanzierung</h2>
+			<a
+				href={resolve('/(app)/finanzen/kredite/[id]/abschnitte/neu', { id: data.loan.id })}
+				class="ui-btn-primary py-2"
+			>
+				<Icon name="plus" class="size-5" /> Abschnitt
+			</a>
 		</div>
-		<a
-			href={resolve('/(app)/finanzen/kredite/[id]/abschnitte/neu', { id: data.loan.id })}
-			class="mt-6 ui-btn-primary py-2"
-		>
-			<Icon name="plus" class="size-5" /> Abschnitt
-		</a>
 	</div>
 
 	{#if form && 'partError' in form && form.partError}

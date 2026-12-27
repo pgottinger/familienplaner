@@ -23,7 +23,7 @@
 	<div>
 		<BackLink href={resolve('/(app)/finanzen/rente/regelwerte')}>Regelwerte</BackLink>
 		<h2 class="mt-1 text-2xl font-bold">
-			{data.isNew ? `Neue Fassung ab ${data.year}` : `Fassung ${data.year}`}
+			{data.isNew ? `Neue Fassung ab ${data.year}` : `Fassung ${data.year} bearbeiten`}
 		</h2>
 		{#if data.isNew}
 			<p class="text-sm text-slate-600 dark:text-slate-400">

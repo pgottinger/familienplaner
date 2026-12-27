@@ -7,7 +7,6 @@
 -->
 <script lang="ts">
 	import { enhance } from '$app/forms';
-	import { resolve } from '$app/paths';
 	import Icon from '#lib/components/Icon.svelte';
 	import { monthShort } from '#lib/finance/months.ts';
 
@@ -17,9 +16,11 @@
 		until: string;
 		/** Adresse einer Action der Plan-Seite. */
 		action: (name: string) => string;
+		/** Formular für den Nachfolger, mit Ansicht und Filter für den Rückweg. */
+		successorHref: (id: string) => string;
 	}
 
-	let { item, until, action }: Props = $props();
+	let { item, until, action, successorHref }: Props = $props();
 	/** Nur Symbole, 44 × 44 px. */
 	const BTN = 'flex size-11 items-center justify-center rounded-lg';
 </script>
@@ -36,8 +37,9 @@
 			<Icon name="check" class="size-5" strokeWidth={2.5} />
 		</button>
 	</form>
+	<!-- eslint-disable svelte/no-navigation-without-resolve -- Pfad aus resolve() der Seite -->
 	<a
-		href="{resolve('/(app)/finanzen/plan/posten/neu')}?nachfolger={item.id}"
+		href={successorHref(item.id)}
 		class={[BTN, 'text-sky-700 hover:bg-sky-50 dark:text-sky-400 dark:hover:bg-sky-950']}
 		aria-label="Nachfolger für „{item.name}“ anlegen"
 		title="Nachfolger anlegen (neuer Posten mit diesen Werten ersetzt den bisherigen)"

@@ -1,12 +1,18 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
+	import { page } from '$app/state';
 	import BackLink from '#lib/components/BackLink.svelte';
 	import Icon from '#lib/components/Icon.svelte';
 	import ItemForm from '#lib/components/finance/ItemForm.svelte';
+	import { planBlockHash, planQuery } from '#lib/finance/plan-links.ts';
 	import type { PageProps } from './$types';
 
 	let { data, form }: PageProps = $props();
-	const planHref = $derived(`${resolve('/(app)/finanzen/plan')}?version=${data.version.id}`);
+	// Zurück in dieselbe Ansicht mit Filter, aus der man kam.
+	const planHref = $derived(
+		resolve('/(app)/finanzen/plan') + planQuery(data.version.id, page.url.searchParams)
+	);
+	const blockHash = $derived(planBlockHash(page.url.searchParams, data.values.categoryId));
 </script>
 
 <svelte:head>
@@ -15,8 +21,10 @@
 
 <div class="max-w-xl space-y-4 lg:max-w-5xl">
 	<div>
-		<BackLink href={planHref}>Plan {data.version.name}</BackLink>
-		<h2 class="mt-1 text-2xl font-bold">{data.values.name}</h2>
+		<BackLink href="{planHref}{blockHash}">Plan {data.version.name}</BackLink>
+		<h2 class="mt-1 text-2xl font-bold">
+			{data.values.name}{data.version.locked ? '' : ' bearbeiten'}
+		</h2>
 	</div>
 	{#if data.version.locked}
 		<p class="ui-alert-warning">
