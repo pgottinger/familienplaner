@@ -6,7 +6,9 @@
 	import Toast from '#lib/components/Toast.svelte';
 	import RatingButtons from '#lib/components/RatingButtons.svelte';
 	import RatingList from '#lib/components/RatingList.svelte';
+	import { actionUrl } from '#lib/chores/links.ts';
 	import { relativeDay, shortDate } from '#lib/calendar/format.ts';
+	import { keepQuery, RECIPE_FILTER } from '#lib/keep-query.ts';
 	import { live } from '#lib/live.svelte.ts';
 	import { planDayLabel } from '#lib/meals/format.ts';
 	import { formatQuantity } from '#lib/meals/ingredients.ts';
@@ -17,6 +19,8 @@
 	let { data, form }: PageProps = $props();
 	live('meals');
 
+	/** Suche und Tags der Liste, aus der man kam. */
+	const query = $derived(keepQuery(page.url.searchParams, RECIPE_FILTER));
 	const r = $derived(data.recipe);
 	const steps = $derived(splitSteps(r.instructions));
 	// Nur http(s)-Links ausgeben, auch bei Altdaten (Prüfung beim Speichern in validate.ts).
@@ -52,11 +56,11 @@
 >
 	<div class="order-1 space-y-5 lg:col-span-2 lg:row-start-1">
 		<div>
-			<BackLink href={resolve('/(app)/essen/rezepte')}>Rezepte</BackLink>
+			<BackLink href="{resolve('/(app)/essen/rezepte')}{query}">Rezepte</BackLink>
 			<div class="mt-1 flex items-start justify-between gap-3">
 				<h2 class="min-w-0 text-2xl font-bold break-words">{r.title}</h2>
 				<a
-					href={resolve('/(app)/essen/rezepte/[id]/bearbeiten', { id: r.id })}
+					href="{resolve('/(app)/essen/rezepte/[id]/bearbeiten', { id: r.id })}{query}"
 					class="ui-btn-secondary shrink-0 px-3 py-2 text-sm"
 				>
 					<Icon name="pencil" class="size-4" />
@@ -91,7 +95,7 @@
 
 	<div class="contents lg:col-start-1 lg:row-start-2 lg:flex lg:flex-col lg:gap-5">
 		<!-- Auf den Plan setzen -->
-		<form method="POST" action="?/plan" class="order-2 space-y-2 ui-card">
+		<form method="POST" action={actionUrl(query, 'plan')} class="order-2 space-y-2 ui-card">
 			<label for="plan-date" class={sectionTitle}>Auf den Plan</label>
 			{#if data.upcoming.length > 0}
 				<p class="ui-hint">
@@ -119,7 +123,7 @@
 				{data.device ? 'Wie war’s?' : 'Wie fandest du es?'}
 			</h3>
 			<RatingButtons
-				action="?/rate"
+				action={actionUrl(query, 'rate')}
 				current={data.myRating}
 				recipeId={r.id}
 				device={!!data.device}

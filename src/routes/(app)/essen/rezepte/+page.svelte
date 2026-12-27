@@ -9,6 +9,7 @@
 	import EssenTabs from '#lib/components/EssenTabs.svelte';
 	import Icon from '#lib/components/Icon.svelte';
 	import { shortDate } from '#lib/calendar/format.ts';
+	import { keepQuery, RECIPE_FILTER } from '#lib/keep-query.ts';
 	import { live } from '#lib/live.svelte.ts';
 	import { filterRecipes } from '#lib/meals/search.ts';
 	import type { PageProps } from './$types';
@@ -20,16 +21,21 @@
 	let q = $state(data.q);
 	const shown = $derived(filterRecipes(data.recipes, q, data.selectedTags));
 
+	/** Suche und Tags als Query, auch für die Seiten der Rezepte, damit der Rückweg passt. */
+	function filterQuery(tags: string[]): string {
+		const params = new SvelteURLSearchParams();
+		if (q) params.set('q', q);
+		for (const t of tags) params.append('tag', t);
+		return keepQuery(params, RECIPE_FILTER);
+	}
+	const query = $derived(filterQuery(data.selectedTags));
+
 	/** Link mit geändertem Tag-Filter; die Suche bleibt erhalten. */
 	function tagHref(tag: string): string {
 		const tags = data.selectedTags.includes(tag)
 			? data.selectedTags.filter((t) => t !== tag)
 			: [...data.selectedTags, tag];
-		const params = new SvelteURLSearchParams();
-		if (q) params.set('q', q);
-		for (const t of tags) params.append('tag', t);
-		const query = params.toString();
-		return resolve('/(app)/essen/rezepte') + (query ? `?${query}` : '');
+		return resolve('/(app)/essen/rezepte') + filterQuery(tags);
 	}
 
 	// Suchbegriff in der Adresse mitführen (für Zurück und Tag-Links), ohne neu zu laden.
@@ -62,7 +68,7 @@
 
 	<div class="flex items-center justify-between gap-3">
 		<h2 class="text-2xl font-bold">Rezepte</h2>
-		<a href={resolve('/(app)/essen/rezepte/neu')} class="ui-btn-primary py-2 text-sm">
+		<a href="{resolve('/(app)/essen/rezepte/neu')}{query}" class="ui-btn-primary py-2 text-sm">
 			<Icon name="plus" class="size-5" />
 			Neues Rezept
 		</a>
@@ -137,7 +143,7 @@
 					class="lg:mb-3 lg:break-inside-avoid lg:overflow-hidden lg:rounded-2xl lg:border lg:border-slate-200 lg:bg-white lg:shadow-sm lg:dark:border-slate-800 lg:dark:bg-slate-900"
 				>
 					<a
-						href={resolve('/(app)/essen/rezepte/[id]', { id: r.id })}
+						href="{resolve('/(app)/essen/rezepte/[id]', { id: r.id })}{query}"
 						class="flex min-h-14 items-center gap-3 px-4 py-3 hover:bg-slate-50 dark:hover:bg-slate-800"
 					>
 						<span class="min-w-0 flex-1">

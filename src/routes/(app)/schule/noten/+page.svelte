@@ -30,7 +30,7 @@
 
 <!-- eslint-disable svelte/no-navigation-without-resolve -- Pfade aus resolve(), nur Query ergänzt -->
 <div class="mx-auto max-w-xl space-y-5">
-	<SchuleTabs active="noten" />
+	<SchuleTabs active="noten" child={data.child?.id} />
 
 	{#if !data.child}
 		<div class="space-y-2 ui-empty">
