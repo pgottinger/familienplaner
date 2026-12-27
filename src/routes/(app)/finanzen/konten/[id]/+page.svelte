@@ -163,7 +163,7 @@
 </svelte:head>
 
 <!-- Ab Desktop-Breite über die ganze Breite: links Stand und Diagramm, rechts Sparplan und Monate. -->
-<div class="mx-auto max-w-xl space-y-4 lg:max-w-none">
+<div class="space-y-4">
 	<div class="flex items-start justify-between gap-2">
 		<div class="min-w-0">
 			<BackLink href={resolve('/(app)/finanzen/konten')}>Konten</BackLink>

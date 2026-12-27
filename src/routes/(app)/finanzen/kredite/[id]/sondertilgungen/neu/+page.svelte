@@ -11,7 +11,7 @@
 	<title>Neue Sondertilgung · {data.loan.name} · Finanzen · Familienplaner</title>
 </svelte:head>
 
-<div class="mx-auto max-w-xl space-y-4">
+<div class="max-w-xl space-y-4">
 	<div>
 		<BackLink href={resolve('/(app)/finanzen/kredite/[id]/sondertilgungen', { id: data.loan.id })}>
 			Sondertilgungen

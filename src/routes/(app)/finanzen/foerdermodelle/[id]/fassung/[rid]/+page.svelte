@@ -13,7 +13,7 @@
 	<title>Fassung ab {data.fromYear} · {data.model.name} · Finanzen · Familienplaner</title>
 </svelte:head>
 
-<div class="mx-auto max-w-xl space-y-4">
+<div class="max-w-xl space-y-4">
 	<div>
 		<BackLink href={modelHref}>{data.model.name}</BackLink>
 		<h2 class="mt-1 text-2xl font-bold">Fassung ab {data.fromYear}</h2>

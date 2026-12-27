@@ -169,7 +169,7 @@
 	</li>
 {/snippet}
 
-<div class={['mx-auto max-w-xl space-y-4', r && 'lg:max-w-5xl']}>
+<div class="space-y-4">
 	<FinanzTabs active="rente" />
 	<h2 class="text-2xl font-bold">Rente</h2>
 

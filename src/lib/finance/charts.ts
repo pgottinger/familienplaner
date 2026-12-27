@@ -42,17 +42,33 @@ export interface LiquidityChart {
 	y: (cents: number) => number;
 	/** Treppenlinie: Der Stand gilt bis zum nächsten Buchungstag, dann bis zum rechten Rand. */
 	path: string;
+	/** Runde Werte der Achse, die im Bereich liegen (0 immer dabei). */
+	yTicks: number[];
 	/** Indizes der beschrifteten Punkte (ohne Überlappung, der letzte immer). */
 	labelled: number[];
 	/** Index des tiefsten Stands (-1, wenn er nicht in der Reihe liegt). */
 	minIndex: number;
 }
 
-/** Mindestabstand zweier Beschriftungen; zum rechtsbündigen letzten mehr Platz. */
+/** Mindestabstand zweier Beschriftungen (Schrift 10); zum rechtsbündigen letzten mehr Platz. */
 const LABEL_GAP = 34;
 const LABEL_GAP_LAST = 52;
 
-export function liquidityChart(input: LiquidityChartInput, frame: ChartFrame): LiquidityChart {
+/**
+ * Zeichenfläche des Verlaufs in echten Pixeln wie `savingsFrame`: Schrift und Linien wachsen
+ * nicht mit. Links Platz für die Beträge, Höhe 35 % der Breite (150 bis 320).
+ */
+export function liquidityFrame(measured: number): { frame: ChartFrame; fs: number } {
+	const { frame, fs } = savingsFrame(measured);
+	const height = Math.round(Math.min(320, Math.max(150, frame.width * 0.35)));
+	return { frame: { ...frame, height }, fs };
+}
+
+export function liquidityChart(
+	input: LiquidityChartInput,
+	frame: ChartFrame,
+	fs = 10
+): LiquidityChart {
 	const series = [
 		{ date: input.start, balance: input.startCents },
 		...input.days,
@@ -77,7 +93,7 @@ export function liquidityChart(input: LiquidityChartInput, frame: ChartFrame): L
 	const labelled: number[] = [];
 	let last = -Infinity;
 	for (let i = series.length - 1; i >= 1; i--) {
-		const gap = labelled.length === 1 ? LABEL_GAP_LAST : LABEL_GAP;
+		const gap = ((labelled.length === 1 ? LABEL_GAP_LAST : LABEL_GAP) * fs) / 10;
 		if (i === series.length - 1 || last - x(i) >= gap) {
 			labelled.push(i);
 			last = x(i);
@@ -88,7 +104,12 @@ export function liquidityChart(input: LiquidityChartInput, frame: ChartFrame): L
 	// Tiefster Stand erst durch Posten ohne Tag: liegt am Zyklusende, also am letzten Punkt.
 	if (minIndex < 0) minIndex = series.findLastIndex((p) => p.balance === input.min);
 
-	return { series, top, bottom, x, y, path, labelled, minIndex };
+	const step = top > bottom ? niceStep(top - bottom, 4) : 0;
+	const yTicks = [0];
+	for (let v = step; step && v <= top; v += step) yTicks.push(v);
+	for (let v = -step; step && v >= bottom; v -= step) yTicks.unshift(v);
+
+	return { series, top, bottom, x, y, path, yTicks, labelled, minIndex };
 }
 
 // --- Ist und Soll eines Sparkontos -------------------------------------------

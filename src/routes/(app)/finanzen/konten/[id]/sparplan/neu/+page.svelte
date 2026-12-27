@@ -11,7 +11,7 @@
 	<title>Neuer Abschnitt · {data.account.name} · Finanzen · Familienplaner</title>
 </svelte:head>
 
-<div class="mx-auto max-w-xl space-y-4">
+<div class="max-w-xl space-y-4">
 	<div>
 		<BackLink href={resolve('/(app)/finanzen/konten/[id]/sparplan', { id: data.account.id })}>
 			Sparplan {data.account.name}

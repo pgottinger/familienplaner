@@ -36,12 +36,13 @@
 		</li>
 		<li>
 			Beim Öffnen fragt die App deine PIN. Die Freigabe gilt in dieser Anmeldung, bis der Bereich 30
-			Minuten lang nicht genutzt wurde. <strong>Finanzen sperren</strong> unten beendet sie sofort, z.
-			B. bevor jemand anderes das Handy nimmt.
+			Minuten lang nicht genutzt wurde. <strong>Sperren</strong> rechts neben den Reitern (am Handy hinter
+			⋮) beendet sie sofort, z. B. bevor jemand anderes das Handy nimmt.
 		</li>
 		<li>
-			Unter <strong>Kategorien</strong> legt ihr die Blöcke des Plans und ihre Stufe in der Kaskade
-			fest, unter <strong>Protokoll</strong> steht, wer wann etwas geändert oder exportiert hat.
+			Ebenfalls dort: Unter <strong>Kategorien</strong> legt ihr die Blöcke des Plans und ihre Stufe
+			in der Kaskade fest, unter <strong>Protokoll</strong> steht, wer wann etwas geändert oder
+			exportiert hat, und <strong>Export</strong> lädt alles als Excel-Datei herunter.
 		</li>
 		<li>
 			Die App rechnet nur mit dem, was ihr eintragt. Sie ist <strong>

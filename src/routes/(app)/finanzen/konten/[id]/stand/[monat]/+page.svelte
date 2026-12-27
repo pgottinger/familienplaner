@@ -24,7 +24,7 @@
 	<title>{monthLabel(data.month)} · {data.account.name} · Finanzen · Familienplaner</title>
 </svelte:head>
 
-<div class="mx-auto max-w-xl space-y-4">
+<div class="max-w-xl space-y-4">
 	<div>
 		<BackLink href={accountHref}>{data.account.name}</BackLink>
 		<h2 class="mt-1 text-2xl font-bold">{monthLabel(data.month)}</h2>

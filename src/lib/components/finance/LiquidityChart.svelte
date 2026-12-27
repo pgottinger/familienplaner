@@ -6,7 +6,7 @@
 <script lang="ts">
 	import { formatEuro } from '#lib/finance/money.ts';
 	import { dayLabel } from '#lib/finance/months.ts';
-	import { liquidityChart } from '#lib/finance/charts.ts';
+	import { liquidityChart, liquidityFrame } from '#lib/finance/charts.ts';
 
 	interface Props {
 		start: string;
@@ -31,57 +31,82 @@
 		label
 	}: Props = $props();
 
-	const FRAME = { width: 320, height: 140, pad: { top: 10, right: 8, bottom: 22, left: 8 } };
-	const { width: W, height: H, pad: PAD } = FRAME;
+	// Breite in echten Pixeln, damit Schrift und Linien am Desktop nicht mitwachsen (Issue #184).
+	let measured = $state(0);
+	const { frame, fs } = $derived(liquidityFrame(measured));
+	const W = $derived(frame.width);
+	const H = $derived(frame.height);
+	const PAD = $derived(frame.pad);
 
 	const chart = $derived(
-		liquidityChart({ start, startCents, bufferCents, days, min, minDate, undated }, FRAME)
+		liquidityChart({ start, startCents, bufferCents, days, min, minDate, undated }, frame, fs)
 	);
-	const { series, bottom, x, y, path, labelled, minIndex } = $derived(chart);
+	const { series, bottom, x, y, path, yTicks, labelled, minIndex } = $derived(chart);
 	const tick = (date: string) => (date ? dayLabel(date) : 'ohne Tag');
 </script>
 
-<svg
-	viewBox="0 0 {W} {H}"
-	class="h-auto w-full"
-	role="img"
-	aria-label="{label}: tiefster Stand {formatEuro(min)} am {dayLabel(minDate)}, Puffer {formatEuro(
-		bufferCents
-	)}"
->
-	{#if bufferCents > 0}
-		<line
-			x1={PAD.left}
-			x2={W - PAD.right}
-			y1={y(bufferCents)}
-			y2={y(bufferCents)}
-			class="stroke-amber-500"
-			stroke-dasharray="4 4"
-			stroke-width="1.5"
-		/>
-	{/if}
-	{#if bottom < 0}
-		<line
-			x1={PAD.left}
-			x2={W - PAD.right}
-			y1={y(0)}
-			y2={y(0)}
-			class="stroke-red-500"
-			stroke-width="1"
-		/>
-	{/if}
-	<path d={path} fill="none" class="stroke-teal-700 dark:stroke-teal-400" stroke-width="2.5" />
-	{#each series as p, i (i)}
-		{#if labelled.includes(i)}<text
-				x={x(i)}
-				y={H - 6}
-				text-anchor={i === 0 ? 'start' : i === series.length - 1 ? 'end' : 'middle'}
-				class="fill-slate-500 text-[10px] dark:fill-slate-400"
+<div bind:clientWidth={measured}>
+	<svg
+		viewBox="0 0 {W} {H}"
+		class="block h-auto w-full"
+		style="--fs: {fs}px"
+		role="img"
+		aria-label="{label}: tiefster Stand {formatEuro(min)} am {dayLabel(
+			minDate
+		)}, Puffer {formatEuro(bufferCents)}"
+	>
+		{#each yTicks as v (v)}
+			<line
+				x1={PAD.left}
+				x2={W - PAD.right}
+				y1={y(v)}
+				y2={y(v)}
+				class="stroke-slate-200 dark:stroke-slate-700"
+				stroke-width="1"
+			/>
+			<text
+				x={PAD.left - 4}
+				y={y(v) + 3}
+				text-anchor="end"
+				class="fill-slate-500 text-(length:--fs) tabular-nums dark:fill-slate-400"
 			>
-				{tick(p.date)}
-			</text>{/if}
-	{/each}
-	{#if minIndex >= 0}
-		<circle cx={x(minIndex)} cy={y(min)} r="5" class="fill-red-600 dark:fill-red-400" />
-	{/if}
-</svg>
+				{formatEuro(v, { whole: true })}
+			</text>
+		{/each}
+		{#if bufferCents > 0}
+			<line
+				x1={PAD.left}
+				x2={W - PAD.right}
+				y1={y(bufferCents)}
+				y2={y(bufferCents)}
+				class="stroke-amber-500"
+				stroke-dasharray="4 4"
+				stroke-width="1.5"
+			/>
+		{/if}
+		{#if bottom < 0}
+			<line
+				x1={PAD.left}
+				x2={W - PAD.right}
+				y1={y(0)}
+				y2={y(0)}
+				class="stroke-red-500"
+				stroke-width="1"
+			/>
+		{/if}
+		<path d={path} fill="none" class="stroke-teal-700 dark:stroke-teal-400" stroke-width="2.5" />
+		{#each series as p, i (i)}
+			{#if labelled.includes(i)}<text
+					x={x(i)}
+					y={H - 6}
+					text-anchor={i === 0 ? 'start' : i === series.length - 1 ? 'end' : 'middle'}
+					class="fill-slate-500 text-(length:--fs) dark:fill-slate-400"
+				>
+					{tick(p.date)}
+				</text>{/if}
+		{/each}
+		{#if minIndex >= 0}
+			<circle cx={x(minIndex)} cy={y(min)} r="5" class="fill-red-600 dark:fill-red-400" />
+		{/if}
+	</svg>
+</div>

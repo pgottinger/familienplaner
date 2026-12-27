@@ -210,8 +210,8 @@
 {/snippet}
 
 <!-- eslint-disable svelte/no-navigation-without-resolve -- Pfade aus resolve(), nur Query ergänzt -->
-<div class="mx-auto max-w-xl space-y-4 md:max-w-none">
-	<div class="md:max-w-xl"><FinanzTabs active="plan" /></div>
+<div class="space-y-4">
+	<FinanzTabs active="plan" />
 
 	{#if form && 'itemError' in form && form.itemError}
 		<p role="alert" class="ui-alert-error">{form.itemError}</p>

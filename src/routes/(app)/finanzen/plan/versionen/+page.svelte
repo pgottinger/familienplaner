@@ -40,7 +40,7 @@
 </svelte:head>
 
 <!-- eslint-disable svelte/no-navigation-without-resolve -- Pfade aus resolve(), nur Query ergänzt -->
-<div class="mx-auto max-w-xl space-y-4">
+<div class="max-w-xl space-y-4">
 	<div class="flex items-end justify-between gap-2">
 		<div>
 			<BackLink href={resolve('/(app)/finanzen/plan')}>Plan</BackLink>

@@ -59,57 +59,59 @@
 	</a>
 {/snippet}
 
-<div class="mx-auto max-w-xl space-y-4">
+<div class="space-y-4">
 	<FinanzTabs active="konten" />
-	<div class="flex items-center justify-between gap-2">
-		<h2 class="text-xl font-bold">Konten</h2>
-		<div class="flex gap-2">
-			<a href={resolve('/(app)/finanzen/konten/neu')} class="ui-btn-secondary py-2">
-				<Icon name="plus" class="size-5" /> Konto
-			</a>
-			{#if data.active.length}
-				<a href={resolve('/(app)/finanzen/konten/staende')} class="ui-btn-primary py-2">
-					Stände eintragen
+	<div class="max-w-xl space-y-4">
+		<div class="flex items-center justify-between gap-2">
+			<h2 class="text-xl font-bold">Konten</h2>
+			<div class="flex gap-2">
+				<a href={resolve('/(app)/finanzen/konten/neu')} class="ui-btn-secondary py-2">
+					<Icon name="plus" class="size-5" /> Konto
 				</a>
-			{/if}
+				{#if data.active.length}
+					<a href={resolve('/(app)/finanzen/konten/staende')} class="ui-btn-primary py-2">
+						Stände eintragen
+					</a>
+				{/if}
+			</div>
 		</div>
-	</div>
 
-	{#if data.active.length === 0}
-		<div class="ui-empty">
-			<p class="font-medium">Noch keine Konten</p>
-			<p class="mt-1">Zuerst das Hauptkonto mit dem Gehaltseingang anlegen.</p>
-		</div>
-	{:else}
-		<SortableList items={data.active} action="?/reorder" {row} label="Konten" />
-	{/if}
+		{#if data.active.length === 0}
+			<div class="ui-empty">
+				<p class="font-medium">Noch keine Konten</p>
+				<p class="mt-1">Zuerst das Hauptkonto mit dem Gehaltseingang anlegen.</p>
+			</div>
+		{:else}
+			<SortableList items={data.active} action="?/reorder" {row} label="Konten" />
+		{/if}
 
-	{#if data.archived.length}
-		<details class="group space-y-2">
-			<summary
-				class="flex min-h-11 cursor-pointer list-none items-center gap-2 px-1 ui-section-title"
-			>
-				<Icon name="chevronRight" class="size-4 transition-transform group-open:rotate-90" />
-				Archiviert ({data.archived.length})
-			</summary>
-			<ul class="ui-list">
-				{#each data.archived as a (a.id)}
-					<li>{@render row(a)}</li>
-				{/each}
-			</ul>
-		</details>
-	{/if}
+		{#if data.archived.length}
+			<details class="group space-y-2">
+				<summary
+					class="flex min-h-11 cursor-pointer list-none items-center gap-2 px-1 ui-section-title"
+				>
+					<Icon name="chevronRight" class="size-4 transition-transform group-open:rotate-90" />
+					Archiviert ({data.archived.length})
+				</summary>
+				<ul class="ui-list">
+					{#each data.archived as a (a.id)}
+						<li>{@render row(a)}</li>
+					{/each}
+				</ul>
+			</details>
+		{/if}
 
-	<a
-		href={resolve('/(app)/finanzen/foerdermodelle')}
-		class="flex min-h-14 items-center gap-3 ui-card"
-	>
-		<span class="min-w-0 flex-1">
-			<span class="block font-medium">Fördermodelle</span>
-			<span class="block text-sm text-slate-600 dark:text-slate-400">
-				Zulagen für die Altersvorsorge, Frühstart-Rente
+		<a
+			href={resolve('/(app)/finanzen/foerdermodelle')}
+			class="flex min-h-14 items-center gap-3 ui-card"
+		>
+			<span class="min-w-0 flex-1">
+				<span class="block font-medium">Fördermodelle</span>
+				<span class="block text-sm text-slate-600 dark:text-slate-400">
+					Zulagen für die Altersvorsorge, Frühstart-Rente
+				</span>
 			</span>
-		</span>
-		<Icon name="chevronRight" class="size-5 text-slate-400" />
-	</a>
+			<Icon name="chevronRight" class="size-5 text-slate-400" />
+		</a>
+	</div>
 </div>

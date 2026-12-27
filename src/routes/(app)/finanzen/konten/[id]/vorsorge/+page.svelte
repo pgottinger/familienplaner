@@ -159,7 +159,7 @@
 	</section>
 {/snippet}
 
-<div class="mx-auto max-w-xl space-y-4">
+<div class="max-w-xl space-y-4">
 	<div>
 		<BackLink href={resolve('/(app)/finanzen/konten/[id]', { id: data.account.id })}>
 			{data.account.name}

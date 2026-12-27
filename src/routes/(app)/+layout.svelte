@@ -34,6 +34,8 @@
 	let { data, children }: Props = $props();
 
 	const title = $derived(titleFor(page.url.pathname));
+	/** Finanzen nutzen auch sehr breite Bildschirme ganz (Issue #184). */
+	const wide = $derived(page.route.id?.startsWith('/(app)/finanzen') ?? false);
 
 	// Einstellungen nur für Admins, Finanzen nur für Eltern (Issue #57, #114). Am
 	// Familiengerät gilt die Kiosk-Leiste; persönlich am Gerät angemeldet (#94) gibt es
@@ -170,7 +172,12 @@
 				{/snippet}
 			</PageHeader>
 
-			<main class="mx-auto max-w-[100rem] pt-4 px-safe pb-[calc(2rem+env(safe-area-inset-bottom))]">
+			<main
+				class={[
+					'pt-4 px-safe pb-[calc(2rem+env(safe-area-inset-bottom))]',
+					!wide && 'mx-auto max-w-[100rem]'
+				]}
+			>
 				{@render children()}
 			</main>
 		</div>
