@@ -21,8 +21,8 @@
 		<li>
 			<strong>Zu erledigen</strong> sammelt alles, was eure Aufmerksamkeit braucht: Konten, die im Monat
 			nicht aufgehen, ein Verlauf unter dem Puffer, Posten mit unsicherem Ende, fehlende Stände des Vormonats,
-			Konten unter ihrem Soll, Abweichungen zwischen Plan und Kredit und nicht eingetragene Zulagen. Ist
-			nichts zu tun, fehlt die Liste.
+			Konten unter ihrem Soll, Abweichungen zwischen Plan und Kredit, nicht eingetragene Zulagen und Konten
+			ohne Vollmacht. Ist nichts zu tun, fehlt die Liste.
 		</li>
 		<li>
 			<strong>Wohin das Geld geht:</strong> Sparen und Ausgaben je Kategorie, die größten zuerst, mit
@@ -173,6 +173,11 @@
 		</li>
 	</ul>
 {:else if key === 'posten'}
+	<p>
+		Das Formular hat drei Teile: <strong>Betrag und Konto</strong>,
+		<strong>Buchung und Laufzeit</strong> und <strong>Vertrag und Notizen</strong>. Für einen
+		einfachen Posten genügt der erste.
+	</p>
 	<ul>
 		<li>
 			<strong>Einnahme</strong> geht auf ein Konto, <strong>Ausgabe</strong> von einem Konto ab.
@@ -271,7 +276,9 @@
 		</li>
 		<li>
 			<strong>Vollmacht:</strong> Hier steht, wer über das Konto verfügen darf, auch Personen, die die
-			App nicht nutzen. Die Angabe erscheint auf der Kontoseite und im Excel-Export.
+			App nicht nutzen. Ein Tipp auf den Namen eines Elternteils trägt ihn ein, ein zweiter nimmt ihn
+			wieder heraus. Jedes Konto soll eine Vollmacht haben: Fehlt sie, steht das in der Kontenliste und
+			in der Übersicht unter „Zu erledigen“. Die Angabe erscheint auf der Kontoseite und im Excel-Export.
 		</li>
 		<li>Keine IBAN, Kontonummern oder Zugangsdaten eintragen – Name und Bank genügen.</li>
 		<li>

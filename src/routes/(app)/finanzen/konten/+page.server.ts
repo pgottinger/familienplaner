@@ -28,6 +28,7 @@ export const load: PageServerLoad = (event) => {
 		liquidity: a.liquidity,
 		vl: vl && vlPhaseText(vl, monthOfDate(now)),
 		archived: !!a.archivedAt,
+		attorneyMissing: !a.archivedAt && !a.powerOfAttorney.trim(),
 		latest: latest && { month: latest.month, cents: latest.balanceCents },
 		deviation
 	}));

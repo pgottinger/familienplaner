@@ -122,6 +122,19 @@
 				href: resolve('/(app)/finanzen/konten/[id]/vorsorge', { id: p.id })
 			});
 		}
+		// Ein Eintrag für alle Konten, damit die Liste kurz bleibt; die Kontenliste zeigt, welche.
+		const open = s.missingAttorney;
+		if (open.length) {
+			out.push({
+				title: 'Vollmacht fehlt',
+				detail: list(open.map((a) => a.name)),
+				area: 'Konten',
+				href:
+					open.length === 1
+						? resolve('/(app)/finanzen/konten/[id]/bearbeiten', { id: open[0].id })
+						: accountsHref
+			});
+		}
 		return out;
 	});
 </script>

@@ -218,6 +218,8 @@ export interface SavingsOverview {
 	/** Konten mit Sparplan, deren letzter Stand unter dem Soll liegt. */
 	belowTarget: { id: string; name: string; missingCents: number }[];
 	withPlan: number;
+	/** Aktive Konten ohne Vollmacht; jedes Konto soll eine haben. */
+	missingAttorney: { id: string; name: string }[];
 }
 
 /** Kennzahlen für die Übersicht (Bild 1): Vermögen, fehlende Stände, Soll/Ist. */
@@ -247,7 +249,10 @@ export function savingsOverview(list: AccountSavings[], now: Date): SavingsOverv
 				name: s.account.name,
 				missingCents: -s.deviation!.cents
 			})),
-		withPlan: active.filter((s) => s.sections.length).length
+		withPlan: active.filter((s) => s.sections.length).length,
+		missingAttorney: active
+			.filter((s) => !s.account.powerOfAttorney.trim())
+			.map((s) => ({ id: s.account.id, name: s.account.name }))
 	};
 }
 

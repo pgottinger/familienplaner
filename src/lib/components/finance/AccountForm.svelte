@@ -1,7 +1,12 @@
 <!-- Formular eines Kontos (Issue #114, US-3): ohne IBAN und Kontonummer (E-8). -->
 <script lang="ts">
 	import { enhance } from '$app/forms';
-	import { ACCOUNT_KIND_LABELS, ACCOUNT_KINDS } from '#lib/finance/accounts.ts';
+	import {
+		ACCOUNT_KIND_LABELS,
+		ACCOUNT_KINDS,
+		hasAttorney,
+		toggleAttorney
+	} from '#lib/finance/accounts.ts';
 	import { CHURCH_TAX_RATES, PARTIAL_EXEMPTIONS } from '#lib/finance/savings.ts';
 	import MonthInput from '#lib/components/MonthInput.svelte';
 
@@ -26,7 +31,7 @@
 			vlAvailable: string;
 		};
 		errors?: Record<string, string>;
-		persons: { id: string; name: string }[];
+		persons: { id: string; name: string; isParent: boolean }[];
 		submitLabel: string;
 	}
 
@@ -35,6 +40,10 @@
 	// Steuerfelder nur bei der Art Depot, Laufzeit nur bei VL (ohne JavaScript nach der gespeicherten Art).
 	// svelte-ignore state_referenced_locally
 	let kind = $state(values.kind);
+	// Vollmacht: Die Chips der Eltern füllen das Textfeld, frei tippen geht weiter.
+	// svelte-ignore state_referenced_locally
+	let powerOfAttorney = $state(values.powerOfAttorney);
+	const parents = $derived(persons.filter((p) => p.isParent));
 
 	// Markieren als Hauptkonto schaltet den Verlauf ein (E-21) – außer, man hat den Haken
 	// „Liquiditätsverlauf“ selbst gesetzt oder entfernt (dann gilt er, `liquidityChosen`).
@@ -128,13 +137,28 @@
 			<input
 				id="acc-attorney"
 				name="powerOfAttorney"
-				value={values.powerOfAttorney}
+				bind:value={powerOfAttorney}
 				maxlength="100"
 				autocomplete="off"
 				placeholder="Wer hat eine Vollmacht?"
 				class="ui-input"
 				aria-describedby={err('powerOfAttorney')}
 			/>
+			{#if parents.length}
+				<div class="mt-2 flex flex-wrap gap-2" role="group" aria-label="Vollmacht für Eltern">
+					{#each parents as p (p.id)}
+						{@const on = hasAttorney(powerOfAttorney, p.name)}
+						<button
+							type="button"
+							class={['ui-chip', on ? 'ui-chip-on' : 'ui-chip-off']}
+							aria-pressed={on}
+							onclick={() => (powerOfAttorney = toggleAttorney(powerOfAttorney, p.name))}
+						>
+							{p.name}
+						</button>
+					{/each}
+				</div>
+			{/if}
 			{@render fieldError('powerOfAttorney')}
 		</div>
 		<div>

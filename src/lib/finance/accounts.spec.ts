@@ -1,10 +1,37 @@
 import { describe, expect, it } from 'vitest';
-import { ACCOUNT_GROUPS, ACCOUNT_KINDS, groupAccounts, type AccountKind } from './accounts.ts';
+import {
+	ACCOUNT_GROUPS,
+	ACCOUNT_KINDS,
+	groupAccounts,
+	hasAttorney,
+	toggleAttorney,
+	type AccountKind
+} from './accounts.ts';
 
 const account = (name: string, kind: AccountKind, cents: number | null) => ({
 	name,
 	kind,
 	latest: cents === null ? null : { cents }
+});
+
+describe('Vollmacht: Chips füllen das Textfeld', () => {
+	it('hängt Namen mit Komma an und nimmt sie wieder heraus', () => {
+		expect(toggleAttorney('', 'Anna')).toBe('Anna');
+		expect(toggleAttorney('Anna', 'Ben')).toBe('Anna, Ben');
+		expect(toggleAttorney('Anna, Ben', 'Anna')).toBe('Ben');
+		expect(toggleAttorney('Anna', 'Anna')).toBe('');
+	});
+
+	it('lässt andere Personen im Freitext stehen', () => {
+		expect(toggleAttorney('Oma Erna (Notar), ', 'Anna')).toBe('Oma Erna (Notar), Anna');
+		expect(toggleAttorney('Oma Erna (Notar), Anna', 'Anna')).toBe('Oma Erna (Notar)');
+	});
+
+	it('erkennt getippte Namen, aber keine Teile anderer Namen', () => {
+		expect(hasAttorney('anna und Ben', 'Anna')).toBe(true);
+		expect(hasAttorney('Annabell', 'Anna')).toBe(false);
+		expect(hasAttorney('Oma Anna', 'Anna')).toBe(false);
+	});
 });
 
 describe('groupAccounts', () => {
