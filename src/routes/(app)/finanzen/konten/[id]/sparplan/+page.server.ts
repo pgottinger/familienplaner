@@ -1,4 +1,4 @@
-import { error, fail } from '@sveltejs/kit';
+import { error, fail, redirect } from '@sveltejs/kit';
 import { db } from '#lib/server/db/index.ts';
 import {
 	accountVl,
@@ -16,7 +16,7 @@ import { isUuid } from '#lib/server/finance/parse.ts';
 import { intervalLabel, nextDeposit } from '#lib/finance/deposits.ts';
 import { addMonths } from '#lib/finance/months.ts';
 import { RHYTHM_LABELS, rhythmOf } from '#lib/finance/savings.ts';
-import { formId, notifyFinance, requireFinance } from '../../../shared.server.ts';
+import { deletedToast, formId, notifyFinance, requireFinance } from '../../../shared.server.ts';
 import type { Actions, PageServerLoad } from './$types';
 
 function account(id: string) {
@@ -33,6 +33,8 @@ export const load: PageServerLoad = (event) => {
 	const sections = listSections(db, a.id);
 	const vl = accountVl(a, sections);
 	return {
+		deleted: deletedToast(event, 'savings_plan', a.id),
+		deletedDeposit: deletedToast(event, 'savings_deposit', a.id),
 		account: { id: a.id, name: a.name, depot: a.kind === 'depot' },
 		vl: vl && {
 			lastRate: addMonths(vl.restFrom, -1),
@@ -78,7 +80,7 @@ export const actions: Actions = {
 		const result = deleteSection(db, section.id, actor);
 		if (!result.ok) return fail(409, { sectionError: result.error });
 		notifyFinance();
-		return { deleted: { label: result.label, token: result.token } };
+		redirect(303, `/finanzen/konten/${a.id}/sparplan?geloescht=${result.token}`);
 	},
 	restoreSection: async (event) => {
 		const actor = requireFinance(event);
@@ -104,7 +106,7 @@ export const actions: Actions = {
 		const result = deleteDeposit(db, deposit.id, actor);
 		if (!result.ok) return fail(409, { sectionError: result.error });
 		notifyFinance();
-		return { deletedDeposit: { label: result.label, token: result.token } };
+		redirect(303, `/finanzen/konten/${a.id}/sparplan?geloescht=${result.token}`);
 	},
 	restoreDeposit: async (event) => {
 		const actor = requireFinance(event);

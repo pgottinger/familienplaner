@@ -231,7 +231,10 @@ export function deleteBalance(
 	return {
 		ok: true,
 		label: result.label,
-		token: rememberUndo(db, 'balance', actor.id, result.deleted, now)
+		token: rememberUndo(db, 'balance', actor.id, result.deleted, now, {
+			label: result.label,
+			scope: result.deleted.accountId
+		})
 	};
 }
 

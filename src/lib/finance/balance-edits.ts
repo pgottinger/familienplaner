@@ -63,7 +63,7 @@ export function balanceCleared(shown: BalanceValues): boolean {
 
 /** Meldung nach dem Speichern. */
 export function savedBalancesMessage(saved: number): string {
-	if (saved === 0) return 'Nichts geändert';
-	if (saved === 1) return '1 Stand gespeichert';
-	return `${saved} Stände gespeichert`;
+	if (saved === 0) return 'Nichts geändert.';
+	if (saved === 1) return '1 Stand gespeichert.';
+	return `${saved} Stände gespeichert.`;
 }

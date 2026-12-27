@@ -20,6 +20,7 @@
 
 <form method="POST" action="?/save" class="space-y-4" use:enhance>
 	<input type="hidden" name="loaded" value={values.loaded} />
+	{#if errors.form}<p role="alert" class="ui-alert-error">{errors.form}</p>{/if}
 	<div class="space-y-4 ui-card">
 		<div>
 			<label for="per-from" class="ui-label">Ab Monat</label>
@@ -63,6 +64,5 @@
 			</div>
 		</div>
 	</div>
-	{#if errors.form}<p role="alert" class="ui-alert-error">{errors.form}</p>{/if}
 	<button type="submit" class="ui-btn-primary w-full">{submitLabel}</button>
 </form>

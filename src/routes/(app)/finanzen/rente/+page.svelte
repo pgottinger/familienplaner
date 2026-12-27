@@ -145,8 +145,7 @@
 {#snippet chip(change: Parameters<typeof query>[0], on: boolean, text: string)}
 	<a
 		href="{resolve('/(app)/finanzen/rente')}{query(change)}"
-		data-sveltekit-noscroll
-		data-sveltekit-keepfocus
+		data-sveltekit-reset="false"
 		data-sveltekit-replacestate
 		aria-current={on ? 'true' : undefined}
 		class={['ui-chip', on ? 'ui-chip-on' : 'ui-chip-off']}
@@ -240,7 +239,7 @@
 								Ausprobiert: {tried}.
 								<a
 									href="{resolve('/(app)/finanzen/rente')}{query({ age: null, extra: 0 })}"
-									data-sveltekit-noscroll
+									data-sveltekit-reset="false"
 									class="ui-link"
 								>
 									Zurück zum Plan

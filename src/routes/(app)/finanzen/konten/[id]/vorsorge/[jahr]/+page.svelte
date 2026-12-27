@@ -74,6 +74,7 @@
 					update({ reset: false })}
 		>
 			<input type="hidden" name="loaded" value={values.loaded} />
+			{#if errors.form}<p role="alert" class="ui-alert-error">{errors.form}</p>{/if}
 			<div class="space-y-4 ui-card">
 				{@render euroField(
 					'own',
@@ -131,7 +132,6 @@
 					{@render fieldError('comment')}
 				</div>
 			</div>
-			{#if errors.form}<p role="alert" class="ui-alert-error">{errors.form}</p>{/if}
 			<button type="submit" class="ui-btn-primary w-full">Speichern</button>
 		</form>
 	{/key}

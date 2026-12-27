@@ -34,7 +34,7 @@
 			<a
 				href={hrefOf(tab.href, i)}
 				aria-current={active ? 'page' : undefined}
-				data-sveltekit-noscroll
+				data-sveltekit-reset="false"
 				class={[
 					'flex min-h-10 flex-1 items-center justify-center rounded-lg px-2 text-sm font-semibold whitespace-nowrap',
 					active

@@ -108,6 +108,9 @@
 {/snippet}
 
 <form method="POST" {action} class="group/item space-y-4" use:enhance>
+	{#if errors.form}
+		<p role="alert" class="ui-alert-error">{errors.form}</p>
+	{/if}
 	<fieldset
 		{disabled}
 		class="space-y-4 lg:grid lg:grid-cols-2 lg:items-start lg:gap-4 lg:space-y-0"
@@ -446,9 +449,6 @@
 			</section>
 		</div>
 
-		{#if errors.form}
-			<p role="alert" class="ui-alert-error lg:col-span-2">{errors.form}</p>
-		{/if}
 		<button type="submit" class="ui-btn-primary w-full">{submitLabel}</button>
 		{#if nextAction}
 			<button type="submit" formaction={nextAction} class="ui-btn-secondary w-full">

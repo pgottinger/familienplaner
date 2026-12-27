@@ -1081,6 +1081,8 @@ describe('Posten (US-4, US-21)', () => {
 		expect(restoreDeletedItem(db, crypto.randomUUID(), anna, NOW)).toEqual(gone);
 		const again = deleteItem(db, r.id, anna, NOW);
 		if (!again.ok) throw new Error();
+		// Nur die Person, die gelöscht hat: Der Schlüssel steht in der Adresse.
+		expect(restoreDeletedItem(db, again.token, { ...anna, id: 'ben' }, NOW)).toEqual(gone);
 		expect(
 			restoreDeletedItem(db, again.token, anna, new Date(NOW.getTime() + 11 * 60_000))
 		).toEqual(gone);

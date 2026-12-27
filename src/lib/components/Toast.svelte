@@ -32,6 +32,8 @@
 	let { message, undo, key }: Props = $props();
 
 	let hidden = $state(false);
+	// Nach Inhalt vergleichen: Lädt die Seite nach einer Live-Meldung neu, ist es dieselbe Leiste.
+	const undoKey = $derived(JSON.stringify(undo?.fields));
 	$effect(() => {
 		// Jede neue Meldung bzw. jedes neue Ergebnis zeigt die Leiste erneut für 8 s
 		// (auch zweimal hintereinander „Gespeichert.“).
@@ -39,7 +41,7 @@
 		void key;
 		void page.form;
 		void page.url.search;
-		void undo?.fields;
+		void undoKey;
 		hidden = false;
 		const timer = setTimeout(() => (hidden = true), 8000);
 		return () => clearTimeout(timer);

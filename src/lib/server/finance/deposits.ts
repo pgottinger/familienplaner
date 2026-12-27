@@ -153,11 +153,15 @@ export function deleteDeposit(
 		return old;
 	});
 	if (!deleted) return { ok: false, error: 'Einmalzahlung nicht gefunden.' };
+	// Kurz, damit die Leiste mit „Rückgängig“ auf 375 px passt.
+	const label = `Zahlung ${monthShort(deleted.month)}`;
 	return {
 		ok: true,
-		// Kurz, damit die Leiste mit „Rückgängig“ auf 375 px passt.
-		label: `Zahlung ${monthShort(deleted.month)}`,
-		token: rememberUndo(db, 'savings_deposit', actor.id, deleted, now)
+		label,
+		token: rememberUndo(db, 'savings_deposit', actor.id, deleted, now, {
+			label,
+			scope: deleted.accountId
+		})
 	};
 }
 

@@ -33,6 +33,7 @@ import {
 } from '../../finance/plan.ts';
 import { LOAN_PARTS, type LoanPart } from '../../finance/loan.ts';
 import { writeAudit, type Actor } from './audit.ts';
+import { forgetUndo, peekUndo, rememberUndo } from './undo.ts';
 import { accountNames, currentMainIds, setVersionMains, versionMainIds } from './main-accounts.ts';
 import { reorderPositions } from './order.ts';
 import { LIMITS, parseItemForm, type ItemFields, type ItemValues } from './parse.ts';
@@ -825,28 +826,6 @@ export function replaceItem(
 
 export type DeletedItem = { planId: string; position: number; values: ItemValues };
 
-/**
- * Gelöschte Posten für „Rückgängig“ (Review K-b): Der Server merkt sich den Posten kurz unter
- * einem Zufallsschlüssel; der Browser schickt nur diesen Schlüssel zurück, nie die Werte.
- * Liegt im Speicher (je Datenbank), ein Neustart verwirft ihn. Die Leiste mit „Rückgängig“
- * steht 8 Sekunden; der Schlüssel gilt 10 Minuten, damit es auch bei langsamem Netz oder
- * ohne JavaScript (Leiste bleibt bis zur nächsten Aktion) noch klappt.
- */
-const UNDO_MS = 10 * 60 * 1000;
-const undoStore = new WeakMap<Db, Map<string, { deleted: DeletedItem; until: number }>>();
-
-function rememberDeleted(db: Db, deleted: DeletedItem, now: Date): string {
-	let store = undoStore.get(db);
-	if (!store) {
-		store = new Map();
-		undoStore.set(db, store);
-	}
-	for (const [key, entry] of store) if (entry.until < now.getTime()) store.delete(key);
-	const token = crypto.randomUUID();
-	store.set(token, { deleted, until: now.getTime() + UNDO_MS });
-	return token;
-}
-
 type DeleteResult =
 	{ ok: true; deleted: DeletedItem; token: string } | { ok: false; error: string };
 
@@ -893,7 +872,13 @@ function removeItem(db: Db, id: string, actor: Actor, now: Date, skip: boolean):
 		}
 	);
 	if (!result.ok) return result;
-	return { ...result, token: rememberDeleted(db, result.deleted, now) };
+	return {
+		...result,
+		token: rememberUndo(db, 'item', actor.id, result.deleted, now, {
+			label: result.deleted.values.name,
+			scope: result.deleted.planId
+		})
+	};
 }
 
 /** Posten aller Versionen nach Plan-ID (für Vergleich und Export). */
@@ -907,7 +892,8 @@ export function itemsByPlan(items: FinItem[]): Map<string, FinItem[]> {
  * „Rückgängig“ nach dem Löschen (US-21): holt den gemerkten Posten zum Schlüssel aus
  * `deleteItem`, prüft ihn wie beim Anlegen und legt ihn an seiner alten Position wieder an.
  * Archivierte Konten sind nur erlaubt, wenn sie schon im gelöschten Posten waren (F-W1,
- * K-b). Jeder Schlüssel gilt einmal.
+ * K-b). Jeder Schlüssel gilt einmal und nur für die
+ * Person, die gelöscht hat.
  */
 export function restoreDeletedItem(
 	db: Db,
@@ -915,12 +901,8 @@ export function restoreDeletedItem(
 	actor: Actor,
 	now = new Date()
 ): ItemResult {
-	const store = undoStore.get(db);
-	const entry = store?.get(token);
-	if (!entry || entry.until < now.getTime()) {
-		return { ok: false, error: 'Rückgängig ist nicht mehr möglich.' };
-	}
-	const { deleted } = entry;
+	const deleted = peekUndo<DeletedItem>(db, 'item', actor.id, token, now);
+	if (!deleted) return { ok: false, error: 'Rückgängig ist nicht mehr möglich.' };
 	const own = new Set([deleted.values.account, ...deleted.values.to]);
 	const categoryIds = db
 		.select({ id: finCategory.id })
@@ -948,6 +930,6 @@ export function restoreDeletedItem(
 		position: deleted.position,
 		restore: true
 	});
-	if (result.ok) store?.delete(token);
+	if (result.ok) forgetUndo(db, token);
 	return result;
 }

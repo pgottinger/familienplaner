@@ -44,6 +44,7 @@
 
 <form method="POST" action="?/save" class="group/loan space-y-4" use:enhance>
 	<input type="hidden" name="loaded" value={values.loaded} />
+	{#if errors.form}<p role="alert" class="ui-alert-error">{errors.form}</p>{/if}
 	<div
 		class="space-y-4 ui-card lg:grid lg:grid-cols-2 lg:items-start lg:space-y-0 lg:gap-x-6 lg:gap-y-4"
 	>
@@ -257,6 +258,5 @@
 			{@render fieldError('description')}
 		</div>
 	</div>
-	{#if errors.form}<p role="alert" class="ui-alert-error">{errors.form}</p>{/if}
 	<button type="submit" class="ui-btn-primary w-full lg:w-auto lg:min-w-60">{submitLabel}</button>
 </form>

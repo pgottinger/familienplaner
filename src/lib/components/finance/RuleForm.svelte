@@ -78,6 +78,7 @@
 			update({ reset: false })}
 >
 	<input type="hidden" name="loaded" value={values.loaded} />
+	{#if errors.form}<p role="alert" class="ui-alert-error">{errors.form}</p>{/if}
 	<div class="grid grid-cols-2 gap-3 ui-card">
 		{@render numberField('from', 'fromYear', 'Gilt ab Beitragsjahr')}
 		<div>
@@ -292,6 +293,5 @@
 		{@render fieldError('note')}
 	</div>
 
-	{#if errors.form}<p role="alert" class="ui-alert-error">{errors.form}</p>{/if}
 	<button type="submit" class="ui-btn-primary w-full">{submitLabel}</button>
 </form>

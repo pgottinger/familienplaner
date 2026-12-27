@@ -1,4 +1,4 @@
-import { error, fail } from '@sveltejs/kit';
+import { error, fail, redirect } from '@sveltejs/kit';
 import { db } from '#lib/server/db/index.ts';
 import {
 	accountWithdrawal,
@@ -27,7 +27,13 @@ import {
 	targetAt,
 	type TargetPoint
 } from '#lib/finance/savings.ts';
-import { formId, notifyFinance, ownerOptions, requireFinance } from '../../shared.server.ts';
+import {
+	deletedToast,
+	formId,
+	notifyFinance,
+	ownerOptions,
+	requireFinance
+} from '../../shared.server.ts';
 import type { Actions, PageServerLoad } from './$types';
 
 function account(id: string) {
@@ -80,6 +86,7 @@ export const load: PageServerLoad = (event) => {
 	const retirement = withdrawal ? loadRetirement(db, now) : null;
 	const draw = retirement?.draws.find((d) => d.id === a.id);
 	return {
+		deleted: deletedToast(event, 'balance', a.id),
 		account: {
 			id: a.id,
 			name: a.name,
@@ -214,7 +221,7 @@ export const actions: Actions = {
 		);
 		if (!result.ok) return fail(409, { balanceError: result.error });
 		notifyFinance();
-		return { deleted: { label: result.label, token: result.token } };
+		redirect(303, `/finanzen/konten/${a.id}?geloescht=${result.token}`);
 	},
 	restoreBalance: async (event) => {
 		const actor = requireFinance(event);

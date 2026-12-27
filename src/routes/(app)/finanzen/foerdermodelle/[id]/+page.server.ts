@@ -11,7 +11,7 @@ import {
 } from '#lib/server/finance/index.ts';
 import { isUuid } from '#lib/server/finance/parse.ts';
 import { describeParams } from '#lib/finance/subsidy.ts';
-import { formId, notifyFinance, requireFinance } from '../../shared.server.ts';
+import { deletedToast, formId, notifyFinance, requireFinance } from '../../shared.server.ts';
 import { modelOr404 } from './model.server.ts';
 import type { Actions, PageServerLoad } from './$types';
 
@@ -26,6 +26,7 @@ export const load: PageServerLoad = (event) => {
 	const wanted = event.url.searchParams.get('fassung');
 	const rule = m.rules.find((r) => r.id === wanted) ?? m.rules.at(-1) ?? null;
 	return {
+		deleted: deletedToast(event, 'subsidy_rule', m.id),
 		model: {
 			id: m.id,
 			name: m.name,
@@ -76,7 +77,7 @@ export const actions: Actions = {
 		const result = deleteSubsidyRule(db, rule.id, actor);
 		if (!result.ok) return fail(409, { ruleError: result.error });
 		notifyFinance();
-		return { deleted: { label: result.label, token: result.token } };
+		redirect(303, `/finanzen/foerdermodelle/${m.id}?geloescht=${result.token}`);
 	},
 	restoreRule: async (event) => {
 		const actor = requireFinance(event);

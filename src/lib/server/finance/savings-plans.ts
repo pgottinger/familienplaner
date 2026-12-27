@@ -210,7 +210,10 @@ export function deleteSection(
 		ok: true,
 		accountId: result.deleted.accountId,
 		label: result.label,
-		token: rememberUndo(db, 'savings_plan', actor.id, result.deleted, now)
+		token: rememberUndo(db, 'savings_plan', actor.id, result.deleted, now, {
+			label: result.label,
+			scope: result.deleted.accountId
+		})
 	};
 }
 

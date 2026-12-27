@@ -73,7 +73,7 @@
 				{#each chips as c (c.id)}
 					<a
 						href="{resolve('/(app)/finanzen/rente/frueher')}{c.id ? `?wer=${c.id}` : ''}"
-						data-sveltekit-noscroll
+						data-sveltekit-reset="false"
 						aria-current={c.id === data.personId ? 'true' : undefined}
 						class={['ui-chip', c.id === data.personId ? 'ui-chip-on' : 'ui-chip-off']}
 					>
@@ -133,7 +133,7 @@
 						Früher aufhören, Rente erst später
 					</h3>
 					<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- base nutzt resolve() -->
-					<form method="GET" action={base} class="space-y-3" data-sveltekit-noscroll>
+					<form method="GET" action={base} class="space-y-3" data-sveltekit-reset="false">
 						{#if data.personId}<input type="hidden" name="wer" value={data.personId} />{/if}
 						<div class="grid grid-cols-2 gap-3">
 							<div>

@@ -86,16 +86,16 @@
 		return 'abgeschlossen';
 	}
 
+	// Version und Ansicht behalten, sonst spränge die Seite zur aktuellen Version.
+	const undo = (token: string) => ({ action: actionHref('restoreItem'), fields: { token } });
 	const toast = $derived(
-		form && 'deleted' in form && form.deleted
-			? {
-					message: `„${form.deleted.name}“ ${form.deleted.skipped ? 'nicht übernommen' : 'gelöscht'}`,
-					// Version und Ansicht behalten, sonst spränge die Seite zur aktuellen Version.
-					undo: { action: actionHref('restoreItem'), fields: { token: form.deleted.token } }
-				}
-			: form && 'restored' in form && form.restored
-				? { message: `„${form.restored}“ wiederhergestellt`, undo: undefined }
-				: null
+		form && 'restored' in form && form.restored
+			? { message: `„${form.restored}“ wiederhergestellt.`, undo: undefined }
+			: form && 'skipped' in form && form.skipped
+				? { message: `„${form.skipped.name}“ nicht übernommen`, undo: undo(form.skipped.token) }
+				: data.deleted
+					? { message: `„${data.deleted.label}“ gelöscht`, undo: undo(data.deleted.token) }
+					: null
 	);
 </script>
 

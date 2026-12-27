@@ -65,7 +65,7 @@ import {
 	savingsOverview,
 	taxSettingsOf
 } from './savings-view.ts';
-import { UNDO_MS } from './undo.ts';
+import { UNDO_MS, undoLabel } from './undo.ts';
 import { loadPlanView } from './view.ts';
 
 /** Issue #114, Stufe 2 (US-9 bis US-11, US-21): Monatsstände und Sparpläne. Nur erfundene Daten. */
@@ -428,6 +428,23 @@ describe('Stand löschen und Rückgängig (US-21)', () => {
 		expect(getBalance(db, a, '2026-05')).toEqual(before);
 		expect(restoreBalance(db, del.token, a, anna, LATER).ok).toBe(false);
 		expect(listAudit(db)[0].label).toBe('Stand „Tagesgeld“ 05/2026 wiederhergestellt');
+	});
+
+	it('Leiste nach der Weiterleitung: Text nur für dasselbe Konto, dieselbe Person und Art', () => {
+		const a = account('Tagesgeld');
+		saveBalances(db, '2026-05', [row(a, 1)], anna, NOW);
+		const del = deleteBalance(db, a, '2026-05', loadedOf(a, '2026-05'), anna, NOW);
+		if (!del.ok) throw new Error(del.error);
+		const label = (kind: string, scope: string, by = anna.id, at = NOW) =>
+			undoLabel(db, kind, scope, del.token, by, at);
+		expect(label('balance', a)).toBe('Stand „Tagesgeld“ 05/2026');
+		expect(label('balance', account('Fremd'))).toBeNull();
+		expect(label('balance', a, ben.id)).toBeNull();
+		expect(label('savings_plan', a)).toBeNull();
+		expect(label('balance', a, anna.id, new Date(NOW.getTime() + UNDO_MS + 1))).toBeNull();
+		// Nach „Rückgängig“ zeigt Neuladen die Leiste nicht noch einmal.
+		expect(restoreBalance(db, del.token, a, anna, NOW).ok).toBe(true);
+		expect(label('balance', a)).toBeNull();
 	});
 
 	it('Rückgängig scheitert nach Ablauf, bei neuem Stand im Monat und bei gelöschtem Konto', () => {

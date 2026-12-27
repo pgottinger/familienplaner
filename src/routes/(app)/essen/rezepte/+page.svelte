@@ -98,8 +98,7 @@
 				<a
 					href={tagHref(t)}
 					aria-current={on ? 'true' : undefined}
-					data-sveltekit-noscroll
-					data-sveltekit-keepfocus
+					data-sveltekit-reset="false"
 					class={['ui-chip', on ? 'ui-chip-on' : 'ui-chip-off']}
 				>
 					{#if on}<Icon name="check" class="size-4" strokeWidth={2.5} />{/if}

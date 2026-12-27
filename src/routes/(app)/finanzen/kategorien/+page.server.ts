@@ -1,4 +1,4 @@
-import { fail } from '@sveltejs/kit';
+import { fail, redirect } from '@sveltejs/kit';
 import { db } from '#lib/server/db/index.ts';
 import {
 	categoryUsage,
@@ -18,6 +18,8 @@ export const load: PageServerLoad = (event) => {
 	event.depends('live:finance');
 	const usage = categoryUsage(db);
 	return {
+		/** Zeile, die gerade bearbeitet wird (Link, geht ohne JavaScript). */
+		editing: event.url.searchParams.get('bearbeiten'),
 		categories: listCategories(db).map((c) => ({
 			id: c.id,
 			label: c.name,
@@ -41,12 +43,12 @@ export const actions: Actions = {
 		const actor = requireFinance(event);
 		const form = await event.request.formData();
 		const id = formId(form, 'id') ?? '';
-		const { fields, errors } = parseCategoryForm(form);
-		if (!fields) return fail(400, { update: { id, errors } });
+		const { values, fields, errors } = parseCategoryForm(form);
+		if (!fields) return fail(400, { update: { id, values, errors } });
 		const result = updateCategory(db, id, fields, actor);
-		if (!result.ok) return fail(409, { update: { id, errors: { name: result.error } } });
+		if (!result.ok) return fail(409, { update: { id, values, errors: { name: result.error } } });
 		notifyFinance();
-		return { saved: 'Gespeichert.' };
+		redirect(303, '/finanzen/kategorien');
 	},
 	delete: async (event) => {
 		const actor = requireFinance(event);

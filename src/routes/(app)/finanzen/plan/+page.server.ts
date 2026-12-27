@@ -10,9 +10,10 @@ import {
 	restoreDeletedItem,
 	skipItem
 } from '#lib/server/finance/index.ts';
+import { planQuery } from '#lib/finance/plan-links.ts';
 import { isUuid } from '#lib/server/finance/parse.ts';
 import { endsBeforeVersion, extendedValidTo } from '#lib/finance/plan.ts';
-import { formId, notifyFinance, requireFinance } from '../shared.server.ts';
+import { deletedToast, formId, notifyFinance, requireFinance } from '../shared.server.ts';
 import type { Actions, PageServerLoad } from './$types';
 
 const VIEWS = ['liste', 'tabelle', 'verlauf'] as const;
@@ -46,7 +47,16 @@ export const load: PageServerLoad = (event) => {
 		alle: params.has('alle'),
 		auf: params.has('auf')
 	};
-	if (!view) return { versions: list, ...state, konto: null, sortieren: false, plan: null };
+	if (!view) {
+		return {
+			versions: list,
+			...state,
+			konto: null,
+			sortieren: false,
+			deleted: null,
+			plan: null
+		};
+	}
 
 	const loanNames = new Map(listLoans(db).map((l) => [l.id, l.name]));
 	const itemLoans = new Map(view.items.map((i) => [i.id, i.loanId]));
@@ -64,6 +74,7 @@ export const load: PageServerLoad = (event) => {
 	return {
 		versions: list,
 		...state,
+		deleted: deletedToast(event, 'item', view.version.id),
 		/** Konto des Filters, nur wenn es in dieser Version eine Spalte hat. */
 		konto: view.columns.find((a) => a.id === konto)?.id ?? null,
 		sortieren: params.has('sortieren') && !view.version.state.locked,
@@ -146,10 +157,9 @@ export const actions: Actions = {
 		const result = deleteItem(db, id, actor);
 		if (!result.ok) return fail(409, { itemError: result.error });
 		notifyFinance();
-		// Nur Name und Schlüssel an den Browser: Die Werte merkt sich der Server (K-b).
-		return {
-			deleted: { name: result.deleted.values.name, token: result.token, skipped: false }
-		};
+		// Nur der Schlüssel an den Browser: Die Werte merkt sich der Server (K-b).
+		const query = planQuery(result.deleted.planId, event.url.searchParams);
+		redirect(303, `/finanzen/plan${query}&geloescht=${result.token}`);
 	},
 
 	/** Posten für den Zeitraum der Version übernehmen (Issue #154). */
@@ -171,9 +181,7 @@ export const actions: Actions = {
 		const result = skipItem(db, id, actor);
 		if (!result.ok) return fail(409, { itemError: result.error });
 		notifyFinance();
-		return {
-			deleted: { name: result.deleted.values.name, token: result.token, skipped: true }
-		};
+		return { skipped: { name: result.deleted.values.name, token: result.token } };
 	},
 
 	/** Posten innerhalb seiner Kategorie verschieben (Ziehen bzw. ↑↓ ohne JavaScript). */

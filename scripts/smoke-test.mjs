@@ -1143,11 +1143,13 @@ try {
 			'Einmalzahlung fehlt'
 		);
 		const deposit = firstId(page, 'einmalzahlung/');
-		const removed = await (
-			await request(`${plan}?/deleteDeposit`, { form: { id: deposit } })
-		).text();
+		const del = await request(`${plan}?/deleteDeposit`, { form: { id: deposit } });
+		const delTo = del.headers.get('location') ?? '';
+		const token = /[?&]geloescht=([0-9a-f-]{36})/.exec(delTo)?.[1];
+		expect(del.status === 303 && token, `Einmalzahlung löschen: ${del.status} → ${delTo}`);
+		const removed = await (await request(delTo)).text();
 		expect(!removed.includes('4.321,50'), 'Einmalzahlung nach dem Löschen noch da');
-		const token = /name="token" value="([^"]+)"/.exec(removed)?.[1];
+		expect(removed.includes('Rückgängig'), 'Leiste „Rückgängig“ fehlt');
 		const restored = await request(`${plan}?/restoreDeposit`, { form: { token } });
 		expect((await restored.text()).includes('4.321,50'), 'Rückgängig bringt sie nicht zurück');
 		Object.assign(ids, { depot: id, deposit });
@@ -1345,9 +1347,11 @@ try {
 			const outside = await request(`${base}/1999`);
 			expect(outside.status === 404, `Jahr vor Vertragsbeginn: Status ${outside.status}`);
 			const del = await request(`${base}?/deleteYear`, { form: { year: '2027' } });
-			const delBody = await del.text();
-			const token = /name="token" value="([0-9a-f-]{36})"/.exec(delBody)?.[1];
-			expect(del.status === 200 && token, `Jahr löschen: Status ${del.status}`);
+			// Weiterleitung mit Schlüssel, damit Neuladen nichts erneut sendet.
+			const delTo = del.headers.get('location') ?? '';
+			const token = /[?&]geloescht=([0-9a-f-]{36})/.exec(delTo)?.[1];
+			expect(del.status === 303 && token, `Jahr löschen: ${del.status} → ${delTo}`);
+			const delBody = await (await request(delTo)).text();
 			expect(delBody.includes('Angaben 2027 gelöscht'), 'Hinweis „gelöscht“ fehlt');
 			const undo = await request(`${base}?/restoreYear`, { form: { token } });
 			expect(undo.status === 200, `Rückgängig: Status ${undo.status}`);

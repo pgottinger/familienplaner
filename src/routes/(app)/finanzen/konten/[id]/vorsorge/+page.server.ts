@@ -6,7 +6,13 @@ import {
 	restorePensionYear
 } from '#lib/server/finance/index.ts';
 import { isUuid } from '#lib/server/finance/parse.ts';
-import { formId, notifyFinance, ownerOptions, requireFinance } from '../../../shared.server.ts';
+import {
+	deletedToast,
+	formId,
+	notifyFinance,
+	ownerOptions,
+	requireFinance
+} from '../../../shared.server.ts';
 import { pensionAccountOr404 } from './pension.server.ts';
 import type { Actions, PageServerLoad } from './$types';
 
@@ -24,6 +30,7 @@ export const load: PageServerLoad = (event) => {
 	const persons = new Map(ownerOptions().map((p) => [p.id, p.name]));
 	const p = view.pension;
 	return {
+		deleted: deletedToast(event, 'pension_year', a.id),
 		account: { id: a.id, name: a.name, archived: !!a.archivedAt },
 		contract: {
 			model: view.model && { id: view.model.id, name: view.model.name },
@@ -86,7 +93,7 @@ export const actions: Actions = {
 		const result = deletePensionYear(db, a.id, year, actor);
 		if (!result.ok) return fail(409, { yearError: result.error });
 		notifyFinance();
-		return { deleted: { label: result.label, token: result.token } };
+		redirect(303, `/finanzen/konten/${a.id}/vorsorge?geloescht=${result.token}`);
 	},
 	restoreYear: async (event) => {
 		const actor = requireFinance(event);

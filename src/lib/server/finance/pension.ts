@@ -423,11 +423,15 @@ export function deleteSubsidyRule(
 		}
 	);
 	if (!result.ok) return result;
+	const label = `Fassung ab ${result.deleted.fromYear}`;
 	return {
 		ok: true,
 		modelId: result.deleted.modelId,
-		label: `Fassung ab ${result.deleted.fromYear}`,
-		token: rememberUndo(db, 'subsidy_rule', actor.id, result.deleted, now)
+		label,
+		token: rememberUndo(db, 'subsidy_rule', actor.id, result.deleted, now, {
+			label,
+			scope: result.deleted.modelId
+		})
 	};
 }
 
@@ -749,10 +753,14 @@ export function deletePensionYear(
 		}
 	);
 	if (!result.ok) return result;
+	const label = `Angaben ${year}`;
 	return {
 		ok: true,
-		label: `Angaben ${year}`,
-		token: rememberUndo(db, 'pension_year', actor.id, result.deleted, now)
+		label,
+		token: rememberUndo(db, 'pension_year', actor.id, result.deleted, now, {
+			label,
+			scope: accountId
+		})
 	};
 }
 
