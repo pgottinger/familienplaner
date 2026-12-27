@@ -1279,7 +1279,7 @@ try {
 				form: { name: 'Smoke-Vorsorge', kind: 'pension' }
 			});
 			expect(created.status === 303, `Konto: Status ${created.status}`);
-			const accounts = await (await request('/finanzen/konten')).text();
+			const accounts = await (await request('/finanzen/konten?sortieren')).text();
 			// Zeile der sortierbaren Liste: data-sort-item trägt die Konto-ID.
 			const accountId =
 				/data-sort-item="([0-9a-f-]{36})"(?:(?!data-sort-item)[\s\S])*?Smoke-Vorsorge/.exec(

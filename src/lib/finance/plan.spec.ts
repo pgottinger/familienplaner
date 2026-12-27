@@ -24,6 +24,7 @@ import {
 	planFor,
 	referenceMonth,
 	sorted,
+	spending,
 	uncertainItems,
 	versionState,
 	type PlanItem
@@ -699,5 +700,31 @@ describe('Reihenfolge', () => {
 		const out = sorted([lost, ...fx.items], fx.categories);
 		expect(out[0].name).toBe('Gehalt Anna');
 		expect(out.at(-1)!.id).toBe('lost');
+	});
+});
+
+describe('spending: Wohin das Geld geht (#184)', () => {
+	const c = cascade(fx.items, fx.categories, 'main', MONTH)!;
+	const list = blocks(fx.items, fx.categories, MONTH, ['main']);
+
+	it('zählt Umbuchungen auf Kostenkonten nicht und ergibt zusammen die Einnahmen', () => {
+		const { lines, rest } = spending(list, c);
+		expect(lines.map((l) => l.id)).not.toContain('running');
+		expect(lines.map((l) => l.cents)).toEqual([...lines.map((l) => l.cents)].sort((a, b) => b - a));
+		expect(lines.reduce((s, l) => s + l.cents, 0) + rest + c.free).toBe(c.income);
+		// Gemeinschaft 8,33 bleibt, Fixkosten fehlen 2,45.
+		expect(rest).toBe(588);
+	});
+
+	it('zählt Ausgaben, die direkt unter „Laufende Kosten“ stehen, mit', () => {
+		const running = fx.categories.find((x) => x.stage === 'running')!;
+		const rent = item({ legs: [['main', -900_00]] });
+		const items = [{ ...rent, categoryId: running.id }];
+		const { lines, rest } = spending(
+			blocks(items, fx.categories, MONTH, ['main']),
+			cascade(items, fx.categories, 'main', MONTH)!
+		);
+		expect(lines).toEqual([{ id: running.id, name: running.name, cents: 900_00 }]);
+		expect(rest).toBe(0);
 	});
 });

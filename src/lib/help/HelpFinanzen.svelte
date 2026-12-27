@@ -11,23 +11,27 @@
 	</p>
 	<ul>
 		<li>
-			Oben stehen die Stufen der Kaskade der Version, die jetzt gilt. Gelbe Zeilen sind Hinweise:
-			ein Konto geht im Monat nicht auf, das Hauptkonto fällt im Verlauf unter den Puffer oder ein
-			Posten hat ein unsicheres Ende. Ein Tipp führt zur passenden Ansicht.
+			Oben stehen vier Zahlen, ein Tipp führt zum Bereich: <strong>Frei im Monat</strong> aus der
+			Version des Plans, die jetzt gilt (bei mehreren Hauptkonten auch je Konto),
+			<strong>Vermögen</strong> als Summe der letzten Stände aller aktiven Konten,
+			<strong>Restschuld</strong> aller Kredite nach der letzten gezahlten Rate (sie zählt nicht zum
+			Vermögen) und <strong>Rente</strong>, was im mittleren Szenario im Monat übrig bleibt oder
+			fehlt.
 		</li>
 		<li>
-			<strong>Konten:</strong> Das Vermögen ist die Summe der letzten Stände aller aktiven Konten. Fehlt
-			bei einem Konto, das schon Stände hat, der Stand des Vormonats, erinnert eine gelbe Zeile daran;
-			ebenso, wenn ein Konto unter seinem Soll liegt.
+			<strong>Zu erledigen</strong> sammelt alles, was eure Aufmerksamkeit braucht: Konten, die im Monat
+			nicht aufgehen, ein Verlauf unter dem Puffer, Posten mit unsicherem Ende, fehlende Stände des Vormonats,
+			Konten unter ihrem Soll, Abweichungen zwischen Plan und Kredit und nicht eingetragene Zulagen. Ist
+			nichts zu tun, fehlt die Liste.
 		</li>
 		<li>
-			<strong>Kredite:</strong> Die Restschuld steht nach der letzten gezahlten Rate; ein Tipp öffnet
-			den Kredit mit Tilgungsplan. Kredite zählen nicht zum Vermögen.
+			<strong>Wohin das Geld geht:</strong> Sparen und Ausgaben je Kategorie, die größten zuerst, mit
+			ihrem Anteil an den Einnahmen. Umbuchungen auf Kostenkonten zählen hier nicht, weil das Geld erst
+			von dort ausgegeben wird. Was dort übrig ist oder fehlt, steht als eigene Zeile.
 		</li>
 		<li>
-			<strong>Altersvorsorge:</strong> je Vertrag der letzte Kontostand des Depots; ein Tipp öffnet das
-			Konto mit Verlauf und Prognose. Die erwarteten Zulagen stehen dort unter „Altersvorsorge“. Eine
-			gelbe Zeile erinnert, wenn für ein vergangenes Jahr die erhaltene Zulage noch fehlt.
+			<strong>Vermögen</strong> zeigt die Stände nach Kontoart. „Kein Stand“ heißt, dass für diese Konten
+			noch nichts eingetragen ist.
 		</li>
 		<li>
 			<strong>Nur für Eltern:</strong> Kinder sehen weder den Menüpunkt noch die Seiten. Am Familiengerät
@@ -232,8 +236,13 @@
 {:else if key === 'konten'}
 	<ul>
 		<li>
-			Jedes Konto ist eine Spalte des Plans. Die Reihenfolge hier ist die Reihenfolge der Spalten;
-			zum Ändern am Griff ziehen.
+			Die Konten stehen nach Art in eigenen Listen: Girokonten (auch die der Kinder, der Name steht
+			dabei), Sparen, Depots, Altersvorsorge und Sonstige, jeweils mit Summe und Anteil am Vermögen.
+			Der Monat eines Stands steht nur dabei, wenn er älter ist als der neueste.
+		</li>
+		<li>
+			<strong>Sortieren</strong> zeigt Griffe; am Griff ziehen ändert die Reihenfolge in der Gruppe. In
+			dieser Reihenfolge stehen die Konten auch als Spalten in der Tabelle des Plans.
 		</li>
 		<li>
 			<strong>Hauptkonten</strong> sind die Konten mit Gehaltseingang, es dürfen mehrere sein (zwei Gehaltskonten).

@@ -26,3 +26,46 @@ export const ACCOUNT_KIND_LABELS: Record<AccountKind, string> = {
 export function toAccountKind(value: string): AccountKind {
 	return (ACCOUNT_KINDS as readonly string[]).includes(value) ? (value as AccountKind) : 'other';
 }
+
+export type AccountGroupKey = 'giro' | 'saving' | 'depot' | 'pension' | 'other';
+
+/** Gruppen der Kontenübersicht (Issue #184); Konten der Kinder bleiben bei den Girokonten. */
+export const ACCOUNT_GROUPS: readonly {
+	key: AccountGroupKey;
+	label: string;
+	kinds: readonly AccountKind[];
+}[] = [
+	{ key: 'giro', label: 'Girokonten', kinds: ['giro'] },
+	{ key: 'saving', label: 'Sparen', kinds: ['savings', 'fixed', 'building_savings'] },
+	{ key: 'depot', label: 'Depots', kinds: ['depot', 'vl'] },
+	{ key: 'pension', label: 'Altersvorsorge', kinds: ['pension'] },
+	{ key: 'other', label: 'Sonstige', kinds: ['other'] }
+];
+
+export interface AccountGroup<T> {
+	key: AccountGroupKey;
+	label: string;
+	accounts: T[];
+	/** Summe der letzten Stände; null, wenn kein Konto der Gruppe einen hat. */
+	sumCents: number | null;
+	/** Anteil am Ganzen in Prozent; null, wenn eine Gruppe im Minus ist (Anteile ohne Sinn). */
+	share: number | null;
+}
+
+/** Konten nach Art gruppiert, in der übergebenen Reihenfolge; leere Gruppen entfallen. */
+export function groupAccounts<T extends { kind: AccountKind; latest: { cents: number } | null }>(
+	accounts: T[]
+): AccountGroup<T>[] {
+	const groups = ACCOUNT_GROUPS.map(({ key, label, kinds }) => {
+		const own = accounts.filter((a) => kinds.includes(a.kind));
+		const balances = own.flatMap((a) => (a.latest ? [a.latest.cents] : []));
+		const sumCents = balances.length ? balances.reduce((s, c) => s + c, 0) : null;
+		return { key, label, accounts: own, sumCents };
+	}).filter((g) => g.accounts.length > 0);
+	const total = groups.reduce((s, g) => s + (g.sumCents ?? 0), 0);
+	const comparable = total > 0 && groups.every((g) => (g.sumCents ?? 0) >= 0);
+	return groups.map((g) => ({
+		...g,
+		share: comparable && g.sumCents !== null ? (g.sumCents / total) * 100 : null
+	}));
+}
