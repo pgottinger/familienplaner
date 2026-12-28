@@ -82,6 +82,10 @@
 		Oben stehen alle offenen Todos, für die du zuständig bist, aus allen Listen. Mit dem Kreis hakst
 		du sie direkt ab.
 	</p>
+	<p>
+		Am Familiengerät heißt der Bereich <strong>Alle Todos</strong> und zeigt die offenen Todos der ganzen
+		Familie, auch die ohne Zuständige.
+	</p>
 	<h3>Listen</h3>
 	<ul>
 		<li>Eine Liste antippen öffnet sie. Die Zahl rechts zeigt die offenen Todos.</li>
