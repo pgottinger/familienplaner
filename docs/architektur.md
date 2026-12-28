@@ -472,7 +472,7 @@ Die Startseite lässt beim Öffnen alle Einkaufslisten vorab speichern. `connect
 
 ### Todos
 
-Listen sind sortierbar; Einträge innerhalb einer Liste sind nach Fälligkeit sortiert. Zuständige über `todo_item_assignee`. „Meine Todos“ und die Startseite filtern über alle Listen. Abhaken schreibt einen `activity`-Eintrag (für Wertung und Statistik), Zurücknehmen löscht ihn.
+Listen sind sortierbar; Einträge innerhalb einer Liste sind nach Fälligkeit sortiert. Zuständige über `todo_item_assignee`. „Meine Todos“ (`myTodos`) und die Startseite filtern über alle Listen; am Familiengerät zeigt die Übersicht stattdessen „Alle Todos“ (`allTodos`). Abhaken schreibt einen `activity`-Eintrag (für Wertung und Statistik), Zurücknehmen löscht ihn.
 
 ### Anhänge (Fotos an Todos und Terminen, Issue #67)
 

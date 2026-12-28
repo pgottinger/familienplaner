@@ -2026,6 +2026,15 @@ try {
 		const meals = await (await request('/essen/tag/2027-01-12')).text();
 		expect(meals.includes('Nudeln'), 'Essensplan ohne Eintrag');
 	});
+	await check('Familiengerät', 'Todo-Übersicht zeigt alle Todos statt „Meine Todos“', async () => {
+		const html = await (await request('/todos')).text();
+		// Nur die Überschrift prüfen: Der Hilfetext auf der Seite nennt beide Bereiche.
+		expect(
+			/id="todos-heading"[^>]*>\s*(<!--.*?-->)*\s*Alle Todos/.test(html),
+			'falsche Überschrift'
+		);
+		expect(html.includes('Gerät-Todo'), 'Todo ohne Zuständige fehlt');
+	});
 	await check('Familiengerät', 'ohne „Wer bist du?“: Einkauf abschließen → 409', async () => {
 		const res = await request(`${shoppingPath}?/finish`, { form: { amount: '' } });
 		expect(res.status === 409, `Status ${res.status}`);

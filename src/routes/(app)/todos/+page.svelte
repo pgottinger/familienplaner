@@ -50,16 +50,16 @@
 	{#if form?.toggleError}
 		<p role="alert" class="ui-alert-error lg:col-span-2">{form.toggleError}</p>
 	{/if}
-	<section class="space-y-3" aria-labelledby="mine-heading">
-		<h2 id="mine-heading" class="text-xl font-bold">
-			Meine Todos
-			{#if data.mine.length > 0}
-				<span class="font-normal text-slate-500 dark:text-slate-400">({data.mine.length})</span>
+	<section class="space-y-3" aria-labelledby="todos-heading">
+		<h2 id="todos-heading" class="text-xl font-bold">
+			{data.device ? 'Alle Todos' : 'Meine Todos'}
+			{#if data.todos.length > 0}
+				<span class="font-normal text-slate-500 dark:text-slate-400">({data.todos.length})</span>
 			{/if}
 		</h2>
-		{#if data.mine.length > 0}
+		{#if data.todos.length > 0}
 			<ul class={listClass}>
-				{#each data.mine as item (item.id)}
+				{#each data.todos as item (item.id)}
 					<TodoItemRow
 						{item}
 						href={resolve('/(app)/todos/[id]/[itemId]', { id: item.listId, itemId: item.id })}
@@ -70,7 +70,9 @@
 				{/each}
 			</ul>
 		{:else}
-			<p class="ui-hint">Dir ist gerade nichts zugewiesen.</p>
+			<p class="ui-hint">
+				{data.device ? 'Gerade ist nichts offen.' : 'Dir ist gerade nichts zugewiesen.'}
+			</p>
 		{/if}
 	</section>
 

@@ -2,6 +2,7 @@ import { error, fail, redirect } from '@sveltejs/kit';
 import { db } from '#lib/server/db/index.ts';
 import { publish } from '#lib/server/events.ts';
 import {
+	allTodos,
 	createList,
 	deleteList,
 	getList,
@@ -25,9 +26,11 @@ export const load: PageServerLoad = ({ locals, depends, url }) => {
 	const me = requirePerson(locals);
 	const { lists, created } = ensureDefaultList(db);
 	if (created) publish({ topic: 'todos', personId: me.id });
+	const today = todayInBerlin();
 	return {
 		lists,
-		mine: myTodos(db, me.id, todayInBerlin()),
+		// Am Familiengerät ist nichts „meins“: dort alle offenen Todos.
+		todos: locals.device ? allTodos(db, today) : myTodos(db, me.id, today),
 		// `?bearbeiten` schaltet Umbenennen, Löschen und Sortieren per ↑↓ ein.
 		editing: url.searchParams.has('bearbeiten')
 	};

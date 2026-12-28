@@ -5,6 +5,7 @@ import { createTestDb } from '../db/test-db.ts';
 import type { Db } from '../auth/db-type.ts';
 import {
 	addItem,
+	allTodos,
 	clearDone,
 	createList,
 	deleteItem,
@@ -365,6 +366,34 @@ describe('Eingabeprüfung für Einträge', () => {
 		expect(
 			parseItemFields(db, fd({ title: 'a', assignee: [anna, 'gibt-es-nicht'] })).errors.assignees
 		).toBeDefined();
+	});
+
+	it('Familiengerät: „Alle Todos“ zeigt offene Todos aller Listen und Personen, auch ohne Zuständige', () => {
+		const bob = addPerson(db, 'Bob', 'BO');
+		const haus = createList(db, 'Haus');
+		const schule = createList(db, 'Schule');
+		addItem(db, haus, fields('Ohne Datum und Zuständige'), anna);
+		addItem(
+			db,
+			schule,
+			fields('In einem Monat', { dueDate: '2027-01-10', assigneeIds: [bob] }),
+			bob
+		);
+		addItem(
+			db,
+			haus,
+			fields('Überfällig', { dueDate: '2026-12-08', assigneeIds: [anna, bob] }),
+			anna
+		);
+		const doneId = addItem(db, haus, fields('Erledigt', { dueDate: TODAY }), anna);
+		setDone(db, doneId, true, anna);
+
+		const all = allTodos(db, TODAY);
+		expect(all.map((t) => [t.title, t.listName, t.assignees.map((p) => p.name)])).toEqual([
+			['Überfällig', 'Haus', ['Anna', 'Bob']],
+			['In einem Monat', 'Schule', ['Bob']],
+			['Ohne Datum und Zuständige', 'Haus', []]
+		]);
 	});
 
 	it('Familiengerät: fällige Todos aller Personen, der Rest nur gezählt', () => {

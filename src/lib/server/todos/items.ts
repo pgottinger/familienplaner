@@ -409,15 +409,10 @@ export function myTodos(
 }
 
 /**
- * Familiengerät (Kioskmodus): offene Todos aller Listen und Personen, die überfällig
- * oder bis `today + horizonDays` fällig sind – nach Fälligkeit. `laterCount` zählt die
- * übrigen offenen (später oder ohne Datum).
+ * „Alle Todos“ am Familiengerät: offene Einträge aller Listen, egal wem (oder ob
+ * jemandem) zugewiesen, nach Fälligkeit.
  */
-export function familyTodos(
-	db: Db,
-	today: string,
-	horizonDays: number
-): { upcoming: (ItemView & { listName: string })[]; laterCount: number } {
+export function allTodos(db: Db, today: string): (ItemView & { listName: string })[] {
 	const rows = db
 		.select({ ...itemColumns, listName: todoList.name })
 		.from(todoItem)
@@ -426,12 +421,23 @@ export function familyTodos(
 		.where(isNull(todoItem.doneAt))
 		.orderBy(...dueOrder, asc(todoList.position), asc(todoItem.position))
 		.all();
-	const soon = rows.filter(
-		(r) => r.dueDate !== null && daysBetween(today, r.dueDate) <= horizonDays
+	const views = toViews(db, rows, today);
+	return views.map((v, i) => ({ ...v, listName: rows[i].listName }));
+}
+
+/**
+ * Startseite am Familiengerät: offene Todos aller Listen und Personen, die überfällig
+ * oder bis `today + horizonDays` fällig sind – nach Fälligkeit. `laterCount` zählt die
+ * übrigen offenen (später oder ohne Datum).
+ */
+export function familyTodos(
+	db: Db,
+	today: string,
+	horizonDays: number
+): { upcoming: (ItemView & { listName: string })[]; laterCount: number } {
+	const all = allTodos(db, today);
+	const upcoming = all.filter(
+		(t) => t.dueDate !== null && daysBetween(today, t.dueDate) <= horizonDays
 	);
-	const views = toViews(db, soon, today);
-	return {
-		upcoming: views.map((v, i) => ({ ...v, listName: soon[i].listName })),
-		laterCount: rows.length - soon.length
-	};
+	return { upcoming, laterCount: all.length - upcoming.length };
 }
