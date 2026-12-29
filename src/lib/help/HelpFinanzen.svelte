@@ -124,6 +124,16 @@
 			(unter Konten einstellbar); der Verlauf wird immer neu gerechnet, auch für abgeschlossene Versionen.
 		</li>
 		<li>
+			<strong>Geldfluss:</strong> zeigt als Bild, woher das Geld kommt und wohin es geht. Die Kästen
+			sind eure Konten, die Pfeile die Posten: grün Einnahmen, rot Ausgaben, blau Umbuchungen. Je
+			dicker die Linie, desto höher der Betrag (sehr kleine Beträge bleiben sichtbar). Ausgaben sind
+			je Konto und Kategorie zusammengefasst, Umbuchungen zwischen denselben Konten ebenso. Ein Tipp
+			auf ein Konto zeigt nur dieses Konto mit <strong>jedem Posten einzeln</strong>; das ✕ führt zu
+			allen Konten zurück. Umbuchungen zurück aufs Hauptkonto laufen unter den Konten entlang. Am
+			Handy fließt das Geld von oben nach unten; was nicht vom Hauptkonto darüber kommt, steht dort
+			als „von …“ und „an …“.
+		</li>
+		<li>
 			Ein Buchungstag, den es im Monat nicht gibt (31. im November, 30. im Februar), fällt auf den
 			Monatsletzten. Fällt er dadurch vor den Gehaltstag, zählt er am letzten Tag des Zyklus.
 		</li>

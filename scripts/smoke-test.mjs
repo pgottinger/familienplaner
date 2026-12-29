@@ -1009,15 +1009,19 @@ try {
 				}
 			});
 			expect(item.status === 303, `Posten: Status ${item.status}`);
-			for (const ansicht of ['liste', 'tabelle', 'verlauf']) {
+			for (const ansicht of ['liste', 'tabelle', 'verlauf', 'geldfluss']) {
 				const res = await request(`/finanzen/plan?version=${versionId}&ansicht=${ansicht}&auf`);
 				const html = await res.text();
 				expect(res.status === 200, `${ansicht}: Status ${res.status}`);
 				expect(html.includes('3.420,00'), `${ansicht}: Betrag fehlt`);
-				if (ansicht !== 'verlauf') {
+				if (ansicht === 'liste' || ansicht === 'tabelle') {
 					expect(html.includes('title="Einnahme"'), `${ansicht}: Art des Postens fehlt`);
 				}
 			}
+			const flow = await (
+				await request(`/finanzen/plan?version=${versionId}&ansicht=geldfluss&konto=${accountId}`)
+			).text();
+			expect(flow.includes('>Gehalt Smoke<'), 'Geldfluss eines Kontos: Posten fehlt');
 			// Adressen von vor #184 führen zur Liste, die Version bleibt.
 			const old = await request(`/finanzen/plan?version=${versionId}&ansicht=konten`);
 			const target = old.headers.get('location');

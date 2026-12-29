@@ -16,6 +16,12 @@ describe('Rückweg vom Posten zum Plan', () => {
 		);
 	});
 
+	it('behält den Geldfluss mit dem gewählten Konto', () => {
+		expect(planQuery('v1', params('ansicht=geldfluss&konto=giro'))).toBe(
+			'?version=v1&ansicht=geldfluss&konto=giro'
+		);
+	});
+
 	it('übernimmt nur Filter, keine Actions, Versionen oder unbekannte Ansichten', () => {
 		expect(planQuery('v1', params('version=v2&/create=&angelegt=x&ansicht=kaskade'))).toBe(
 			'?version=v1'

@@ -14,10 +14,13 @@ export interface PlanFilter {
 /** Auch die nur lesbaren Parameter aus `page.url`. */
 type ReadParams = Pick<URLSearchParams, 'get' | 'has'>;
 
+/** Ansichten neben der Liste. */
+const OTHER_VIEWS = ['tabelle', 'verlauf', 'geldfluss'];
+
 /** Nur gesetzte Werte; „Liste“ ist der Standard und fehlt in der Adresse. */
 export function planFilterParams(f: PlanFilter): URLSearchParams {
 	const q = new URLSearchParams();
-	if (f.ansicht === 'tabelle' || f.ansicht === 'verlauf') q.set('ansicht', f.ansicht);
+	if (f.ansicht && OTHER_VIEWS.includes(f.ansicht)) q.set('ansicht', f.ansicht);
 	if (f.konto) q.set('konto', f.konto);
 	const suche = f.suche?.trim().slice(0, 100);
 	if (suche) q.set('suche', suche);

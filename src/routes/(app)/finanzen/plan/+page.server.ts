@@ -16,10 +16,11 @@ import { endsBeforeVersion, extendedValidTo } from '#lib/finance/plan.ts';
 import { deletedToast, formId, notifyFinance, requireFinance } from '../shared.server.ts';
 import type { Actions, PageServerLoad } from './$types';
 
-const VIEWS = ['liste', 'tabelle', 'verlauf'] as const;
+const VIEWS = ['liste', 'tabelle', 'verlauf', 'geldfluss'] as const;
 type View = (typeof VIEWS)[number];
 
-/** Plan einer Version: Liste mit Kaskade und Kontofilter, Tabelle, Verlauf (Issue #184). */
+/** Plan einer Version: Liste mit Kaskade und Kontofilter, Tabelle, Verlauf (Issue #184),
+ * Geldfluss (Issue #216). */
 export const load: PageServerLoad = (event) => {
 	requireFinance(event);
 	event.depends('live:finance');
@@ -93,6 +94,8 @@ export const load: PageServerLoad = (event) => {
 			columns: view.columns.map((a) => ({
 				id: a.id,
 				name: a.name,
+				description: a.description,
+				bank: a.bank,
 				isMain: view.mains.includes(a)
 			})),
 			mains: view.mains.map((a) => ({ id: a.id, name: a.name })),

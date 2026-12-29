@@ -1,6 +1,7 @@
 <!--
 	Finanzen · Plan (Issue #114, neu geordnet mit #184): eine Version des Plans als Liste mit
-	Kaskade und Kontofilter, als Tabelle mit Konten als Spalten oder als Liquiditätsverlauf.
+	Kaskade und Kontofilter, als Tabelle mit Konten als Spalten, als Liquiditätsverlauf
+	oder als Geldfluss (Issue #216).
 	Jahresbeträge stehen als Monatsanteil (÷ 12) in den Konten.
 -->
 <script lang="ts">
@@ -14,6 +15,7 @@
 	import { monthShort } from '#lib/finance/months.ts';
 	import { planFilterParams } from '#lib/finance/plan-links.ts';
 	import EndedActions from './EndedActions.svelte';
+	import PlanFlow from './PlanFlow.svelte';
 	import PlanLiquidity from './PlanLiquidity.svelte';
 	import PlanList from './PlanList.svelte';
 	import PlanSummary from './PlanSummary.svelte';
@@ -27,7 +29,8 @@
 	const VIEWS = [
 		{ key: 'liste', label: 'Liste' },
 		{ key: 'tabelle', label: 'Tabelle' },
-		{ key: 'verlauf', label: 'Verlauf' }
+		{ key: 'verlauf', label: 'Verlauf' },
+		{ key: 'geldfluss', label: 'Geldfluss' }
 	] as const;
 	const view = $derived(data.ansicht);
 
@@ -167,13 +170,13 @@
 			{/if}
 			<div class="flex w-full items-center gap-2 md:ml-auto md:w-auto">
 				<!-- Tabelle erst ab Tablet; am Handy nur, wenn sie über einen Link offen ist. -->
-				<nav aria-label="Ansicht" class="flex gap-2">
+				<nav aria-label="Ansicht" class="flex gap-2 max-sm:gap-1.5">
 					{#each VIEWS as v (v.key)}
 						<a
 							href={href(v.key)}
 							aria-current={view === v.key ? 'page' : undefined}
 							class={[
-								'ui-chip min-h-11 px-4',
+								'ui-chip min-h-11 px-4 max-sm:px-3',
 								v.key === 'tabelle' && view !== 'tabelle' && 'max-md:hidden',
 								view === v.key ? 'ui-chip-on' : 'ui-chip-off'
 							]}
@@ -183,7 +186,10 @@
 					{/each}
 				</nav>
 				{#if !p.version.locked}
-					<a href={newItemHref} class="ml-auto ui-btn-primary py-2">
+					<a
+						href={newItemHref}
+						class="ml-auto ui-btn-primary py-2 whitespace-nowrap max-sm:gap-1 max-sm:px-3"
+					>
 						<Icon name="plus" class="size-5" /> Posten
 					</a>
 				{/if}
@@ -269,6 +275,13 @@
 				{itemHref}
 				{successorHref}
 				action={actionHref}
+			/>
+		{:else if view === 'geldfluss'}
+			<PlanFlow
+				plan={p}
+				accountId={data.konto}
+				accountHref={(id: string | null) => href('geldfluss', id ? { konto: id } : {})}
+				{itemHref}
 			/>
 		{:else}
 			<PlanLiquidity
