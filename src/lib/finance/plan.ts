@@ -604,14 +604,44 @@ function accountIdsKey(item: PlanItem): string {
 		.join('|');
 }
 
+/** Zeitraum einer Version; `validTo` ist `null`, solange keine spätere folgt. */
+export type VersionPeriod = Pick<PlanVersion, 'validFrom'> & Pick<VersionState, 'validTo'>;
+
+/**
+ * Hat sich die Gültigkeit inhaltlich geändert? Bloßes Fortführen zählt nicht (Übernehmen oder
+ * Nachfolger nach dem Kopieren): Beide Posten laufen bis zum Ende ihrer eigenen Version, und
+ * beide gelten schon bei Beginn der neuen.
+ */
+function validityChanged(
+	old: PlanItem,
+	item: PlanItem,
+	periods?: { before: VersionPeriod; after: VersionPeriod }
+): boolean {
+	if (old.endUncertain !== item.endUncertain) return true;
+	if (old.validFrom === item.validFrom && old.validTo === item.validTo) return false;
+	if (!periods) return true;
+	const { before, after } = periods;
+	const start = (i: PlanItem) =>
+		i.validFrom && i.validFrom > after.validFrom ? i.validFrom : after.validFrom;
+	// Auch der zwölfte Monat: So wurde befristet, bevor eine spätere Version das Ende bestimmte.
+	const toEnd = (i: PlanItem, p: VersionPeriod) =>
+		i.validTo === null ||
+		i.validTo === p.validTo ||
+		i.validTo === extendedValidTo(p, { validTo: null });
+	const sameEnd = old.validTo === item.validTo || (toEnd(old, before) && toEnd(item, after));
+	return start(old) !== start(item) || !sameEnd;
+}
+
 /**
  * Vergleich zweier Versionen (US-7): Posten werden über den Namen (ohne Groß-/
  * Kleinschreibung) zugeordnet, bei gleichen Namen in ihrer Reihenfolge. Ergebnis: neue,
- * entfallene und geänderte Posten.
+ * entfallene und geänderte Posten. Mit den Zeiträumen der Versionen gelten nur fortgeführte
+ * Posten als unverändert.
  */
 export function compare(
 	before: PlanItem[],
-	after: PlanItem[]
+	after: PlanItem[],
+	periods?: { before: VersionPeriod; after: VersionPeriod }
 ): {
 	added: ItemChange[];
 	removed: ItemChange[];
@@ -648,13 +678,7 @@ export function compare(
 			fields.push('accounts');
 		}
 		if (old.bookingDay !== item.bookingDay) fields.push('bookingDay');
-		if (
-			old.validFrom !== item.validFrom ||
-			old.validTo !== item.validTo ||
-			old.endUncertain !== item.endUncertain
-		) {
-			fields.push('validity');
-		}
+		if (validityChanged(old, item, periods)) fields.push('validity');
 		if (old.categoryId !== item.categoryId) fields.push('category');
 		if (fields.length === 0) continue;
 		const sameBasis = old.basis === item.basis;
@@ -679,6 +703,28 @@ export function compare(
 		basis: item.basis
 	}));
 	return { added, removed, changed };
+}
+
+export type ChangeStatus = 'changed' | 'added' | 'removed';
+
+export interface KindChanges {
+	kind: ItemKind;
+	changes: (ItemChange & { status: ChangeStatus })[];
+}
+
+/**
+ * Vergleich nach Art gegliedert (Einnahmen, Ausgaben, Umbuchungen): je Art erst geänderte,
+ * dann neue, dann entfallene Posten; Arten ohne Unterschied entfallen. Hat ein Posten die Art
+ * gewechselt, steht er bei der neuen.
+ */
+export function changesByKind(diff: ReturnType<typeof compare>): KindChanges[] {
+	const all = (['changed', 'added', 'removed'] as const).flatMap((status) =>
+		diff[status].map((c) => ({ ...c, status }))
+	);
+	return ITEM_KINDS.map((kind) => ({
+		kind,
+		changes: all.filter((c) => (c.after ?? c.before)?.kind === kind)
+	})).filter((g) => g.changes.length > 0);
 }
 
 // ---------------------------------------------------------------------------

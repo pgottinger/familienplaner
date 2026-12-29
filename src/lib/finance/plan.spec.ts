@@ -11,6 +11,7 @@ import {
 	accountTotals,
 	blocks,
 	cascade,
+	changesByKind,
 	compare,
 	endsBeforeVersion,
 	extendedValidTo,
@@ -633,6 +634,78 @@ describe('Versionen (US-7, E-4)', () => {
 			expect(c.delta).toBe(delta);
 		}
 		expect(compare([a], [a]).changed).toEqual([]);
+	});
+
+	it('Vergleich: nur fortgeführte Posten (Übernehmen, Nachfolger) gelten als unverändert', () => {
+		const periods = {
+			before: { validFrom: '2026-01', validTo: '2026-12' },
+			after: { validFrom: '2027-01', validTo: null }
+		};
+		const fields = (
+			a: Partial<FixtureItem>,
+			b: Partial<FixtureItem>,
+			p: Parameters<typeof compare>[2] = periods
+		) =>
+			compare(
+				[item({ legs: [['a', -1200]], ...a })],
+				[item({ legs: [['a', -1200]], ...b })],
+				p
+			).changed.map((c) => c.fields);
+		const old = { validTo: '2026-12' };
+		// Übernommen bis 12/2027, Nachfolger ab 01/2027, Befristung entfernt
+		expect(fields(old, { validTo: '2027-12' })).toEqual([]);
+		expect(fields(old, { validFrom: '2027-01', validTo: '2027-12' })).toEqual([]);
+		expect(fields({ validFrom: '2026-04' }, { validFrom: '2027-01' })).toEqual([]);
+		expect(fields(old, {})).toEqual([]);
+		// Neue Version schon ab 07/2026: Der alte Posten war bis zum zwölften Monat befristet.
+		expect(
+			fields(
+				old,
+				{ validTo: '2027-06' },
+				{
+					before: { validFrom: '2026-01', validTo: '2026-06' },
+					after: { validFrom: '2026-07', validTo: null }
+				}
+			)
+		).toEqual([]);
+		// Anderer Betrag: nur der Betrag zählt als Änderung.
+		expect(fields(old, { validTo: '2027-12', legs: [['a', -1300]] })).toEqual([['amount']]);
+		// Echte Änderungen der Gültigkeit bleiben sichtbar.
+		expect(fields(old, { validTo: '2027-06' })).toEqual([['validity']]);
+		expect(fields(old, { validFrom: '2027-03', validTo: '2027-12' })).toEqual([['validity']]);
+		expect(fields({ validTo: '2026-06' }, { validTo: '2027-12' })).toEqual([['validity']]);
+		expect(fields({ validTo: '2030-12' }, { validTo: '2029-12' })).toEqual([['validity']]);
+	});
+
+	it('Vergleich nach Art: Einnahmen, Ausgaben, Umbuchungen; je Art geändert, neu, entfallen', () => {
+		const diff = compare(
+			planFixture(FIXTURE_ITEMS_2026).items,
+			planFixture(FIXTURE_ITEMS_2027).items
+		);
+		expect(
+			changesByKind(diff).map((g) => [g.kind, g.changes.map((c) => [c.name, c.status])])
+		).toEqual([
+			['income', [['Gehalt Anna', 'changed']]],
+			[
+				'expense',
+				[
+					['Kfz-Versicherung', 'changed'],
+					['Musikschule', 'changed'],
+					['Hort Mia', 'changed'],
+					['Streaming Video', 'removed']
+				]
+			],
+			['transfer', [['Altersvorsorgedepot Anna', 'added']]]
+		]);
+	});
+
+	it('Vergleich nach Art: ein Posten mit neuer Art steht bei der neuen, ohne Unterschied leer', () => {
+		const a = item({ name: 'X', legs: [['a', -1200]] });
+		const b = item({ name: 'X', kind: 'income', legs: [['a', 1200]] });
+		const groups = changesByKind(compare([a], [b]));
+		expect(groups.map((g) => g.kind)).toEqual(['income']);
+		expect(groups[0].changes[0].before?.kind).toBe('expense');
+		expect(changesByKind(compare([a], [a]))).toEqual([]);
 	});
 
 	it('gleiche Namen werden in ihrer Reihenfolge zugeordnet', () => {

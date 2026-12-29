@@ -245,8 +245,11 @@
 			Version übernimmt die Hauptkonten der Vorlage, soweit sie nicht archiviert sind.
 		</li>
 		<li>
-			Der Vergleich zeigt neue, entfallene und geänderte Posten und die ganze Kaskade vorher und
-			nachher, bei mehreren Hauptkonten auch „frei“ je Hauptkonto.
+			Der Vergleich zeigt neue, entfallene und geänderte Posten, getrennt nach
+			<strong>Einnahmen</strong>, <strong>Ausgaben</strong> und <strong>Umbuchungen</strong>.
+			Unveränderte Posten fehlen, auch wenn sie nur mit <strong>Übernehmen</strong> verlängert wurden.
+			Ein Plus heißt: mehr davon – bei Ausgaben also, dass es teurer wird. Darunter steht die ganze Kaskade
+			vorher und nachher, bei mehreren Hauptkonten auch „frei“ je Hauptkonto.
 		</li>
 	</ul>
 {:else if key === 'konten'}
