@@ -1,5 +1,6 @@
 <!-- Versionen des Plans (Issue #114, US-7, Bild 4): Zeitraum, Zustand, Vergleich mit der
-     Vorversion. -->
+     Vorversion. Ab Tablet stehen die Versionen als kompakte Karten in einer Reihe, damit der
+     Vergleich darunter die ganze Breite hat. -->
 <script lang="ts">
 	import { resolve } from '$app/paths';
 	import BackLink from '#lib/components/BackLink.svelte';
@@ -60,38 +61,44 @@
 		</a>
 	</div>
 
-	<div class="grid grid-cols-1 items-start gap-4 lg:grid-cols-2">
+	<div class="space-y-4">
 		{#if data.versions.length === 0}
 			<div class="ui-empty">Noch keine Version. Die erste Version beginnt meist im Januar.</div>
 		{:else}
-			<ul class="ui-list">
+			<ul
+				class="ui-list md:grid md:grid-cols-[repeat(auto-fill,minmax(15rem,1fr))] md:gap-3 md:divide-y-0 md:overflow-visible md:rounded-none md:border-0 md:bg-transparent md:shadow-none md:dark:bg-transparent"
+			>
 				{#each data.versions as v (v.id)}
-					<li>
+					<li
+						class="md:overflow-hidden md:rounded-2xl md:border md:border-slate-200 md:bg-white md:shadow-sm md:dark:border-slate-800 md:dark:bg-slate-900"
+					>
 						<a
 							href={resolve('/(app)/finanzen/plan/versionen/[id]', { id: v.id })}
 							class="flex min-h-14 items-center gap-3 px-4 py-3 hover:bg-slate-50 dark:hover:bg-slate-800/50"
 						>
 							<span class="min-w-0 flex-1">
-								<span class="block font-semibold">{v.name}</span>
+								<span class="flex flex-wrap items-center gap-x-2 gap-y-1">
+									<span class="font-semibold">{v.name}</span>
+									<span
+										class={[
+											'rounded-full px-2.5 py-0.5 text-xs font-semibold',
+											v.status === 'current'
+												? 'bg-green-100 text-green-800 dark:bg-green-950 dark:text-green-300'
+												: v.status === 'future'
+													? 'bg-sky-100 text-sky-800 dark:bg-sky-950 dark:text-sky-300'
+													: 'bg-slate-200 text-slate-700 dark:bg-slate-800 dark:text-slate-300'
+										]}
+									>
+										{v.locked ? '🔒 ' : ''}{v.status === 'current'
+											? 'gilt jetzt'
+											: v.status === 'future'
+												? `ab ${monthShort(v.validFrom)}`
+												: 'abgeschlossen'}
+									</span>
+								</span>
 								<span class="block text-sm text-slate-600 dark:text-slate-400">
 									{range(v)} · {v.itemCount} Posten
 								</span>
-							</span>
-							<span
-								class={[
-									'rounded-full px-2.5 py-0.5 text-xs font-semibold',
-									v.status === 'current'
-										? 'bg-green-100 text-green-800 dark:bg-green-950 dark:text-green-300'
-										: v.status === 'future'
-											? 'bg-sky-100 text-sky-800 dark:bg-sky-950 dark:text-sky-300'
-											: 'bg-slate-200 text-slate-700 dark:bg-slate-800 dark:text-slate-300'
-								]}
-							>
-								{v.locked ? '🔒 ' : ''}{v.status === 'current'
-									? 'gilt jetzt'
-									: v.status === 'future'
-										? `ab ${monthShort(v.validFrom)}`
-										: 'abgeschlossen'}
 							</span>
 							<Icon name="chevronRight" class="size-4 text-slate-400" />
 						</a>
@@ -116,95 +123,99 @@
 						{/each}
 					</div>
 				{/if}
-				{#each c.groups as g (g.kind)}
-					<div>
-						<h4 class="flex items-center gap-2 text-sm font-semibold">
-							<ItemKindBadge kind={g.kind} decorative />
-							{KIND[g.kind]}
-						</h4>
-						<ul class="mt-1 divide-y divide-slate-200 text-sm dark:divide-slate-800">
-							{#each g.changes as x, i (i)}
-								<li class="flex justify-between gap-3 py-2 pl-8">
-									<span class="min-w-0 break-words">
-										{x.name}
-										{#if x.status === 'added'}
-											<span
-												class="rounded bg-teal-100 px-1 text-xs text-teal-800 dark:bg-teal-950 dark:text-teal-300"
-											>
-												neu
+				<div class="space-y-3 lg:grid lg:grid-cols-2 lg:items-start lg:gap-8 lg:space-y-0">
+					<div class="space-y-3">
+						{#each c.groups as g (g.kind)}
+							<div>
+								<h4 class="flex items-center gap-2 text-sm font-semibold">
+									<ItemKindBadge kind={g.kind} decorative />
+									{KIND[g.kind]}
+								</h4>
+								<ul class="mt-1 divide-y divide-slate-200 text-sm dark:divide-slate-800">
+									{#each g.changes as x, i (i)}
+										<li class="flex justify-between gap-3 py-2 pl-8">
+											<span class="min-w-0 break-words">
+												{x.name}
+												{#if x.status === 'added'}
+													<span
+														class="rounded bg-teal-100 px-1 text-xs text-teal-800 dark:bg-teal-950 dark:text-teal-300"
+													>
+														neu
+													</span>
+												{:else if x.status === 'removed'}
+													<span class="rounded bg-slate-200 px-1 text-xs dark:bg-slate-800">
+														entfällt
+													</span>
+												{:else}
+													<span class="text-slate-600 dark:text-slate-400">
+														({x.fields.map((f) => fieldText(f, x.oldKind)).join(', ')})
+													</span>
+												{/if}
 											</span>
-										{:else if x.status === 'removed'}
-											<span class="rounded bg-slate-200 px-1 text-xs dark:bg-slate-800">
-												entfällt
-											</span>
-										{:else}
-											<span class="text-slate-600 dark:text-slate-400">
-												({x.fields.map((f) => fieldText(f, x.oldKind)).join(', ')})
-											</span>
-										{/if}
-									</span>
-									{#if x.delta}<span class="shrink-0 tabular-nums">
-											{formatEuro(x.delta, { plus: true })}
-											{per(x.basis)}
-										</span>{/if}
-								</li>
-							{/each}
-						</ul>
+											{#if x.delta}<span class="shrink-0 tabular-nums">
+													{formatEuro(x.delta, { plus: true })}
+													{per(x.basis)}
+												</span>{/if}
+										</li>
+									{/each}
+								</ul>
+							</div>
+						{:else}
+							<p class="ui-hint">Keine Unterschiede.</p>
+						{/each}
 					</div>
-				{:else}
-					<p class="ui-hint">Keine Unterschiede.</p>
-				{/each}
-				<table class="w-full text-sm tabular-nums">
-					<caption class="sr-only">Kaskade je Monat vorher und nachher</caption>
-					<thead>
-						<tr class="text-slate-600 dark:text-slate-400">
-							<th scope="col" class="py-1 text-left font-medium">Kaskade je Monat</th>
-							<th scope="col" class="py-1 pl-2 text-right font-medium sm:pl-3">{c.from}</th>
-							<th scope="col" class="py-1 pl-2 text-right font-medium sm:pl-3">{c.to}</th>
-							<th scope="col" class="py-1 pl-2 text-right font-medium sm:pl-3">Änderung</th>
-						</tr>
-					</thead>
-					<tbody class="divide-y divide-slate-200 dark:divide-slate-800">
-						{#each c.cascade as row (row.key)}
-							{@const strong =
-								row.key === 'afterRunning' || row.key === 'afterSaving' || row.key === 'free'}
-							<tr class={strong ? 'font-semibold' : ''}>
-								<th scope="row" class="py-1.5 text-left font-[inherit] break-words hyphens-auto">
-									{CASCADE[row.key]}
-								</th>
-								<td class="py-1.5 pl-2 text-right whitespace-nowrap sm:pl-3">
-									{row.before === null ? '–' : formatEuro(row.before, { symbol: false })}
-								</td>
-								<td class="py-1.5 pl-2 text-right whitespace-nowrap sm:pl-3">
-									{row.after === null ? '–' : formatEuro(row.after, { symbol: false })}
-								</td>
-								<td class="py-1.5 pl-2 text-right whitespace-nowrap sm:pl-3">
-									{row.before === null || row.after === null || row.after === row.before
-										? ''
-										: formatEuro(row.after - row.before, { symbol: false, plus: true })}
-								</td>
+					<table class="w-full text-sm tabular-nums">
+						<caption class="sr-only">Kaskade je Monat vorher und nachher</caption>
+						<thead>
+							<tr class="text-slate-600 dark:text-slate-400">
+								<th scope="col" class="py-1 text-left font-medium">Kaskade je Monat</th>
+								<th scope="col" class="py-1 pl-2 text-right font-medium sm:pl-3">{c.from}</th>
+								<th scope="col" class="py-1 pl-2 text-right font-medium sm:pl-3">{c.to}</th>
+								<th scope="col" class="py-1 pl-2 text-right font-medium sm:pl-3">Änderung</th>
 							</tr>
-						{/each}
-						{#each c.perAccount as row (row.id)}
-							<tr>
-								<th scope="row" class="py-1.5 pl-3 text-left font-normal">
-									frei {row.name}
-								</th>
-								<td class="py-1.5 pl-2 text-right whitespace-nowrap sm:pl-3">
-									{row.before === null ? '–' : formatEuro(row.before, { symbol: false })}
-								</td>
-								<td class="py-1.5 pl-2 text-right whitespace-nowrap sm:pl-3">
-									{row.after === null ? '–' : formatEuro(row.after, { symbol: false })}
-								</td>
-								<td class="py-1.5 pl-2 text-right whitespace-nowrap sm:pl-3">
-									{row.before === null || row.after === null || row.after === row.before
-										? ''
-										: formatEuro(row.after - row.before, { symbol: false, plus: true })}
-								</td>
-							</tr>
-						{/each}
-					</tbody>
-				</table>
+						</thead>
+						<tbody class="divide-y divide-slate-200 dark:divide-slate-800">
+							{#each c.cascade as row (row.key)}
+								{@const strong =
+									row.key === 'afterRunning' || row.key === 'afterSaving' || row.key === 'free'}
+								<tr class={strong ? 'font-semibold' : ''}>
+									<th scope="row" class="py-1.5 text-left font-[inherit] break-words hyphens-auto">
+										{CASCADE[row.key]}
+									</th>
+									<td class="py-1.5 pl-2 text-right whitespace-nowrap sm:pl-3">
+										{row.before === null ? '–' : formatEuro(row.before, { symbol: false })}
+									</td>
+									<td class="py-1.5 pl-2 text-right whitespace-nowrap sm:pl-3">
+										{row.after === null ? '–' : formatEuro(row.after, { symbol: false })}
+									</td>
+									<td class="py-1.5 pl-2 text-right whitespace-nowrap sm:pl-3">
+										{row.before === null || row.after === null || row.after === row.before
+											? ''
+											: formatEuro(row.after - row.before, { symbol: false, plus: true })}
+									</td>
+								</tr>
+							{/each}
+							{#each c.perAccount as row (row.id)}
+								<tr>
+									<th scope="row" class="py-1.5 pl-3 text-left font-normal">
+										frei {row.name}
+									</th>
+									<td class="py-1.5 pl-2 text-right whitespace-nowrap sm:pl-3">
+										{row.before === null ? '–' : formatEuro(row.before, { symbol: false })}
+									</td>
+									<td class="py-1.5 pl-2 text-right whitespace-nowrap sm:pl-3">
+										{row.after === null ? '–' : formatEuro(row.after, { symbol: false })}
+									</td>
+									<td class="py-1.5 pl-2 text-right whitespace-nowrap sm:pl-3">
+										{row.before === null || row.after === null || row.after === row.before
+											? ''
+											: formatEuro(row.after - row.before, { symbol: false, plus: true })}
+									</td>
+								</tr>
+							{/each}
+						</tbody>
+					</table>
+				</div>
 			</section>
 		{/if}
 	</div>
