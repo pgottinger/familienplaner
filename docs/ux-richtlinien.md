@@ -160,6 +160,7 @@ Erledigte Einträge stehen **unter** den offenen in einem aufklappbaren Abschnit
 ## Kindersparplan (Issue #157)
 
 - **Menüpunkt „Sparen“** (Symbol Sparschwein) für alle, auch am Familiengerät, zwischen Schule und Finanzen. Oben Chips je Konto (wie Schule); Kinder sehen zuerst ihr eigenes. Alle sehen alle Konten.
+- **Große Bildschirme:** ab `lg` zwei Spalten (links Kontostand, Als Nächstes und Kontoauszug, rechts Prognose und Zinsen), ab `2xl` drei (Prognose und Zinsen nebeneinander); Chips und Knöpfe stehen dann in einer Zeile. Das Diagramm zeichnet dort in echten Pixeln. Die Formulare (Buchung, Sparplan) bleiben schmal.
 - **Für Kinder geschrieben:** kurze Sätze ohne unerklärte Fachbegriffe; die Überschrift sagt „Dein Sparkonto“ nur zum Kind selbst, sonst „Sparkonto von …“, der Rest ist für alle gleich formuliert. Farben immer gleich: **teal = eingezahlt, gelb = Zinsen** (Balken, Diagramm, Kontoauszug); die Zahlen stehen immer auch als Text.
 - **Ausnahme zur Regel „Hilfe“:** „Wie entstehen Zinsen?“ steht auf der Seite, weil die Erklärung für Kinder Inhalt ist und mit den eigenen Zahlen rechnet (Monate der nächsten Gutschrift, Monate, die noch nicht vorbei sind, mit *). Ein ungefährer Betrag (laufender Monat) trägt „≈“.
 - **„Was wäre, wenn …?“** als Chips mit Links (`?rate=`), ändert nichts und geht ohne JavaScript; „wie geplant“ führt zurück.

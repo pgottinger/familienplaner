@@ -18,6 +18,18 @@ export const CHART_FRAME: ChartFrame = {
 	pad: { top: 14, right: 8, bottom: 24, left: 38 }
 };
 
+/**
+ * Zeichenfläche für eine gemessene Breite: am Handy die feste Fläche (skaliert mit), darüber echte
+ * Pixel, damit Schrift und Linien am großen Bildschirm nicht mitwachsen. Gleiches Seitenverhältnis
+ * bis 320 px Höhe, damit beim Laden nichts springt.
+ */
+export function growthFrame(measured: number): { frame: ChartFrame; fs: number } {
+	if (measured <= 400) return { frame: CHART_FRAME, fs: 9 };
+	const width = Math.round(measured);
+	const height = Math.round(Math.min(320, (width * CHART_FRAME.height) / CHART_FRAME.width));
+	return { frame: { width, height, pad: { top: 20, right: 8, bottom: 28, left: 50 } }, fs: 12 };
+}
+
 /** Runde Obergrenze für die y-Achse (1 bis 8 × 10ⁿ), knapp über dem Höchstwert. */
 export function niceMax(cents: number): number {
 	if (cents <= 0) return 1000;
@@ -39,7 +51,11 @@ export interface SavingsChart {
 
 const r = (n: number) => Math.round(n * 10) / 10;
 
-export function savingsChart(points: ChartPoint[], frame: ChartFrame = CHART_FRAME): SavingsChart {
+export function savingsChart(
+	points: ChartPoint[],
+	frame: ChartFrame = CHART_FRAME,
+	fs = 9
+): SavingsChart {
 	const { width, height, pad } = frame;
 	const max = niceMax(Math.max(0, ...points.map((p) => p.paid + p.interest)));
 	const n = points.length;
@@ -54,11 +70,16 @@ export function savingsChart(points: ChartPoint[], frame: ChartFrame = CHART_FRA
 		return `M${[...up, ...down].join(' L')} Z`;
 	};
 	const todayIndex = points.findLastIndex((p) => !p.future);
-	// Beschriftung: jeder sechste Monat ab dem ersten, dazu der letzte (rechtsbündig).
+	// Beschriftung: jeder sechste Monat ab dem ersten, dazu der letzte (rechtsbündig). Reicht der
+	// Platz nicht (etwa 5,5 Schriftgrößen je Monat), nur jeder zwölfte, 24. …
+	const perMonth = n > 1 ? (width - pad.left - pad.right) / (n - 1) : 0;
+	const minGap = 5.5 * fs;
+	let step = 6;
+	while (step < n && step * perMonth < minGap) step *= 2;
 	const labels: SavingsChart['labels'] = [];
 	points.forEach((p, i) => {
 		const last = i === n - 1;
-		if (i % 6 === 0 && n - 1 - i >= 5)
+		if (i % step === 0 && !last && (n - 1 - i) * perMonth >= minGap)
 			labels.push({
 				x: x(i),
 				text: monthAbbr(p.month, true),

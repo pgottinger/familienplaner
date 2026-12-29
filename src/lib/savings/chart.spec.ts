@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CHART_FRAME, niceMax, savingsChart } from './chart.ts';
+import { CHART_FRAME, growthFrame, niceMax, savingsChart } from './chart.ts';
 import type { ChartPoint } from './ledger.ts';
 
 describe('niceMax', () => {
@@ -14,6 +14,18 @@ describe('niceMax', () => {
 		[1_234_567, 1_500_000]
 	])('%i Cent → %i', (cents, max) => {
 		expect(niceMax(cents)).toBe(max);
+	});
+});
+
+describe('growthFrame', () => {
+	it('behält am Handy und vor dem Messen die feste Fläche', () => {
+		expect(growthFrame(0)).toEqual({ frame: CHART_FRAME, fs: 9 });
+		expect(growthFrame(324).frame).toBe(CHART_FRAME);
+	});
+
+	it('zeichnet darüber in echten Pixeln und wird höchstens 320 px hoch', () => {
+		expect(growthFrame(510.4)).toMatchObject({ frame: { width: 510, height: 285 }, fs: 12 });
+		expect(growthFrame(900).frame).toMatchObject({ width: 900, height: 320 });
 	});
 });
 
@@ -57,6 +69,22 @@ describe('savingsChart', () => {
 			['Sep 26', 'middle'],
 			['Mär 27', 'end']
 		]);
+	});
+
+	it('beschriftet bei vielen Monaten seltener, damit sich nichts überlappt', () => {
+		const many = Array.from({ length: 48 }, (_, i) =>
+			point(
+				`${2025 + Math.floor((i + 3) / 12)}-${String(((i + 3) % 12) + 1).padStart(2, '0')}`,
+				i * 1000,
+				0,
+				i > 23
+			)
+		);
+		for (const measured of [309, 476, 540]) {
+			const { frame, fs } = growthFrame(measured);
+			const labels = savingsChart(many, frame, fs).labels;
+			expect(labels.map((l) => l.text)).toEqual(['Apr 25', 'Apr 26', 'Apr 27', 'Apr 28', 'Mär 29']);
+		}
 	});
 
 	it('ohne Zukunft keine Linie „heute“, ohne Punkte leere Flächen', () => {
