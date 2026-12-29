@@ -625,7 +625,8 @@ describe('Versionen (US-7, E-4)', () => {
 			[{ day: 5 }, ['bookingDay'], 0],
 			[{ validTo: '2027-06' }, ['validity'], 0],
 			[{ category: 'kids' }, ['category'], 0],
-			[{ kind: 'income', legs: [['a', 1200]] }, ['kind', 'accounts'], 0]
+			[{ kind: 'income', legs: [['a', 1200]] }, ['kind'], 0],
+			[{ kind: 'income', legs: [['b', 1200]] }, ['kind', 'accounts'], 0]
 		];
 		for (const [change, fields, delta] of changes) {
 			const b = item({ name: 'x ', legs: [['a', -1200]], day: 1, ...change });
