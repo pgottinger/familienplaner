@@ -2,7 +2,7 @@
 
 **Der Familienalltag an einem Ort – auf jedem Handy, ohne Cloud-Abo.**
 
-Wer holt die Kinder vom Training? Ist noch Milch da? Was gibt es heute zu essen? Der Familienplaner beantwortet solche Fragen auf einen Blick: gemeinsamer Kalender mit einer Spalte pro Person, Todo- und Einkaufslisten, die sich live auf allen Handys abgleichen, ein Essensplan mit Rezeptsammlung und eine Startseite, die jedem zeigt, was heute für ihn ansteht.
+Wer holt die Kinder vom Training? Ist noch Milch da? Was gibt es heute zu essen? Der Familienplaner beantwortet solche Fragen auf einen Blick: gemeinsamer Kalender mit einer Spalte pro Person, Todo- und Einkaufslisten, die sich live auf allen Handys abgleichen, ein Essensplan mit Rezeptsammlung, reihum verteilte Wochenaufgaben, die Stundenpläne der Kinder und eine Startseite, die allen zeigt, was heute für sie ansteht. Für die Eltern kommt ein geschützter Bereich für die Familienfinanzen dazu.
 
 Die App läuft auf einem Raspberry Pi zu Hause, die Daten bleiben in Familienhand. Sie lässt sich auf iPhone und Android wie eine normale App installieren, funktioniert im Hoch- und Querformat und beim Einkaufen sogar ohne Empfang.
 
@@ -12,6 +12,11 @@ Die App läuft auf einem Raspberry Pi zu Hause, die Daten bleiben in Familienhan
 - 🛒 **Einkaufen wie im Laden** – Listen in Ladenreihenfolge, Stammartikel melden sich von selbst, wenn sie wieder fällig sind, und im Funkloch geht nichts verloren.
 - 🍝 **Essensplan mit Rezepten** – die nächsten 14 Tage planen, per Zufall füllen oder Gerichte per Finger verschieben; die Zutaten landen mit einem Klick auf der Einkaufsliste.
 - ✅ **Todos mit Zuständigkeit** – wer was bis wann erledigt, inklusive „Meine Todos“ und Fälligkeiten.
+- 🧹 **Wochenaufgaben mit Familienwertung** – Haushalt reihum, fest oder offen verteilt; wer mithilft, sammelt Punkte und holt am Sonntagabend den Pokal.
+- 🎒 **Schule im Blick** – Stundenplan je Kind mit Schulschluss, Mitnehmen, Ferien, Änderungen und Noten.
+- 🐷 **Sparen lernen** – ein Sparkonto je Kind mit Zinsen, Kontoauszug und Vorschau.
+- 💶 **Familienfinanzen für Eltern** – Monatsplan, Konten, Depots, Kredite, Altersvorsorge und Rente an einem Ort, zusätzlich mit PIN geschützt.
+- 📱 **Familiengerät für die Küche** – ein Tablet zeigt allen den Tag, ohne dass jemand angemeldet sein muss.
 - ⚡ **Live auf allen Geräten** – was einer abhakt, sehen alle anderen sofort, ohne Neuladen.
 - 👨‍👩‍👧‍👦 **Für jedes Familienmitglied** – eigener Login mit PIN, eigene Farbe und Kürzel, eigene Darstellung (hell, dunkel oder wie das Gerät).
 - 🏠 **Privat und kostenlos im Betrieb** – läuft auf dem eigenen Raspberry Pi, erreichbar nur im Heimnetz und über Tailscale, keine laufenden Kosten.
@@ -74,7 +79,9 @@ Die App läuft auf einem Raspberry Pi zu Hause, die Daten bleiben in Familienhan
 Nach dem Öffnen sieht jede Person sofort, was für sie ansteht:
 
 - **Meine Termine** für heute und die nächsten 7 Tage, dazu die Termine der ganzen Familie für heute.
+- **Schule heute** (ab 15 Uhr „Schule morgen“): wann jedes Kind aus ist und was es mitnehmen muss; Kinder sehen nur ihren eigenen Tag.
 - **Meine Todos**, die überfällig oder bald fällig sind – direkt auf der Startseite abhakbar.
+- **Meine Aufgaben**: die Wochenaufgaben, bei denen man gerade dran ist, ebenfalls direkt abhakbar.
 - **Essen** heute und morgen.
 - **Einkaufslisten** mit der Zahl offener Artikel und fälliger Vorschläge.
 
@@ -93,10 +100,10 @@ Der bestehende Google-Familienkalender bleibt die gemeinsame Quelle – die App 
 
 ### Todos
 
-- Beliebig viele Listen, z. B. „Haushalt“, „Schule“, „Urlaub planen“.
+- Beliebig viele Listen, z. B. „Haushalt“, „Schule“, „Urlaub planen“; Todos lassen sich in eine andere Liste verschieben.
 - Zuständige Personen, Fälligkeitsdatum und Notiz pro Todo; „heute“ und „überfällig“ sind auf einen Blick erkennbar.
 - **Meine Todos** sammelt alles, wofür man selbst zuständig ist – über alle Listen hinweg.
-- Abhaken mit einem Tipp, Live-Abgleich zwischen allen Handys.
+- Abhaken mit einem Tipp, Live-Abgleich zwischen allen Handys. Was jemand anderes erledigt hat, können nur diese Person und die Eltern wieder öffnen.
 - **Fotos anhängen** – Elternbrief, Einladung oder Rechnung direkt mit der Handykamera aufnehmen oder hochladen und an ein Todo oder einen Termin hängen – auch gleich beim Anlegen. Die App verkleinert das Foto vor dem Hochladen und löscht es 30 Tage nach dem Erledigen bzw. nach dem Termin von selbst, außer es ist mit „Behalten“ markiert. Die Fotos bleiben auf dem eigenen Pi und gehen nicht an Google.
 
 ### Einkauf
@@ -107,7 +114,7 @@ Der bestehende Google-Familienkalender bleibt die gemeinsame Quelle – die App 
 - **Gemeinsam einkaufen**: Was einer abhakt, verschwindet sofort bei allen anderen.
 - **Offline im Laden**: Listen öffnen, abhaken, ergänzen und den Einkauf abschließen funktioniert auch ohne Empfang. Sobald das Handy wieder Netz hat, gleicht die App alles automatisch ab – auch wenn zwei Personen gleichzeitig unterwegs waren.
 - **Startseite auch offline**: Ohne Verbindung zeigt die Startseite den zuletzt geladenen Stand („Offline – Stand von …“), von dort geht es in jede Einkaufsliste. Was nur online geht, ist auf der Startseite und im Menü ausgegraut; Seiten, die nur online gehen, sagen das und führen zurück zur Startseite.
-- **Einkaufsstatistik**: die am häufigsten gekauften Artikel mit durchschnittlichem Kaufabstand, Einkäufe pro Woche und Monat, Aufteilung nach Geschäft und Person; optional der ausgegebene Betrag je Einkauf mit Ausgaben pro Monat und je Geschäft.
+- **Betrag je Einkauf**: beim Abschließen auf Wunsch eintragen, die Ausgaben erscheinen in der [Statistik](#familienwertung-und-statistik).
 
 ### Essensplan und Rezepte
 
@@ -128,6 +135,15 @@ Der bestehende Google-Familienkalender bleibt die gemeinsame Quelle – die App 
 - **Übernehmen und tauschen**: jedes einzelne Mal kann jemand anderes übernehmen, ohne die Reihenfolge durcheinanderzubringen.
 - Auf der Startseite stehen die eigenen offenen Aufgaben zum Abhaken, dazu ein Hinweis auf Aufgaben, die noch niemand übernommen hat.
 
+### Familienwertung und Statistik
+
+- **Familienwertung**: Punkte für erledigte Wochenaufgaben, Todos, Einkäufe und bewertete Gerichte, mit Bonus, wenn man eine Aufgabe für jemand anderen übernimmt. Die Woche läuft von Montag bis Sonntag, mit Rangliste, „Titel der Woche“ und den Pokalen vergangener Wochen.
+- **Einkauf**: die am häufigsten gekauften Artikel mit durchschnittlichem Kaufabstand, Einkäufe pro Woche und Monat, Ausgaben sowie die Aufteilung nach Geschäft und Person.
+- **Todos**: wie viele erledigt werden, von wem und wie pünktlich, dazu die am längsten offenen.
+- **Aufgaben**: wie zuverlässig sie erledigt werden, wer eingesprungen ist und was liegen geblieben ist.
+- **Essen**: was gekocht wurde, wie es ankam und welche Lieblingsgerichte mal wieder dran wären.
+- Zeitraum wählbar: 30 Tage, 3 Monate, 1 Jahr oder alles.
+
 ### Schule
 
 - **Stundenplan je Kind** mit Zeitraster, Fächern in zwölf gut lesbaren Farben, Betreuung und AGs. Bis 15 Uhr zeigt die App den heutigen Tag, danach schon den nächsten Schultag: wann der Unterricht endet und was das Kind mitnehmen muss (aus den Fächern des Tages, ohne Dopplungen).
@@ -146,24 +162,28 @@ Der bestehende Google-Familienkalender bleibt die gemeinsame Quelle – die App 
 
 ### Familienfinanzen (nur für Eltern)
 
+- **Übersicht:** frei verfügbares Geld im Monat, Vermögen, Restschuld und Rente auf einen Blick, dazu die Ausgaben nach Kategorie. „Zu erledigen“ sammelt, was Aufmerksamkeit braucht, z. B. fehlende Kontostände, Konten, die nicht aufgehen, oder fehlende Vollmachten.
 - **Monatsplan statt Excel-Tabelle:** Einnahmen, Ausgaben und Umbuchungen (auch auf mehrere Konten) als Posten, als Liste mit Suche und Filter nach Konto oder als Tabelle mit Konten als Spalten; Beträge je Monat oder je Jahr (÷ 12), Buchungstag und Gültigkeit mit „Ende unsicher“.
 - **Kaskade** aus Sicht der Hauptkonten (auch mehrere, z. B. zwei Gehaltskonten: gemeinsam und je Konto): Einnahmen → nach laufenden Kosten → nach Sparen → frei verfügbar; dazu die Posten je Kategorie und je Konto, was im Monat bleibt, mit Hinweis, wenn ein Konto nicht aufgeht.
 - **Liquiditätsverlauf** vom Gehaltstag bis zum nächsten Gehalt mit tiefstem Stand und Puffer; Startstand von Hand oder aus dem letzten Monatsstand.
-- **Sparkonten:** am Monatsende alle Kontostände auf einer Seite eintragen, mit Kommentar und „davon eingezahlt“; je Konto Verlauf mit Lücken statt Nullen und ein **Sparplan** (Abschnitte mit Rate, angenommener Rendite und Ziel) als Soll mit Abweichung in Euro und Prozent; das Diagramm rechnet das Soll als Prognose bis zum Zielmonat weiter. Depots kennen **Einmalzahlungen** in einem bestimmten Monat, auf Wunsch jährlich, halb- oder vierteljährlich wiederkehrend, und haben einen **Entnahmeplan** nach der Sparphase (kein Verzehr oder über 15 bis 30 Jahre, in heutiger Kaufkraft wie in der Rente, vor und nach Steuern). **Vermögenswirksame Leistungen** enden nach sechs Jahren von selbst; die Kontoseite zeigt Sparphase, Ruhezeit und ab wann das Geld auszahlbar ist.
+- **Konten und Depots:** am Monatsende alle Kontostände auf einer Seite eintragen, mit Kommentar und „davon eingezahlt“; je Konto Verlauf mit Lücken statt Nullen und ein **Sparplan** (Abschnitte mit Rate, angenommener Rendite und Ziel) als Soll mit Abweichung in Euro und Prozent; das Diagramm rechnet das Soll als Prognose bis zum Zielmonat weiter. Depots kennen **Einmalzahlungen** in einem bestimmten Monat, auf Wunsch jährlich, halb- oder vierteljährlich wiederkehrend, und haben einen **Entnahmeplan** nach der Sparphase (kein Verzehr oder über 15 bis 30 Jahre, in heutiger Kaufkraft wie in der Rente, vor und nach Steuern). **Vermögenswirksame Leistungen** enden nach sechs Jahren von selbst; die Kontoseite zeigt Sparphase, Ruhezeit und ab wann das Geld auszahlbar ist.
 - **Kredite:** Tilgungsplan je Jahr (aufklappbar je Monat) mit und ohne Sondertilgungen, Restschuld, Ende der Zinsbindung, schuldenfrei, Zinsersparnis; Sondertilgungen gegen das Sondertilgungsrecht, Restschuld laut Bank mit Abweichung, Anschlussfinanzierung; Plan-Posten verweisen auf den Kredit und zeigen Abweichungen.
 - **Altersvorsorge:** Fördermodelle mit Fassungen je Jahr (Vorlagen für Altersvorsorgedepot ab 2027, Riester alt und Frühstart-Rente, jeweils mit Quelle); je Vertrag die erwartete Zulage je Beitragsjahr, aufgeschlüsselt nach Grund-, Kinderzulage und Einmalbonus, Eigenbeitrag aus dem Plan oder von Hand, erhaltene Zulage mit Differenz und Hinweisen, wenn der Mindesteigenbeitrag nicht erreicht ist. Keine Steuerberatung.
 - **Rente:** grobe Rechnung, ob das Geld in der Rente reicht: Bedarf aus dem Jahresplan (was bleibt, was entfällt, was dazukommt) gegen gesetzliche Rente, Betriebs- und private Renten, Altersvorsorge und Depots, für beide Eltern mit eigenem Rentenbeginn, in heutiger Kaufkraft; Vermögen mit oder ohne Verzehr, Eigenheim, Kredit oder Miete, Zeitplan mit Übergangszeit; drei Szenarien (vorsichtig, mittel, optimistisch), Vermögensverlauf als Diagramm und „Was wäre, wenn …?“ für Rentenalter und Sparrate; Steuern, Kranken- und Pflegeversicherung je Einnahme nach Versicherungsart, mit Regelwerten je Jahr samt Quelle; Vergleich für einen früheren Rentenbeginn. Keine Renten- oder Steuerberatung.
 - **Versionen** je Jahr als Kopie (abgelaufene Posten mit einem Tipp für das neue Jahr übernehmen), alte Jahre schreibgeschützt, Vergleich mit dem Vorjahr; **Excel-Export** mit allen Versionen, Kontoständen, Sparplänen, Tilgungsplänen, Fördermodellen und Zulagen, **Protokoll** ohne Beträge.
 - **Für den Ernstfall:** Anbieter und Vertrags- oder Mitgliedsnummer je Posten, Vollmacht je Konto; der Excel-Export listet alles auf dem Blatt „Verträge und Vollmachten“.
-- Nur für Eltern, zusätzlich mit PIN freigegeben; Kinder und das Familiengerät sehen davon nichts.
+- Nur für Eltern, zusätzlich mit PIN freigegeben und nach 30 Minuten ohne Nutzung wieder gesperrt; Kinder und das Familiengerät sehen davon nichts.
 
 ### Für die ganze Familie
 
 - **Eigener Login pro Person** – auch für Kinder – mit Personenauswahl und PIN; nach mehreren Fehlversuchen wird kurz gesperrt.
-- **Personenverwaltung** für Admins: Name, Kürzel, Farbe und optional die Google-E-Mail für die Kalender-Zuordnung.
+- **Rollen**: Eltern und Kinder; nur Eltern sehen die Finanzen, buchen auf den Sparkonten der Kinder und können Admin sein.
+- **Personenverwaltung** für Admins: Name, Kürzel, Farbe, Rolle und optional die Google-E-Mail für die Kalender-Zuordnung.
+- **Google Kalender** verbinden Admins direkt in den Einstellungen, ohne Konfigurationsdatei auf dem Pi.
 - **Statusseite** für Admins: läuft die App, klappt der Kalender-Abgleich, gibt es Updates, lief das Backup, reicht der Speicher – wie `scripts/status.sh` auf dem Pi, nur vom Handy aus.
 - **Darstellung pro Person**: hell, dunkel oder wie das Gerät – gespeichert im Konto und damit auf allen Geräten gleich.
-- **Familiengerät im Kioskmodus**: ein Tablet in der Küche zeigt den Tag der ganzen Familie in drei Spalten – Termine, Aufgaben und fällige Todos mit Zuständigen, Essen, Einkauf. Menü nur als Symbole am unteren Rand, der ganze Platz für den Inhalt. Niemand ist angemeldet: Wer etwas abhakt oder übernimmt, tippt kurz auf sein Bild. Einstellungen sind auf dem Gerät gesperrt.
+- **Hilfe auf jeder Seite**: Das Fragezeichen in der Kopfzeile erklärt, was die aktuelle Seite kann.
+- **Familiengerät im Kioskmodus**: ein Tablet in der Küche zeigt den Tag der ganzen Familie in drei Spalten – Termine, Schule, Aufgaben und fällige Todos mit Zuständigen, Essen, Einkauf. Menü nur als Symbole am unteren Rand, der ganze Platz für den Inhalt. Niemand ist angemeldet: Wer etwas abhakt oder übernimmt, tippt kurz auf sein Bild. Einstellungen und Finanzen sind auf dem Gerät gesperrt.
 
 ### Als App auf dem Handy
 
@@ -185,7 +205,7 @@ Der bestehende Google-Familienkalender bleibt die gemeinsame Quelle – die App 
 | **KI-Essensvorschläge** | Wochenplan aus bewährten Lieblingsgerichten, neue Ideen auf Knopfdruck, lernt aus den Bewertungen (Claude API) | Phase 6 |
 | **E-Ink-Wanddisplay** | Stromsparende Anzeige von Kalender, Essensplan und Aufgaben an der Wand | zurückgestellt |
 
-Fertig sind bisher Phase 0 (Grundlage, Logins, PWA), 1a (Todos und Einkauf), 1b (Offline-Einkauf), 2 (Familienkalender), 3 (Essensplan) und 4 (Wochenaufgaben) – Details im [Umsetzungsplan](docs/umsetzungsplan.md).
+Fertig sind bisher Phase 0 (Grundlage, Logins, PWA), 1a (Todos und Einkauf), 1b (Offline-Einkauf), 2 (Familienkalender), 3 (Essensplan) und 4 (Wochenaufgaben) – Details im [Umsetzungsplan](docs/umsetzungsplan.md). Außerhalb der Phasen kamen Familiengerät, Familienwertung und Statistik, Fotos an Todos und Terminen, Schule, Kindersparplan und Familienfinanzen dazu; wie sie gebaut sind, steht in der [Architektur](docs/architektur.md).
 
 ## Dokumentation
 
