@@ -134,8 +134,8 @@
 			als „von …“ und „an …“.
 		</li>
 		<li>
-			Ein Buchungstag, den es im Monat nicht gibt (31. im November, 30. im Februar), fällt auf den
-			Monatsletzten. Fällt er dadurch vor den Gehaltstag, zählt er am letzten Tag des Zyklus.
+			Ein Buchungstag, den es im Monat nicht gibt (29. oder 30. im Februar), fällt auf den
+			Monatsletzten. Liegt er dadurch nicht im Zyklus, zählt er an dessen letztem Tag.
 		</li>
 		<li>
 			Ob ein Posten im Verlauf zählt, richtet sich nach dem Monat seines Buchungstags: Ein Posten
@@ -207,7 +207,10 @@
 			B. vierteljährlich); gerechnet wird weiter mit dem Monatsanteil.
 		</li>
 		<li>
-			Der <strong>Buchungstag</strong> bestimmt, wann der Posten im Verlauf abgeht; 31 heißt Monatsletzter.
+			Der <strong>Buchungstag</strong> bestimmt, wann der Posten im Verlauf gebucht wird. Ganz unten
+			in der Auswahl stehen <strong>vorletzter</strong> und
+			<strong>letzter Tag im Monat</strong>: Sie passen sich der Länge des Monats an (30. und 31.
+			Dezember, 27. und 28. Februar). Wochenenden und Feiertage zählen dabei nicht extra.
 		</li>
 		<li>
 			<strong>Gültig ab / bis</strong> begrenzt den Posten auf Monate.

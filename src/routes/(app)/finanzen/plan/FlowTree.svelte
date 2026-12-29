@@ -3,8 +3,8 @@
 	die Karte und darunter seine Konten an Linien. Nur CSS, die Höhen ergeben sich aus dem Text.
 -->
 <script lang="ts">
+	import { dayText } from '#lib/finance/booking-day.ts';
 	import {
-		dayText,
 		itemCount,
 		type FlowAccount,
 		type FlowGraph,

@@ -1,6 +1,7 @@
 <!-- Geldfluss eines Kontos, schmal: Eingänge, Karte und darunter jeder Abgang je Kategorie. -->
 <script lang="ts">
-	import { dayText, groupAmount, itemSub, type AccountFlows } from '#lib/finance/flow-graph.ts';
+	import { dayText } from '#lib/finance/booking-day.ts';
+	import { groupAmount, itemSub, type AccountFlows } from '#lib/finance/flow-graph.ts';
 	import { lineScale } from '#lib/finance/flow-layout.ts';
 	import FlowAccountCard from './FlowAccountCard.svelte';
 	import FlowBranch from './FlowBranch.svelte';

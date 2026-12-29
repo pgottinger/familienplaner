@@ -887,7 +887,7 @@ export const finPlanItem = sqliteTable(
 		amountBasis: text('amount_basis').notNull().default('month'),
 		/** Fälligkeitsmonate als Bitmaske (Bit 0 = Januar), nur Information; 4095 = jeden Monat. */
 		dueMonths: integer('due_months').notNull().default(4095),
-		/** Buchungstag 1–31 (31 = Monatsletzter) für den Liquiditätsverlauf; null = ohne Tag. */
+		/** Buchungstag 1–30, 31 = letzter, 32 = vorletzter Tag im Monat; null = ohne Tag. */
 		bookingDay: integer('booking_day'),
 		validFrom: text('valid_from'),
 		validTo: text('valid_to'),

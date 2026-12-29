@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { SECOND_LAST_DAY } from './booking-day.ts';
 import { planFixture, toPlanItem, type FixtureItem } from './fixture.ts';
 import {
 	bookingDate,
@@ -64,6 +65,13 @@ describe('Liquiditätsverlauf (US-22)', () => {
 		expect(bookingDate(cycle('2026-12', 28), 31)).toBe('2026-11-30');
 		expect(bookingDate(cycle('2027-02', 1), 30)).toBe('2027-02-28');
 		expect(bookingDate(cycle('2028-02', 1), 30)).toBe('2028-02-29');
+	});
+
+	it('vorletzter Tag: im Zyklus des Gehaltstags, sonst am Zyklusende', () => {
+		expect(bookingDate(cycle('2026-12', 28), SECOND_LAST_DAY)).toBe('2026-11-29');
+		expect(bookingDate(cycle('2027-02', 1), SECOND_LAST_DAY)).toBe('2027-02-27');
+		// Zyklus 28.02.–27.03.2027: der 27.02. liegt davor, der 30.03. danach.
+		expect(bookingDate(cycle('2027-03', 28), SECOND_LAST_DAY)).toBe('2027-03-27');
 	});
 
 	it('T-265: die Buchung am 28. gehört zum Zyklus, die am 27. ans Ende; Zyklus über den Jahreswechsel', () => {
