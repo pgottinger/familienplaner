@@ -14,6 +14,8 @@ export interface FixtureAccount {
 	name: string;
 	kind: 'giro' | 'savings' | 'depot';
 	bank: string;
+	/** Wofür das Konto da ist (steht im Geldfluss unter dem Namen). */
+	description?: string;
 	powerOfAttorney?: string;
 	owner: string | null;
 	isMain?: boolean;
@@ -27,6 +29,7 @@ export const FIXTURE_ACCOUNTS: FixtureAccount[] = [
 	{
 		key: 'main',
 		name: 'Hauptgiro',
+		description: 'Gehälter und alle Daueraufträge',
 		kind: 'giro',
 		bank: 'Beispielbank',
 		owner: 'Anna',
@@ -40,6 +43,7 @@ export const FIXTURE_ACCOUNTS: FixtureAccount[] = [
 	{
 		key: 'joint',
 		name: 'Gemeinschaft',
+		description: 'Haushalt, Kredit und Kinder',
 		kind: 'giro',
 		bank: 'Beispielbank',
 		owner: null,
@@ -48,6 +52,7 @@ export const FIXTURE_ACCOUNTS: FixtureAccount[] = [
 	{
 		key: 'fixed',
 		name: 'Fixkosten',
+		description: 'Versicherungen, Strom und Jahresbeiträge',
 		kind: 'giro',
 		bank: 'Direktbank',
 		owner: null,
@@ -56,6 +61,7 @@ export const FIXTURE_ACCOUNTS: FixtureAccount[] = [
 	{
 		key: 'savings',
 		name: 'Tagesgeld',
+		description: 'Rücklage für Notfälle und Urlaub',
 		kind: 'savings',
 		bank: 'Direktbank',
 		owner: null,
@@ -64,6 +70,7 @@ export const FIXTURE_ACCOUNTS: FixtureAccount[] = [
 	{
 		key: 'etf',
 		name: 'ETF-Depot',
+		description: 'Langfristig sparen, auch für die Kinder',
 		kind: 'depot',
 		bank: 'Depotbank',
 		owner: null,
@@ -72,6 +79,7 @@ export const FIXTURE_ACCOUNTS: FixtureAccount[] = [
 	{
 		key: 'tom',
 		name: 'Giro Tom',
+		description: 'Taschengeld',
 		kind: 'giro',
 		bank: 'Beispielbank',
 		owner: 'Tom',
@@ -80,6 +88,7 @@ export const FIXTURE_ACCOUNTS: FixtureAccount[] = [
 	{
 		key: 'mia',
 		name: 'Giro Mia',
+		description: 'Taschengeld',
 		kind: 'giro',
 		bank: 'Beispielbank',
 		owner: 'Mia',
@@ -230,6 +239,7 @@ export const FIXTURE_ITEMS_2027: FixtureItem[] = [
 export const FIXTURE_SECOND_MAIN: FixtureAccount = {
 	key: 'ben',
 	name: 'Giro Ben',
+	description: 'Gehaltskonto von Ben',
 	kind: 'giro',
 	bank: 'Direktbank',
 	owner: 'Ben',
