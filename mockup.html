@@ -1,0 +1,74 @@
+<!doctype html><html lang="de"><meta charset="utf-8"><style>
+*{box-sizing:border-box}body{margin:0;background:#f8fafc;color:#0f172a;font:15px/1.35 system-ui,-apple-system,sans-serif;font-variant-numeric:tabular-nums}
+.side{position:absolute;left:0;top:0;bottom:0;width:240px;background:#fff;border-right:1px solid #e2e8f0;padding:18px 12px}
+.side b{color:#0f766e;display:block;padding:0 12px 26px;font-size:16px}.side div{height:44px;line-height:44px;padding-left:14px;margin-bottom:4px;border-radius:10px;color:#334155}
+.side .on{background:#f0fdfa;color:#0f766e;font-weight:600}
+.top{position:absolute;left:240px;right:0;top:0;height:56px;background:#fff;border-bottom:1px solid #e2e8f0;padding:15px 16px;font-weight:600;font-size:17px}
+.main{position:absolute;left:256px;right:16px;top:72px}
+.tabs{display:flex;background:#e8edf3;border-radius:12px;padding:4px;width:672px}.tabs span{flex:1;text-align:center;line-height:42px;font-weight:600;font-size:14px;color:#475569;border-radius:8px}.tabs .on{background:#fff;color:#115e59;box-shadow:0 1px 2px #0002}
+.bar{display:flex;align-items:center;gap:8px;margin-top:16px;flex-wrap:wrap}.sel{border:1px solid #cbd5e1;background:#fff;border-radius:8px;padding:10px 14px}
+.ok{background:#dcfce7;color:#166534;font-size:12px;font-weight:600;border-radius:99px;padding:4px 10px}.lnk{color:#0f766e;font-weight:500;font-size:14px}
+.chip{border:1px solid #cbd5e1;background:#fff;border-radius:99px;padding:0 16px;line-height:42px;font-size:14px;color:#334155;white-space:nowrap}.chip.on{background:#0f766e;border-color:#0f766e;color:#fff;font-weight:500}
+.btn{background:#0f766e;color:#fff;font-weight:600;border-radius:8px;padding:0 16px;line-height:44px}
+.card{background:#fff;border:1px solid #e2e8f0;border-radius:16px;box-shadow:0 1px 2px #0001;margin-top:16px;position:relative}
+.leg{display:flex;gap:18px;align-items:center;padding:14px 20px 0;font-size:14px;color:#475569}.leg h3{margin:0 auto 0 0;font-size:16px;color:#0f172a}
+.i{display:inline-block;width:22px;height:22px;border-radius:99px;text-align:center;line-height:21px;font-weight:700;margin-right:6px}
+.i.g{background:#dcfce7;color:#166534}.i.r{background:#ffe4e6;color:#9f1239}.i.b{background:#e0f2fe;color:#075985}
+.dia{position:relative}.dia svg{position:absolute;left:0;top:0}
+.n{position:absolute;background:#fff;border:1.5px solid #94a3b8;border-radius:12px;padding:9px 12px;box-shadow:0 1px 3px #0002;display:flex;flex-direction:column;justify-content:center}
+.n.m{border:2px solid #0f766e;background:#f0fdfa}.n b{font-size:15px}.n small{font-size:12.5px;color:#475569;line-height:1.3}.n i{font-style:normal;font-size:13px;font-weight:600;margin-top:4px;color:#115e59}
+.n i.x{align-self:flex-start;background:#fee2e2;color:#991b1b;border-radius:99px;padding:1px 8px}
+.l{position:absolute;display:flex;justify-content:space-between;gap:8px;align-items:center;font-size:14px;line-height:1.2}.l small{display:block;color:#64748b;font-size:12px}.l .g{color:#166534}.l .r{color:#9f1239}.l span:last-child{font-weight:600;white-space:nowrap}
+.p{position:absolute;transform:translate(-50%,-50%);background:#fff;border:1px solid #bae6fd;border-radius:99px;padding:2px 9px;font-size:13px;font-weight:600;color:#075985;white-space:nowrap}.p small{font-weight:400;color:#475569}
+.h{position:absolute;font-size:12px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:#64748b}
+</style><body><script>
+const V=location.hash.slice(1);const f=n=>n.toLocaleString('de-DE',{minimumFractionDigits:2});
+const C={g:'#22a55b',r:'#e0607a',b:'#38a0d8'},T={g:'#15803d',r:'#be123c',b:'#0369a1'};
+let S='',H='',M=0;const w=v=>Math.max(1.5,v/100);
+function edge(x1,y1,x2,y2,v,c){const m=(x1+x2)/2;S+=`<path d="M${x1} ${y1}C${m} ${y1} ${m} ${y2} ${x2-7} ${y2}" fill="none" stroke="${C[c]}" stroke-opacity=".42" stroke-width="${w(v)}"/>`;const a=Math.max(5,w(v)/2+2);S+=`<path d="M${x2-9} ${y2-a}L${x2} ${y2}L${x2-9} ${y2+a}Z" fill="${T[c]}"/>`}
+function node(x,y,W,h,n,d,st,main,bad){H+=`<div class="n ${main?'m':''}" style="left:${x}px;top:${y}px;width:${W}px;height:${h}px"><b>${n}</b><small>${d}</small>${st?`<i class="${bad?'x':''}">${st}</i>`:''}</div>`}
+function lab(x,y,W,n,sub,v,c){H+=`<div class="l" style="left:${x}px;top:${y-17}px;width:${W}px;height:34px"><span>${n}${sub?`<small>${sub}</small>`:''}</span><span class="${c}">${c=='g'?'+':'−'}${f(v)}</span></div>`}
+function pill(x,y,v,s){H+=`<div class="p" style="left:${x}px;top:${y}px">${f(v)}${s?` <small>· ${s}</small>`:''}</div>`}
+const head=(x,t)=>H+=`<div class="h" style="left:${x}px;top:14px">${t}</div>`;
+const ACC=[['Gemeinschaft','Haushalt, Kredit und Kinder',2850,'',[['Haus',1546.67,'1 Posten'],['Lebensmittel und Einkäufe',1100,''],['Kinder',210,'2 Posten']],'fehlen 6,67 €',1],
+['Fixkosten','Versicherungen, Strom und Jahresbeiträge',880,'',[['Haus',373.25,'6 Posten'],['Versicherungen',348.6,'6 Posten'],['Kinder',88,'2 Posten'],['Sonstiges',76.6,'3 Posten']],'fehlen 6,45 €',1],
+['Tagesgeld','Notgroschen, drei Monatsgehälter',550,'',[],'+550,00 im Monat'],['ETF-Depot','Langfristig, auch für die Kinder',625,'3 Posten',[],'+625,00 im Monat'],
+['Giro Tom','Taschengeld',30,'',[],'+30,00 im Monat'],['Giro Mia','Taschengeld',20,'',[],'+20,00 im Monat']];
+const OWN=[['Haus',200,'1 Posten'],['Kinder',64,'1 Posten'],['Sonstiges',25,'1 Posten'],['Streaming',16,'1 Posten']];
+function full(two){const x0=20,xm=250,wm=190,xa=690,wa=225,xe=975,we=173;head(x0,'Einnahmen');head(xm,two?'Hauptkonten':'Hauptkonto');head(xa,'Weitere Konten');head(xe,'Ausgaben');
+ let y=58,out=[];OWN.forEach(o=>{out.push([y,o]);y+=38});y+=12;
+ const rows=ACC.map(a=>{const h=Math.max(a[4].length*40,82),t=y-17;const r=[t,h,a];y+=h+16;return r});const Hh=y;
+ const mt=40,mh=two?Hh-300:Hh-62;const inc=two?[['Gehalt Anna',3520,'am 28.'],['Kindergeld',518,'am 5.']]:[['Gehalt Anna',3520,'am 28.'],['Gehalt Ben',2150,'am 15.'],['Kindergeld',518,'am 5.']];
+ inc.forEach((e,i)=>{const yy=mt+mh/2+(i-(inc.length-1)/2)*62;lab(x0,yy,165,e[0],e[2],e[1],'g');edge(x0+172,yy,xm,yy,e[1],'g')});
+ out.forEach(([yy,o])=>{edge(xm+wm,yy,xe-8,yy,o[1],'r');lab(xe,yy,we,o[0],o[2],o[1],'r')});
+ // Austritte in Reihenfolge der Ziele, darum keine Kreuzung
+ let ys=out[3][0]+44;const lo=mt+mh-22,tot=rows.reduce((s,r)=>s+w(r[2][2]),0),g=(lo-ys-tot)/(rows.length-1);
+ rows.forEach(([t,h,a])=>{const k=w(a[2]),y1=ys+k/2,y2=t+h/2;ys+=k+g;S+=`<path d="M${xm+wm} ${y1}C${xm+wm+62} ${y1} ${xm+wm+58} ${y2} ${xa-130} ${y2}H${xa-7}" fill="none" stroke="${C.b}" stroke-opacity=".42" stroke-width="${k}"/>`;{const q=Math.max(5,k/2+2);S+=`<path d="M${xa-9} ${y2-q}L${xa} ${y2}L${xa-9} ${y2+q}Z" fill="${T.b}"/>`}pill(xa-76,y2,a[2],a[3]);
+  a[4].forEach((e,i)=>{const yy=y2+(i-(a[4].length-1)/2)*40;edge(xa+wa,yy,xe-8,yy,e[1],'r');lab(xe,yy,we,e[0],e[2],e[1],'r')});node(xa,t,wa,h,a[0],a[1],a[5],0,a[6])});
+ node(xm,mt,wm,mh,'Hauptgiro',two?'Gehalt Anna und alle Daueraufträge':'Gehälter und alle Daueraufträge','frei '+(two?'278,00':'928,00')+' im Monat',1);
+ if(two){const by=mt+mh+110;node(xm,by,wm,96,'Giro Ben','Gehaltskonto von Ben','frei 650,00 im Monat',1);lab(x0,by+48,165,'Gehalt Ben','am 15.',2150,'g');edge(x0+172,by+48,xm,by+48,2150,'g');
+  const cx=xm+wm/2;S+=`<path d="M${cx} ${by}V${mt+mh+8}" stroke="${C.b}" stroke-opacity=".42" stroke-width="15"/><path d="M${cx-11} ${mt+mh+10}L${cx} ${mt+mh}L${cx+11} ${mt+mh+10}Z" fill="${T.b}"/>`;pill(cx,mt+mh+58,1500,'am 16.')}
+ return Hh+6}
+function focus(){const G=[['Haus',[['Strom',190,'am 5.'],['Wohngebäudeversicherung',63.5,'762,00 im Jahr'],['Wasser, Abwasser',51,'612,00 im Jahr'],['Grundsteuer',35,'420,00 im Jahr'],['Wartung Wärmepumpe',25.83,'310,00 im Jahr'],['Schornsteinfeger',7.92,'95,00 im Jahr']],373.25],['Versicherungen',[['Berufsunfähigkeit Ben',121,'am 1.'],['Berufsunfähigkeit Anna',120,'am 1.'],['Kfz-Versicherung',58,'696,00 im Jahr'],['Risikolebensversicherung',32.6,'am 1.'],['Hausrat',10,'120,00 im Jahr'],['Privathaftpflicht',7,'84,00 im Jahr']],348.6],['Kinder',[['Ferienbetreuung',50,'600,00 im Jahr'],['Schulbedarf',38,'456,00 im Jahr']],88],['Sonstiges',[['Zeitung',38.24,'am 1. · Ende unsicher'],['Kfz-Steuer',20,'240,00 im Jahr'],['Rundfunkbeitrag',18.36,'am 15.']],76.6]];
+ head(20,'Woher');head(405,'Konto');head(815,'Wohin');let y=62;const L=[];G.forEach(g=>{L.push([y,g]);y+=26;g[1].forEach(e=>{L.push([y,e,1]);y+=37});y+=12});
+ const mid=y/2,ht=250;const it=L.filter(l=>l[2]);let k=0;
+ L.forEach(([yy,e,item])=>{if(item){const y1=mid-ht/2+22+k++*(ht-44)/(it.length-1);edge(645,y1,807,yy,e[1]*2.5,'r');lab(815,yy,333,e[0],e[2],e[1],'r')}else H+=`<div class="l" style="left:815px;top:${yy-14}px;width:333px;color:#475569;font-weight:600;border-bottom:1px solid #e2e8f0;height:24px"><span>${e[0]}</span><span>−${f(e[2])}</span></div>`});
+ node(20,mid-48,190,96,'Hauptgiro','Gehälter und alle Daueraufträge','',1);edge(210,mid,405,mid,2200,'b');pill(300,mid-32,880);H+=`<div class="l" style="left:222px;top:${mid+18}px;width:170px;justify-content:center;text-align:center;font-weight:400"><span style="font-weight:400;white-space:normal">Dauerauftrag Fixkosten<small>am 1.</small></span></div>`;
+ node(405,mid-ht/2,240,ht,'Fixkosten','Versicherungen, Strom und Jahresbeiträge.<br>Direktbank · Vollmacht: Oma Inge<br><br>Eingang 880,00<br>Ausgang −886,45','fehlen 6,45 €',0,1);H=H.replace(/class="n " style="left:405/,'class="n" style="border:2px solid #0284c7;left:405');return y}
+function mobile(){const R=[];let y=20;const W=358;H+=`<div class="h" style="left:16px;top:${y-4}px">Einnahmen</div>`;y+=36;const x=40;
+ const inc=[['Gehalt Anna',3520,'am 28.'],['Gehalt Ben',2150,'am 15.'],['Kindergeld',518,'am 5.']];const y0=y,mt=y+3*42+22;let acc=0;
+ inc.forEach((e,i)=>{const yy=y+i*42;lab(110,yy,232,e[0],e[2],e[1],'g');const X=[36,64,84][i];R.push([X,yy,e[1]])});
+ R.forEach(([X,yy,v],i)=>{const k=w(v)*.6;S+=`<path d="M104 ${yy}H${X+14}Q${X} ${yy} ${X} ${yy+14}V${mt-8}" fill="none" stroke="${C.g}" stroke-opacity=".45" stroke-width="${k}"/>`});
+ R.forEach(([X,yy,v])=>{const q=w(v)*.3+2.5;S+=`<path d="M${X-q} ${mt-9}H${X+q}L${X} ${mt}Z" fill="${T.g}"/>`});
+ node(16,mt,326,84,'Hauptgiro','Gehälter und alle Daueraufträge','frei 928,00 im Monat',1);y=mt+84+30;
+ const rail=(v,yy,c,o)=>{S+=`<path d="M${o} ${mt+84}V${yy-10}Q${o} ${yy} ${o+10} ${yy}H58" fill="none" stroke="${C[c]}" stroke-opacity=".5" stroke-width="${Math.max(1.5,w(v)*.32)}"/><path d="M57 ${yy-5}L65 ${yy}L57 ${yy+5}Z" fill="${T[c]}"/>`};
+ rail(305,y,'r',50);H+=`<div class="l" style="left:72px;top:${y-17}px;width:270px;height:34px"><span>Direkt vom Hauptgiro<small>4 Kategorien</small></span><span class="r">−305,00 ›</span></div>`;y+=36;
+ ACC.forEach((a,i)=>{const nh=a[1].length>34?92:76;const yy=y+nh/2;rail(a[2],yy,'b',42-i*5);node(66,y,276,nh,a[0],a[1],a[5],0,a[6]);H+=`<div class="p" style="left:${342-46}px;top:${y+19}px">${f(a[2])}</div>`;y+=nh;
+  if(a[4].length){const s=y;a[4].forEach(e=>{y+=36;S+=`<path d="M86 ${s}V${y-14}Q86 ${y-6} 94 ${y-6}H100" fill="none" stroke="${C.r}" stroke-opacity=".6" stroke-width="2"/><path d="M99 ${y-11}L107 ${y-6}L99 ${y-1}Z" fill="${T.r}"/>`;lab(114,y-6,228,e[0],'',e[1],'r')});y+=14}y+=14});return y}
+const leg=t=>`<div class="leg"><h3>${t}</h3><span><span class="i g">+</span>Einnahme</span><span><span class="i r">−</span>Ausgabe</span><span><span class="i b">⇄</span>Umbuchung</span><span>Dicke = Betrag</span></div>`;
+const mob=V=='mobil',hh=mob?mobile():V=='konto'?focus():full(V=='zwei');const W=mob?358:1168;
+const dia=`<div class="dia" style="height:${hh}px"><svg width="${W}" height="${hh}">${S}</svg>${H}</div>`;
+if(mob)document.body.innerHTML=`<div id="r" style="width:390px;padding:0 16px 16px"><div style="margin:0 -16px;background:#fff;border-bottom:1px solid #e2e8f0;padding:16px;font-weight:600;font-size:17px">☰&ensp;Finanzen</div><div class="tabs" style="width:auto;margin-top:12px">${['Übersicht','Plan','Konten','Kredite','Rente'].map(t=>`<span class="${t=='Plan'?'on':''}" style="font-size:13px;flex:auto">${t}</span>`).join('')}</div><div class="bar"><span class="sel">Version 2027 ⌄</span><span class="ok">gilt jetzt</span><span class="lnk">Versionen</span></div><div class="bar" style="flex-wrap:nowrap;margin-top:10px;gap:6px"><span class="chip" style="padding:0 13px">Liste</span><span class="chip" style="padding:0 13px">Verlauf</span><span class="chip on" style="padding:0 13px">Geldfluss</span><span class="btn" style="margin-left:auto;padding:0 12px;white-space:nowrap">+ Posten</span></div><div class="card">${dia}</div></div>`;
+else document.body.innerHTML=`<div id="r" style="position:relative;height:${hh+72+48+62+62+34}px"><div class="side"><b>⌂&ensp;Familienplaner</b>${['Start','Kalender','Todos','Einkauf','Essen','Aufgaben','Schule','Sparen','Finanzen','Statistik','Einstellungen'].map(t=>`<div class="${t=='Finanzen'?'on':''}">${t}</div>`).join('')}</div><div class="top">Finanzen</div><div class="main"><div class="tabs">${['Übersicht','Plan','Konten','Kredite','Rente'].map(t=>`<span class="${t=='Plan'?'on':''}">${t}</span>`).join('')}</div><div class="bar"><span class="sel">Version 2027 ⌄</span><span class="ok">gilt jetzt</span><span class="lnk">Versionen</span><span class="lnk" style="margin-right:auto">Vergleich mit 2026</span><span class="chip">Liste</span><span class="chip">Tabelle</span><span class="chip">Verlauf</span><span class="chip on">Geldfluss</span><span class="btn">+ Posten</span></div><div class="card">${leg(V=='konto'?'<span class="chip on" style="display:inline-block;line-height:34px">Nur Fixkosten ✕</span>':'Geldfluss im Monat')}${dia}</div></div></div>`;
+document.title=document.getElementById('r').offsetHeight;
+</script></body></html>
