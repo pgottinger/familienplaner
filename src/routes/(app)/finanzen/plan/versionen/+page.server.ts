@@ -6,6 +6,8 @@ import {
 	listVersions,
 	buildPlanView
 } from '#lib/server/finance/index.ts';
+import { formatEuro } from '#lib/finance/money.ts';
+import { accountChange } from '#lib/finance/plan-list.ts';
 import { changesByKind, compare } from '#lib/finance/plan.ts';
 import { requireFinance } from '../../shared.server.ts';
 import type { PageServerLoad } from './$types';
@@ -25,6 +27,7 @@ export const load: PageServerLoad = (event) => {
 	if (chosen && previous) {
 		const accounts = listAccounts(db);
 		const categories = listCategories(db);
+		const nameOf = (id: string) => accounts.find((a) => a.id === id)?.name ?? '';
 		const now = new Date();
 		const after = buildPlanView(chosen, listItems(db, chosen.id), accounts, categories, now);
 		const before = buildPlanView(previous, listItems(db, previous.id), accounts, categories, now);
@@ -47,6 +50,8 @@ export const load: PageServerLoad = (event) => {
 					delta: c.delta,
 					basis: c.basis,
 					fields: c.fields,
+					/** Konten vorher und jetzt, wenn sie sich geändert haben. */
+					accounts: accountChange(c, nameOf, (cents) => formatEuro(cents)),
 					/** Bisherige Art, wenn sie gewechselt hat. */
 					oldKind: c.fields.includes('kind') ? (c.before?.kind ?? null) : null
 				}))

@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
+import { toPlanItem } from './fixture.ts';
+import { compare } from './plan.ts';
 import {
+	accountChange,
 	cascadeSteps,
 	blockFlow,
 	filterBlocks,
@@ -129,6 +132,37 @@ describe('Beträge und Konten eines Postens', () => {
 		expect(rowAccounts({ monthly }, nameOf, euro, 'giro')).toBe('an Fixkosten');
 		expect(rowAccounts({ monthly }, nameOf, euro, 'fix')).toBe('von Hauptgiro');
 		expect(rowAccounts({ monthly: { giro: -5_00 } }, nameOf, euro, 'giro')).toBe('');
+	});
+});
+
+describe('accountChange', () => {
+	const item = (kind: 'expense' | 'transfer', legs: [string, number][]) =>
+		toPlanItem({ kind, name: 'X', category: 'misc', legs }, 0);
+	const change = (a: ReturnType<typeof item>, b: ReturnType<typeof item>) =>
+		accountChange(compare([a], [b]).changed[0], nameOf, euro);
+
+	it('nennt bei einer Ausgabe das alte und das neue Konto', () => {
+		expect(change(item('expense', [['giro', -10_00]]), item('expense', [['fix', -10_00]]))).toEqual(
+			{ before: 'Hauptgiro', after: 'Fixkosten' }
+		);
+	});
+
+	it('nennt bei einer Umbuchung Quelle und Ziel, bei anderer Aufteilung die Beträge', () => {
+		const to = (...targets: [string, number][]) => item('transfer', [['giro', -50_00], ...targets]);
+		expect(change(to(['fix', 50_00]), to(['tom', 50_00]))).toEqual({
+			before: 'Hauptgiro → Fixkosten',
+			after: 'Hauptgiro → Giro Tom'
+		});
+		expect(change(to(['fix', 30_00], ['tom', 20_00]), to(['fix', 25_00], ['tom', 25_00]))).toEqual({
+			before: 'Hauptgiro → Fixkosten 30, Giro Tom 20',
+			after: 'Hauptgiro → Fixkosten 25, Giro Tom 25'
+		});
+	});
+
+	it('ist leer, wenn sich nur der Betrag ändert', () => {
+		expect(
+			change(item('expense', [['giro', -10_00]]), item('expense', [['giro', -12_00]]))
+		).toBeNull();
 	});
 });
 

@@ -672,9 +672,12 @@ export function compare(
 		if (itemAmount(old) !== itemAmount(item)) fields.push('amount');
 		if (old.basis !== item.basis) fields.push('basis');
 		// Andere Konten oder (bei gleichem Gesamtbetrag) eine andere Aufteilung auf die Ziele.
-		if (accountsKey(old) !== accountsKey(item) && !fields.includes('amount')) {
-			fields.push('accounts');
-		} else if (accountIdsKey(old) !== accountIdsKey(item)) {
+		// Mit der Art dreht sich nur das Vorzeichen, das Konto bleibt.
+		const sameTotal = !fields.includes('amount') && !fields.includes('kind');
+		if (
+			accountIdsKey(old) !== accountIdsKey(item) ||
+			(sameTotal && accountsKey(old) !== accountsKey(item))
+		) {
 			fields.push('accounts');
 		}
 		if (old.bookingDay !== item.bookingDay) fields.push('bookingDay');

@@ -248,8 +248,10 @@
 			Der Vergleich zeigt neue, entfallene und geänderte Posten, getrennt nach
 			<strong>Einnahmen</strong>, <strong>Ausgaben</strong> und <strong>Umbuchungen</strong>.
 			Unveränderte Posten fehlen, auch wenn sie nur mit <strong>Übernehmen</strong> verlängert wurden.
-			Ein Plus heißt: mehr davon – bei Ausgaben also, dass es teurer wird. Darunter steht die ganze Kaskade
-			vorher und nachher, bei mehreren Hauptkonten auch „frei“ je Hauptkonto.
+			Ein Plus heißt: mehr davon – bei Ausgaben also, dass es teurer wird. Bucht ein Posten auf ein anderes
+			Konto oder verteilt sich eine Umbuchung anders, stehen die Konten vorher und jetzt darunter. Die
+			zweite Karte zeigt die ganze Kaskade vorher und nachher, bei mehreren Hauptkonten auch „frei“ je
+			Hauptkonto.
 		</li>
 	</ul>
 {:else if key === 'konten'}

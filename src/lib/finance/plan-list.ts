@@ -3,7 +3,7 @@
  * eines Postens als Text und die Balken der Kaskade. Rein, ohne Server-Abhängigkeiten,
  * weil die Suche im Browser läuft. Gerechnet ist dann schon alles (`plan.ts`).
  */
-import type { CascadeSums, ItemKind, Stage } from './plan.ts';
+import type { CascadeSums, ItemChange, ItemKind, PlanItem, Stage } from './plan.ts';
 
 /** Posten eines Blocks, wie ihn die Seite bekommt. */
 export interface ListRow {
@@ -119,6 +119,26 @@ export function rowAccounts(
 	}
 	if (from.length && to.length) return `${from.join(', ')} → ${to.join(', ')}`;
 	return [...from, ...to].join(', ');
+}
+
+/**
+ * Konten eines geänderten Postens vorher und jetzt als Text (Vergleich zweier Versionen),
+ * Beträge wie eingegeben, nicht je Monat. `null`, wenn sich an den Konten nichts ändert.
+ */
+export function accountChange(
+	change: Pick<ItemChange, 'before' | 'after' | 'fields'>,
+	nameOf: NameOf,
+	format: (cents: number) => string
+): { before: string; after: string } | null {
+	const { before, after, fields } = change;
+	if (!before || !after || !fields.includes('accounts')) return null;
+	const text = (item: PlanItem) =>
+		rowAccounts(
+			{ monthly: Object.fromEntries(item.legs.map((l) => [l.accountId, l.amountCents])) },
+			nameOf,
+			format
+		);
+	return { before: text(before), after: text(after) };
 }
 
 /** Konten mit Buchungen im gezeigten Monat; Hauptkonten immer. */
