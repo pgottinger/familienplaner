@@ -4,6 +4,7 @@
  * aus Issue #153). Die Datei entsteht im Speicher beim Herunterladen und wird nicht gespeichert. Nur Werte (E-15): Summen
  * kommen aus derselben Rechnung wie die Seiten (`view.ts`, `loan-view.ts`, T-197).
  */
+import { bookingDayCell } from '#lib/finance/booking-day.ts';
 import type { Db } from '../auth/db-type.ts';
 import { TIME_ZONE, berlinDateTime as berlinWall, berlinDay } from '../../dates.ts';
 import { ACCOUNT_KIND_LABELS } from '../../finance/accounts.ts';
@@ -337,7 +338,7 @@ function planSheet(view: PlanView): Sheet {
 					(id) => euro(r.monthly.get(id)),
 					[
 						null,
-						i.bookingDay,
+						bookingDayCell(i.bookingDay),
 						dueLabel(i),
 						i.validFrom ? monthShort(i.validFrom) : '',
 						i.validTo ? monthShort(i.validTo) : '',
@@ -492,7 +493,7 @@ function itemsSheet(views: PlanView[], names: Map<string, string>): Sheet {
 				},
 				from.join(', '),
 				to.join(', '),
-				item.bookingDay,
+				bookingDayCell(item.bookingDay),
 				dueLabel(item),
 				item.validFrom ? monthShort(item.validFrom) : '',
 				item.validTo ? monthShort(item.validTo) : '',

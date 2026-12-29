@@ -5,6 +5,7 @@
 	Seite ohne JavaScript geht.
 -->
 <script lang="ts">
+	import { dayText } from '#lib/finance/booking-day.ts';
 	import { resolve } from '$app/paths';
 	import { onMount } from 'svelte';
 	import { SvelteMap } from 'svelte/reactivity';
@@ -95,7 +96,7 @@
 		return [
 			rowAccounts(r, nameOf, short, accountId),
 			r.yearCents !== null ? `${short(r.yearCents)} im Jahr` : '',
-			r.bookingDay ? `am ${r.bookingDay}.` : '',
+			dayText(r.bookingDay),
 			r.loan ? `Kredit ${r.loan.name}` : '',
 			r.active ? '' : 'nicht gültig'
 		]

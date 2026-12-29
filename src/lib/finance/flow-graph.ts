@@ -3,6 +3,7 @@
  * Umbuchungen die Kanten. Hier entsteht aus den gerechneten Blöcken, *was* gezeigt wird;
  * *wo* es steht, rechnet `flow-layout.ts`. Rein, ohne Server-Abhängigkeiten.
  */
+import { dayText } from './booking-day.ts';
 import { formatEuro } from './money.ts';
 import type { ItemKind } from './plan.ts';
 import type { ListBlock, ListRow } from './plan-list.ts';
@@ -225,9 +226,6 @@ export function flowSections(graph: FlowGraph): FlowSection[] {
 	const rest = others.filter((a) => !mainSource(graph, a.id));
 	return rest.length ? [...sections, { main: null, children: rest }] : sections;
 }
-
-/** „am 28.“, ohne Buchungstag leer. */
-export const dayText = (day: number | null) => (day ? `am ${day}.` : '');
 
 export const itemCount = (n: number) => (n === 1 ? '1 Posten' : `${n} Posten`);
 

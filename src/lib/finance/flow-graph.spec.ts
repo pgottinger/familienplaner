@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
 	accountFlows,
-	dayText,
 	flowGraph,
 	flowSections,
 	groupAmount,
@@ -150,7 +149,6 @@ describe('Geldfluss eines Kontos', () => {
 			(i) => i.name === 'Grundsteuer'
 		)!;
 		expect(itemSub(tax, () => '')).toBe('420,00 im Jahr');
-		expect(dayText(null)).toBe('');
 	});
 });
 

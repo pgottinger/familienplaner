@@ -3,6 +3,7 @@
  * Gehaltseingangs, dann je Buchungstag die Buchungen und der laufende Stand bis zum
  * Vortag des nächsten Gehaltseingangs (E-19). Rein und deterministisch.
  */
+import { bookingDayInMonth } from './booking-day.ts';
 import { addMonths, dayInMonth, previousDay } from './months.ts';
 import { isActive, monthlyLegs, type PlanItem } from './plan.ts';
 
@@ -50,13 +51,13 @@ export function cycle(month: string, startDay: number): { start: string; end: st
 
 /**
  * Datum eines Buchungstags im Zyklus: im Startmonat, wenn er dort nicht vor dem Beginn
- * liegt, sonst im Folgemonat; Tag 29–31 in kürzeren Monaten = Monatsletzter. Fällt er
- * durch das Kürzen aus dem Zyklus, gilt das Zyklusende.
+ * liegt, sonst im Folgemonat; Tag 29 und 30 in kürzeren Monaten = Monatsletzter
+ * (letzter und vorletzter Tag: `booking-day.ts`). Liegt er in keinem der beiden im Zyklus, gilt das Zyklusende.
  */
 export function bookingDate(range: { start: string; end: string }, day: number): string {
 	const first = range.start.slice(0, 7);
 	for (const m of [first, addMonths(first, 1)]) {
-		const date = dayInMonth(m, day);
+		const date = bookingDayInMonth(m, day);
 		if (date >= range.start && date <= range.end) return date;
 	}
 	return range.end;

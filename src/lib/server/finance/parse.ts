@@ -4,6 +4,7 @@
  * feste Werte und IDs als UUID. Fehler werden je Feld gesammelt; nichts wird gespeichert,
  * solange ein Feld falsch ist.
  */
+import { isBookingDay } from '#lib/finance/booking-day.ts';
 import { parseEuro } from '../../finance/money.ts';
 import { monthField } from '../../month-input.ts';
 import { addMonths, isMonth, maskOf, ALL_MONTHS } from '../../finance/months.ts';
@@ -93,11 +94,7 @@ function checkText(
 	else if (value.length > max) errors[key] = `Höchstens ${max} Zeichen.`;
 }
 
-function day(errors: FieldErrors, key: string, value: string, required: boolean): number | null {
-	if (!value) {
-		if (required) errors[key] = 'Bitte einen Tag wählen.';
-		return null;
-	}
+function day(errors: FieldErrors, key: string, value: string): number | null {
 	const n = Number(value);
 	if (!Number.isInteger(n) || n < 1 || n > 31) {
 		errors[key] = 'Tag 1 bis 31.';
@@ -193,7 +190,7 @@ export function parseAccountForm(
 	if (values.ownerPersonId && !personIds.includes(values.ownerPersonId)) {
 		errors.ownerPersonId = 'Bitte einen Inhaber wählen.';
 	}
-	const cycleStartDay = day(errors, 'cycleStartDay', values.cycleStartDay || '1', true) ?? 1;
+	const cycleStartDay = day(errors, 'cycleStartDay', values.cycleStartDay || '1') ?? 1;
 	const start = values.startBalance
 		? parseEuro(values.startBalance)
 		: { ok: true as const, cents: 0 };
@@ -429,7 +426,10 @@ export function parseItemForm(
 		if (problem) errors[kind === 'transfer' ? 'to' : 'account'] = problem;
 	}
 
-	const bookingDay = day(errors, 'bookingDay', values.bookingDay, false);
+	const bookingDay = values.bookingDay ? Number(values.bookingDay) : null;
+	if (bookingDay !== null && !isBookingDay(bookingDay)) {
+		errors.bookingDay = 'Bitte einen Tag aus der Liste wählen.';
+	}
 	let dueMonths = ALL_MONTHS;
 	if (values.dueMonths.length) {
 		const months = values.dueMonths.map(Number);

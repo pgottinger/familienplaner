@@ -7,6 +7,7 @@
 	Funktioniert ohne JavaScript; die Felder der Umbuchung blendet CSS (`:has`) ein.
 -->
 <script lang="ts">
+	import { BOOKING_DAY_OPTIONS } from '#lib/finance/booking-day.ts';
 	import { enhance } from '$app/forms';
 	import Icon from '#lib/components/Icon.svelte';
 	import { formatEuro, parseEuro } from '#lib/finance/money.ts';
@@ -294,24 +295,22 @@
 		<div class="space-y-4">
 			<section class="space-y-4 ui-card" aria-labelledby="item-part-time">
 				<h3 id="item-part-time" class="font-semibold">Buchung und Laufzeit</h3>
-				<div class="grid grid-cols-2 gap-3">
-					<div>
-						<label for="item-day" class="ui-label">Buchungstag</label>
-						<select
-							id="item-day"
-							name="bookingDay"
-							class="ui-input"
-							aria-describedby={err('bookingDay')}
-						>
-							<option value="">ohne Tag</option>
-							{#each Array.from({ length: 31 }, (_, i) => i + 1) as d (d)}
-								<option value={String(d)} selected={values.bookingDay === String(d)}>
-									{d === 31 ? '31. (Monatsletzter)' : `${d}.`}
-								</option>
-							{/each}
-						</select>
-						{@render fieldError('bookingDay')}
-					</div>
+				<div>
+					<label for="item-day" class="ui-label">Buchungstag</label>
+					<select
+						id="item-day"
+						name="bookingDay"
+						class="ui-input"
+						aria-describedby={err('bookingDay')}
+					>
+						<option value="">ohne Tag</option>
+						{#each BOOKING_DAY_OPTIONS as d (d.value)}
+							<option value={String(d.value)} selected={values.bookingDay === String(d.value)}>
+								{d.label}
+							</option>
+						{/each}
+					</select>
+					{@render fieldError('bookingDay')}
 				</div>
 				{#if basis === 'year'}
 					<!-- Mehrere Fälligkeitsmonate (z. B. vierteljährlich); nur Information, gerechnet wird ÷ 12. -->

@@ -167,7 +167,7 @@ Der bestehende Google-Familienkalender bleibt die gemeinsame Quelle – die App 
 ### Familienfinanzen (nur für Eltern)
 
 - **Übersicht:** frei verfügbares Geld im Monat, Vermögen, Restschuld und Rente auf einen Blick, dazu die Ausgaben nach Kategorie. „Zu erledigen“ sammelt, was Aufmerksamkeit braucht, z. B. fehlende Kontostände, Konten, die nicht aufgehen, oder fehlende Vollmachten.
-- **Monatsplan statt Excel-Tabelle:** Einnahmen, Ausgaben und Umbuchungen (auch auf mehrere Konten) als Posten, als Liste mit Suche und Filter nach Konto oder als Tabelle mit Konten als Spalten; Beträge je Monat oder je Jahr (÷ 12), Buchungstag und Gültigkeit mit „Ende unsicher“.
+- **Monatsplan statt Excel-Tabelle:** Einnahmen, Ausgaben und Umbuchungen (auch auf mehrere Konten) als Posten, als Liste mit Suche und Filter nach Konto oder als Tabelle mit Konten als Spalten; Beträge je Monat oder je Jahr (÷ 12), Buchungstag (auch letzter oder vorletzter Tag im Monat) und Gültigkeit mit „Ende unsicher“.
 - **Kaskade** aus Sicht der Hauptkonten (auch mehrere, z. B. zwei Gehaltskonten: gemeinsam und je Konto): Einnahmen → nach laufenden Kosten → nach Sparen → frei verfügbar; dazu die Posten je Kategorie und je Konto, was im Monat bleibt, mit Hinweis, wenn ein Konto nicht aufgeht.
 - **Geldfluss** als Bild: Konten als Kästen, Einnahmen, Ausgaben und Umbuchungen als Pfeile, so dick wie ihr Betrag; ein Tipp auf ein Konto zeigt jeden Posten einzeln.
 - **Liquiditätsverlauf** vom Gehaltstag bis zum nächsten Gehalt mit tiefstem Stand und Puffer; Startstand von Hand oder aus dem letzten Monatsstand.

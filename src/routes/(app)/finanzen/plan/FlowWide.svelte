@@ -1,6 +1,7 @@
 <!-- Geldfluss aller Konten von links nach rechts: Einnahmen, Hauptkonten, weitere Konten, Ausgaben. -->
 <script lang="ts">
-	import { dayText, itemCount } from '#lib/finance/flow-graph.ts';
+	import { dayText } from '#lib/finance/booking-day.ts';
+	import { itemCount } from '#lib/finance/flow-graph.ts';
 	import { boxStyle, type FlowLayout } from '#lib/finance/flow-layout.ts';
 	import { formatEuro } from '#lib/finance/money.ts';
 	import FlowEdges from './FlowEdges.svelte';
