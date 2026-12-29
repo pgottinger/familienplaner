@@ -102,7 +102,7 @@ export function seedFinanceFixture(
 				bank: a.bank,
 				ownerPersonId: a.owner ? (persons.get(a.owner) ?? null) : null,
 				powerOfAttorney: a.powerOfAttorney ?? '',
-				description: '',
+				description: a.description ?? '',
 				isMain: a.isMain ?? false,
 				liquidity: a.liquidity ?? false,
 				cycleStartDay: a.cycleStartDay ?? 1,

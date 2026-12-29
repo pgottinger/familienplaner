@@ -215,6 +215,12 @@ describe('layoutAccount', () => {
 		]);
 	});
 
+	it('nutzt wie die Ansicht aller Konten die ganze Breite', () => {
+		const none = { incomes: [], sources: [], groups: [], inCents: 0, outCents: 0 };
+		expect(layoutAccount(none, 1888).width).toBe(1888);
+		expect(layoutFlow(GRAPH, 1888).width).toBe(1888);
+	});
+
 	it('zeigt ein Konto ohne Abgänge', () => {
 		const l = layoutAccount({ incomes: [], sources: [], groups: [], inCents: 0, outCents: 0 }, 100);
 		expect(l.width).toBe(FLOW_MIN_WIDTH);

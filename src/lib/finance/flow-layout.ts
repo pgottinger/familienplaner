@@ -36,7 +36,8 @@ type Placed<T> = T & { box: Box };
 export const FLOW_ROW = 44;
 /** Darunter wird die Anordnung zu eng, dann gilt die schmale Darstellung. */
 export const FLOW_MIN_WIDTH = 992;
-const MAX_WIDTH = 1700;
+/** Darüber würden die Linien nur noch länger (Bildschirme ab etwa 2500 px). */
+const MAX_WIDTH = 2200;
 const TOP = 44;
 const PAD = 20;
 const HEAD = 9;
@@ -446,7 +447,7 @@ export interface AccountLayout {
 
 /** Ein Konto in der Mitte, links woher das Geld kommt, rechts jeder Abgang einzeln. */
 export function layoutAccount(flows: AccountFlows, available: number): AccountLayout {
-	const width = Math.min(1400, Math.max(FLOW_MIN_WIDTH, Math.floor(available)));
+	const width = Math.min(MAX_WIDTH, Math.max(FLOW_MIN_WIDTH, Math.floor(available)));
 	const extra = width - FLOW_MIN_WIDTH;
 	const wFrom = 170 + extra * 0.12;
 	const wCard = 210 + extra * 0.1;

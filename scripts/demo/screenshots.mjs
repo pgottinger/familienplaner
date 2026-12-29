@@ -47,6 +47,8 @@ if (!CHROME) {
 const PHONE = { width: 390, height: 844, scale: 2, mobile: true };
 const LANDSCAPE = { width: 844, height: 390, scale: 2, mobile: true };
 const TABLET = { width: 1180, height: 820, scale: 1.5, mobile: true };
+/** Großer Bildschirm, gleiche Bildgröße wie DESKTOP: für hohe Diagramme, von denen mehr ins Bild soll. */
+const LARGE = { width: 1840, height: 1150, scale: 2160 / 1840, mobile: false };
 const DESKTOP = { width: 1440, height: 900, scale: 1.5, mobile: false };
 
 /**
@@ -87,6 +89,18 @@ function shots(info) {
 			size: DESKTOP
 		},
 		{ name: 'finanzen-plan', path: '/finanzen/plan', size: DESKTOP },
+		{
+			name: 'finanzen-geldfluss',
+			path: '/finanzen/plan?ansicht=geldfluss',
+			size: LARGE,
+			scrollText: 'Geldfluss im Monat'
+		},
+		{
+			name: 'finanzen-geldfluss-konto',
+			path: `/finanzen/plan?ansicht=geldfluss&konto=${info.accounts.fixed}`,
+			size: LARGE,
+			scrollText: 'Geldfluss Fixkosten'
+		},
 		{ name: 'finanzen-rente', path: '/finanzen/rente', size: DESKTOP },
 		{ name: 'finanzen-frueher', path: '/finanzen/rente/frueher', size: DESKTOP },
 		{ name: 'statistik', path: '/statistik', size: PHONE },

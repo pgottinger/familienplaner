@@ -52,6 +52,10 @@ Die App läuft auf einem Raspberry Pi zu Hause, die Daten bleiben in Familienhan
     <td align="center"><img src="website/img/finanzen-plan.jpg" width="430" alt="Monatsplan mit den Summen von den Einnahmen bis „frei verfügbar“ und den Posten nach Kategorie"><br><sub>Finanzen – Monatsplan</sub></td>
   </tr>
   <tr>
+    <td align="center"><img src="website/img/finanzen-geldfluss.jpg" width="430" alt="Geldfluss im Monat von den Einnahmen über die Konten zu den Ausgaben"><br><sub>Finanzen – Geldfluss</sub></td>
+    <td align="center"><img src="website/img/finanzen-geldfluss-konto.jpg" width="430" alt="Geldfluss des Kontos „Fixkosten“ mit jedem Posten einzeln"><br><sub>Finanzen – Geldfluss eines Kontos</sub></td>
+  </tr>
+  <tr>
     <td align="center"><img src="website/img/finanzen-konten.jpg" width="430" alt="Konten nach Kontoart gruppiert mit Vermögen"><br><sub>Finanzen – Konten</sub></td>
     <td align="center"><img src="website/img/finanzen-kredit.jpg" width="430" alt="Baudarlehen mit Tilgungsplan, Restschuld und Zinsersparnis"><br><sub>Finanzen – Kredit</sub></td>
   </tr>
