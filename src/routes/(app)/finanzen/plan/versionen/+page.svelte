@@ -4,9 +4,11 @@
 	import { resolve } from '$app/paths';
 	import BackLink from '#lib/components/BackLink.svelte';
 	import Icon from '#lib/components/Icon.svelte';
+	import ItemKindBadge from '#lib/components/finance/ItemKindBadge.svelte';
 	import { live } from '#lib/live.svelte.ts';
 	import { formatEuro } from '#lib/finance/money.ts';
 	import { monthShort } from '#lib/finance/months.ts';
+	import { ITEM_KIND_LABELS, type ChangeField, type ItemKind } from '#lib/finance/plan.ts';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
@@ -21,6 +23,13 @@
 		category: 'Kategorie',
 		kind: 'Art'
 	} as const;
+	const KIND: Record<ItemKind, string> = {
+		income: 'Einnahmen',
+		expense: 'Ausgaben',
+		transfer: 'Umbuchungen'
+	};
+	const fieldText = (field: ChangeField, oldKind: ItemKind | null) =>
+		field === 'kind' && oldKind ? `vorher ${ITEM_KIND_LABELS[oldKind]}` : FIELD[field];
 	const CASCADE = {
 		income: 'Einnahmen',
 		running: 'Laufende Kosten',
@@ -107,47 +116,44 @@
 						{/each}
 					</div>
 				{/if}
-				{#if !c.added.length && !c.removed.length && !c.changed.length}
+				{#each c.groups as g (g.kind)}
+					<div>
+						<h4 class="flex items-center gap-2 text-sm font-semibold">
+							<ItemKindBadge kind={g.kind} decorative />
+							{KIND[g.kind]}
+						</h4>
+						<ul class="mt-1 divide-y divide-slate-200 text-sm dark:divide-slate-800">
+							{#each g.changes as x, i (i)}
+								<li class="flex justify-between gap-3 py-2 pl-8">
+									<span class="min-w-0 break-words">
+										{x.name}
+										{#if x.status === 'added'}
+											<span
+												class="rounded bg-teal-100 px-1 text-xs text-teal-800 dark:bg-teal-950 dark:text-teal-300"
+											>
+												neu
+											</span>
+										{:else if x.status === 'removed'}
+											<span class="rounded bg-slate-200 px-1 text-xs dark:bg-slate-800">
+												entfällt
+											</span>
+										{:else}
+											<span class="text-slate-600 dark:text-slate-400">
+												({x.fields.map((f) => fieldText(f, x.oldKind)).join(', ')})
+											</span>
+										{/if}
+									</span>
+									{#if x.delta}<span class="shrink-0 tabular-nums">
+											{formatEuro(x.delta, { plus: true })}
+											{per(x.basis)}
+										</span>{/if}
+								</li>
+							{/each}
+						</ul>
+					</div>
+				{:else}
 					<p class="ui-hint">Keine Unterschiede.</p>
-				{/if}
-				<ul class="divide-y divide-slate-200 text-sm dark:divide-slate-800">
-					{#each c.changed as x, i (i)}
-						<li class="flex justify-between gap-3 py-2">
-							<span>
-								{x.name}
-								<span class="text-slate-600 dark:text-slate-400">
-									({x.fields.map((f) => FIELD[f]).join(', ')})
-								</span>
-							</span>
-							{#if x.delta}<span class="shrink-0 tabular-nums">
-									{formatEuro(x.delta, { plus: true })}
-									{per(x.basis)}
-								</span>{/if}
-						</li>
-					{/each}
-					{#each c.added as x, i (i)}
-						<li class="flex justify-between gap-3 py-2">
-							<span>
-								{x.name}
-								<span
-									class="rounded bg-green-100 px-1 text-xs text-green-800 dark:bg-green-950 dark:text-green-300"
-								>
-									neu
-								</span>
-							</span>
-							<span class="shrink-0 tabular-nums">{formatEuro(x.delta)} {per(x.basis)}</span>
-						</li>
-					{/each}
-					{#each c.removed as x, i (i)}
-						<li class="flex justify-between gap-3 py-2">
-							<span>
-								{x.name}
-								<span class="rounded bg-slate-200 px-1 text-xs dark:bg-slate-800">entfällt</span>
-							</span>
-							<span class="shrink-0 tabular-nums">{formatEuro(x.delta)} {per(x.basis)}</span>
-						</li>
-					{/each}
-				</ul>
+				{/each}
 				<table class="w-full text-sm tabular-nums">
 					<caption class="sr-only">Kaskade je Monat vorher und nachher</caption>
 					<thead>

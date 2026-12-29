@@ -6,7 +6,7 @@ import {
 	listVersions,
 	buildPlanView
 } from '#lib/server/finance/index.ts';
-import { compare } from '#lib/finance/plan.ts';
+import { changesByKind, compare } from '#lib/finance/plan.ts';
 import { requireFinance } from '../../shared.server.ts';
 import type { PageServerLoad } from './$types';
 
@@ -28,20 +28,29 @@ export const load: PageServerLoad = (event) => {
 		const now = new Date();
 		const after = buildPlanView(chosen, listItems(db, chosen.id), accounts, categories, now);
 		const before = buildPlanView(previous, listItems(db, previous.id), accounts, categories, now);
-		const diff = compare(before.items, after.items);
-		const strip = (c: (typeof diff.added)[number]) => ({
-			name: c.name,
-			delta: c.delta,
-			basis: c.basis,
-			fields: c.fields
-		});
+		const groups = changesByKind(
+			compare(before.items, after.items, {
+				before: { validFrom: previous.validFrom, validTo: previous.state.validTo },
+				after: { validFrom: chosen.validFrom, validTo: chosen.state.validTo }
+			})
+		);
 		comparison = {
 			from: previous.name,
 			to: chosen.name,
 			toId: chosen.id,
-			added: diff.added.map(strip),
-			removed: diff.removed.map(strip),
-			changed: diff.changed.map(strip),
+			// Unterschiede nach Art: Einnahmen, Ausgaben, Umbuchungen.
+			groups: groups.map((g) => ({
+				kind: g.kind,
+				changes: g.changes.map((c) => ({
+					name: c.name,
+					status: c.status,
+					delta: c.delta,
+					basis: c.basis,
+					fields: c.fields,
+					/** Bisherige Art, wenn sie gewechselt hat. */
+					oldKind: c.fields.includes('kind') ? (c.before?.kind ?? null) : null
+				}))
+			})),
 			// Ganze Kaskade vorher/nachher (US-7): Einnahmen bis frei verfügbar.
 			cascade: (
 				['income', 'running', 'afterRunning', 'saving', 'afterSaving', 'other', 'free'] as const
