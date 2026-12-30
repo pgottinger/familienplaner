@@ -1,0 +1,1 @@
+ALTER TABLE `fin_balance` ADD `date` text;

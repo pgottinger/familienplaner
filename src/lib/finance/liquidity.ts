@@ -4,7 +4,7 @@
  * Vortag des nächsten Gehaltseingangs (E-19). Rein und deterministisch.
  */
 import { bookingDayInMonth } from './booking-day.ts';
-import { addMonths, dayInMonth, previousDay } from './months.ts';
+import { addMonths, dayInMonth, monthEnd, previousDay } from './months.ts';
 import { isActive, monthlyLegs, type PlanItem } from './plan.ts';
 
 export interface Booking {
@@ -137,8 +137,8 @@ export type LiquidityStart =
 	| { kind: 'manual' }
 	| {
 			kind: 'balance';
-			/** Monat des Stands; Stichtag ist der Monatsletzte. */
 			month: string;
+			/** Stichtag des Stands. */
 			date: string;
 			balanceCents: number;
 			/**
@@ -149,16 +149,16 @@ export type LiquidityStart =
 	  };
 
 /**
- * Monatsstand für den Startstand: der letzte, dessen Stichtag (Monatsletzter) nicht nach dem
- * Zyklusende liegt; sonst null (dann gilt der Startstand von Hand).
+ * Monatsstand für den Startstand: der letzte, dessen Stichtag (`date`, ohne Angabe der
+ * Monatsletzte) nicht nach dem Zyklusende liegt; sonst null (dann gilt der Startstand von Hand).
  */
-export function pickStartBalance<T extends { month: string; balanceCents: number }>(
+export function pickStartBalance<T extends { month: string; date?: string; balanceCents: number }>(
 	balances: T[],
 	cycleEnd: string
 ): T | null {
 	let found: T | null = null;
 	for (const b of balances) {
-		if (dayInMonth(b.month, 31) > cycleEnd) continue;
+		if ((b.date ?? monthEnd(b.month)) > cycleEnd) continue;
 		if (!found || b.month > found.month) found = b;
 	}
 	return found;

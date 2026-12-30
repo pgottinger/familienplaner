@@ -10,7 +10,7 @@
 	import { live } from '#lib/live.svelte.ts';
 	import type { WithdrawalBasis } from '#lib/finance/withdrawal.ts';
 	import { formatEuro } from '#lib/finance/money.ts';
-	import { monthLabel, monthShort } from '#lib/finance/months.ts';
+	import { asOfLabel, dateLabel, isMonthEnd, monthLabel, monthShort } from '#lib/finance/months.ts';
 	import { deviationText, FORECAST_YEARS, formatMilliPct } from '#lib/finance/savings.ts';
 	import type { PageProps } from './$types';
 
@@ -46,7 +46,7 @@
 	const accountHref = $derived(resolve('/(app)/finanzen/konten/[id]', { id: data.account.id }));
 	const chartLabel = $derived(
 		(data.latest
-			? `Verlauf ${data.account.name}: Stand ${monthShort(data.latest.month)} ${formatEuro(data.latest.cents)}` +
+			? `Verlauf ${data.account.name}: Stand ${asOfLabel(data.latest.date)} ${formatEuro(data.latest.cents)}` +
 				(data.latest.soll !== null ? `, Soll ${formatEuro(data.latest.soll)}` : '') +
 				(data.latest.deviation ? `, ${deviationText(data.latest.deviation)}` : '')
 			: `Verlauf ${data.account.name}: nur Soll aus dem Sparplan`) +
@@ -202,7 +202,7 @@
 					<dl class="grid grid-cols-2 gap-3">
 						<div>
 							<dt class="text-sm text-slate-600 dark:text-slate-400">
-								Stand {monthShort(data.latest.month)}
+								Stand {asOfLabel(data.latest.date)}
 							</dt>
 							<dd class={['text-xl font-semibold tabular-nums', tone(data.latest.cents)]}>
 								{formatEuro(data.latest.cents)}
@@ -254,7 +254,11 @@
 					{#if data.hasSections && data.now.soll !== null}
 						<!-- Soll/Ist des laufenden Monats, im Diagramm schwer abzulesen. -->
 						<p class="text-sm">
-							<span class="font-medium">{monthLabel(data.now.month)}:</span>
+							<span class="font-medium">
+								{data.now.date && !isMonthEnd(data.now.date)
+									? dateLabel(data.now.date)
+									: monthLabel(data.now.month)}:
+							</span>
 							Soll <span class="font-semibold tabular-nums">{formatEuro(data.now.soll)}</span>
 							·
 							{#if data.now.ist !== null}
@@ -271,7 +275,7 @@
 								<span aria-hidden="true" class="w-5 text-teal-700 dark:text-teal-400">━</span>
 								<span>
 									Ist{data.latest
-										? ` (${monthShort(data.latest.month)}: ${euro(data.latest.cents)})`
+										? ` (${asOfLabel(data.latest.date)}: ${euro(data.latest.cents)})`
 										: ''}
 								</span>
 							</li>
@@ -363,7 +367,7 @@
 							({START_REASONS[w.start.reason]}),
 							{w.basis === 'soll'
 								? 'laut Soll'
-								: `vom Stand ${data.latest ? monthShort(data.latest.month) : ''} fortgeschrieben`}:
+								: `vom Stand ${data.latest ? asOfLabel(data.latest.date) : ''} fortgeschrieben`}:
 							{w.start.month.slice(0, 4)} etwa {rough(w.nominalCents)} vor Steuern,
 							<span class="font-semibold whitespace-nowrap">
 								heute wert {rough(w.capitalCents)}
@@ -588,6 +592,11 @@
 												kein Stand{m.soll !== null ? ` · Soll ${formatEuro(m.soll)}` : ''}
 											</span>
 										{:else}
+											{#if m.date && !isMonthEnd(m.date)}
+												<span class="block text-sm text-slate-600 dark:text-slate-400">
+													Stand vom {dateLabel(m.date)}
+												</span>
+											{/if}
 											{#if m.contribution !== null}
 												<span class="block text-sm text-slate-600 dark:text-slate-400">
 													davon eingezahlt {formatEuro(m.contribution)}{m.valueChange !== null

@@ -29,14 +29,14 @@ export const load: PageServerLoad = (event) => {
 		vl: vl && vlPhaseText(vl, monthOfDate(now)),
 		archived: !!a.archivedAt,
 		attorneyMissing: !a.archivedAt && !a.powerOfAttorney.trim(),
-		latest: latest && { month: latest.month, cents: latest.balanceCents },
+		latest: latest && { date: latest.date, cents: latest.balanceCents },
 		deviation
 	}));
 	return {
 		sorting: event.url.searchParams.has('sortieren'),
 		totalCents: overview.totalCents,
-		latestMonth: overview.latestMonth,
-		mixedMonths: overview.mixedMonths,
+		latestDate: overview.latestDate,
+		mixedDates: overview.mixedDates,
 		active: accounts.filter((a) => !a.archived),
 		archived: accounts.filter((a) => a.archived)
 	};

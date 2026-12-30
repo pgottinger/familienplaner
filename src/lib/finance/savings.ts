@@ -5,15 +5,19 @@
  * Konvention (T-2): Die Rate geht am **Monatsanfang** ein, danach verzinst sich der Stand
  * einen Monat mit **Jahresrendite ÷ 12**; der Zins wird je Monat kaufmännisch auf Cent
  * gerundet und mit dem gerundeten Wert weitergerechnet. Das Soll eines Monats ist der Stand
- * am Monatsletzten (Stichtag wie bei den Ständen).
+ * am Monatsletzten; für einen Stand mitten im Monat zählt der Zins taggenau anteilig
+ * ({@link targetOn}, Issue #224).
  */
 import { formatEuro, roundDiv } from './money.ts';
 import {
 	addMonths,
 	ALL_MONTHS,
+	dayInMonth,
 	maskHas,
+	monthEnd,
 	monthRange,
 	MONTH_NAMES,
+	monthShare,
 	monthShort,
 	monthsOfMask
 } from './months.ts';
@@ -189,11 +193,13 @@ export function targetCurve(
  * Fortschreibung vom eingetragenen Stand (Ist) aus: ab dem Monat nach `from.month` mit den
  * Raten und Zulagen des Sparplans bis `to`, verzinst mit der Rendite der Abschnitte oder –
  * mit `returnMilliPct` – mit einer festen Rendite (z. B. der bisherigen). Startstände späterer
- * Abschnitte zählen nicht (der Stand ist bekannt). Leer ohne Sparplan oder ohne Monate.
+ * Abschnitte zählen nicht (der Stand ist bekannt). Mit `from.date` vor dem Monatsletzten wird der
+ * Stand erst für die restlichen Tage seines Monats verzinst; die Rate dieses Monats ist nach der
+ * Konvention schon enthalten. Leer ohne Sparplan oder ohne Monate.
  */
 export function projectCurve(
 	sections: SavingsSection[],
-	from: { month: string; cents: number },
+	from: { month: string; cents: number; date?: string },
 	to: string,
 	extras: ExtraInflows = NO_EXTRAS,
 	tax: TaxSettings | null = null,
@@ -202,7 +208,14 @@ export function projectCurve(
 	const sorted = sortSections(sections);
 	const first = addMonths(from.month, 1);
 	if (!sorted.length || to < first) return [];
-	return runCurve(sorted, monthRange(first, to), from.cents, false, extras, tax, returnMilliPct);
+	const [day, days] = monthShare(from.date ?? monthEnd(from.month));
+	const yearly = returnMilliPct ?? sectionAt(sorted, from.month)?.returnMilliPct ?? 0;
+	const start = clampSoll(from.cents);
+	const rest = roundDiv(
+		BigInt(start) * BigInt(yearly) * BigInt(days - day),
+		1_200_000n * BigInt(days)
+	);
+	return runCurve(sorted, monthRange(first, to), start + rest, false, extras, tax, returnMilliPct);
 }
 
 /** Gemeinsame Monatsrechnung von Soll und Fortschreibung (Konvention T-2, Steuer im Dezember). */
@@ -254,18 +267,30 @@ export const HISTORIC_RETURN_LIMIT = 50_000;
  * derselben Konvention wie das Soll (Einzahlung am Monatsanfang, Monatszins = Rendite ÷ 12):
  * die Rendite, mit der der erste Stand samt Einzahlungen genau den letzten ergibt
  * (geldgewichtet). Einzahlung eines Monats: „davon eingezahlt“, sonst Rate und Zulage laut
- * Sparplan. Auf 0,1 % gerundet. Null bei weniger als drei Monaten Abstand oder ohne Lösung
+ * Sparplan. Im Monat des ersten und des letzten Stands zählen nur die Tage danach bzw. bis
+ * dahin (`date`, sonst Monatsletzter). Auf 0,1 % gerundet. Null bei weniger als drei Monaten Abstand oder ohne Lösung
  * innerhalb ± 50 %.
  */
 export function historicReturn(
-	balances: { month: string; balanceCents: number; contributionCents: number | null }[],
+	balances: {
+		month: string;
+		date?: string;
+		balanceCents: number;
+		contributionCents: number | null;
+	}[],
 	sections: SavingsSection[],
 	extras: ExtraInflows = NO_EXTRAS
 ): number | null {
 	const sorted = [...balances].sort((a, b) => a.month.localeCompare(b.month));
 	const first = sorted[0];
 	const last = sorted.at(-1);
-	if (!first || !last || monthRange(first.month, last.month).length < 4) return null;
+	if (!first || !last) return null;
+	const firstDate = first.date ?? monthEnd(first.month);
+	const lastDate = last.date ?? monthEnd(last.month);
+	const earliest = dayInMonth(addMonths(first.month, 3), Number(firstDate.slice(8, 10)));
+	if (lastDate < earliest) return null;
+	const [firstDay, firstDays] = monthShare(firstDate);
+	const [lastDay, lastDays] = monthShare(lastDate);
 	const byMonth = new Map(sorted.map((b) => [b.month, b]));
 	const months = monthRange(addMonths(first.month, 1), last.month);
 	const planned = plannedRates(sections, months).perMonth;
@@ -274,8 +299,11 @@ export function historicReturn(
 	);
 	const end = (yearly: number) => {
 		const monthly = yearly / 12;
-		let v = first.balanceCents;
-		for (const f of flows) v = (v + f) * (1 + monthly);
+		let v = first.balanceCents * (1 + (monthly * (firstDays - firstDay)) / firstDays);
+		flows.forEach((f, k) => {
+			const share = k === flows.length - 1 ? lastDay / lastDays : 1;
+			v = (v + f) * (1 + monthly * share);
+		});
 		return v;
 	};
 	const target = last.balanceCents;
@@ -311,6 +339,19 @@ export function plannedRates(
 /** Soll im Monat, sonst null (vor dem Sparplan). */
 export function targetAt(curve: TargetPoint[], month: string): number | null {
 	return curve.find((p) => p.month === month)?.cents ?? null;
+}
+
+/**
+ * Soll am Ende eines Tages (Stichtag eines Stands, Issue #224): Rate und weitere Einzahlungen
+ * des Monats sind seit dem Monatsanfang drin, der Zins zählt nach Tagen anteilig, die Steuer im
+ * Dezember erst am Monatsletzten – dort ist es genau {@link targetAt}. Null vor dem Sparplan.
+ */
+export function targetOn(curve: TargetPoint[], date: string): number | null {
+	const p = curve.find((x) => x.month === date.slice(0, 7));
+	if (!p) return null;
+	const [day, days] = monthShare(date);
+	if (day >= days) return p.cents;
+	return p.cents + p.tax - p.interest + roundDiv(p.interest * day, days);
 }
 
 export interface Deviation {
@@ -369,6 +410,8 @@ export function formatReturns(sections: { fromMonth: string; returnMilliPct: num
 
 export interface BalanceEntry {
 	month: string;
+	/** Stichtag im Monat; ohne Angabe der Monatsletzte. */
+	date?: string;
 	balanceCents: number;
 	contributionCents: number | null;
 	comment: string;
@@ -378,10 +421,11 @@ export interface HistoryRow<T extends BalanceEntry = BalanceEntry> {
 	month: string;
 	/** Eingetragener Stand; null = Lücke (kein Stand, nicht 0). */
 	entry: T | null;
-	/** Veränderung zum Vormonat; null, wenn einer der beiden Monate fehlt. */
+	/** Veränderung zum Stand des Vormonats; null, wenn einer der beiden Monate fehlt. */
 	change: number | null;
 	/** Veränderung ohne Einzahlung (Wertänderung, E-11); null ohne „davon eingezahlt“. */
 	valueChange: number | null;
+	/** Soll am Stichtag des Stands, in einer Lücke am Monatsletzten. */
 	soll: number | null;
 	deviation: Deviation | null;
 }
@@ -398,12 +442,11 @@ export function history<T extends BalanceEntry>(
 ): HistoryRow<T>[] {
 	if (to < from) return [];
 	const byMonth = new Map(balances.map((b) => [b.month, b]));
-	const soll = new Map(curve.map((p) => [p.month, p.cents]));
 	return monthRange(from, to).map((month) => {
 		const entry = byMonth.get(month) ?? null;
 		const prev = byMonth.get(addMonths(month, -1));
 		const change = entry && prev ? entry.balanceCents - prev.balanceCents : null;
-		const s = soll.get(month) ?? null;
+		const s = targetOn(curve, entry?.date ?? monthEnd(month));
 		return {
 			month,
 			entry,

@@ -4,7 +4,7 @@
  * `src/lib/finance/` rechnen (T-252). Für Seiten und Export gemeinsam.
  */
 import type { Db } from '../auth/db-type.ts';
-import { dayInMonth, monthOfDate } from '../../finance/months.ts';
+import { monthOfDate } from '../../finance/months.ts';
 import {
 	accountTotals,
 	blocks,
@@ -53,7 +53,10 @@ export interface PlanView {
 }
 
 /** Monatsstände je Konto, soweit der Verlauf sie braucht (Startstand, Stufe 2). */
-export type BalancesForLiquidity = Map<string, { month: string; balanceCents: number }[]>;
+export type BalancesForLiquidity = Map<
+	string,
+	{ month: string; date: string; balanceCents: number }[]
+>;
 
 export function buildPlanView(
 	version: VersionWithState,
@@ -116,7 +119,7 @@ export function buildPlanView(
 				const picked = account.startFromBalance
 					? pickStartBalance(balances.get(account.id) ?? [], range.end)
 					: null;
-				const date = picked ? dayInMonth(picked.month, 31) : '';
+				const date = picked?.date ?? '';
 				const start: LiquidityStart = picked
 					? {
 							kind: 'balance',

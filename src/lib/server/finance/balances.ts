@@ -1,22 +1,32 @@
 /**
  * Monatsstände (Issue #114, Stufe 2, US-9/US-10): Stand je Konto und Monat mit Kommentar und
- * optional „davon eingezahlt“ (E-11). Ein fehlender Monat hat keine Zeile (Lücke, nicht 0).
+ * optional „davon eingezahlt“ (E-11), dazu der Stichtag im Monat (Issue #224). Ein fehlender Monat hat keine Zeile (Lücke, nicht 0).
  * Gespeichert wird für alle Konten eines Monats in **einer** Transaktion; leere Felder
  * ändern nichts. Konfliktprüfung: Wer ein Formular mit veraltetem Stand abschickt (inzwischen
  * von jemand anderem geändert), bekommt eine Fehlermeldung statt still zu überschreiben.
  */
 import { and, asc, count, eq } from 'drizzle-orm';
-import { isMonth, MIN_YEAR, monthOfDate, monthShort } from '../../finance/months.ts';
+import { berlinDay } from '../../dates.ts';
+import {
+	asOfLabel,
+	isMonth,
+	MIN_YEAR,
+	monthEnd,
+	monthLabel,
+	monthOfDate
+} from '../../finance/months.ts';
 import { finAccount, finBalance, person } from '../db/schema.ts';
 import type { Db } from '../auth/db-type.ts';
 import { writeAudit, type Actor } from './audit.ts';
-import type { BalanceRowFields } from './parse.ts';
+import { isDate, type BalanceRowFields } from './parse.ts';
 import { personOrNull } from './savings-plans.ts';
 import { forgetUndo, peekUndo, rememberUndo } from './undo.ts';
 
 export interface Balance {
 	accountId: string;
 	month: string;
+	/** Stichtag; bei Ständen ohne gespeicherten Tag der Monatsletzte. */
+	date: string;
 	balanceCents: number;
 	contributionCents: number | null;
 	comment: string;
@@ -31,6 +41,7 @@ function select(db: Db) {
 		.select({
 			accountId: finBalance.accountId,
 			month: finBalance.month,
+			date: finBalance.date,
 			balanceCents: finBalance.balanceCents,
 			contributionCents: finBalance.contributionCents,
 			comment: finBalance.comment,
@@ -42,12 +53,18 @@ function select(db: Db) {
 		.leftJoin(person, eq(person.id, finBalance.updatedBy));
 }
 
+/** Stichtag einer Zeile: gespeicherter Tag, sonst der Monatsletzte. */
+function dateOf(row: { month: string; date: string | null }): string {
+	return row.date ?? monthEnd(row.month);
+}
+
 /** Stände eines Kontos (oder aller), nach Monat aufsteigend. */
 export function listBalances(db: Db, accountId?: string): Balance[] {
 	const q = select(db);
 	return (accountId ? q.where(eq(finBalance.accountId, accountId)) : q)
 		.orderBy(asc(finBalance.month))
-		.all();
+		.all()
+		.map((b) => ({ ...b, date: dateOf(b) }));
 }
 
 /** Alle Stände je Konto (eine Abfrage, T-252). */
@@ -58,11 +75,10 @@ export function balancesByAccount(db: Db): Map<string, Balance[]> {
 }
 
 export function getBalance(db: Db, accountId: string, month: string): Balance | null {
-	return (
-		select(db)
-			.where(and(eq(finBalance.accountId, accountId), eq(finBalance.month, month)))
-			.get() ?? null
-	);
+	const row = select(db)
+		.where(and(eq(finBalance.accountId, accountId), eq(finBalance.month, month)))
+		.get();
+	return row ? { ...row, date: dateOf(row) } : null;
 }
 
 export function balanceCount(db: Db, accountId: string): number {
@@ -90,6 +106,29 @@ export function entryMonthError(month: string, now: Date): string | null {
 		: 'Für künftige Monate lassen sich keine Stände eintragen.';
 }
 
+/** Letzter Tag, der sich für den Monat eintragen lässt: heute, sonst der Monatsletzte. */
+export function lastEntryDate(month: string, now: Date): string {
+	const today = berlinDay(now);
+	const end = monthEnd(month);
+	return today < end ? today : end;
+}
+
+/** Fehlertext zum Stichtag: im Monat und nicht in der Zukunft (Issue #224), sonst null. */
+export function entryDateError(month: string, date: string, now: Date): string | null {
+	if (!isDate(date)) return 'Bitte einen Stichtag wählen.';
+	if (date.slice(0, 7) !== month) return `Der Stichtag muss im ${monthLabel(month)} liegen.`;
+	return date <= berlinDay(now) ? null : 'Der Stichtag darf nicht in der Zukunft liegen.';
+}
+
+/**
+ * Stichtag beim Speichern. `changed` („Stände eintragen“): gilt für neue Stände und geänderte
+ * Beträge; wer nur Kommentar oder Einzahlung ändert, behält den Tag. `all`: gilt immer.
+ */
+export interface EntryDate {
+	date: string;
+	scope: 'changed' | 'all';
+}
+
 export type SaveBalancesResult =
 	{ ok: true; saved: number } | { ok: false; error: string; conflicts?: string[] };
 
@@ -101,16 +140,19 @@ const CONFLICT_MANY = (names: string[]) =>
 /**
  * Monatsabschluss (US-9): schreibt die ausgefüllten Zeilen eines Monats. Unveränderte Zeilen
  * bleiben unberührt (kein neuer Bearbeiter, kein Protokolleintrag). Ein Monat in der Zukunft
- * oder ein veralteter Stand (`loadedAt` passt nicht) → nichts wird gespeichert.
+ * oder ein veralteter Stand (`loadedAt` passt nicht) → nichts wird gespeichert. Ohne `entry`
+ * behält ein Stand seinen Tag, ein neuer gilt für den Monatsletzten.
  */
 export function saveBalances(
 	db: Db,
 	month: string,
 	rows: BalanceRowFields[],
 	actor: Actor,
-	now = new Date()
+	now = new Date(),
+	entry?: EntryDate
 ): SaveBalancesResult {
-	const monthError = entryMonthError(month, now);
+	const monthError =
+		entryMonthError(month, now) ?? (entry ? entryDateError(month, entry.date, now) : null);
 	if (monthError) return { ok: false, error: monthError };
 	return db.transaction((tx): SaveBalancesResult => {
 		const names = new Map(
@@ -132,15 +174,19 @@ export function saveBalances(
 				.from(finBalance)
 				.where(and(eq(finBalance.accountId, row.accountId), eq(finBalance.month, month)))
 				.get();
+			const keepDate =
+				!entry || (entry.scope === 'changed' && old?.balanceCents === row.balanceCents);
+			const date = keepDate ? (old?.date ?? null) : entry.date;
 			const same =
 				old &&
+				dateOf(old) === dateOf({ month, date }) &&
 				old.balanceCents === row.balanceCents &&
 				old.contributionCents === row.contributionCents &&
 				old.comment === row.comment;
 			if (same) continue;
 			const stale = old ? old.updatedAt.getTime() !== row.loadedAt : row.loadedAt !== null;
 			if (stale) conflicts.push({ id: row.accountId, name });
-			else changes.push({ row, name, exists: !!old });
+			else changes.push({ row, name, date, exists: !!old });
 		}
 		if (conflicts.length) {
 			return {
@@ -149,8 +195,9 @@ export function saveBalances(
 				conflicts: conflicts.map((c) => c.id)
 			};
 		}
-		for (const { row, name, exists } of changes) {
+		for (const { row, name, date, exists } of changes) {
 			const values = {
+				date,
 				balanceCents: row.balanceCents,
 				contributionCents: row.contributionCents,
 				comment: row.comment,
@@ -172,7 +219,7 @@ export function saveBalances(
 				action: exists ? 'update' : 'create',
 				entity: 'balance',
 				entityId: row.accountId,
-				label: `Stand „${name}“ ${monthShort(month)} ${exists ? 'geändert' : 'eingetragen'}`,
+				label: `Stand „${name}“ ${asOfLabel(dateOf({ month, date }))} ${exists ? 'geändert' : 'eingetragen'}`,
 				at: now
 			});
 		}
@@ -180,7 +227,7 @@ export function saveBalances(
 	});
 }
 
-type DeletedBalance = Omit<Balance, 'updatedByName'>;
+type DeletedBalance = Omit<Balance, 'updatedByName' | 'date'> & { date: string | null };
 
 /**
  * Stand sofort löschen (US-21) und für „Rückgängig“ merken. `loadedAt`: Stand beim Laden der
@@ -215,7 +262,7 @@ export function deleteBalance(
 			tx.delete(finBalance)
 				.where(and(eq(finBalance.accountId, accountId), eq(finBalance.month, month)))
 				.run();
-			const label = `Stand „${name}“ ${monthShort(month)}`;
+			const label = `Stand „${name}“ ${asOfLabel(dateOf(old))}`;
 			writeAudit(tx, {
 				actor,
 				action: 'delete',
@@ -276,7 +323,7 @@ export function restoreBalance(
 			action: 'restore',
 			entity: 'balance',
 			entityId: deleted.accountId,
-			label: `Stand „${account.name}“ ${monthShort(deleted.month)} wiederhergestellt`,
+			label: `Stand „${account.name}“ ${asOfLabel(dateOf(deleted))} wiederhergestellt`,
 			at: now
 		});
 		return { ok: true };

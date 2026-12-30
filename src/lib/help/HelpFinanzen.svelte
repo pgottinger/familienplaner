@@ -286,7 +286,7 @@
 		</li>
 		<li>
 			<strong>Startstand aus dem letzten Monatsstand:</strong> Der Verlauf nimmt den letzten Stand, dessen
-			Monatsletzter nicht nach dem Ende des Zyklus liegt. Liegt dieser Tag im Zyklus (Gehalt am 28., Stand
+			Stichtag nicht nach dem Ende des Zyklus liegt. Liegt dieser Tag im Zyklus (Gehalt am 28., Stand
 			vom 30.), wird der Startstand so gerechnet, dass der Verlauf am 30. genau den eingetragenen Stand
 			hat. Ist der Stand älter als der Zyklus, nimmt der Verlauf ihn trotzdem und sagt das dazu. Ohne
 			Stand gilt der Startstand von Hand. Der Verlauf wird immer neu gerechnet, auch bei abgeschlossenen
@@ -432,10 +432,20 @@
 {:else if key === 'staende'}
 	<ul>
 		<li>
-			Am Monatsende alle Stände auf einer Seite eintragen und einmal speichern. Die Konten stehen in
-			denselben Gruppen wie auf der Seite „Konten“. Stichtag ist der Monatsletzte; mit den Pfeilen
-			wählt ihr einen anderen Monat. Vorgewählt ist immer der laufende Monat. Wer früher im Monat
-			einträgt, passt den Stand am Monatsende noch einmal an.
+			Einmal im Monat alle Stände auf einer Seite eintragen und einmal speichern. Die Konten stehen
+			in denselben Gruppen wie auf der Seite „Konten“. Mit den Pfeilen wählt ihr einen anderen
+			Monat, vorgewählt ist immer der laufende.
+		</li>
+		<li>
+			<strong>Stichtag</strong> ist der Tag, an dem ihr die Stände abgelesen habt. Vorbelegt ist heute,
+			in früheren Monaten der Monatsletzte. Er gilt für alle Beträge, die ihr neu eintragt oder ändert;
+			die übrigen Konten behalten ihren Tag. Wurden Konten an verschiedenen Tagen abgelesen, speichert
+			ihr sie nacheinander. Nur den Tag ändern könnt ihr auf der Seite des Monats. Soll, Diagramm und
+			Liquiditätsverlauf rechnen mit diesem Tag.
+		</li>
+		<li>
+			Je Konto und Monat gibt es <strong>einen Stand</strong>: Ein neuer Betrag im selben Monat
+			ersetzt den bisherigen. Stände aus der Zeit vor den Stichtagen gelten für den Monatsletzten.
 		</li>
 		<li>
 			Ein <strong>leeres Feld speichert nichts</strong>. Grau steht dort der Stand des Vormonats als
@@ -469,8 +479,9 @@
 			<strong>Rechnung:</strong> Die Rate geht am Monatsanfang ein (vierteljährlich usw. ab dem
 			Monat des Abschnitts; <strong>wie bisher</strong> behält die Monate des vorigen Abschnitts). Danach
 			wächst der Stand einen Monat um die angenommene Rendite ÷ 12, auf den Cent gerundet. Das Soll gilt
-			am Monatsletzten wie die Stände. Bei 5 % p. a. und 400 € im Monat ab 12.000 € ergibt das nach 23
-			Monaten 22.878,65 €.
+			am Monatsletzten; bei einem Stand mitten im Monat zählt die Rate schon ganz und die Rendite nach
+			Tagen anteilig. Bei 5 % p. a. und 400 € im Monat ab 12.000 € ergibt das nach 23 Monaten 22.878,65
+			€.
 		</li>
 		<li>
 			Die Rendite ist eine <strong>Annahme</strong> für Depots, keine Prognose. Eine negative Rendite

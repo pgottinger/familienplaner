@@ -188,6 +188,25 @@ describe('savingsChart', () => {
 	});
 });
 
+describe('savingsChart mit Stichtagen (Issue #224)', () => {
+	const point = (date: string) => ({ month: date.slice(0, 7), date, ist: 1000_00, soll: null });
+
+	it('setzt einen Stand an seinen Tag im Monat', () => {
+		const points = [point('2026-09-30'), point('2026-10-31'), point('2026-11-15')];
+		const chart = savingsChart(points, FRAME);
+		const month = chart.x(1) - chart.x(0);
+		expect(chart.x(2) - chart.x(1)).toBeCloseTo(month / 2);
+		expect(chart.x(0)).toBe(10);
+		expect(chart.indexAt(chart.x(1) + month * 0.2)).toBe(1);
+		expect(chart.indexAt(chart.x(1) + month * 0.3)).toBe(2);
+	});
+
+	it('füllt die Breite auch, wenn der erste Stand mitten im Monat liegt', () => {
+		const chart = savingsChart([point('2026-11-15'), point('2026-12-31')], FRAME);
+		expect([chart.x(0), chart.x(1)]).toEqual([10, FRAME.width - FRAME.pad.right]);
+	});
+});
+
 describe('savingsChart mit Prognose, Fortschreibung und Ziel', () => {
 	const points = [
 		{ month: '2026-10', ist: 1000_00, soll: 1000_00, forecast: false, proj: null, hist: null },

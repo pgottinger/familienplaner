@@ -2,22 +2,25 @@ import { fail } from '@sveltejs/kit';
 import { db } from '#lib/server/db/index.ts';
 import {
 	depositInflows,
+	entryDateError,
 	entryMonth,
+	lastEntryDate,
 	loadSavings,
 	parseBalanceForm,
 	saveBalances
 } from '#lib/server/finance/index.ts';
 import { euroInput } from '#lib/finance/money.ts';
 import { addMonths, monthOfDate } from '#lib/finance/months.ts';
-import { sectionAt, targetAt, targetCurve } from '#lib/finance/savings.ts';
+import { sectionAt, targetCurve } from '#lib/finance/savings.ts';
 import { maskHas } from '#lib/finance/months.ts';
-import { notifyFinance, requireFinance } from '../../shared.server.ts';
+import { formId, notifyFinance, requireFinance } from '../../shared.server.ts';
 import type { Actions, PageServerLoad } from './$types';
 
 /**
  * Stände eintragen (US-9, Bild 7): alle aktiven Konten eines Monats auf einer Seite, ein
- * Speichern für alles. Standard ist immer der laufende Monat (Stichtag Monatsletzter),
- * `?monat=` wählt einen früheren.
+ * Speichern für alles. Standard ist immer der laufende Monat, `?monat=` wählt einen früheren.
+ * Ein Stichtag für alle neuen und geänderten Beträge (Issue #224), vorbelegt mit heute bzw. dem
+ * Monatsletzten.
  */
 export const load: PageServerLoad = (event) => {
 	requireFinance(event);
@@ -28,6 +31,7 @@ export const load: PageServerLoad = (event) => {
 	const savings = loadSavings(db, now).filter((s) => !s.account.archivedAt);
 	return {
 		month,
+		date: lastEntryDate(month, now),
 		previousMonth: addMonths(month, -1),
 		nextMonth: month < monthOfDate(now) ? addMonths(month, 1) : null,
 		rows: savings.map((s) => {
@@ -43,7 +47,10 @@ export const load: PageServerLoad = (event) => {
 				name: s.account.name,
 				kind: s.account.kind,
 				previous: prev?.balanceCents ?? null,
-				soll: section ? targetAt(targetCurve(s.sections, month, s.inflows), month) : null,
+				/** Tag des gespeicherten Stands. */
+				date: b?.date ?? null,
+				/** Soll des Monats; die Seite rechnet es auf den Stichtag um (`targetOn`). */
+				target: section ? (targetCurve(s.sections, month, s.inflows).at(-1) ?? null) : null,
 				hasPlan: s.sections.length > 0,
 				updated: b && { by: b.updatedByName, at: b.updatedAt },
 				values: {
@@ -73,8 +80,12 @@ export const actions: Actions = {
 			.filter((s) => !s.account.archivedAt)
 			.map((s) => s.account.id);
 		const { month, values, rows, errors } = parseBalanceForm(form, accountIds);
-		if (!rows) return fail(400, { month, values, errors });
-		const result = saveBalances(db, month, rows, actor);
+		const now = new Date();
+		const date = formId(form, 'date') ?? '';
+		const dateError = errors.month ? null : entryDateError(month, date, now);
+		if (dateError) errors.date = dateError;
+		if (!rows || dateError) return fail(400, { month, date, values, errors });
+		const result = saveBalances(db, month, rows, actor, now, { date, scope: 'changed' });
 		if (!result.ok) {
 			// Konflikt (Review S-M1): In den betroffenen Zeilen die eigene Eingabe verwerfen, damit
 			// dort der neue Stand der anderen Person steht und ein zweites Speichern ihn nicht still
@@ -88,12 +99,13 @@ export const actions: Actions = {
 			}
 			return fail(409, {
 				month,
+				date,
 				values: values.filter((v) => !conflicts.includes(v.accountId)),
 				conflicts,
 				errors
 			});
 		}
 		if (result.saved) notifyFinance();
-		return { month, saved: result.saved };
+		return { month, date, saved: result.saved };
 	}
 };

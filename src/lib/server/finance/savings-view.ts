@@ -14,8 +14,8 @@ import {
 	history,
 	historyRange,
 	projectCurve,
-	targetAt,
 	targetCurve,
+	targetOn,
 	targetStatus,
 	type Deviation,
 	type ExtraInflows,
@@ -53,7 +53,7 @@ export interface AccountSavings {
 	curve: TargetPoint[];
 	/** Neuester Stand. */
 	latest: Balance | null;
-	/** Soll im Monat des neuesten Stands und Abweichung (aktuell, US-11). */
+	/** Soll am Stichtag des neuesten Stands und Abweichung (aktuell, US-11). */
 	sollAtLatest: number | null;
 	deviation: Deviation | null;
 	/** Monatsliste vom ersten Stand bzw. Sparplanbeginn bis zum letzten Stand bzw. Vormonat. */
@@ -106,13 +106,16 @@ export function buildAccountSavings(
 	const range = historyRange(balances, sections, until);
 	const curve = range ? targetCurve(sections, range.to, inflows, tax) : [];
 	const latest = balances.at(-1) ?? null;
-	const sollAtLatest = latest ? targetAt(curve, latest.month) : null;
+	const sollAtLatest = latest ? targetOn(curve, latest.date) : null;
 	const target = targetStatus(sections, until, inflows, tax);
 	const end = range && !account.archivedAt ? forecastEnd(sections, range.to, target) : null;
 	const forecast =
 		range && end ? targetCurve(sections, end, inflows, tax).filter((p) => p.month > range.to) : [];
 	const forecastTo = forecast.at(-1)?.month ?? null;
-	const from = latest && forecastTo ? { month: latest.month, cents: latest.balanceCents } : null;
+	const from =
+		latest && forecastTo
+			? { month: latest.month, date: latest.date, cents: latest.balanceCents }
+			: null;
 	const projection = from ? projectCurve(sections, from, forecastTo!, inflows, tax) : [];
 	const historicRate = from ? historicReturn(balances, sections, inflows) : null;
 	const historic =
@@ -210,9 +213,9 @@ export interface SavingsOverview {
 	month: string;
 	/** Summe der neuesten Stände der aktiven Konten mit Stand. */
 	totalCents: number;
-	/** Neuester Monat, der in die Summe eingeht, und ob alle Stände aus ihm stammen. */
-	latestMonth: string | null;
-	mixedMonths: boolean;
+	/** Neuester Stichtag, der in die Summe eingeht, und ob es mehrere verschiedene sind. */
+	latestDate: string | null;
+	mixedDates: boolean;
 	/** Aktive Konten ohne Stand im Vormonat, die einen früheren Stand oder einen laufenden Sparplan haben. */
 	missing: string[];
 	/** Konten mit Sparplan, deren letzter Stand unter dem Soll liegt. */
@@ -227,12 +230,12 @@ export function savingsOverview(list: AccountSavings[], now: Date): SavingsOverv
 	const month = lastClosedMonth(now);
 	const active = list.filter((s) => !s.account.archivedAt);
 	const withBalance = active.filter((s) => s.latest);
-	const months = new Set(withBalance.map((s) => s.latest!.month));
+	const dates = new Set(withBalance.map((s) => s.latest!.date));
 	return {
 		month,
 		totalCents: withBalance.reduce((sum, s) => sum + s.latest!.balanceCents, 0),
-		latestMonth: [...months].sort().at(-1) ?? null,
-		mixedMonths: months.size > 1,
+		latestDate: [...dates].sort().at(-1) ?? null,
+		mixedDates: dates.size > 1,
 		// Erwartet wird ein Stand, wo es schon einen früheren gibt oder der Sparplan schon läuft
 		// (Review F-M3); ein später erst eingetragener Monat zählt nicht als „früher“.
 		missing: active
@@ -286,7 +289,11 @@ export function accountWithdrawal(
 	basis: WithdrawalBasis = 'stand'
 ): WithdrawalView | undefined {
 	if (s.account.kind !== 'depot' || s.account.archivedAt || !s.sections.length) return undefined;
-	const latest = s.latest && { month: s.latest.month, cents: s.latest.balanceCents };
+	const latest = s.latest && {
+		month: s.latest.month,
+		date: s.latest.date,
+		cents: s.latest.balanceCents
+	};
 	const historic = latest ? historicReturn(s.balances, s.sections, s.inflows) : null;
 	const options = WITHDRAWAL_BASES.map((b) => ({
 		basis: b,

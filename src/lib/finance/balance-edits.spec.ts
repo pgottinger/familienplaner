@@ -3,6 +3,7 @@ import {
 	applyBalanceEdit,
 	balanceChangedMeanwhile,
 	balanceCleared,
+	balanceDate,
 	savedBalancesMessage,
 	shownBalance,
 	type BalanceValues
@@ -82,6 +83,21 @@ describe('balanceCleared', () => {
 	it('zählt ein leeres Feld ohne gespeicherten Stand nicht als geleert', () => {
 		expect(balanceCleared(server({ balance: '', loaded: '' }))).toBe(false);
 		expect(balanceCleared(server())).toBe(false);
+	});
+});
+
+describe('balanceDate (Issue #224)', () => {
+	const day = (shown: string, saved: string | null) =>
+		balanceDate(server({ balance: shown }), server({ balance: '100,00' }), saved, '2026-12-18');
+
+	it('ein gespeicherter Stand behält seinen Tag, bis sich der Betrag ändert', () => {
+		expect(day('100,00', '2026-12-05')).toBe('2026-12-05');
+		expect(day('', '2026-12-05')).toBe('2026-12-05');
+		expect(day('120,00', '2026-12-05')).toBe('2026-12-18');
+	});
+
+	it('ein neuer Stand bekommt den Stichtag', () => {
+		expect(day('100,00', null)).toBe('2026-12-18');
 	});
 });
 

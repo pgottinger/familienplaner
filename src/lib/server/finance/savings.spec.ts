@@ -21,6 +21,7 @@ import {
 	listBalances,
 	restoreBalance,
 	entryMonth,
+	lastEntryDate,
 	saveBalances
 } from './balances.ts';
 import {
@@ -251,6 +252,89 @@ describe('Monatsabschluss (US-9, T-179)', () => {
 			balanceCents: -2500,
 			contributionCents: 40000
 		});
+	});
+});
+
+describe('Stichtag der Stände (Issue #224)', () => {
+	const on = (date: string, scope: 'changed' | 'all' = 'changed') => ({ date, scope });
+
+	it('speichert den Tag; ohne Tag gilt der Monatsletzte', () => {
+		const [a, b] = ['A', 'B'].map(account);
+		saveBalances(db, '2026-12', [row(a, 1)], anna, NOW, on('2026-12-10'));
+		saveBalances(db, '2026-11', [row(b, 1)], anna, NOW);
+		expect(getBalance(db, a, '2026-12')!.date).toBe('2026-12-10');
+		expect(getBalance(db, b, '2026-11')!.date).toBe('2026-11-30');
+		expect(listAudit(db).map((x) => x.label)).toContain('Stand „A“ 10.12.2026 eingetragen');
+	});
+
+	it('lehnt Tage in der Zukunft, in anderen Monaten und ungültige ab', () => {
+		const a = account('A');
+		for (const date of ['2026-12-19', '2026-11-30', '2026-12-32', '']) {
+			expect(saveBalances(db, '2026-12', [row(a, 1)], anna, NOW, on(date)).ok).toBe(false);
+		}
+		expect(balanceCount(db, a)).toBe(0);
+		expect(saveBalances(db, '2026-12', [row(a, 1)], anna, NOW, on('2026-12-18')).ok).toBe(true);
+	});
+
+	it('Vorbelegung: heute im laufenden Monat (Berliner Zeit), sonst der Monatsletzte', () => {
+		expect(lastEntryDate('2026-12', NOW)).toBe('2026-12-18');
+		expect(lastEntryDate('2026-12', new Date('2026-12-18T23:30:00Z'))).toBe('2026-12-19');
+		expect(lastEntryDate('2026-11', NOW)).toBe('2026-11-30');
+	});
+
+	it('„Stände eintragen“: nur ein geänderter Betrag bekommt den neuen Stichtag', () => {
+		const [a, b, c] = ['A', 'B', 'C'].map(account);
+		const rows = [row(a, 1), row(b, 2), row(c, 3)];
+		saveBalances(db, '2026-12', rows, anna, NOW, on('2026-12-05'));
+		const loadedAt = loadedOf(a, '2026-12');
+		const result = saveBalances(
+			db,
+			'2026-12',
+			[row(a, 1, { loadedAt }), row(b, 20, { loadedAt }), row(c, 3, { loadedAt, comment: 'x' })],
+			ben,
+			LATER,
+			on('2026-12-18')
+		);
+		expect(result).toEqual({ ok: true, saved: 2 });
+		expect([a, b, c].map((id) => getBalance(db, id, '2026-12')!.date)).toEqual([
+			'2026-12-05',
+			'2026-12-18',
+			'2026-12-05'
+		]);
+	});
+
+	it('Seite des Monats: der Tag lässt sich allein ändern', () => {
+		const a = account('A');
+		saveBalances(db, '2026-11', [row(a, 1)], anna, NOW);
+		const loadedAt = loadedOf(a, '2026-11');
+		const save = (date: string) =>
+			saveBalances(db, '2026-11', [row(a, 1, { loadedAt })], ben, LATER, on(date, 'all'));
+		expect(save('2026-11-30')).toEqual({ ok: true, saved: 0 });
+		expect(save('2026-11-20')).toEqual({ ok: true, saved: 1 });
+		expect(getBalance(db, a, '2026-11')!.date).toBe('2026-11-20');
+	});
+
+	it('Rückgängig holt auch den Stichtag zurück', () => {
+		const a = account('A');
+		saveBalances(db, '2026-11', [row(a, 1)], anna, NOW, on('2026-11-20'));
+		const del = deleteBalance(db, a, '2026-11', loadedOf(a, '2026-11'), anna, NOW);
+		if (!del.ok) throw new Error(del.error);
+		expect(del.label).toBe('Stand „A“ 20.11.2026');
+		expect(restoreBalance(db, del.token, a, anna, NOW).ok).toBe(true);
+		expect(getBalance(db, a, '2026-11')!.date).toBe('2026-11-20');
+	});
+
+	it('Soll und Abweichung gelten für den Stichtag', () => {
+		const a = account('Depot');
+		const plan = { fromMonth: '2026-12', startBalanceCents: 1_200_000, rateCents: 0 };
+		createSection(db, a, sectionFields(plan), anna, NOW);
+		saveBalances(db, '2026-12', [row(a, 1_200_000)], anna, NOW, on('2026-12-10'));
+		const s = loadAccountSavings(db, getAccount(db, a)!, NOW);
+		// 12.000 € × 5 % ÷ 12 = 50 € im Dezember, davon 10 von 31 Tagen.
+		expect(s.sollAtLatest).toBe(1_201_613);
+		expect(s.history.at(-1)!.deviation!.cents).toBe(-1613);
+		const o = savingsOverview([s], NOW);
+		expect([o.latestDate, o.mixedDates]).toEqual(['2026-12-10', false]);
 	});
 });
 
@@ -733,8 +817,8 @@ describe('Sicht auf die Sparkonten (Bilder 1, 6)', () => {
 		expect(overview).toEqual({
 			month: '2026-11',
 			totalCents: 498000 + 1695000 + 2214000,
-			latestMonth: '2026-11',
-			mixedMonths: false,
+			latestDate: '2026-11-30',
+			mixedDates: false,
 			missing: [],
 			belowTarget: [
 				expect.objectContaining({ name: 'Tagesgeld' }),
@@ -805,6 +889,15 @@ describe('Sicht auf die Sparkonten (Bilder 1, 6)', () => {
 		)!;
 		expect(manual.start).toEqual({ kind: 'manual' });
 		expect(manual.result.startCents).toBe(120000);
+	});
+
+	it('Liquiditätsverlauf trifft einen Stand mitten im Zyklus an dessen Stichtag (Issue #224)', () => {
+		const id = loadPlanView(db, null, NOW).view!.liquidity[0].account.id;
+		const entry = { date: '2026-12-10', scope: 'changed' } as const;
+		saveBalances(db, '2026-12', [row(id, 321_000)], anna, NOW, entry);
+		const { start, result } = loadPlanView(db, null, NOW).view!.liquidity[0];
+		expect(start).toMatchObject({ date: '2026-12-10', stale: false });
+		expect(result.days.filter((d) => d.date <= '2026-12-10').at(-1)!.balance).toBe(321_000);
 	});
 
 	it('Konto mit Ständen nur archivieren; mit Sparplan allein löschbar, er geht mit (E1, T-178)', () => {

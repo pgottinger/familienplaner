@@ -4,12 +4,18 @@
 	import BackLink from '#lib/components/BackLink.svelte';
 	import Icon from '#lib/components/Icon.svelte';
 	import { formatEuro } from '#lib/finance/money.ts';
-	import { monthLabel, monthShort } from '#lib/finance/months.ts';
+	import { dateLabel, isMonthEnd, monthLabel, monthShort } from '#lib/finance/months.ts';
+	import { targetOn } from '#lib/finance/savings.ts';
 	import type { PageProps } from './$types';
 
 	let { data, form }: PageProps = $props();
 	const values = $derived(form?.values ?? data.values);
 	const errors = $derived<Record<string, string>>(form?.errors ?? {});
+	// Stichtag: eigene Eingabe, sonst Formular (nach einem Fehler), sonst Server.
+	let picked = $state<string | null>(null);
+	const date = $derived(picked ?? form?.date ?? data.date);
+	const sollDate = $derived(date.startsWith(data.month) ? date : data.date);
+	const soll = $derived(data.target && targetOn([data.target], sollDate));
 	const id = $derived(data.account.id);
 	const accountHref = $derived(resolve('/(app)/finanzen/konten/[id]', { id: data.account.id }));
 	const dateTime = (d: Date) =>
@@ -34,7 +40,9 @@
 		<p class="text-sm text-slate-600 dark:text-slate-400">
 			{[
 				data.previous !== null ? `Vormonat ${formatEuro(data.previous)}` : 'Vormonat –',
-				data.soll !== null ? `Soll ${formatEuro(data.soll)}` : ''
+				soll !== null
+					? `Soll ${isMonthEnd(sollDate) ? '' : `am ${dateLabel(sollDate)} `}${formatEuro(soll)}`
+					: ''
 			]
 				.filter(Boolean)
 				.join(' · ')}
@@ -46,9 +54,25 @@
 		<input type="hidden" name="loaded" value={values.loaded} />
 		{#if errors.form}<p role="alert" class="ui-alert-error">{errors.form}</p>{/if}
 		<div class="space-y-4 ui-card">
+			<div>
+				<label for="b-date" class="ui-label">Stichtag</label>
+				<input
+					id="b-date"
+					name="date"
+					type="date"
+					required
+					min="{data.month}-01"
+					max={data.lastDate}
+					value={date}
+					oninput={(e) => (picked = e.currentTarget.value)}
+					class="ui-input"
+					aria-describedby={errors.date ? 'b-date-error' : undefined}
+				/>
+				{#if errors.date}<p id="b-date-error" class="mt-1 ui-field-error">{errors.date}</p>{/if}
+			</div>
 			<div class="grid grid-cols-2 gap-3">
 				<div>
-					<label for="b-balance" class="ui-label">Stand am Monatsende</label>
+					<label for="b-balance" class="ui-label">Stand</label>
 					<input
 						id="b-balance"
 						name="balance"

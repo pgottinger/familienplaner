@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import {
 	addMonths,
 	ALL_MONTHS,
+	asOfLabel,
+	asOfText,
 	dayInMonth,
 	dayLabel,
 	daysInMonth,
@@ -73,5 +75,15 @@ describe('Monate (T-103)', () => {
 		expect(maskHas(quarterly, 1)).toBe(true);
 		expect(maskHas(quarterly, 0)).toBe(false);
 		expect(maskOf([1])).toBe(1);
+	});
+});
+
+describe('Stichtag als Text (Issue #224)', () => {
+	it('nennt den Tag nur, wenn er nicht der Monatsletzte ist', () => {
+		expect(asOfLabel('2026-12-31')).toBe('12/2026');
+		expect(asOfLabel('2028-02-28')).toBe('28.2.2028');
+		expect(asOfLabel('2028-02-29')).toBe('02/2028');
+		expect(asOfText('2026-11-30')).toBe('Ende November 2026');
+		expect(asOfText('2026-12-05')).toBe('Stand 5.12.2026');
 	});
 });

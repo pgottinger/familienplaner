@@ -53,6 +53,21 @@ export function dayInMonth(month: string, day: number): string {
 	return `${month}-${String(d).padStart(2, '0')}`;
 }
 
+/** Monatsletzter. */
+export function monthEnd(month: string): string {
+	return dayInMonth(month, 31);
+}
+
+/** Ist der Tag ein Monatsletzter? */
+export function isMonthEnd(date: string): boolean {
+	return date === monthEnd(date.slice(0, 7));
+}
+
+/** Vergangener Teil des Monats am Ende des Tages: `[10, 31]` am 10. Dezember. */
+export function monthShare(date: string): [day: number, days: number] {
+	return [Number(date.slice(8, 10)), daysInMonth(date.slice(0, 7))];
+}
+
 /** Vortag eines Kalendertags. */
 export function previousDay(date: string): string {
 	const d = Number(date.slice(8, 10));
@@ -102,6 +117,21 @@ export function monthShort(month: string): string {
 /** `'2026-12-05'` → „5.12.“ */
 export function dayLabel(date: string): string {
 	return `${Number(date.slice(8, 10))}.${Number(date.slice(5, 7))}.`;
+}
+
+/** `'2026-12-05'` → „5.12.2026“ */
+export function dateLabel(date: string): string {
+	return `${dayLabel(date)}${date.slice(0, 4)}`;
+}
+
+/** Stichtag eines Stands: am Monatsletzten „12/2026“, sonst „10.12.2026“. */
+export function asOfLabel(date: string): string {
+	return isMonthEnd(date) ? monthShort(date.slice(0, 7)) : dateLabel(date);
+}
+
+/** Stichtag ausgeschrieben: „Ende Dezember 2026“ bzw. „Stand 10.12.2026“. */
+export function asOfText(date: string): string {
+	return isMonthEnd(date) ? `Ende ${monthLabel(date.slice(0, 7))}` : `Stand ${dateLabel(date)}`;
 }
 
 /** Fälligkeitsmonate als Bitmaske: Bit 0 = Januar; jeden Monat = 4095. */

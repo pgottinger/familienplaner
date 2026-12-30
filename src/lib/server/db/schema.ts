@@ -948,7 +948,8 @@ export type FinPlanItem = typeof finPlanItem.$inferSelect;
 // Familienfinanzen Stufe 2: Sparkonten (Issue #114, US-9 bis US-11).
 
 /**
- * Monatsstand eines Kontos (US-9): Stichtag ist der Monatsletzte. Ein fehlender Monat hat
+ * Monatsstand eines Kontos (US-9): höchstens einer je Monat, mit dem Tag, an dem er abgelesen
+ * wurde (`date`, Issue #224; null = Monatsletzter). Ein fehlender Monat hat
  * **keine Zeile** (Lücke, nicht 0, US-10). `contribution_cents` = „davon eingezahlt“ (E-11),
  * optional, trennt Einzahlungen von Wertänderungen. Ein Konto mit Ständen lässt sich nicht
  * löschen, nur archivieren (Entscheidung E1, Fremdschlüssel `restrict`).
@@ -961,6 +962,8 @@ export const finBalance = sqliteTable(
 			.references(() => finAccount.id, { onDelete: 'restrict' }),
 		/** Monat `YYYY-MM`. */
 		month: text('month').notNull(),
+		/** Stichtag `YYYY-MM-DD` im Monat; null (Stände vor Issue #224) = Monatsletzter. */
+		date: text('date'),
 		/** Stand in Cent, darf negativ sein (Dispo). */
 		balanceCents: integer('balance_cents').notNull(),
 		contributionCents: integer('contribution_cents'),

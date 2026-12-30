@@ -3,6 +3,8 @@
  * Reine Funktionen: Die Komponenten zeichnen nur noch, was hier berechnet wird (Issue #72).
  */
 
+import { monthShare } from './months.ts';
+
 /** Zeichenfläche in SVG-Einheiten mit Innenabstand für Achsenbeschriftungen. */
 export interface ChartFrame {
 	width: number;
@@ -116,6 +118,8 @@ export function liquidityChart(
 
 export interface SavingsPoint {
 	month: string;
+	/** Tag der Werte im Monat (Stichtag des Stands, Issue #224); ohne Angabe der Monatsletzte. */
+	date?: string | null;
 	ist: number | null;
 	soll: number | null;
 	/** Monat nach dem Verlauf (Prognose, nur Soll aus dem Sparplan). */
@@ -200,8 +204,17 @@ export function savingsChart(
 	const y = scaleY(frame, top, bottom);
 	const { pad, width } = frame;
 	const inner = width - pad.left - pad.right;
+	/** Lage in Monaten: am Monatsletzten der Index, an einem Tag davor entsprechend weniger. */
+	const place = (i: number) => {
+		const date = points[i].date;
+		if (!date) return i;
+		const [day, days] = monthShare(date);
+		return i - 1 + day / days;
+	};
+	const first = points.length ? place(0) : 0;
+	const span = points.length ? place(points.length - 1) - first : 0;
 	const x = (i: number) =>
-		pad.left + (points.length <= 1 ? inner / 2 : (i / (points.length - 1)) * inner);
+		pad.left + (points.length <= 1 ? inner / 2 : ((place(i) - first) / span) * inner);
 
 	const forecastFrom = points.findIndex((p) => p.forecast);
 	const forecastX =
@@ -247,8 +260,11 @@ export function savingsChart(
 
 	const indexAt = (svgX: number) => {
 		if (points.length === 0) return null;
-		const t = points.length <= 1 ? 0 : (svgX - pad.left) / inner;
-		return Math.max(0, Math.min(points.length - 1, Math.round(t * (points.length - 1))));
+		let best = 0;
+		points.forEach((_, i) => {
+			if (Math.abs(x(i) - svgX) <= Math.abs(x(best) - svgX)) best = i;
+		});
+		return best;
 	};
 
 	return {
