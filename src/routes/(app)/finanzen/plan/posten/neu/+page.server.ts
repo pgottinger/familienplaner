@@ -13,6 +13,8 @@ import {
 	successorValues,
 	type ItemValues
 } from '#lib/server/finance/index.ts';
+import { monthOfDate } from '#lib/finance/months.ts';
+import { newItemPeriod } from '#lib/finance/plan.ts';
 import { planBlockHash, planQuery } from '#lib/finance/plan-links.ts';
 import { isUuid } from '#lib/server/finance/parse.ts';
 import { itemFormOptions, notifyFinance, requireFinance } from '../../../shared.server.ts';
@@ -45,7 +47,7 @@ function versionFor(url: URL) {
 /**
  * Neuer Posten (US-4): Name und Betrag genügen. Monatlich sowie Art, Kategorie und Konto
  * des zuletzt angelegten oder geänderten Postens sind vorbelegt (schnelles Eintragen,
- * Review K-5). Nach „Anlegen und nächster“ kommt man mit `?angelegt=<id>` hierher zurück.
+ * Review K-5), die Gültigkeit folgt der Version (Issue #221). Nach „Anlegen und nächster“ kommt man mit `?angelegt=<id>` hierher zurück.
  */
 export const load: PageServerLoad = (event) => {
 	requireFinance(event);
@@ -90,8 +92,7 @@ export const load: PageServerLoad = (event) => {
 		toAmount: [],
 		bookingDay: '',
 		dueMonths: [],
-		validFrom: '',
-		validTo: '',
+		...newItemPeriod(version, version.state, monthOfDate(new Date())),
 		endUncertain: false,
 		provider: '',
 		contractNumber: '',

@@ -216,7 +216,9 @@
 			Dezember, 27. und 28. Februar). Wochenenden und Feiertage zählen dabei nicht extra.
 		</li>
 		<li>
-			<strong>Gültig ab / bis</strong> begrenzt den Posten auf Monate.
+			<strong>Gültig ab / bis</strong> begrenzt den Posten auf Monate. Bei einem neuen Posten steht
+			dort der Zeitraum der Version, bei der neuesten bis zu ihrem zwölften Monat; ist der schon
+			vorbei, bleibt das Ende leer. Beides lässt sich ändern oder leeren.
 			<strong>Ende unsicher</strong> lässt ihn weiter zählen, aber die Übersicht erinnert daran.
 		</li>
 		<li>
