@@ -995,6 +995,9 @@ try {
 			).text();
 			const categoryId = /<option value="([0-9a-f-]{36})"[^>]*>Einnahmen</.exec(kategorie)?.[1];
 			expect(versionId && accountId && categoryId, 'IDs fehlen');
+			// Gültigkeit folgt der Version (#221); das Ende hängt vom heutigen Tag ab.
+			const fromYear = /<input[^>]*name="validFrom[^"]*"[^>]*>/.exec(kategorie)?.[0] ?? '';
+			expect(fromYear.includes('value="2026"'), '„Gültig ab“ ist nicht vorbelegt');
 			const item = await request(`/finanzen/plan/posten/neu?version=${versionId}&/create`, {
 				form: {
 					kind: 'income',

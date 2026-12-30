@@ -20,6 +20,7 @@ import {
 	itemAmount,
 	legsError,
 	monthlyLegs,
+	newItemPeriod,
 	monthlyShare,
 	planColumns,
 	planFor,
@@ -511,6 +512,29 @@ describe('Gültigkeit (US-4, E-22)', () => {
 		expect(extendedValidTo({ validFrom: '2026-01' }, { validTo: '2026-12' })).toBe('2026-12');
 		expect(extendedValidTo({ validFrom: '2027-01' }, { validTo: null })).toBe('2027-12');
 		expect(extendedValidTo({ validFrom: '2027-07' }, { validTo: null })).toBe('2028-06');
+	});
+
+	it('#221: ein neuer Posten gilt von Beginn bis Ende der Version, bei offenem Ende bis zu ihrem zwölften Monat', () => {
+		expect(newItemPeriod({ validFrom: '2026-01' }, { validTo: '2026-06' }, '2026-03')).toEqual({
+			validFrom: '2026-01',
+			validTo: '2026-06'
+		});
+		expect(newItemPeriod({ validFrom: '2027-01' }, { validTo: null }, '2026-12')).toEqual({
+			validFrom: '2027-01',
+			validTo: '2027-12'
+		});
+		// Entsperrte alte Version: Ihr Ende steht fest, auch wenn es vorbei ist.
+		expect(newItemPeriod({ validFrom: '2025-01' }, { validTo: '2025-12' }, '2026-12')).toEqual({
+			validFrom: '2025-01',
+			validTo: '2025-12'
+		});
+	});
+
+	it('#221: gilt eine offene Version länger als zwölf Monate, bleibt das Ende eines neuen Postens leer', () => {
+		const period = (today: string) =>
+			newItemPeriod({ validFrom: '2026-01' }, { validTo: null }, today).validTo;
+		expect(period('2026-12')).toBe('2026-12');
+		expect(period('2027-01')).toBe('');
 	});
 });
 

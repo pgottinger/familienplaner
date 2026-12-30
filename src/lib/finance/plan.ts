@@ -168,6 +168,21 @@ export function extendedValidTo(
 	return state.validTo ?? addMonths(version.validFrom, 11);
 }
 
+/**
+ * Vorbelegte Gültigkeit eines neuen Postens (Issue #221): von Beginn bis Ende der Version wie
+ * beim Übernehmen (`extendedValidTo`). Gilt eine Version ohne Nachfolger schon länger als zwölf
+ * Monate, bleibt das Ende leer – sonst wäre der neue Posten von Anfang an abgelaufen.
+ */
+export function newItemPeriod(
+	version: { validFrom: string },
+	state: Pick<VersionState, 'validTo'>,
+	todayMonth: string
+): { validFrom: string; validTo: string } {
+	const end = extendedValidTo(version, state);
+	const expired = state.validTo === null && end < todayMonth;
+	return { validFrom: version.validFrom, validTo: expired ? '' : end };
+}
+
 // ---------------------------------------------------------------------------
 // Versionen
 
