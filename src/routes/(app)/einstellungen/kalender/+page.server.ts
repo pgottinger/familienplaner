@@ -1,6 +1,6 @@
 import { fail } from '@sveltejs/kit';
 import { db } from '#lib/server/db/index.ts';
-import { formString } from '#lib/server/auth/index.ts';
+import { formString, requireRealData } from '#lib/server/auth/index.ts';
 import {
 	getCalendarStatus,
 	removeCalendarSettings,
@@ -21,6 +21,7 @@ import type { Actions, PageServerLoad } from './$types';
  * geht nie an den Browser – angezeigt wird nur die E-Mail des Dienstkontos.
  */
 export const load: PageServerLoad = ({ locals }) => {
+	requireRealData(locals);
 	requireAdmin(locals);
 	return { settings: readCalendarSettings(db), status: getCalendarStatus(db) };
 };

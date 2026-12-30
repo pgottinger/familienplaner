@@ -124,12 +124,14 @@ Abhängigkeiten zeigen nur nach unten: Routen kennen Fachmodule, Fachmodule kenn
 
 | Pfad | Inhalt |
 | --- | --- |
-| `src/hooks.server.ts` | Start des Kalender-Abgleichs und des Aufräumens der Anhänge (`init`), Sitzung und Familiengerät prüfen, zentrale Zugriffsregeln, Darstellung ins HTML, `cache-control` |
+| `src/hooks.server.ts` | Start des Kalender-Abgleichs und des Aufräumens der Anhänge (`init`), Demo oder echte Daten (Issue #222), Sitzung und Familiengerät prüfen, zentrale Zugriffsregeln, Darstellung ins HTML, `cache-control` |
 | `src/env.ts` | Umgebungsvariablen (`DATABASE_URL`, `MIGRATIONS_DIR`); Einstellungen wie der Google Kalender stehen in der Datenbank (`app_setting`) |
-| `src/app.d.ts` | `App.Locals` (`person`, `sessionId`, `device`, `actor`) und `CurrentPerson` |
+| `src/app.d.ts` | `App.Locals` (`person`, `sessionId`, `device`, `actor`, `demo`) und `CurrentPerson` |
 | `src/routes/(app)/` | alle geschützten Seiten; das Layout leitet ohne Anmeldung auf `/login` um |
 | `src/routes/api/` | `events` (Server-Sent Events), `einkauf/sync` (Offline-Abgleich), `sitzung` (Touch der Sitzung am Familiengerät, #94), `finanzen/export` (Excel-Export, nur Eltern), `anhaenge/[id]` (Foto eines Anhangs, Issue #67) |
 | `src/routes/login`, `logout`, `einrichtung`, `geraet`, `healthz` | Anmeldung, Ersteinrichtung, Einstellungen des Familiengeräts und Abmelden mit Admin-PIN (`geraet/abmelden`), Healthcheck |
+| `src/routes/demo` | Demo-Modus starten, neu aufsetzen, beenden; Seite „Die Demo ist beendet“ |
+| `src/lib/demo.ts` | Demo-Modus: gesperrte Seiten, Kennzeichen der Antworten, PINs der Beispielfamilie |
 | `src/lib/server/` | Fachlogik und Datenbank, nur auf dem Server |
 | `src/lib/components/` | gemeinsame Svelte-Komponenten (Listenzeilen, Formulare, Kalenderansichten, Kiosk); nur Darstellung und Verdrahtung, Berechnungen liegen in den reinen Modulen darunter (Issue #72) |
 | `src/lib/help/` | Hilfethemen je Seite (`topics.ts`, `Help<Bereich>.svelte`) |
@@ -164,8 +166,9 @@ Abhängigkeiten zeigen nur nach unten: Routen kennen Fachmodule, Fachmodule kenn
 | `score` | Protokoll erledigter Dinge, Punkte, Wochenwertung | `log.ts`, `index.ts` |
 | `stats` | gemeinsame Hilfen für Statistik-Zeiträume | `common.ts` |
 | `status` | Statusseite (Issue #125): Prüfungen wie `scripts/status.sh` im Container, Stand vom Pi aus `host-status.json` | `index.ts` |
-| `events.ts` | prozessweiter Ereignis-Bus für den Live-Abgleich | – |
-| `db` | Verbindung, Pragmas, Migrationen beim Start, Schema, In-Memory-Datenbank für Tests | `index.ts`, `schema.ts`, `test-db.ts` |
+| `demo` | Demo-Modus (Issue #222): Beispieldaten relativ zu heute, Kalender-Ersatz im Speicher, Lebenszyklus der Demo; die Beispieldaten nutzen auch die Screenshots der Website | `seed.ts`, `events.ts`, `season.ts`, `calendar.ts`, `service.ts`, `index.ts` |
+| `events.ts` | Ereignis-Bus für den Live-Abgleich, einer für die echten Daten und einer für die Demo | – |
+| `db` | Verbindung, Pragmas, Migrationen beim Start, Schema, In-Memory-Datenbank für Tests | `index.ts`, `context.ts`, `schema.ts`, `test-db.ts` |
 
 Jedes Modul exportiert seine öffentliche Schnittstelle über `index.ts`; Routen importieren in der Regel von dort. Ausnahmen gibt es noch: Statistik- und Formularmodule (`*/stats.ts`, `calendar/event-form.ts`, `calendar/settings.ts`) und einige Routen mit direktem Schema-Zugriff, vor allem die Personenverwaltung (siehe [Code Review 12/2026](code-review-2026-12.md)).
 
@@ -196,6 +199,7 @@ sequenceDiagram
 
 **`hooks.server.ts`** ist die einzige Stelle mit zentraler Zugriffsprüfung:
 
+0. Cookie `demo` → Demo-Modus, siehe [Abschnitt 10](#demo-modus-issue-222); alles Folgende gilt für die echten Daten.
 1. Cookie `device` → `validateDeviceToken` (vor der Sitzung, weil persönliche Sitzungen am Gerät daran gebunden sind, #94).
 2. Cookie `session` → `validateSessionToken`; gültig ⇒ `locals.person`, gleitende Verlängerung (am Familiengerät kurz, siehe Abschnitt 10).
 3. Ohne Personen-Sitzung, mit gültigem Cookie `device` → Familiengerät (siehe [Abschnitt 10](#10-anmeldung-familiengerät-und-sicherheit)).
@@ -584,6 +588,27 @@ Ein Tablet in der Küche ist **ohne Person** angemeldet, über das Cookie `devic
 - **Gerät abmelden** (TM-11, #103): Das Gerätemenü verlinkt `/geraet/abmelden` (außerhalb von `(app)`, nur mit `locals.device`, sonst Weiterleitung bzw. 403). Auswahl einer Admin-Person per Link (`?person=`), PIN-Formular; `logoutDeviceWithAdminPin` (`auth/device-logout.ts`) prüft zuerst das Admin-Recht, dann die PIN mit `checkPersonPin` (gleiche Sperre), und löscht das Gerät. Danach Cookies `device`, `fp_actor` und `session` löschen, `Clear-Site-Data: "storage"`, weiter zu `/login`. Mit JavaScript überträgt die Seite vorher wartende Einkaufsänderungen (`flushBeforeLogout`).
 - Schreiben ohne Auswahl ⇒ **409** nur bei den Actions aus `ACTOR_ACTIONS` (Schlüssel: Route-ID; der Hook prüft `event.route.id` und den Action-Namen, nicht den Pfad, #97); der Rest und der Offline-Einkaufsabgleich speichern ohne Person – außer „Einkauf abschließen“, das die gewählte Person in der Operation mitbringt (Abschnitt 8). Einstellungen, `/konto` sowie Stundenpläne bearbeiten und Noten (Issue #66) sind am Gerät gesperrt (**403**). Ein vorhandenes `session`-Cookie hat Vorrang vor `device`.
 
+### Demo-Modus (Issue #222)
+
+Eltern zeigen die App mit einer erfundenen Familie. Die Demo ist eine eigene SQLite-Datenbank **im Arbeitsspeicher** desselben Prozesses; alle Browser mit offener Demo teilen sie sich.
+
+```mermaid
+flowchart LR
+    b1["Browser<br/>Cookie session"] --> h["hooks.server.ts<br/>runInContext"]
+    b2["Browser<br/>Cookies session + demo"] --> h
+    h -- "ohne Cookie demo" --> real["echter Kontext<br/>SQLite-Datei, Google,<br/>Bus, /data/anhaenge"]
+    h -- "Demo läuft" --> demo["Demo-Kontext<br/>SQLite im Speicher, Kalender-Ersatz,<br/>eigener Bus, Ordner unter /tmp"]
+    h -- "Demo beendet" --> none["kein Kontext<br/>Seite „Die Demo ist beendet“"]
+```
+
+- **Welche Datenbank?** Routen importieren weiter dieselbe `db`. Sie ist ein Stellvertreter (`db/context.ts`), der über `AsyncLocalStorage` die Datenbank der laufenden Anfrage nimmt; der Hook legt sie einmal am Anfang fest. Ohne Kontext wirft jeder Zugriff – im Zweifel ein Fehler, nie echte Daten. Hintergrundaufgaben nennen `realDb` ausdrücklich.
+- **Am selben Kontext hängen** Ereignis-Bus, Kalenderdienst und Ordner der Fotos. Zustand im Speicher je Datenbank („Rückgängig“, PIN-Limit) nimmt `actualDb(db)` als Schlüssel.
+- **Sitzung:** Das Cookie `demo` gehört zu einer Sitzung von Anna in der Demo-Datenbank. Die Cookies `session` und `device` bleiben unbeachtet und unverändert; „Beenden“ löscht nur `demo`. Beim Start wird die Freigabe der echten Finanzen gesperrt.
+- **Ende:** wenn der letzte Browser beendet, nach 4 Stunden ohne Nutzung (Live-Verbindung und `/healthz` zählen nicht) oder mit dem Neustart. Ein übrig gebliebenes Cookie führt auf `/demo` („Die Demo ist beendet“); erst der Knopf dort führt zu den echten Daten.
+- **Kalender:** derselbe Dienst (`createCalendarService`) mit einem Google-Ersatz im Speicher (`demo/calendar.ts`), auch für Serien. Keine Anfrage verlässt den Server.
+- **Browser:** Beim Umschalten löscht `Clear-Site-Data: "storage"` die Offline-Daten. Vorher überträgt der Startknopf wartende Einkaufsänderungen; geht das nicht, startet die Demo nicht. Antworten der Demo tragen `x-familienplaner-demo`, der Service Worker speichert sie nicht. Andere Tabs laden über einen `BroadcastChannel` neu.
+- **Nicht verfügbar:** Status, Google-Zugang und Familiengeräte (`demoRoute` in `src/lib/demo.ts`, `requireRealData` in jedem `load`), An- und Abmelden, PIN ändern.
+
 ### Sicherheitsmaßnahmen im Überblick
 
 | Bedrohung | Maßnahme |
@@ -659,6 +684,7 @@ flowchart TB
 | Abgeleitetes berechnen (Zuständigkeit, Punkte, Personen) | keine Jobs, Regeländerungen wirken sofort | Berechnung bei jedem Lesen, bei den Datenmengen billig |
 | Namen in Historientabellen kopieren | Verläufe überleben Löschungen | etwas Redundanz |
 | `position REAL` für Reihenfolgen | Einfügen ohne Umnummerieren | bei sehr vielen Einfügungen an derselben Stelle theoretisch Genauigkeitsgrenze |
+| Demo als zweite Datenbank im selben Prozess statt eigenem Container (Issue #222) | ein Klick in der App, nichts zu betreiben oder zu sichern | jede Anfrage braucht einen Kontext; Zustand im Speicher muss an der Datenbank hängen |
 | Personen-PIN statt OAuth | auch Kinder ohne Google-Konto; Netz ist ohnehin abgeschottet | Sperre gegen Raten nötig |
 | Zugang nur über Tailscale bzw. Heimnetz | keine öffentliche Angriffsfläche | Geräte brauchen Tailscale oder WireGuard |
 
@@ -674,11 +700,13 @@ Weitere, planerische Entscheidungen stehen im [Umsetzungsplan](umsetzungsplan.md
 6. **Oberfläche** nach den [UX-Richtlinien](ux-richtlinien.md) mit den gemeinsamen Bausteinen; Menüeintrag in `nav.ts`.
 7. **Hilfe**: Thema in `src/lib/help/topics.ts` und Text in `Help<Bereich>.svelte`.
 8. Wenn Erledigungen zählen sollen: in `activity` protokollieren (`server/score/log.ts`) und Punkte in `score/points.ts`.
-9. Am Familiengerät prüfen: Zählt bei einer Action die Person, mit Route-ID in `ACTOR_ACTIONS` (`src/lib/kiosk.ts`) eintragen; sonst `actingPersonId(locals)` statt `locals.person.id` speichern.
+9. **Beispieldaten** in `src/lib/server/demo/seed.ts` ergänzen, relativ zu heute, und in `seed.spec.ts` prüfen. Zustand im Speicher, Dateien und externe Dienste brauchen eine eigene Fassung für die Demo ([Abschnitt 10](#demo-modus-issue-222)).
+10. Am Familiengerät prüfen: Zählt bei einer Action die Person, mit Route-ID in `ACTOR_ACTIONS` (`src/lib/kiosk.ts`) eintragen; sonst `actingPersonId(locals)` statt `locals.person.id` speichern.
 
 ## 16. Grenzen und bekannte Kompromisse
 
 - **Ein Prozess:** Ereignis-Bus, Kalender-Scheduler und Abgleich-Sperre leben im Speicher. Mehrere Instanzen würden sich gegenseitig keine Live-Ereignisse melden und doppelt abgleichen.
+- **Demo-Modus:** eine gemeinsame Demo für alle, nur im Arbeitsspeicher; ein Update beendet sie.
 - **Zeitzone fest Europe/Berlin** für Kalendertage, Wochen und Statistiken.
 - **Kalender-Horizont:** Termine älter als 92 Tage oder weiter als 550 Tage in der Zukunft sind nicht im Cache.
 - **Serientermine:** Nur die in der App einstellbaren Wiederholungen lassen sich als Serie bearbeiten; andere Regeln aus Google bleiben unangetastet (Hinweis in der Oberfläche).

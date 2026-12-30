@@ -2,7 +2,8 @@
  * Legt die erfundenen Beispieldaten (`src/lib/finance/fixture.ts`) über die Fachfunktionen
  * in einer Datenbank an: Konten, Version 2026 und Version 2027 als geänderte Kopie, Stände
  * und Sparpläne (Stufe 2), das Baudarlehen (Stufe 3) und die Altersvorsorge (Stufe 4).
- * Für Modultests und `scripts/finance-fixture.mjs` (Test-DB der Oberflächenprüfung).
+ * Für Modultests, `scripts/finance-fixture.mjs` (Test-DB der Oberflächenprüfung) und – mit
+ * `shift` auf das laufende Jahr verschoben – für den Demo-Modus (`demo/seed.ts`, Issue #222).
  * **Nie gegen die echte Datenbank ausführen.**
  */
 import type { Db } from '../auth/db-type.ts';
@@ -14,10 +15,14 @@ import {
 	FIXTURE_ITEMS_2026,
 	FIXTURE_ITEMS_2027,
 	FIXTURE_LOAN,
+	NO_SHIFT,
+	shiftBalance,
+	shiftYears,
 	withSecondMain,
-	type FixtureItem
+	type FixtureItem,
+	type FixtureShift
 } from '../../finance/fixture.ts';
-import { ALL_MONTHS } from '../../finance/months.ts';
+import { addMonths, ALL_MONTHS } from '../../finance/months.ts';
 import type { Actor } from './audit.ts';
 import { createAccount, getAccount, listAccounts, updateAccount } from './accounts.ts';
 import { saveBalances } from './balances.ts';
@@ -47,7 +52,8 @@ export interface SeededFinance {
 function itemFields(
 	i: FixtureItem,
 	accounts: Map<string, string>,
-	categories: Map<string, string>
+	categories: Map<string, string>,
+	years: number
 ): ItemFields {
 	return {
 		kind: i.kind,
@@ -57,8 +63,8 @@ function itemFields(
 		legs: i.legs.map(([key, amountCents]) => ({ accountId: accounts.get(key)!, amountCents })),
 		bookingDay: i.day ?? null,
 		dueMonths: ALL_MONTHS,
-		validFrom: i.validFrom ?? null,
-		validTo: i.validTo ?? null,
+		validFrom: i.validFrom ? shiftYears(i.validFrom, years) : null,
+		validTo: i.validTo ? shiftYears(i.validTo, years) : null,
 		endUncertain: i.endUncertain ?? false,
 		provider: i.provider ?? '',
 		contractNumber: i.contractNumber ?? '',
@@ -89,8 +95,9 @@ export function seedFinanceFixture(
 	actor: Actor,
 	persons: Map<string, string> = new Map(),
 	now = new Date('2026-12-18T10:00:00Z'),
-	options: { secondMain?: boolean } = {}
+	options: { secondMain?: boolean; shift?: FixtureShift } = {}
 ): SeededFinance {
+	const years = (options.shift ?? NO_SHIFT).planYears;
 	const fixtureAccounts = options.secondMain ? FIXTURE_ACCOUNTS_TWO_MAIN : FIXTURE_ACCOUNTS;
 	const variant = (items: FixtureItem[]) => (options.secondMain ? withSecondMain(items) : items);
 	for (const a of fixtureAccounts) {
@@ -111,7 +118,7 @@ export function seedFinanceFixture(
 				bufferCents: a.bufferCents ?? 0
 			},
 			actor,
-			new Date('2025-01-01T10:00:00Z')
+			new Date(shiftYears('2025-01-01T10:00:00Z', years))
 		);
 	}
 	const byName = new Map(listAccounts(db).map((a) => [a.name, a.id]));
@@ -124,13 +131,13 @@ export function seedFinanceFixture(
 		const result = createVersion(db, { name, validFrom, copyFrom: null }, actor, now);
 		if (!result.ok) throw new Error(result.error);
 		for (const i of items) {
-			const r = createItem(db, result.id, itemFields(i, accounts, categories), actor, now);
+			const r = createItem(db, result.id, itemFields(i, accounts, categories, years), actor, now);
 			if (!r.ok) throw new Error(r.error);
 		}
 		return result.id;
 	};
-	const plan2026 = plan('2026', '2026-01', variant(FIXTURE_ITEMS_2026));
-	const plan2027 = plan('2027', '2027-01', variant(FIXTURE_ITEMS_2027));
+	const plan2026 = plan(`${2026 + years}`, `${2026 + years}-01`, variant(FIXTURE_ITEMS_2026));
+	const plan2027 = plan(`${2027 + years}`, `${2027 + years}-01`, variant(FIXTURE_ITEMS_2027));
 	return { accounts, categories, plan2026, plan2027 };
 }
 
@@ -143,36 +150,43 @@ export function seedSavingsFixture(
 	db: Db,
 	actor: Actor,
 	seeded: SeededFinance,
-	now = new Date('2026-12-18T10:00:00Z')
+	now = new Date('2026-12-18T10:00:00Z'),
+	shift = NO_SHIFT
 ): void {
+	const months = shift.balanceMonths;
 	for (const s of FIXTURE_SECTIONS) {
 		const r = createSection(
 			db,
 			seeded.accounts.get(s.account)!,
 			{
-				fromMonth: s.fromMonth,
+				fromMonth: addMonths(s.fromMonth, months),
 				startBalanceCents: s.startCents,
 				rateCents: s.rateCents,
 				rateMonths: ALL_MONTHS,
 				returnMilliPct: s.returnMilliPct,
 				targetCents: s.targetCents ?? null,
-				targetMonth: s.targetMonth ?? null
+				targetMonth: s.targetMonth ? addMonths(s.targetMonth, months) : null
 			},
 			actor,
 			now
 		);
 		if (!r.ok) throw new Error(r.error);
 	}
-	const months = [...new Set(FIXTURE_BALANCES.map((b) => b.month))].sort();
-	for (const month of months) {
-		const rows = FIXTURE_BALANCES.filter((b) => b.month === month).map((b) => ({
-			accountId: seeded.accounts.get(b.account)!,
-			balanceCents: b.cents,
-			contributionCents: b.contribution ?? null,
-			comment: b.comment ?? '',
-			loadedAt: null
-		}));
-		const r = saveBalances(db, month, rows, actor, now);
+	const balances = FIXTURE_BALANCES.map((b) => shiftBalance(b, months));
+	for (const month of [...new Set(balances.map((b) => b.month))].sort()) {
+		const rows = balances
+			.filter((b) => b.month === month)
+			.map((b) => ({
+				accountId: seeded.accounts.get(b.account)!,
+				balanceCents: b.cents,
+				contributionCents: b.contribution ?? null,
+				comment: b.comment ?? '',
+				loadedAt: null
+			}));
+		// Verschoben: jeden Stand Anfang des Folgemonats eingetragen, nie in der Zukunft.
+		const entered = new Date(`${addMonths(month, 1)}-02T18:00:00Z`);
+		const at = months !== 0 && entered < now ? entered : now;
+		const r = saveBalances(db, month, rows, actor, at);
 		if (!r.ok) throw new Error(r.error);
 	}
 	const main = getAccount(db, seeded.accounts.get('main')!)!;
@@ -200,8 +214,10 @@ export function seedLoanFixture(
 	db: Db,
 	actor: Actor,
 	seeded: SeededFinance,
-	now = new Date('2026-12-18T10:00:00Z')
+	now = new Date('2026-12-18T10:00:00Z'),
+	shift = NO_SHIFT
 ): string {
+	const years = shift.loanYears;
 	const l = FIXTURE_LOAN;
 	const loan = createLoan(
 		db,
@@ -210,11 +226,11 @@ export function seedLoanFixture(
 			bank: l.bank,
 			accountId: seeded.accounts.get(l.account) ?? null,
 			principalCents: l.principalCents,
-			disbursedOn: l.disbursedOn,
-			firstPaymentMonth: l.firstPaymentMonth,
+			disbursedOn: shiftYears(l.disbursedOn, years),
+			firstPaymentMonth: shiftYears(l.firstPaymentMonth, years),
 			rateMilliPct: l.rateMilliPct,
 			paymentCents: l.paymentCents,
-			fixedUntilMonth: l.fixedUntilMonth,
+			fixedUntilMonth: shiftYears(l.fixedUntilMonth, years),
 			specialLimitBp: l.specialLimitBp,
 			convention: 'monthly_30_360',
 			description: ''
@@ -226,12 +242,24 @@ export function seedLoanFixture(
 	const special = createSpecial(
 		db,
 		loan.id,
-		{ ...l.special, toMonth: null, month: null, comment: 'wie im Plan' },
+		{
+			...l.special,
+			fromMonth: shiftYears(l.special.fromMonth, years),
+			toMonth: null,
+			month: null,
+			comment: 'wie im Plan'
+		},
 		actor,
 		now
 	);
 	if (!special.ok) throw new Error(special.error);
-	const actual = createActual(db, loan.id, l.actual, actor, now);
+	const actual = createActual(
+		db,
+		loan.id,
+		{ ...l.actual, date: shiftYears(l.actual.date, years) },
+		actor,
+		now
+	);
 	if (!actual.ok) throw new Error(actual.error);
 	const parts = new Map<string, 'payment' | 'special'>([
 		[l.items.payment, 'payment'],
@@ -267,8 +295,14 @@ export function seedPensionFixture(
 	actor: Actor,
 	seeded: SeededFinance,
 	persons: Map<string, string> = new Map(),
-	now = new Date('2026-12-18T10:00:00Z')
+	now = new Date('2026-12-18T10:00:00Z'),
+	shift = NO_SHIFT
 ): { avd: string; fruehstart: string } {
+	const years = shift.planYears;
+	// Die Fördermodelle gibt es erst ab 2027 bzw. 2026, für Kinder ab Jahrgang 2020.
+	const avdFrom = Math.max(2027, 2027 + years);
+	const childFrom = Math.max(2026, 2026 + years);
+	const childBirth = shiftYears('2020-05-20', Math.max(0, years));
 	for (const key of ['avd', 'fruehstart']) {
 		const r = applyTemplate(db, key, actor, now);
 		if (!r.ok) throw new Error(r.error);
@@ -336,9 +370,9 @@ export function seedPensionFixture(
 		{
 			modelId: models.get('avd')!,
 			beneficiaryPersonId: persons.get('Anna') ?? null,
-			birthDate: '1988-04-12',
-			fromYear: 2027,
-			children: [...kid('Tom', 2014), ...kid('Mia', 2020)]
+			birthDate: shiftYears('1988-04-12', years),
+			fromYear: avdFrom,
+			children: [...kid('Tom', 2014 + years), ...kid('Mia', 2020 + years)]
 		},
 		null,
 		actor,
@@ -353,8 +387,8 @@ export function seedPensionFixture(
 		{
 			modelId: models.get('fruehstart')!,
 			beneficiaryPersonId: persons.get('Mia') ?? null,
-			birthDate: '2020-05-20',
-			fromYear: 2026,
+			birthDate: childBirth,
+			fromYear: childFrom,
 			children: []
 		},
 		null,
@@ -365,12 +399,12 @@ export function seedPensionFixture(
 	const year = savePensionYear(
 		db,
 		fruehstart,
-		2026,
+		childFrom,
 		{
 			ownContributionCents: 30_000,
 			minContributionCents: null,
 			receivedCents: 8_000,
-			receivedOn: '2026-12-01',
+			receivedOn: `${childFrom}-12-01`,
 			taxBenefitCents: null,
 			comment: 'Zuzahlung von Oma'
 		},
@@ -383,6 +417,48 @@ export function seedPensionFixture(
 }
 
 /**
+ * Entwurf für das nächste Jahr (nur Demo): Kopie des laufenden Plans, in der Annas Gehalt
+ * um 90 € steigt und das Streaming teurer wird. Nach den Krediten und der Vorsorge anlegen,
+ * damit deren Posten mitkommen.
+ */
+export function seedNextPlanFixture(
+	db: Db,
+	actor: Actor,
+	seeded: SeededFinance,
+	now: Date,
+	shift: FixtureShift
+): string {
+	const year = 2028 + shift.planYears;
+	const plan = createVersion(
+		db,
+		{ name: `${year}`, validFrom: `${year}-01`, copyFrom: seeded.plan2027 },
+		actor,
+		now
+	);
+	if (!plan.ok) throw new Error(plan.error);
+	const changes = new Map([
+		['Gehalt Anna', 9000],
+		['Streaming Musik', -200]
+	]);
+	for (const item of listItems(db, plan.id)) {
+		const delta = changes.get(item.name);
+		if (delta === undefined) continue;
+		const own = getItem(db, item.id)!;
+		const legs = own.legs.map((g) => ({ ...g, amountCents: g.amountCents + delta }));
+		const { fields } = parseItemForm(
+			itemValues({ ...own, legs }),
+			[own.categoryId],
+			own.legs.map((g) => g.accountId),
+			[]
+		);
+		if (!fields) throw new Error('Posten für das nächste Jahr ungültig');
+		const r = updateItem(db, item.id, fields, actor, now);
+		if (!r.ok) throw new Error(r.error);
+	}
+	return plan.id;
+}
+
+/**
  * Rentenrechnung (Issue #153): Anna und Ben mit gesetzlicher Rente, Betriebsrente von Ben,
  * zusätzlichem Bedarf und einem Posten mit anderem Betrag. Alle Werte sind erfunden.
  */
@@ -390,8 +466,10 @@ export function seedRetirementFixture(
 	db: Db,
 	actor: Actor,
 	persons: Map<string, string>,
-	now = new Date('2026-12-18T10:00:00Z')
+	now = new Date('2026-12-18T10:00:00Z'),
+	shift = NO_SHIFT
 ): void {
+	const years = shift.planYears;
 	const check = (r: { ok: boolean; error?: string }) => {
 		if (!r.ok) throw new Error(r.error);
 	};
@@ -411,8 +489,18 @@ export function seedRetirementFixture(
 			{
 				settings: { ...DEFAULT_SETTINGS, reserveCents: 1_000_000, maintenanceCents: 35_000 },
 				persons: [
-					{ ...person, personId: anna, birthDate: '1988-04-12', salaryCents: 250_000 },
-					{ ...person, personId: ben, birthDate: '1986-03-03', salaryCents: 310_000 }
+					{
+						...person,
+						personId: anna,
+						birthDate: shiftYears('1988-04-12', years),
+						salaryCents: 250_000
+					},
+					{
+						...person,
+						personId: ben,
+						birthDate: shiftYears('1986-03-03', years),
+						salaryCents: 310_000
+					}
 				]
 			},
 			null,
@@ -439,14 +527,14 @@ export function seedRetirementFixture(
 		personId: anna,
 		amountCents: 148_000,
 		reachedCents: 69_000,
-		statedOn: '2026-05-12'
+		statedOn: shiftYears('2026-05-12', years)
 	});
 	add({
 		...statutory,
 		personId: ben,
 		amountCents: 130_000,
 		reachedCents: 72_000,
-		statedOn: '2024-06-10'
+		statedOn: shiftYears('2024-06-10', years)
 	});
 	add({
 		...income,

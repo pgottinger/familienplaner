@@ -11,6 +11,7 @@ import {
 	formString,
 	invalidateSession,
 	listDevices,
+	requireRealData,
 	setDeviceCookie,
 	signOutEverywhere
 } from '#lib/server/auth/index.ts';
@@ -18,6 +19,7 @@ import { requireAdmin } from '../admin.ts';
 import type { Actions, PageServerLoad } from './$types';
 
 export const load: PageServerLoad = ({ locals }) => {
+	requireRealData(locals);
 	requireAdmin(locals);
 	return { devices: listDevices(db) };
 };

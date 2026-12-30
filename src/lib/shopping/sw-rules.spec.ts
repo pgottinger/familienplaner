@@ -117,10 +117,11 @@ describe('routeRequest: wie der Service Worker eine Anfrage behandelt', () => {
 
 describe('Seiten-Cache', () => {
 	it('speichert nur erfolgreiche eigene Antworten unter der erwarteten Adresse', () => {
-		const res = (init: Partial<Pick<Response, 'ok' | 'type' | 'url'>>) => ({
+		const res = (init: Partial<Pick<Response, 'ok' | 'type' | 'url' | 'headers'>>) => ({
 			ok: true,
 			type: 'basic' as ResponseType,
 			url: `${ORIGIN}${LIST}`,
+			headers: new Headers(),
 			...init
 		});
 		expect(isCacheableResponse(res({}), LIST)).toBe(true);
@@ -128,6 +129,9 @@ describe('Seiten-Cache', () => {
 		expect(isCacheableResponse(res({ type: 'opaque' }), LIST)).toBe(false);
 		// Weiterleitung auf die Anmeldung nicht unter der Listenadresse speichern.
 		expect(isCacheableResponse(res({ url: `${ORIGIN}/login` }), LIST)).toBe(false);
+		// Seiten der Demo nie speichern (Issue #222).
+		const demo = new Headers({ 'x-familienplaner-demo': '1' });
+		expect(isCacheableResponse(res({ headers: demo }), LIST)).toBe(false);
 	});
 
 	it('verwirft den Seiten-Cache ohne oder mit fremder Build-Version', () => {

@@ -2,6 +2,7 @@ import { fail, redirect } from '@sveltejs/kit';
 import { db } from '#lib/server/db/index.ts';
 import { formString, requireParent, safeRedirectTarget } from '#lib/server/auth/index.ts';
 import { checkFinanceUnlock, lockFinance, unlockFinance } from '#lib/server/finance/index.ts';
+import { DEMO_PARENT_PIN } from '#lib/demo.ts';
 import type { Actions, PageServerLoad } from './$types';
 
 /** Ziel nach der Freigabe: nur Seiten der Finanzen (kein Open Redirect). */
@@ -22,7 +23,7 @@ export const load: PageServerLoad = ({ locals, url }) => {
 	if (locals.sessionId && checkFinanceUnlock(db, locals.sessionId, new Date(), false)) {
 		redirect(303, redirectTo);
 	}
-	return { name: person.name, redirectTo };
+	return { name: person.name, redirectTo, demoPin: locals.demo ? DEMO_PARENT_PIN : null };
 };
 
 export const actions: Actions = {

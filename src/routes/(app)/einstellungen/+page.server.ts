@@ -16,6 +16,8 @@ export const load: PageServerLoad = ({ locals }) => {
 		deviceCount: listDevices(db).length,
 		calendar: { configured: calendar.configured, failing: calendar.lastError !== null },
 		attachments: { count: attachmentUsage(db).count, retentionDays: getRetentionDays(db) },
-		statusWarnings: collectStatus({ db, databasePath: DATABASE_URL }).warnings
+		// Der Status betrifft das echte System, nicht die Demo (Issue #222).
+		demo: locals.demo ?? false,
+		statusWarnings: locals.demo ? 0 : collectStatus({ db, databasePath: DATABASE_URL }).warnings
 	};
 };

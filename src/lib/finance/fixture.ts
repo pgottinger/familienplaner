@@ -7,6 +7,7 @@
  * Genutzt von den Tests (`plan.spec.ts`, `liquidity.spec.ts`) und vom Skript
  * `scripts/finance-fixture.mjs` (Test-Datenbank für die Oberflächenprüfung).
  */
+import { addMonths } from './months.ts';
 import type { Basis, Category, ItemKind, PlanItem, Stage } from './plan.ts';
 
 export interface FixtureAccount {
@@ -453,3 +454,48 @@ export const FIXTURE_LOAN = {
 	actual: { date: '2025-12-31', residualCents: 30_059_127, comment: 'Jahreskontoauszug' },
 	items: { payment: 'Kreditrate Baudarlehen', special: 'Sondertilgung monatlich' }
 };
+
+// ---------------------------------------------------------------------------
+// Demo-Modus (Issue #222): dieselben Daten, auf das laufende Jahr verschoben.
+
+/** Um wie viel die Beispieldaten verschoben werden; ohne Verschiebung gelten sie wie oben. */
+export interface FixtureShift {
+	/** Pläne, Geburtsjahre und Verträge: Aus 2026/2027 werden Vorjahr und laufendes Jahr. */
+	planYears: number;
+	/** Monatsstände und Sparpläne: Der letzte Stand ist der des Vormonats. */
+	balanceMonths: number;
+	/** Darlehen: Die Restschuld laut Bank ist die vom letzten Jahresende. */
+	loanYears: number;
+}
+
+export const NO_SHIFT: FixtureShift = { planYears: 0, balanceMonths: 0, loanYears: 0 };
+
+const LAST_BALANCE_MONTH = '2026-11';
+
+/** Verschiebung, damit die Beispieldaten zum Monat `month` („heute“) passen. */
+export function fixtureShift(month: string): FixtureShift {
+	const [year, m] = month.split('-').map(Number);
+	const [lastYear, lastMonth] = LAST_BALANCE_MONTH.split('-').map(Number);
+	return {
+		planYears: year - 2027,
+		balanceMonths: (year - lastYear) * 12 + (m - 1 - lastMonth),
+		loanYears: year - 2026
+	};
+}
+
+/** Kommentare, die einen bestimmten Monat nennen, passen verschoben nicht mehr. */
+const NEUTRAL_COMMENTS: Record<string, string> = {
+	'August vergessen einzutragen': 'Vormonat vergessen einzutragen',
+	'Weihnachtsgeld kommt im Dezember': 'Steuererstattung eingegangen'
+};
+
+export function shiftBalance(b: FixtureBalance, months: number): FixtureBalance {
+	if (months === 0) return b;
+	const comment = b.comment && (NEUTRAL_COMMENTS[b.comment] ?? b.comment);
+	return { ...b, month: addMonths(b.month, months), ...(comment ? { comment } : {}) };
+}
+
+/** `'2026-05-12'` bzw. `'2026-05'` um ganze Jahre verschieben. */
+export function shiftYears(date: string, years: number): string {
+	return `${Number(date.slice(0, 4)) + years}${date.slice(4)}`;
+}

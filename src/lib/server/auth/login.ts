@@ -2,6 +2,7 @@ import { eq } from 'drizzle-orm';
 import { person } from '../db/schema.ts';
 import type { Db } from './db-type.ts';
 import { verifyPin } from './pin.ts';
+import { actualDb } from '../db/context.ts';
 
 export const MAX_FAILED_ATTEMPTS = 5;
 export const LOCK_DURATION_MS = 15 * 60 * 1000;
@@ -37,17 +38,18 @@ export const GLOBAL_LIMIT_MESSAGE =
 	'Zu viele Anmeldeversuche. Bitte in einer Minute erneut versuchen.';
 
 /**
- * Zeitpunkte der letzten PIN-Prüfungen, je Datenbank (in der App gibt es genau eine;
- * in Tests bekommt jede Test-DB ihr eigenes Fenster). Liegt nur im Speicher: Nach
+ * Zeitpunkte der letzten PIN-Prüfungen, je Datenbank (echte Daten und Demo getrennt; in
+ * Tests bekommt jede Test-DB ihr eigenes Fenster). Liegt nur im Speicher: Nach
  * einem Neustart beginnt das Fenster leer, die Sperre je Person steht in der DB.
  */
 const recentChecks = new WeakMap<Db, number[]>();
 
 /** Reserviert synchron einen Platz im globalen Fenster; false = Limit erreicht. */
 function reserveGlobalSlot(db: Db, now: Date): boolean {
+	const key = actualDb(db);
 	const since = now.getTime() - GLOBAL_PIN_CHECK_WINDOW_MS;
-	const times = (recentChecks.get(db) ?? []).filter((t) => t > since);
-	recentChecks.set(db, times);
+	const times = (recentChecks.get(key) ?? []).filter((t) => t > since);
+	recentChecks.set(key, times);
 	if (times.length >= GLOBAL_PIN_CHECK_LIMIT) return false;
 	times.push(now.getTime());
 	return true;

@@ -43,6 +43,7 @@ Empfohlene Reihenfolge: TM-01 sofort (kleine Änderung in `checkPersonPin`, dazu
 - **Nachtrag 26.12.2026 (Issue #153, Stufe 1):** Neu im Finanzbereich ist die Rentenrechnung (`finanzen/rente`) mit Geburtsdaten der Eltern, Art der Krankenversicherung und Nettogehalt. Gleiche Schutzschichten wie der übrige Finanzbereich, keine neuen Schnittstellen nach außen, siehe TB1a. Keine neuen Befunde.
 - **Nachtrag 26.12.2026 (Issue #153, Stufe 2):** Szenarien, Vermögensverlauf und Ausprobieren in der Rentenrechnung. Keine neuen personenbezogenen Daten, keine neuen Endpunkte; die Adresse nimmt nur Rentenalter und Sparbetrag aus einer festen Auswahl an. Keine neuen Befunde.
 - **Nachtrag 26.12.2026 (Issue #153, Stufe 3):** Steuern und Kassenbeiträge in der Rentenrechnung, dazu Regelwerte je Jahr (öffentliche Zahlen, keine personenbezogenen Daten) und die Angabe, ob die Steuererklärung gemeinsam ist. Die Quellen sind reine Links, die App ruft nichts ab. Gleiche Schutzschichten wie der übrige Finanzbereich, keine neuen Befunde.
+- **Nachtrag 30.12.2026 (Issue #222):** Demo-Modus mit eigener Datenbank im Arbeitsspeicher desselben Prozesses. Neue Grenze TB1b zwischen Demo und echten Daten, neue Route `/demo` außerhalb von `(app)`. Keine neuen Befunde.
 - **Nicht geprüft:** Tailscale-Admin-Konsole und tatsächliche Zugriffsregeln, Zustand des Pi (Dateirechte, Crontabs, sudoers), Google-Cloud-Projekt, NAS. Diese Punkte stehen als „zu prüfen“ bei den Befunden.
 - **Methode:** STRIDE (Spoofing, Tampering, Repudiation, Information Disclosure, Denial of Service, Elevation of Privilege) je Vertrauensgrenze. Befunde nur mit Beleg im Code und nachvollziehbarem Szenario. Schweregrad = Eintrittswahrscheinlichkeit × Auswirkung, jeweils niedrig/mittel/hoch, im Familienkontext bewertet.
 - **Nachweis:** TM-01 wurde mit einem kurzen Vitest-Test gegen `createTestDb()` nachgestellt (damals nicht eingecheckt; seit #93 als Regressionstest in `src/lib/server/auth/login.spec.ts` eingecheckt). TM-05 wurde am Quelltext von SvelteKit 3.5 nachvollzogen (`node_modules/@sveltejs/kit/src/runtime/server/respond.js`, Zeilen 304–306), nicht gegen den laufenden Server.
@@ -169,6 +170,21 @@ Neuer Akteur für diese Grenze: ein neugieriges Kind **mit eigener Anmeldung** (
 | I | Geburtsdaten (Altersvorsorge, Stufe 4) | ✅ nur am Vertrag im Finanzbereich, nicht an `person`; nicht im Protokoll, nicht in Logs |
 | I | Geburtsdaten, Krankenversicherung, Gehalt (Rente, Issue #153) | ✅ nur in `fin_retirement*`, nicht an `person`; nicht im Protokoll (Test), nicht in Logs |
 | E | „Wer bist du?“ mit Elternteil am Gerät | ✅ Gerät immer gesperrt (TM-04, #96), auch bei persönlicher Anmeldung dort |
+
+### TB1b Demo ↔ echte Daten (Issue #222)
+
+Akteur: jemand, dem ein Elternteil die Demo zeigt, oder ein Kind an einem Gerät mit offener Demo.
+
+| STRIDE | Bedrohung | Bewertung |
+| --- | --- | --- |
+| I | Eine Demo-Seite zeigt echte Daten | ✅ Datenbank je Anfrage über `AsyncLocalStorage`, ohne Kontext ein Fehler; Smoke-Test sucht auf jeder Demo-Seite nach echten Namen |
+| I | Demo endet unbemerkt, der Browser zeigt wieder echte Daten | ✅ Cookie bleibt, Hinweisseite ohne Datenbank; zurück erst mit Knopf |
+| I | Fotos, Live-Ereignisse, „Rückgängig“ der anderen Seite | ✅ eigener Ordner und Bus, Schlüssel je Datenbank |
+| I | Echte Seiten aus dem Offline-Speicher | ✅ beim Umschalten gelöscht (`Clear-Site-Data`), Demo-Antworten nie gespeichert |
+| T | Änderung landet nach dem Umschalten auf der falschen Seite (zweiter Tab, Offline-Warteschlange) | ✅ andere Tabs laden neu; Wartendes wird vor dem Start übertragen, sonst kein Start |
+| E | Kind startet die Demo und kommt an Elternrechte | ✅ Start nur für Eltern, nicht am Familiengerät; Rechte gelten nur in der Demo-Datenbank |
+| E | Über „Beenden“ zur echten Sitzung des Elternteils | ➖ wie bei jedem entsperrten Eltern-Handy; die Finanzen sind gesperrt |
+| D | Speicher voll durch die Demo | ✅ eine gemeinsame Demo, Grenze für Fotos, Ende nach 4 Stunden ohne Nutzung |
 
 ### TB2 Familiengerät ↔ App
 

@@ -6,6 +6,7 @@
  * Schlüssel gilt einmal und nur für die Person, die gelöscht hat (Review S-K1).
  */
 import type { Db } from '../auth/db-type.ts';
+import { actualDb } from '../db/context.ts';
 
 export const UNDO_MS = 10 * 60 * 1000;
 
@@ -29,10 +30,10 @@ export function rememberUndo(
 	now: Date,
 	info?: UndoInfo
 ): string {
-	let store = stores.get(db);
+	let store = stores.get(actualDb(db));
 	if (!store) {
 		store = new Map();
-		stores.set(db, store);
+		stores.set(actualDb(db), store);
 	}
 	for (const [key, entry] of store) if (entry.until < now.getTime()) store.delete(key);
 	const token = crypto.randomUUID();
@@ -51,7 +52,7 @@ export function peekUndo<T>(
 	token: string,
 	now: Date
 ): T | null {
-	const entry = stores.get(db)?.get(token);
+	const entry = stores.get(actualDb(db))?.get(token);
 	if (!entry || entry.kind !== kind || entry.actorId !== actorId) return null;
 	if (entry.until < now.getTime()) return null;
 	return entry.payload as T;
@@ -70,10 +71,10 @@ export function undoLabel(
 	now = new Date()
 ): string | null {
 	if (peekUndo(db, kind, actorId, token, now) === null) return null;
-	const info = stores.get(db)?.get(token)?.info;
+	const info = stores.get(actualDb(db))?.get(token)?.info;
 	return info?.scope === scope ? info.label : null;
 }
 
 export function forgetUndo(db: Db, token: string): void {
-	stores.get(db)?.delete(token);
+	stores.get(actualDb(db))?.delete(token);
 }

@@ -9,6 +9,7 @@
 	import { afterNavigate } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import Avatar from './Avatar.svelte';
+	import DemoStartForm from './DemoStartForm.svelte';
 	import Icon from './Icon.svelte';
 	import NavList from './NavList.svelte';
 	import type { NavItem } from './nav.ts';
@@ -16,9 +17,12 @@
 	interface Props {
 		items: NavItem[];
 		person: CurrentPerson | null;
+		/** Demo-Modus: kein Abmelden, das beendet der Streifen unter der Kopfzeile. */
+		demo?: boolean;
+		canStartDemo?: boolean;
 	}
 
-	let { items, person }: Props = $props();
+	let { items, person, demo = false, canStartDemo = false }: Props = $props();
 
 	let panel: HTMLElement | undefined = $state();
 
@@ -63,6 +67,13 @@
 			</button>
 		</div>
 		<NavList {items} class="min-h-0 flex-1 gap-1 overflow-y-auto overscroll-contain p-3" />
+		{#if canStartDemo}
+			<div class="shrink-0 border-t border-slate-200 px-3 py-1 dark:border-slate-800">
+				<DemoStartForm
+					class="flex min-h-11 w-full items-center gap-3 rounded-lg px-3 py-2 text-left font-medium text-slate-700 hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-teal-600 dark:text-slate-300 dark:hover:bg-slate-800"
+				/>
+			</div>
+		{/if}
 		{#if person}
 			<div
 				class="flex shrink-0 items-center gap-1 border-t border-slate-200 p-2 dark:border-slate-800"
@@ -75,16 +86,18 @@
 					<Avatar {person} />
 					<span class="truncate">{person.name}</span>
 				</a>
-				<form method="POST" action="/logout">
-					<button
-						type="submit"
-						aria-label="Abmelden"
-						title="Abmelden"
-						class="{iconButton} text-slate-500 dark:text-slate-400"
-					>
-						<Icon name="logout" class="size-5" />
-					</button>
-				</form>
+				{#if !demo}
+					<form method="POST" action="/logout">
+						<button
+							type="submit"
+							aria-label="Abmelden"
+							title="Abmelden"
+							class="{iconButton} text-slate-500 dark:text-slate-400"
+						>
+							<Icon name="logout" class="size-5" />
+						</button>
+					</form>
+				{/if}
 			</div>
 		{/if}
 	</nav>

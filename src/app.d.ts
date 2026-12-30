@@ -20,6 +20,8 @@ declare global {
 			device: import('#lib/server/auth/devices.ts').CurrentDevice | null;
 			/** Am Familiengerät wurde für diese Änderung eine Person ausgewählt („Wer bist du?“). */
 			actor: boolean;
+			/** Demo-Modus (Issue #222): erfundene Daten, `person` ist Anna aus der Beispielfamilie. */
+			demo?: boolean;
 		}
 		// interface PageData {}
 		interface PageState {

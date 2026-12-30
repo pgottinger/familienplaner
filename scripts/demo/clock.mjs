@@ -5,10 +5,11 @@
  * - Feste Uhr: `DEMO_NOW` (ISO-Zeitpunkt) wird zur aktuellen Zeit; die Uhr läuft von dort
  *   aus normal weiter. So passen Termine, Essensplan und Schultag immer zum Demo-Tag.
  * - Google-Attrappe (nur mit `DEMO_FAKE_GOOGLE=1`): Anfragen an Google Kalender beantwortet
- *   der Prozess selbst mit den erfundenen Terminen aus `events.mjs`. Es geht nichts ins Netz,
+ *   der Prozess selbst mit den erfundenen Terminen aus
+ *   `src/lib/server/demo/events.ts`. Es geht nichts ins Netz,
  *   und der Kalender zeigt keinen Fehler.
  */
-import { demoEvents } from './events.mjs';
+import { demoEvents } from '../../src/lib/server/demo/events.ts';
 
 const RealDate = Date;
 const target = process.env.DEMO_NOW ? RealDate.parse(process.env.DEMO_NOW) : NaN;

@@ -2,6 +2,8 @@
 	import { onMount, untrack, type Snippet } from 'svelte';
 	import { page } from '$app/state';
 	import Icon from '#lib/components/Icon.svelte';
+	import DemoNotice from '#lib/components/DemoNotice.svelte';
+	import DemoStartForm from '#lib/components/DemoStartForm.svelte';
 	import DeviceSessionNotice from '#lib/components/DeviceSessionNotice.svelte';
 	import KioskShell from '#lib/components/KioskShell.svelte';
 	import NavDrawer from '#lib/components/NavDrawer.svelte';
@@ -26,6 +28,9 @@
 			device: { id: string; name: string; theme: CurrentPerson['theme'] } | null;
 			/** Seitenleiste auf diesem Gerät eingeklappt (Cookie). */
 			sidebarCollapsed: boolean;
+			/** Demo-Modus: erfundene Daten. */
+			demo: boolean;
+			canStartDemo: boolean;
 			actorChoices: { id: string; name: string; kuerzel: string; farbe: string }[];
 		};
 		children: Snippet;
@@ -51,6 +56,10 @@
 		// Offline kann die Seite aus dem Cache kommen – mit einem älteren Stand.
 		collapsed = sidebarCollapsedFrom(document.cookie);
 	});
+	/** Knöpfe ganz unten in der Seitenleiste. */
+	const sidebarButton = $derived(
+		`flex min-h-11 w-full items-center gap-3 rounded-lg px-3 py-2 text-left text-slate-500 hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-teal-600 dark:text-slate-400 dark:hover:bg-slate-800 ${collapsed ? 'justify-center' : ''}`
+	);
 	function toggleSidebar() {
 		collapsed = !collapsed;
 		document.cookie = sidebarCookie(collapsed, location.protocol === 'https:');
@@ -70,6 +79,26 @@
 	// Verbindung beobachten: offline werden Menüpunkte ausgegraut, die nur mit
 	// Verbindung gehen (Issue #32). Gilt auch für die Kiosk-Hülle.
 	$effect(() => watchConnection());
+
+	// Demo-Modus und echte Daten teilen sich die Cookies aller Tabs (Issue #222). Nach dem
+	// Umschalten lädt jeder andere Tab neu – sonst speicherte dort ein altes Formular auf der
+	// falschen Seite. Seiten aus dem Zurück-Speicher des Browsers ebenso.
+	$effect(() => {
+		const demo = data.demo;
+		const channel = new BroadcastChannel('familienplaner-demo');
+		channel.onmessage = (event) => {
+			if (event.data !== demo) location.assign('/');
+		};
+		channel.postMessage(demo);
+		const onPageShow = (event: PageTransitionEvent) => {
+			if (event.persisted) location.reload();
+		};
+		window.addEventListener('pageshow', onPageShow);
+		return () => {
+			channel.close();
+			window.removeEventListener('pageshow', onPageShow);
+		};
+	});
 
 	// Abmelden (alle Formulare mit action="/logout"): vorher offline gespeicherte
 	// Einkaufsdaten übertragen bzw. warnen und danach auf dem Gerät löschen.
@@ -105,11 +134,11 @@
 	</KioskShell>
 {:else}
 	<!-- `--sidebar`: Breite der Seitenleiste, auch für Festes daneben (Toast).
-	     `--app-header`: Höhe der Kopfzeile (mit Hinweis auf die Anmeldung am Familiengerät),
+	     `--app-header`: Höhe der Kopfzeile (mit Hinweis auf Demo oder Anmeldung am Familiengerät),
 	     für alles, was darunter stehen bleibt. -->
 	<div
 		class={[
-			data.person && data.deviceSessionEndsAt
+			data.demo || (data.person && data.deviceSessionEndsAt)
 				? '[--app-header:calc(5.5rem+env(safe-area-inset-top))]'
 				: '[--app-header:calc(3.5rem+env(safe-area-inset-top))]',
 			'md:flex md:min-h-dvh short:md:[--sidebar:calc(5rem+env(safe-area-inset-left))]',
@@ -137,19 +166,17 @@
 				{collapsed}
 				class="min-h-0 flex-1 gap-1 overflow-y-auto p-3 short:gap-0.5 short:p-2"
 			/>
-			<!-- Komfort mit JavaScript; ohne bleibt die Leiste, wie sie ist. -->
-			<div
-				class="shrink-0 border-t border-slate-200 p-3 dark:border-slate-800 noscript:hidden short:hidden"
-			>
+			<div class="shrink-0 border-t border-slate-200 p-3 dark:border-slate-800 short:hidden">
+				{#if data.canStartDemo}
+					<DemoStartForm class={sidebarButton} iconOnly={collapsed} />
+				{/if}
+				<!-- Komfort mit JavaScript; ohne bleibt die Leiste, wie sie ist. -->
 				<button
 					type="button"
 					onclick={toggleSidebar}
 					aria-label={collapsed ? 'Menü ausklappen' : 'Menü einklappen'}
 					title={collapsed ? 'Menü ausklappen' : undefined}
-					class={[
-						'flex min-h-11 w-full items-center gap-3 rounded-lg px-3 py-2 text-slate-500 hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-teal-600 dark:text-slate-400 dark:hover:bg-slate-800',
-						collapsed && 'justify-center'
-					]}
+					class="{sidebarButton} noscript:hidden"
 				>
 					<Icon name={collapsed ? 'sidebarOpen' : 'sidebarClose'} class="size-5 shrink-0" />
 					{#if !collapsed}<span>Menü einklappen</span>{/if}
@@ -160,18 +187,25 @@
 		<div class="min-w-0 flex-1">
 			<PageHeader {title}>
 				{#snippet leading()}
-					<NavDrawer {items} person={data.person} />
+					<NavDrawer
+						{items}
+						person={data.person}
+						demo={data.demo}
+						canStartDemo={data.canStartDemo}
+					/>
 				{/snippet}
 				{#snippet actions()}
 					<HelpButton
 						class="-mr-1 flex size-11 items-center justify-center rounded-full text-slate-500 hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-teal-600 dark:text-slate-400 dark:hover:bg-slate-800"
 					/>
 					{#if data.person}
-						<UserMenu person={data.person} />
+						<UserMenu person={data.person} demo={data.demo} canStartDemo={data.canStartDemo} />
 					{/if}
 				{/snippet}
 				{#snippet notice()}
-					{#if data.person && data.deviceSessionEndsAt}
+					{#if data.demo}
+						<DemoNotice />
+					{:else if data.person && data.deviceSessionEndsAt}
 						<DeviceSessionNotice person={data.person} endsAt={data.deviceSessionEndsAt} />
 					{/if}
 				{/snippet}
