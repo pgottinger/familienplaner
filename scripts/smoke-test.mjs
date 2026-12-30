@@ -1481,7 +1481,7 @@ try {
 		const html = await (await request('/')).text();
 		expect(html.includes(`schule?kind=${childId}&amp;tag=`), 'Karte oder Link zum Kind fehlt');
 	});
-	await check('Schule', 'Note eintragen erscheint in der Liste', async () => {
+	await check('Schule', 'Note eintragen erscheint in der Übersicht beim Fach', async () => {
 		const form = await (await request(`/schule/noten?kind=${childId}`)).text();
 		expect(
 			/type="radio"[^>]*name="subject"[^>]*value="Mathe"/.test(form),
@@ -1492,7 +1492,8 @@ try {
 		});
 		expect(res.status === 200, `Status ${res.status}`);
 		const html = await (await request(`/schule/noten?kind=${childId}`)).text();
-		expect(html.includes('Mathe') && html.includes('2-'), 'Note fehlt oder nicht angeglichen');
+		const group = html.split('aria-label="Noten in Mathe"')[1]?.split('</details>')[0] ?? '';
+		expect(group.includes('2-'), 'Note fehlt beim Fach oder Fach nicht angeglichen');
 	});
 	// --- Kindersparplan (Issue #157) als Elternteil ---
 	const berlinToday = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Berlin' }).format(
@@ -2121,7 +2122,7 @@ try {
 		});
 		expect(res.status === 200, `Status ${res.status}`);
 		const list = await (await request(`/schule/noten?kind=${benId}`)).text();
-		expect(list.includes('Kunst'), 'Note fehlt in der Liste');
+		expect(list.includes('Noten in Kunst'), 'Note fehlt beim Fach');
 	});
 	await check('Schule', 'Familiengerät: Änderung eintragen ohne „Wer bist du?“', async () => {
 		const res = await request('/schule/aenderung/neu', {

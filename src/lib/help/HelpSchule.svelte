@@ -165,8 +165,8 @@
 	</ul>
 {:else if key === 'noten'}
 	<p>
-		Die Noten eines Kindes als einfache Liste, die neueste oben. Es gibt keine Gewichtung und keinen
-		Schnitt. Die ganze Familie sieht die Noten, auch am Familiengerät.
+		Die Noten eines Kindes, zusammengefasst je Fach. Es gibt keine Gewichtung und keinen Schnitt.
+		Die ganze Familie sieht die Noten, auch am Familiengerät.
 	</p>
 	<ul>
 		<li>Oben wählst du das Kind.</li>
@@ -180,7 +180,11 @@
 				2,5
 			</em>).
 		</li>
-		<li>Ein Tipp auf eine Note öffnet sie zum Ändern oder Löschen.</li>
+		<li>
+			Unter dem Formular steht jedes Fach mit allen Noten, die neueste zuerst. Ein Tipp auf das Fach
+			zeigt auch Datum und Notiz.
+		</li>
+		<li>Ein Tipp auf eine einzelne Note öffnet sie dann zum Ändern oder Löschen.</li>
 	</ul>
 {:else if key === 'note'}
 	<ul>
@@ -189,7 +193,7 @@
 			am Tag der Note galt; ein Fach, das dort nicht mehr vorkommt, erscheint grau.
 		</li>
 		<li>
-			<strong>Note löschen</strong> entfernt sie sofort; in der Liste erscheint
+			<strong>Note löschen</strong> entfernt sie sofort; in der Übersicht erscheint
 			<strong>Rückgängig</strong>.
 		</li>
 	</ul>

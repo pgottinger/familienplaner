@@ -667,6 +667,8 @@ export async function seedDemo(db: Db, now = new Date()): Promise<DemoInfo> {
 	for (const [personId, offset, subject, grade, note] of [
 		[tom, -4, 'Englisch', '2+', 'Vokabeltest'],
 		[tom, -11, 'Mathe', '2', 'Klassenarbeit Brüche'],
+		[tom, -53, 'Mathe', '3', 'Test Bruchrechnen'],
+		[tom, -60, 'Englisch', '2-', 'Klassenarbeit Unit 1'],
 		[tom, -18, 'Deutsch', '3+', 'Aufsatz'],
 		[tom, -25, 'Biologie', '1-', 'Referat Wald'],
 		[tom, -39, 'Französisch', '2-', null],

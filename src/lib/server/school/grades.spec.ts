@@ -9,6 +9,7 @@ import {
 	deletePlan,
 	getGrade,
 	gradeSubjectChoices,
+	gradesBySubject,
 	gradeSubjects,
 	LIMITS,
 	listGrades,
@@ -128,6 +129,47 @@ describe('Schule – Noten', () => {
 			{ name: 'Mathe', kuerzel: 'M', farbe: 'blue' }
 		]);
 		expect(gradeSubjectChoices(db, tom, '2026-12-17', 'mathe')).toHaveLength(1);
+	});
+
+	it('Übersicht je Fach: alle Noten eines Fachs zusammen, die neueste zuerst, nur dieses Kind', () => {
+		const mia = addPerson(db, 'Mia', 'child');
+		const m1 = ok(saveGrade(db, null, grade({ date: '2026-11-03', grade: '3', note: null }), anna));
+		const d = ok(saveGrade(db, null, grade({ date: '2026-12-01', subject: 'Deutsch' }), anna));
+		const m2 = ok(saveGrade(db, null, grade({ grade: '1' }), anna));
+		ok(saveGrade(db, null, grade({ personId: mia }), anna));
+		const result = gradesBySubject(db, tom, '2026-12-17');
+		expect(result.map((s) => [s.name, s.grades.map((g) => g.id)])).toEqual([
+			['Deutsch', [d]],
+			['Mathe', [m2, m1]]
+		]);
+		expect(result[1].grades[1]).toEqual({ id: m1, date: '2026-11-03', grade: '3', note: null });
+	});
+
+	it('Übersicht je Fach: Kürzel und Farbe aus dem gültigen, sonst dem jüngsten Plan, sonst grau', () => {
+		const add = (validFrom: string, subjects: [string, string, string][]) => {
+			const plan = ok(createPlan(db, { personId: tom, validFrom, copyFromId: '' }, anna));
+			for (const [name, kuerzel, farbe] of subjects)
+				ok(saveSubject(db, plan, null, { name, kuerzel, farbe, bring: '' }));
+		};
+		add('2025-09-15', [
+			['Mathe', 'Ma', 'red'],
+			['Latein', 'L', 'red']
+		]);
+		add('2026-09-14', [['Mathe', 'M', 'blue']]);
+		add('2027-02-01', [
+			['Mathe', 'Mt', 'teal'],
+			['Physik', 'Ph', 'teal']
+		]);
+		for (const subject of ['Mathe', 'Latein', 'Physik', 'Ethik'])
+			ok(saveGrade(db, null, grade({ subject }), anna));
+		expect(gradesBySubject(db, tom, '2026-12-17').map((s) => [s.name, s.kuerzel, s.farbe])).toEqual(
+			[
+				['Ethik', 'Et', 'slate'],
+				['Latein', 'L', 'red'],
+				['Mathe', 'M', 'blue'],
+				['Physik', 'Ph', 'teal']
+			]
+		);
 	});
 
 	it('Noten überstehen das Löschen des Plans', () => {

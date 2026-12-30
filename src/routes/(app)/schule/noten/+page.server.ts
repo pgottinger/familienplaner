@@ -5,10 +5,10 @@ import { formString } from '#lib/server/auth/persons.ts';
 import { todayInBerlin } from '#lib/dates.ts';
 import {
 	deleteGrade,
+	gradesBySubject,
 	gradeSubjectChoices,
 	isUuid,
 	listChildren,
-	listGrades,
 	parseGradeForm,
 	restoreGrade,
 	saveGrade
@@ -16,7 +16,7 @@ import {
 import { chooseChild, notify, requirePerson } from '../shared.server.ts';
 import type { Actions, PageServerLoad } from './$types';
 
-/** Noten eines Kindes (Nachtrag zu #66): einfache Liste, die neueste oben. */
+/** Noten eines Kindes (Nachtrag zu #66), zusammengefasst je Fach (#230). */
 export const load: PageServerLoad = ({ locals, url, cookies, depends }) => {
 	depends('live:school');
 	requirePerson(locals);
@@ -27,15 +27,7 @@ export const load: PageServerLoad = ({ locals, url, cookies, depends }) => {
 		children,
 		child,
 		today,
-		grades: child
-			? listGrades(db, child.id).map(({ id, date, subject, grade, note }) => ({
-					id,
-					date,
-					subject,
-					grade,
-					note
-				}))
-			: [],
+		overview: child ? gradesBySubject(db, child.id, today) : [],
 		subjects: child ? gradeSubjectChoices(db, child.id, today) : []
 	};
 };

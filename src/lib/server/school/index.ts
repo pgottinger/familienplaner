@@ -18,7 +18,9 @@ import type { PersonRef } from '../auth/persons.ts';
 import { addDays } from '../../dates.ts';
 import { planOn, schoolDay, type PlanData, type SchoolDay } from '../../school/day.ts';
 import { weekdaysFrom } from '../../school/focus.ts';
+import { groupBySubject, subjectKey } from '../../school/grades.ts';
 import { changesBetween, toDayChange } from './changes.ts';
+import { listGrades } from './grades.ts';
 
 export * from './parse.ts';
 export * from './plans.ts';
@@ -202,6 +204,13 @@ export interface SubjectChoice {
 	farbe: string;
 }
 
+/** Ein Fach, das in keinem passenden Plan steht: grau, Kürzel aus dem Namen. */
+const unplannedSubject = (name: string): SubjectChoice => ({
+	name,
+	kuerzel: name.slice(0, 2),
+	farbe: 'slate'
+});
+
 /**
  * Fächer zur Auswahl beim Eintragen einer Note: die des heute gültigen Plans, sonst des
  * zuletzt angelegten (z. B. Plan ab dem nächsten Halbjahr). `keep` ist das Fach einer
@@ -220,10 +229,33 @@ export function gradeSubjectChoices(
 		kuerzel,
 		farbe
 	}));
-	const lower = (n: string) => n.toLocaleLowerCase('de');
-	if (keep && !choices.some((c) => lower(c.name) === lower(keep))) {
-		choices.push({ name: keep, kuerzel: keep.slice(0, 2), farbe: 'slate' });
+	if (keep && !choices.some((c) => subjectKey(c.name) === subjectKey(keep))) {
+		choices.push(unplannedSubject(keep));
 		choices.sort((a, b) => new Intl.Collator('de').compare(a.name, b.name));
 	}
 	return choices;
+}
+
+export interface SubjectGrades extends SubjectChoice {
+	grades: { id: string; date: string; grade: string; note: string | null }[];
+}
+
+/**
+ * Übersicht der Noten je Fach (Issue #230): alle Fächer mit mindestens einer Note, die
+ * neueste Note zuerst. Kürzel und Farbe kommen aus dem heute gültigen Plan, sonst aus dem
+ * jüngsten Plan mit diesem Fach; steht es in keinem Plan, ist es grau.
+ */
+export function gradesBySubject(db: Db, personId: string, today: string): SubjectGrades[] {
+	const plans = loadPlans(db, [personId]);
+	const current = planOn(plans, today);
+	const known = new Map<string, SubjectChoice>();
+	// Spätere Einträge überschreiben frühere: der gültige Plan kommt deshalb zuletzt.
+	for (const plan of current ? [...plans, current] : plans)
+		for (const { name, kuerzel, farbe } of plan.subjects)
+			known.set(subjectKey(name), { name, kuerzel, farbe });
+	return groupBySubject(listGrades(db, personId)).map(({ name, grades }) => ({
+		...(known.get(subjectKey(name)) ?? unplannedSubject(name)),
+		name,
+		grades: grades.map(({ id, date, grade, note }) => ({ id, date, grade, note }))
+	}));
 }
