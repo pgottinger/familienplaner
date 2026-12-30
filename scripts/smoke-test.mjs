@@ -837,6 +837,9 @@ try {
 		['POST', '/finanzen/plan?/extendItem'],
 		['POST', '/finanzen/plan?/skipItem'],
 		['POST', '/finanzen/plan?/reorderItem'],
+		['GET', '/finanzen/plan/steuer'],
+		['GET', '/finanzen/plan/steuer/__data.json'],
+		['POST', '/finanzen/plan/steuer/auswahl'],
 		['POST', '/finanzen/konten/neu?/save'],
 		['POST', '/finanzen/konten/staende'],
 		['GET', '/finanzen/konten/staende/__data.json'],
@@ -1056,6 +1059,26 @@ try {
 			expect(form.includes('PN-4711'), 'Vertragsnummer fehlt im Formular');
 			const unknown = await request(`/finanzen/plan/posten/neu?nachfolger=${crypto.randomUUID()}`);
 			expect(unknown.status === 404, `Nachfolger ohne Vorgänger: Status ${unknown.status}`);
+		}
+	);
+	await check(
+		'Finanzen',
+		'Einkommensteuer: Posten markieren, Übersicht und Schild in der Liste (#219)',
+		async () => {
+			const tax = `/finanzen/plan/steuer?version=${ids.version}&jahr=2026`;
+			const empty = await (await request(tax)).text();
+			expect(empty.includes('Keine Posten für die Einkommensteuer 2026'), 'Leere Übersicht fehlt');
+			const save = await request(`/finanzen/plan/steuer/auswahl?version=${ids.version}&jahr=2026`, {
+				form: { item: ids.planItem }
+			});
+			expect(save.status === 303, `Speichern: Status ${save.status}`);
+			const html = await (await request(tax)).text();
+			expect(html.includes('PN-4711'), 'Übersicht: Vertragsnummer fehlt');
+			expect(/× 3\.420,00/.test(html), 'Übersicht: Rechenweg fehlt');
+			const plan = await (await request(`/finanzen/plan?version=${ids.version}`)).text();
+			expect(plan.includes('title="Relevant für die Einkommensteuer"'), 'Schild „Steuer“ fehlt');
+			const unknown = await request(`/finanzen/plan/steuer?version=${crypto.randomUUID()}`);
+			expect(unknown.status === 404, `Unbekannte Version: Status ${unknown.status}`);
 		}
 	);
 	await check(

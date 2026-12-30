@@ -465,6 +465,7 @@ function itemsSheet(views: PlanView[], names: Map<string, string>): Sheet {
 			'Ende unsicher',
 			'Anbieter',
 			'Vertrags- oder Mitgliedsnummer',
+			'Einkommensteuer',
 			'Beschreibung'
 		].map(head)
 	];
@@ -500,6 +501,7 @@ function itemsSheet(views: PlanView[], names: Map<string, string>): Sheet {
 				item.endUncertain ? 'ja' : '',
 				item.provider,
 				item.contractNumber,
+				item.taxRelevant ? 'ja' : '',
 				item.description
 			]);
 		}
@@ -507,7 +509,7 @@ function itemsSheet(views: PlanView[], names: Map<string, string>): Sheet {
 	return {
 		name: 'Posten',
 		rows,
-		widths: [14, 22, 30, 12, 8, 14, 14, 18, 24, 12, 12, 11, 11, 13, 28, 28, 50]
+		widths: [14, 22, 30, 12, 8, 14, 14, 18, 24, 12, 12, 11, 11, 13, 28, 28, 15, 50]
 	};
 }
 

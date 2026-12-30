@@ -68,6 +68,7 @@ function itemFields(
 		endUncertain: i.endUncertain ?? false,
 		provider: i.provider ?? '',
 		contractNumber: i.contractNumber ?? '',
+		taxRelevant: i.taxRelevant ?? false,
 		description: i.description ?? '',
 		loanId: null,
 		loanPart: null
@@ -356,6 +357,7 @@ export function seedPensionFixture(
 			endUncertain: false,
 			provider: '',
 			contractNumber: '',
+			taxRelevant: false,
 			description: '',
 			loanId: null,
 			loanPart: null

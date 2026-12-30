@@ -1,0 +1,1 @@
+ALTER TABLE `fin_plan_item` ADD `tax_relevant` integer DEFAULT false NOT NULL;

@@ -15,7 +15,7 @@
 </script>
 
 <header
-	class="sticky top-0 z-20 border-b border-slate-200 bg-white/90 pt-safe backdrop-blur dark:border-slate-800 dark:bg-slate-900/90"
+	class="sticky top-0 z-20 border-b border-slate-200 bg-white/90 pt-safe backdrop-blur dark:border-slate-800 dark:bg-slate-900/90 print:hidden"
 >
 	<div class="flex h-14 items-center gap-3 px-safe">
 		{@render leading?.()}

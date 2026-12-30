@@ -3,13 +3,16 @@
 
 /*
  * Dunkelmodus nach Benutzereinstellung: hooks.server.ts setzt <html data-theme="system|light|dark">.
- * „system“ folgt dem Gerät, „light“/„dark“ erzwingen die Darstellung.
+ * „system“ folgt dem Gerät, „light“/„dark“ erzwingen die Darstellung. Nur am Bildschirm:
+ * Gedruckt wird immer hell (Issue #219).
  */
 @custom-variant dark {
-	&:where([data-theme='dark'], [data-theme='dark'] *) {
-		@slot;
+	@media screen {
+		&:where([data-theme='dark'], [data-theme='dark'] *) {
+			@slot;
+		}
 	}
-	@media (prefers-color-scheme: dark) {
+	@media screen and (prefers-color-scheme: dark) {
 		&:where([data-theme='system'], [data-theme='system'] *) {
 			@slot;
 		}
@@ -31,6 +34,11 @@
 }
 :root[data-theme='dark'] {
 	color-scheme: dark;
+}
+@media print {
+	:root[data-theme] {
+		color-scheme: light;
+	}
 }
 
 /* Systemschrift (San Francisco auf dem iPhone, Roboto auf Android). */
@@ -147,7 +155,7 @@
 	}
 
 	body {
-		@apply min-h-dvh bg-slate-50 font-sans text-slate-900 antialiased dark:bg-slate-950 dark:text-slate-100;
+		@apply min-h-dvh bg-slate-50 font-sans text-slate-900 antialiased dark:bg-slate-950 dark:text-slate-100 print:bg-white;
 	}
 
 	/* Klickbare Elemente ohne Verzögerung durch Doppeltipp-Zoom. */

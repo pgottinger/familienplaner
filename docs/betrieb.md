@@ -153,6 +153,8 @@ Danach die App am Handy öffnen und kurz prüfen. Neue Migrationen laufen beim S
 
 **Release-Notiz Stichtag der Stände (Issue #224, Migration `0036_staende_stichtag`):** Additiv: Spalte `date` in `fin_balance`, zunächst leer = Monatsletzter; bestehende Stände rechnen unverändert. **Nach dem Update:** Stände, die mitten im Monat abgelesen wurden, auf der Seite des Monats mit dem richtigen Stichtag versehen, vor allem im laufenden Monat. Nach einem Zurückrollen ohne Datenbank rechnet der alte Code wieder mit dem Monatsletzten; ändert er einen Stand, bleibt dessen alter Stichtag stehen und ist nach dem nächsten Update zu prüfen.
 
+**Release-Notiz Einkommensteuer (Issue #219, Migration `0037_einkommensteuer`):** Additiv: Spalte `tax_relevant` in `fin_plan_item`, zunächst aus. **Nach dem Update:** unter Finanzen → Plan → Einkommensteuer → Posten auswählen die relevanten Posten markieren (gibt es schon eine Version für das nächste Jahr, auch dort). Nach einem Zurückrollen ohne Datenbank bleiben die Haken erhalten; Versionen, die der alte Code kopiert, haben sie nicht.
+
 ### Von Hand zurückrollen
 
 Fällt ein Fehler erst später auf (die App ist gesund, aber eine Funktion falsch):

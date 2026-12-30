@@ -150,6 +150,10 @@
 			gerundeten Anteilen. Zur Excel-Tabelle kann das einzelne Cent abweichen.
 		</li>
 		<li>
+			<strong>Einkommensteuer</strong> über der Liste öffnet eine druckbare Übersicht aller Posten für
+			die Steuererklärung. Sie tragen in der Liste das Schild „Steuer“.
+		</li>
+		<li>
 			Ein Tipp auf einen Posten öffnet ihn. <strong>＋ Posten</strong> legt einen neuen in der gezeigten
 			Version an.
 		</li>
@@ -228,6 +232,11 @@
 			eintragen.
 		</li>
 		<li>
+			<strong>Relevant für die Einkommensteuer</strong> nimmt den Posten in die Übersicht auf, die
+			im Plan der Knopf <strong>Einkommensteuer</strong> öffnet. Der Haken bleibt beim Kopieren einer
+			Version erhalten.
+		</li>
+		<li>
 			<strong>Kredit</strong> (wenn es Kredite gibt): Rate oder Sondertilgung eines Kredits als Posten
 			verknüpfen. Die Kreditseite zeigt dann, ob Plan und Kredit zusammenpassen; im Plan steht ↗.
 		</li>
@@ -237,6 +246,39 @@
 		</li>
 		<li>
 			<strong>Posten löschen</strong> geht sofort; im Plan lässt es sich 8 Sekunden lang rückgängig machen.
+		</li>
+	</ul>
+{:else if key === 'steuer'}
+	<p>
+		Alle Posten des Plans mit dem Haken <strong>Relevant für die Einkommensteuer</strong>, nach
+		Kategorie und mit dem Betrag im Kalenderjahr – als Merkzettel für die Steuererklärung.
+	</p>
+	<ul>
+		<li>
+			<strong>Posten auswählen</strong> zeigt alle Posten der Version zum Abhaken. Das geht auch, wenn
+			die Version gesperrt ist: Die Steuer macht man ja erst nach dem Jahreswechsel. Beträge bleiben dabei
+			gesperrt. Einzeln steht der Haken im Formular des Postens.
+		</li>
+		<li>
+			<strong>Drucken</strong> öffnet den Druckdialog; dort geht auch „Als PDF sichern“. Menü und Knöpfe
+			fehlen auf dem Papier.
+		</li>
+		<li>
+			Gezählt werden nur die Monate, in denen der Posten im Jahr gilt (ab Mai: 8 × 120,00).
+			Jahresbeträge zählen dann anteilig (7/12 von 600,00).
+		</li>
+		<li>
+			Es sind <strong>geplante</strong> Beträge, keine gezahlten. In die Steuererklärung gehört, was auf
+			den Belegen steht.
+		</li>
+		<li>
+			Die Übersicht gilt für <strong>eine Version</strong>. Hat der Plan mitten im Jahr gewechselt,
+			steht oben ein Link zur anderen Version; beide zusammen ergeben das Jahr. Gilt eine Version
+			über mehrere Jahre, wählt man das Jahr oben.
+		</li>
+		<li>
+			Eine Gesamtsumme gibt es nicht, weil sie Einnahmen und Ausgaben vermischen würde. Aus
+			demselben Grund steht eine Kategorie mit beidem zweimal da.
 		</li>
 	</ul>
 {:else if key === 'versionen'}
@@ -251,7 +293,7 @@
 		</li>
 		<li>
 			Sobald eine neuere Version gilt, ist die alte <strong>gesperrt</strong> und lässt sich nur
-			noch ansehen.
+			noch ansehen (nur die Haken für die Einkommensteuer lassen sich weiter ändern).
 			<strong>Entsperren</strong> geht mit Rückfrage und steht im Protokoll;
 			<strong>Wieder sperren</strong> schützt sie danach erneut. Eine gesperrte Version lässt sich weder
 			umbenennen noch verschieben noch löschen.

@@ -123,6 +123,8 @@ export interface FixtureItem {
 	endUncertain?: boolean;
 	provider?: string;
 	contractNumber?: string;
+	/** Relevant für die Einkommensteuer (Issue #219). */
+	taxRelevant?: boolean;
 	description?: string;
 }
 
@@ -154,12 +156,13 @@ const transfer = (
 	legs: [[from, -to.reduce((s, [, c]) => s + c, 0)], ...to]
 });
 const year = { basis: 'year' as const };
+const tax = { taxRelevant: true };
 
 /** Plan 2026 (gilt ab 01/2026). */
 export const FIXTURE_ITEMS_2026: FixtureItem[] = [
 	income('Gehalt Anna', 342000, 28),
 	income('Gehalt Ben', 215000, 15),
-	income('Kindergeld', 51800, 5),
+	{ ...income('Kindergeld', 51800, 5), ...tax },
 	transfer('Dauerauftrag Gemeinschaft', 'running', 1, 'main', [['joint', 285000]]),
 	transfer('Dauerauftrag Fixkosten', 'running', 1, 'main', [['fixed', 88000]]),
 	transfer('Tagesgeld', 'saving', 10, 'main', [['savings', 55000]]),
@@ -182,22 +185,22 @@ export const FIXTURE_ITEMS_2026: FixtureItem[] = [
 		contractNumber: '4711-0815'
 	}),
 	expense('Wasser, Abwasser', 'house', 'fixed', 61200, { ...year, day: 15 }),
-	expense('Wartung Wärmepumpe', 'house', 'fixed', 31000, year),
-	expense('Schornsteinfeger', 'house', 'fixed', 9500, year),
-	expense('Kfz-Versicherung', 'insurance', 'fixed', 64800, { ...year, day: 1 }),
-	expense('Privathaftpflicht', 'insurance', 'fixed', 8400, year),
+	expense('Wartung Wärmepumpe', 'house', 'fixed', 31000, { ...year, ...tax }),
+	expense('Schornsteinfeger', 'house', 'fixed', 9500, { ...year, ...tax }),
+	expense('Kfz-Versicherung', 'insurance', 'fixed', 64800, { ...year, day: 1, ...tax }),
+	expense('Privathaftpflicht', 'insurance', 'fixed', 8400, { ...year, ...tax }),
 	expense('Hausrat', 'insurance', 'fixed', 12000, year),
-	expense('Risikolebensversicherung', 'insurance', 'fixed', 3260, { day: 1 }),
-	expense('Berufsunfähigkeit Anna', 'insurance', 'fixed', 12000, { day: 1 }),
-	expense('Berufsunfähigkeit Ben', 'insurance', 'fixed', 12100, { day: 1 }),
+	expense('Risikolebensversicherung', 'insurance', 'fixed', 3260, { day: 1, ...tax }),
+	expense('Berufsunfähigkeit Anna', 'insurance', 'fixed', 12000, { day: 1, ...tax }),
+	expense('Berufsunfähigkeit Ben', 'insurance', 'fixed', 12100, { day: 1, ...tax }),
 	transfer('Taschengeld', 'kids', 15, 'main', [
 		['tom', 3000],
 		['mia', 2000]
 	]),
 	expense('Musikschule', 'kids', 'main', 4500, { day: 20 }),
-	expense('Hort Mia', 'kids', 'joint', 12000, { day: 5 }),
+	expense('Hort Mia', 'kids', 'joint', 12000, { day: 5, ...tax }),
 	expense('Sportverein', 'kids', 'joint', 7500),
-	expense('Ferienbetreuung', 'kids', 'fixed', 60000, year),
+	expense('Ferienbetreuung', 'kids', 'fixed', 60000, { ...year, ...tax }),
 	expense('Schulbedarf', 'kids', 'fixed', 45600, year),
 	expense('Handy', 'misc', 'main', 2500, { day: 20 }),
 	expense('Rundfunkbeitrag', 'misc', 'fixed', 1836, { day: 15 }),

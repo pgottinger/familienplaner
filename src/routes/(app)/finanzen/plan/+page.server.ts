@@ -65,6 +65,7 @@ export const load: PageServerLoad = (event) => {
 		const id = itemLoans.get(itemId);
 		return id ? { id, name: loanNames.get(id) ?? '' } : null;
 	};
+	const taxItems = new Set(view.items.filter((i) => i.taxRelevant).map((i) => i.id));
 	const record = (map: Map<string, number>) => Object.fromEntries(map);
 	const c = view.cascade;
 	const previous = versions.find((v) => v.validFrom < view.version.validFrom);
@@ -130,6 +131,7 @@ export const load: PageServerLoad = (event) => {
 					validTo: r.item.validTo,
 					endUncertain: r.item.endUncertain,
 					ended: ended(r.item),
+					taxRelevant: taxItems.has(r.item.id),
 					// Verweis auf einen Kredit (E-20, ↗).
 					loan: loanOf(r.item.id)
 				}))

@@ -134,6 +134,12 @@ export const HELP_TOPICS: Record<string, HelpTopic> = {
 		key: 'posten',
 		title: 'Posten bearbeiten'
 	},
+	'/(app)/finanzen/plan/steuer': { area: 'finanzen', key: 'steuer', title: 'Einkommensteuer' },
+	'/(app)/finanzen/plan/steuer/auswahl': {
+		area: 'finanzen',
+		key: 'steuer',
+		title: 'Posten für die Einkommensteuer'
+	},
 	'/(app)/finanzen/plan/versionen': { area: 'finanzen', key: 'versionen', title: 'Versionen' },
 	'/(app)/finanzen/plan/versionen/neu': {
 		area: 'finanzen',

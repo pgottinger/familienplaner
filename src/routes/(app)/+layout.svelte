@@ -141,7 +141,7 @@
 			data.demo || (data.person && data.deviceSessionEndsAt)
 				? '[--app-header:calc(5.5rem+env(safe-area-inset-top))]'
 				: '[--app-header:calc(3.5rem+env(safe-area-inset-top))]',
-			'md:flex md:min-h-dvh short:md:[--sidebar:calc(5rem+env(safe-area-inset-left))]',
+			'md:flex md:min-h-dvh print:block short:md:[--sidebar:calc(5rem+env(safe-area-inset-left))]',
 			collapsed
 				? 'md:[--sidebar:calc(5rem+env(safe-area-inset-left))]'
 				: 'md:[--sidebar:calc(15rem+env(safe-area-inset-left))]'
@@ -150,7 +150,7 @@
 		<!-- Seitenleiste ab md; auf niedrigen Bildschirmen immer schmal -->
 		<nav
 			aria-label="Hauptnavigation"
-			class="hidden shrink-0 border-r border-slate-200 bg-white pl-safe md:sticky md:top-0 md:flex md:h-dvh md:w-(--sidebar) md:flex-col dark:border-slate-800 dark:bg-slate-900"
+			class="hidden shrink-0 border-r border-slate-200 bg-white pl-safe md:sticky md:top-0 md:flex md:h-dvh md:w-(--sidebar) md:flex-col dark:border-slate-800 dark:bg-slate-900 print:hidden"
 		>
 			<div
 				class={[
