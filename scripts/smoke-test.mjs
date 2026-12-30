@@ -1099,6 +1099,26 @@ try {
 				page.includes(`Stand vom 15.${Number(month.slice(5))}.${month.slice(0, 4)}`),
 				'Stichtag fehlt auf der Kontoseite'
 			);
+			// Regression: nur den Stichtag ändern (gleicher Betrag, Haken gesetzt) speichert.
+			const saved = await (await request(`/finanzen/konten/staende?monat=${month}`)).text();
+			const loaded = /name="loaded" value="(\d+)"/.exec(saved)?.[1] ?? '';
+			const redated = await request('/finanzen/konten/staende', {
+				form: {
+					month,
+					date: `${month}-16`,
+					allDates: 'on',
+					account: accountId,
+					balance: '1.234,56',
+					contribution: '',
+					comment: 'Smoke',
+					loaded
+				}
+			});
+			expect(redated.status === 200, `Nur Stichtag ändern: Status ${redated.status}`);
+			expect(
+				(await (await request(`/finanzen/konten/${accountId}`)).text()).includes('Stand vom 16.'),
+				'Nur der Stichtag geändert: nicht gespeichert'
+			);
 			const plan = await request(`/finanzen/konten/${accountId}/sparplan/neu?/save`, {
 				form: { fromMonth: month, start: '1.000', rate: '100', rhythm: 'monthly', returnPct: '5' }
 			});

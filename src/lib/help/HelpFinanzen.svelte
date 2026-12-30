@@ -439,9 +439,10 @@
 		<li>
 			<strong>Stichtag</strong> ist der Tag, an dem ihr die Stände abgelesen habt. Vorbelegt ist heute,
 			in früheren Monaten der Monatsletzte. Er gilt für alle Beträge, die ihr neu eintragt oder ändert;
-			die übrigen Konten behalten ihren Tag. Wurden Konten an verschiedenen Tagen abgelesen, speichert
-			ihr sie nacheinander. Nur den Tag ändern könnt ihr auf der Seite des Monats. Soll, Diagramm und
-			Liquiditätsverlauf rechnen mit diesem Tag.
+			die übrigen Konten behalten ihren Tag. Mit dem Haken „Auch für unveränderte Beträge übernehmen“
+			bekommen alle schon eingetragenen Stände des Monats diesen Tag. Wurden Konten an verschiedenen Tagen
+			abgelesen, speichert ihr sie nacheinander. Den Tag eines einzelnen Kontos ändert ihr auf der Seite
+			des Monats. Soll, Diagramm und Liquiditätsverlauf rechnen mit diesem Tag.
 		</li>
 		<li>
 			Je Konto und Monat gibt es <strong>einen Stand</strong>: Ein neuer Betrag im selben Monat

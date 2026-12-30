@@ -45,10 +45,13 @@
 	let editsMonth = $state('');
 	/** Eigener Stichtag; null = vorbelegt. */
 	let picked = $state<string | null>(null);
+	/** Haken „auch für unveränderte Beträge“; null = wie im Formular nach einem Fehler. */
+	let allPicked = $state<boolean | null>(null);
 	$effect(() => {
 		if (editsMonth !== data.month) {
 			edits = {};
 			picked = null;
+			allPicked = null;
 			editsMonth = data.month;
 		}
 	});
@@ -68,6 +71,10 @@
 	);
 	/** Fürs Rechnen immer ein Tag im Monat, auch wenn das Feld gerade leer ist. */
 	const entryDate = $derived(date.startsWith(data.month) ? date : data.date);
+	const allDates = $derived(
+		allPicked ??
+			(form?.month === data.month && 'allDates' in form ? (form.allDates ?? false) : false)
+	);
 	const rowSoll = (r: Row, day: string) => r.target && targetOn([r.target], day);
 
 	/** Angezeigte Werte und `loaded` aus derselben Quelle: Eingabe, sonst Formular, sonst Server. */
@@ -129,7 +136,10 @@
 				class="space-y-4"
 				use:enhance={() =>
 					async ({ result, update }) => {
-						if (result.type === 'success') edits = {};
+						if (result.type === 'success') {
+							edits = {};
+							allPicked = null;
+						}
 						if (result.type === 'failure' && result.status === 409) {
 							const conflicts = (result.data?.conflicts as string[] | undefined) ?? [];
 							for (const id of conflicts) delete edits[id];
@@ -159,6 +169,18 @@
 					{#if errors.date}
 						<p id="stichtag-error" class="mt-1 ui-field-error">{errors.date}</p>
 					{/if}
+					{#if data.rows.some((r) => r.date)}
+						<label class="mt-2 flex min-h-11 items-center gap-3">
+							<input
+								type="checkbox"
+								name="allDates"
+								checked={allDates}
+								onchange={(e) => (allPicked = e.currentTarget.checked)}
+								class="ui-checkbox"
+							/>
+							Auch für unveränderte Beträge übernehmen
+						</label>
+					{/if}
 				</div>
 				<!-- Gruppen wie auf der Seite „Konten“, ab Desktop in Spalten von oben nach unten (auch die Tab-Taste). -->
 				<div class="gap-4 space-y-4 lg:columns-2 2xl:columns-3">
@@ -178,7 +200,7 @@
 										!!(edits[r.id] || kept?.has(r.id))
 									)}
 									{@const cleared = balanceCleared(v)}
-									{@const rowDate = balanceDate(v, r.values, r.date, entryDate)}
+									{@const rowDate = balanceDate(v, r.values, r.date, entryDate, allDates)}
 									{@const soll = rowSoll(r, rowDate)}
 									<li class="space-y-2 px-4 py-3">
 										<input type="hidden" name="account" value={r.id} />

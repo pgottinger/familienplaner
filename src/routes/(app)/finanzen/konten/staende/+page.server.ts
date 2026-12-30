@@ -82,10 +82,15 @@ export const actions: Actions = {
 		const { month, values, rows, errors } = parseBalanceForm(form, accountIds);
 		const now = new Date();
 		const date = formId(form, 'date') ?? '';
+		// Haken „auch für unveränderte Beträge“: sonst behalten sie ihren Tag.
+		const allDates = form.get('allDates') === 'on';
 		const dateError = errors.month ? null : entryDateError(month, date, now);
 		if (dateError) errors.date = dateError;
-		if (!rows || dateError) return fail(400, { month, date, values, errors });
-		const result = saveBalances(db, month, rows, actor, now, { date, scope: 'changed' });
+		if (!rows || dateError) return fail(400, { month, date, allDates, values, errors });
+		const result = saveBalances(db, month, rows, actor, now, {
+			date,
+			scope: allDates ? 'all' : 'changed'
+		});
 		if (!result.ok) {
 			// Konflikt (Review S-M1): In den betroffenen Zeilen die eigene Eingabe verwerfen, damit
 			// dort der neue Stand der anderen Person steht und ein zweites Speichern ihn nicht still
@@ -100,6 +105,7 @@ export const actions: Actions = {
 			return fail(409, {
 				month,
 				date,
+				allDates,
 				values: values.filter((v) => !conflicts.includes(v.accountId)),
 				conflicts,
 				errors

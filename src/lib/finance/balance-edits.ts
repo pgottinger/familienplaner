@@ -63,21 +63,25 @@ export function balanceCleared(shown: BalanceValues): boolean {
 
 /**
  * Tag, mit dem eine Zeile gespeichert wird (Issue #224): Ein gespeicherter Stand behält seinen
- * Tag, solange sein Betrag gleich bleibt; neue und geänderte Beträge bekommen den Stichtag.
+ * Tag, solange sein Betrag gleich bleibt; neue und geänderte Beträge bekommen den Stichtag,
+ * mit `all` (Haken „auch für unveränderte Beträge“) alle.
  */
 export function balanceDate(
 	shown: BalanceValues,
 	server: BalanceValues,
 	savedDate: string | null,
-	entryDate: string
+	entryDate: string,
+	all = false
 ): string {
+	if (all && !balanceCleared(shown)) return entryDate;
 	const same = shown.balance.trim() === server.balance || balanceCleared(shown);
 	return savedDate && same ? savedDate : entryDate;
 }
 
 /** Meldung nach dem Speichern. */
 export function savedBalancesMessage(saved: number): string {
-	if (saved === 0) return 'Nichts geändert.';
+	if (saved === 0)
+		return 'Nichts geändert. Der Stichtag gilt ohne Haken nur für geänderte Beträge.';
 	if (saved === 1) return '1 Stand gespeichert.';
 	return `${saved} Stände gespeichert.`;
 }

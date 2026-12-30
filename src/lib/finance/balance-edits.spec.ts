@@ -96,6 +96,13 @@ describe('balanceDate (Issue #224)', () => {
 		expect(day('120,00', '2026-12-05')).toBe('2026-12-18');
 	});
 
+	it('mit Haken bekommen auch unveränderte Beträge den Stichtag', () => {
+		const all = (balance: string) =>
+			balanceDate(server({ balance }), server(), '2026-12-31', '2026-12-18', true);
+		expect(all(server().balance)).toBe('2026-12-18');
+		expect(all('')).toBe('2026-12-31');
+	});
+
 	it('ein neuer Stand bekommt den Stichtag', () => {
 		expect(day('100,00', null)).toBe('2026-12-18');
 	});
@@ -103,7 +110,7 @@ describe('balanceDate (Issue #224)', () => {
 
 describe('savedBalancesMessage', () => {
 	it.each([
-		[0, 'Nichts geändert.'],
+		[0, 'Nichts geändert. Der Stichtag gilt ohne Haken nur für geänderte Beträge.'],
 		[1, '1 Stand gespeichert.'],
 		[3, '3 Stände gespeichert.']
 	])('meldet bei %i gespeicherten Ständen „%s“', (n, text) => {
