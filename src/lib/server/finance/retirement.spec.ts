@@ -405,6 +405,7 @@ describe('Rente berechnen', () => {
 					endUncertain: false,
 					provider: '',
 					contractNumber: '',
+					taxRelevant: false,
 					description: '',
 					loanId: null,
 					loanPart: null

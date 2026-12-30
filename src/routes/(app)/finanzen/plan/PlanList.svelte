@@ -142,6 +142,14 @@
 						{r.validTo ? `bis ${monthShort(r.validTo)}, ` : 'Ende '}unsicher
 					</span>
 				{/if}
+				{#if r.taxRelevant}
+					<span
+						title="Relevant für die Einkommensteuer"
+						class="rounded bg-slate-200 px-1.5 text-xs text-slate-700 dark:bg-slate-700 dark:text-slate-200"
+					>
+						Steuer
+					</span>
+				{/if}
 			</span>
 			{#if accountId}
 				<Money cents={r.monthly[accountId] ?? 0} plus tone={false} class="shrink-0" />
@@ -215,9 +223,17 @@
 				<p class="text-sm text-slate-600 dark:text-slate-400" aria-live="polite">
 					{count} Posten · {monthLabel(p.month)}
 				</p>
-				{#if !p.version.locked}
-					<a href={sortHref} class="ml-auto min-h-11 content-center text-sm ui-link">Sortieren</a>
-				{/if}
+				<div class="ml-auto flex items-center gap-4">
+					{#if !p.version.locked}
+						<a href={sortHref} class="min-h-11 content-center text-sm ui-link">Sortieren</a>
+					{/if}
+					<a
+						href="{resolve('/(app)/finanzen/plan/steuer')}?version={p.version.id}"
+						class="ui-btn-secondary py-2"
+					>
+						Einkommensteuer
+					</a>
+				</div>
 			{/if}
 		</div>
 	{/if}

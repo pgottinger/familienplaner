@@ -317,6 +317,8 @@ export interface ItemValues {
 	provider: string;
 	/** Vertrags- oder Mitgliedsnummer. */
 	contractNumber: string;
+	/** Relevant für die Einkommensteuer (Issue #219). */
+	taxRelevant: boolean;
 	description: string;
 	/** Verweis auf einen Kredit (E-20), leer = keiner. */
 	loan: string;
@@ -337,6 +339,7 @@ export interface ItemFields {
 	endUncertain: boolean;
 	provider: string;
 	contractNumber: string;
+	taxRelevant: boolean;
 	description: string;
 	loanId: string | null;
 	loanPart: LoanPart | null;
@@ -359,6 +362,7 @@ export function readItemValues(form: FormData): ItemValues {
 		endUncertain: form.get('endUncertain') === 'on',
 		provider: text(form, 'provider'),
 		contractNumber: text(form, 'contractNumber'),
+		taxRelevant: form.get('taxRelevant') === 'on',
 		description: text(form, 'description'),
 		loan: text(form, 'loan'),
 		loanPart: text(form, 'loanPart') || 'payment'
@@ -468,6 +472,7 @@ export function parseItemForm(
 			endUncertain: values.endUncertain,
 			provider: values.provider,
 			contractNumber: values.contractNumber,
+			taxRelevant: values.taxRelevant,
 			description: values.description,
 			loanId: values.loan || null,
 			loanPart: values.loan ? (values.loanPart as LoanPart) : null

@@ -896,6 +896,8 @@ export const finPlanItem = sqliteTable(
 		/** Anbieter und Vertrags- oder Mitgliedsnummer (Issue #185), leer = nicht angegeben. */
 		provider: text('provider').notNull().default(''),
 		contractNumber: text('contract_number').notNull().default(''),
+		/** Gehört in die Übersicht für die Einkommensteuer (Issue #219). */
+		taxRelevant: integer('tax_relevant', { mode: 'boolean' }).notNull().default(false),
 		description: text('description').notNull().default(''),
 		position: real('position').notNull(),
 		/**

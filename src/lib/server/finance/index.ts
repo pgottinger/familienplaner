@@ -19,5 +19,6 @@ export * from './retirement-view.ts';
 export * from './early-retirement.ts';
 export * from './savings-plans.ts';
 export * from './savings-view.ts';
+export * from './tax.ts';
 export * from './unlock.ts';
 export * from './view.ts';

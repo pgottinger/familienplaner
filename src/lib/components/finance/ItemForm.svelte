@@ -2,7 +2,7 @@
 	Formular eines Plan-Postens (Issue #114, US-4, Bild 5): Art, Betrag je Monat oder Jahr
 	(Monatsanteil ÷ 12 darunter), Kategorie, Konto bzw. Umbuchung auf ein oder mehrere
 	Zielkonten, Buchungstag, Fälligkeit, Gültigkeit mit „Ende unsicher“, Anbieter und
-	Vertragsnummer (Issue #185), Beschreibung. Drei Karten mit Überschrift; ab `lg` steht die
+	Vertragsnummer (Issue #185), Haken für die Einkommensteuer (Issue #219), Beschreibung. Drei Karten mit Überschrift; ab `lg` steht die
 	erste links, die beiden anderen rechts.
 	Funktioniert ohne JavaScript; die Felder der Umbuchung blendet CSS (`:has`) ein.
 -->
@@ -32,6 +32,7 @@
 		endUncertain: boolean;
 		provider: string;
 		contractNumber: string;
+		taxRelevant: boolean;
 		description: string;
 		loan: string;
 		loanPart: string;
@@ -401,6 +402,15 @@
 					/>
 					{@render fieldError('contractNumber')}
 				</div>
+				<label class="flex min-h-11 items-center gap-3">
+					<input
+						type="checkbox"
+						name="taxRelevant"
+						checked={values.taxRelevant}
+						class="ui-checkbox"
+					/>
+					Relevant für die Einkommensteuer
+				</label>
 
 				{#if loans.length}
 					<!-- Verweis auf einen Kredit (E-20): Die Kreditseite zeigt, wenn Plan und Kredit abweichen. -->

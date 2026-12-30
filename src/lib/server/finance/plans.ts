@@ -57,6 +57,8 @@ export interface FinItem extends PlanItem {
 	provider: string;
 	/** Vertrags- oder Mitgliedsnummer. */
 	contractNumber: string;
+	/** Relevant für die Einkommensteuer (Issue #219). */
+	taxRelevant: boolean;
 	description: string;
 	dueMonths: number;
 	updatedAt: Date;
@@ -466,6 +468,7 @@ function toItems(
 			position: r.position,
 			provider: r.provider,
 			contractNumber: r.contractNumber,
+			taxRelevant: r.taxRelevant,
 			description: r.description,
 			dueMonths: r.dueMonths,
 			updatedAt: r.updatedAt,
@@ -534,6 +537,7 @@ export function itemValues(item: FinItem): ItemValues {
 		endUncertain: item.endUncertain,
 		provider: item.provider,
 		contractNumber: item.contractNumber,
+		taxRelevant: item.taxRelevant,
 		description: item.description,
 		loan: item.loanId ?? '',
 		// Ohne Verweis: „als“ nach dem Namen vorwählen (Review F11).
@@ -572,6 +576,7 @@ function itemRow(fields: ItemFields) {
 		endUncertain: fields.endUncertain,
 		provider: fields.provider,
 		contractNumber: fields.contractNumber,
+		taxRelevant: fields.taxRelevant,
 		description: fields.description,
 		loanId: fields.loanId,
 		loanPart: fields.loanId ? fields.loanPart : null
