@@ -156,7 +156,7 @@ Der bestehende Google-Familienkalender bleibt die gemeinsame Quelle – die App 
 - **Startseite und Familiengerät:** Karte „Schule heute“ bzw. ab 15 Uhr „Schule morgen“ mit Schulschluss und Mitnehmen je Kind – stimmt auch offline.
 - **Änderungen für einen Tag:** Stunden fallen aus, früher Schluss, schulfrei oder nur ein Hinweis, dazu etwas zusätzlich zum Mitnehmen. Schulschluss und Mitnehmen berücksichtigen das sofort; eintragen geht auch am Familiengerät, Löschen mit „Rückgängig“.
 - **Halbjahr:** neuen Plan als Kopie anlegen, der alte gilt automatisch bis zum Vortag.
-- **Noten** als einfache Liste je Kind mit Datum, Fach, Note (auch „2-“ oder „2,5“) und Notiz – ohne Schnitt, sichtbar für die Familie. Pläne und Noten lassen sich auch am Familiengerät erfassen.
+- **Noten** je Kind als Übersicht je Fach, mit Note (auch „2-“ oder „2,5“), Datum und Notiz – ohne Schnitt, sichtbar für die Familie. Pläne und Noten lassen sich auch am Familiengerät erfassen.
 
 ### Kindersparplan
 
