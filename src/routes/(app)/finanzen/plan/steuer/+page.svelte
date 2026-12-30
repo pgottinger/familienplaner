@@ -45,7 +45,7 @@
 				{count} Posten aus dem Plan {data.version.name}{data.partial
 					? ` (gilt ${data.partial})`
 					: ''} · Planwerte, keine Belege<span class="hidden print:inline">
-					· gedruckt am {dateLabel(printedOn)}
+					{` · gedruckt am ${dateLabel(printedOn)}`}
 				</span>
 			</p>
 		</div>
