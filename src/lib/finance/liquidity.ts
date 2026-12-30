@@ -16,6 +16,8 @@ export interface Booking {
 export interface LiquidityDay {
 	date: string;
 	bookings: Booking[];
+	/** Summe der Buchungen dieses Tages. */
+	total: number;
 	/** Stand am Ende des Tages. */
 	balance: number;
 	belowBuffer: boolean;
@@ -30,7 +32,7 @@ export interface Liquidity {
 	bufferCents: number;
 	days: LiquidityDay[];
 	/** Posten ohne Buchungstag, gerechnet am Zyklusende. */
-	undated: { bookings: Booking[]; balance: number } | null;
+	undated: { bookings: Booking[]; total: number; balance: number } | null;
 	endCents: number;
 	/** Tiefster Stand und sein Tag (Startstand zählt mit). */
 	min: number;
@@ -72,6 +74,8 @@ export interface LiquidityInput {
 	bufferCents: number;
 }
 
+const sum = (bookings: Booking[]) => bookings.reduce((s, b) => s + b.cents, 0);
+
 /**
  * Verlauf für ein Konto. Monatsanteile wie in der Kaskade (T-269); ein Posten zählt nach
  * dem Monat, in dem sein Buchungstag liegt (T-267). Am selben Tag erst Eingänge, dann
@@ -103,21 +107,23 @@ export function liquidity(input: LiquidityInput): Liquidity {
 	});
 	const days: LiquidityDay[] = [...byDate.keys()].sort().map((date) => {
 		const bookings = byDate.get(date)!.sort((a, b) => Number(b.cents > 0) - Number(a.cents > 0));
-		balance += bookings.reduce((s, b) => s + b.cents, 0);
+		const total = sum(bookings);
+		balance += total;
 		if (balance < min) {
 			min = balance;
 			minDate = date;
 		}
-		return { date, bookings, balance, ...flag(balance) };
+		return { date, bookings, total, balance, ...flag(balance) };
 	});
 	let undatedResult: Liquidity['undated'] = null;
 	if (undated.length) {
-		balance += undated.reduce((s, b) => s + b.cents, 0);
+		const total = sum(undated);
+		balance += total;
 		if (balance < min) {
 			min = balance;
 			minDate = range.end;
 		}
-		undatedResult = { bookings: undated, balance };
+		undatedResult = { bookings: undated, total, balance };
 	}
 	return {
 		start: range.start,

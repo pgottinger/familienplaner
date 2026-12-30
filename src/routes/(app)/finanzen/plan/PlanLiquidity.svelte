@@ -19,6 +19,13 @@
 	const amount = (cents: number) => formatEuro(cents, { symbol: false });
 </script>
 
+<!-- Bei nur einer Buchung stünde dieselbe Zahl zweimal da. -->
+{#snippet daySum(bookings: { cents: number }[], total: number)}
+	{#if bookings.length > 1}
+		<span class="mt-0.5 block font-semibold">Summe <Money cents={total} plus /></span>
+	{/if}
+{/snippet}
+
 <!-- eslint-disable svelte/no-navigation-without-resolve -- Pfade aus resolve(), nur Query ergänzt -->
 {#if !selected}
 	<div class="ui-empty">
@@ -105,6 +112,7 @@
 							{#each d.bookings as b, i (i)}
 								{i ? ' · ' : ''}{b.name} <Money cents={b.cents} plus />
 							{/each}
+							{@render daySum(d.bookings, d.total)}
 							{#if d.belowZero}<span class="block font-semibold text-red-700 dark:text-red-400">
 									unter 0 €
 								</span>
@@ -130,6 +138,7 @@
 						<span class="min-w-0 flex-1 text-sm">
 							{#each l.undated.bookings as b, i (i)}{i ? ' · ' : ''}{b.name}
 								<Money cents={b.cents} plus />{/each}
+							{@render daySum(l.undated.bookings, l.undated.total)}
 						</span>
 						<span class="shrink-0 font-semibold tabular-nums">{amount(l.undated.balance)}</span>
 					</li>

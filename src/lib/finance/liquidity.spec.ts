@@ -61,6 +61,18 @@ describe('Liquiditätsverlauf (US-22)', () => {
 		expect(day15.bookings.map((b) => b.cents)).toEqual([215000, -40000, -7500, -5000]);
 	});
 
+	it('jeder Buchungstag hat die Summe seiner Buchungen, Eingänge und Abgänge verrechnet', () => {
+		expect(result.days.map((d) => [d.date, d.total])).toEqual([
+			['2026-11-28', 342000],
+			['2026-12-01', -373000],
+			['2026-12-05', 51800],
+			['2026-12-10', -75000],
+			['2026-12-15', 162500],
+			['2026-12-20', -7000],
+			['2026-12-25', -3800]
+		]);
+	});
+
 	it('T-264: Tag 31 im November → 30.11.; Tag 30 im Februar → 28.02. bzw. 29.02. im Schaltjahr', () => {
 		expect(bookingDate(cycle('2026-12', 28), 31)).toBe('2026-11-30');
 		expect(bookingDate(cycle('2027-02', 1), 30)).toBe('2027-02-28');
@@ -112,6 +124,7 @@ describe('Liquiditätsverlauf (US-22)', () => {
 				{ itemId: 'Streaming Video', name: 'Streaming Video', cents: -2200 },
 				{ itemId: 'Streaming Musik', name: 'Streaming Musik', cents: -1600 }
 			],
+			total: -3800,
 			balance: 217500
 		});
 		expect(r.endCents).toBe(result.endCents);
@@ -165,6 +178,7 @@ describe('Liquiditätsverlauf (US-22)', () => {
 			{
 				date: '2026-12-15',
 				bookings: [{ itemId: 'P0', name: 'P0', cents: -10000 }],
+				total: -10000,
 				balance: 110000,
 				belowBuffer: false,
 				belowZero: false
