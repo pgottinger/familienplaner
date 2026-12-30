@@ -4,6 +4,8 @@
  * erneut versucht. Ohne Browser-APIs, damit sie mit Vitest testbar sind (Issue #71).
  */
 
+import { DEMO_HEADER } from '../demo.ts';
+
 const LIST_PAGE = /^\/einkauf\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /** Seiten, deren letzter Stand offline verfügbar ist. */
@@ -56,13 +58,15 @@ export const isStalePagesCache = (stamp: string | null, version: string) =>
 
 /**
  * Darf eine Antwort im Seiten-Cache gespeichert werden? Nur erfolgreiche eigene
- * Antworten, und keine Weiterleitung (z. B. auf /login) unter der Listenadresse.
+ * Antworten, keine Weiterleitung (z. B. auf /login) unter der Listenadresse und nichts aus
+ * dem Demo-Modus – sonst erschiene es später als eigener Stand (Issue #222).
  */
 export function isCacheableResponse(
-	response: Pick<Response, 'ok' | 'type' | 'url'>,
+	response: Pick<Response, 'ok' | 'type' | 'url' | 'headers'>,
 	expectedPath: string
 ): boolean {
 	if (!response.ok || response.type !== 'basic') return false;
+	if (response.headers.has(DEMO_HEADER)) return false;
 	return new URL(response.url).pathname === expectedPath;
 }
 

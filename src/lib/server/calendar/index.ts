@@ -6,8 +6,9 @@
  * „nicht eingerichtet“: kein Abgleich, keine Fehler.
  *
  * Die Logik steckt in `createCalendarService` (Zustand gekapselt, Datenbank, Google-Client
- * und Uhr austauschbar, Tests in index.spec.ts). Exportiert wird eine Instanz mit der
- * echten Datenbank; sie wird erst beim ersten Abgleich bzw. Schreibzugriff geladen.
+ * und Uhr austauschbar, Tests in index.spec.ts). Exportiert werden die Funktionen
+ * der Instanz, die zur laufenden Anfrage gehört (echt oder Demo, Issue #222). Die echte
+ * Datenbank wird erst beim ersten Abgleich bzw. Schreibzugriff geladen.
  */
 import type {
 	CalendarEvent,
@@ -17,6 +18,7 @@ import type {
 	NewCalendarEvent
 } from '../../calendar/types.ts';
 import type { Db } from '../auth/db-type.ts';
+import { currentContext } from '../db/context.ts';
 import { publish } from '../events.ts';
 import { UNSUPPORTED_RECURRENCE, buildPatch, toEditable } from './edit.ts';
 import {
@@ -54,6 +56,8 @@ export interface CalendarServiceOptions {
 	db: Db | (() => Promise<Db>);
 	/** Legt den Google-Client zu den Zugangsdaten an (Standard: echter Client). */
 	createClient?: (config: CalendarConfig) => GoogleClient;
+	/** Liest die Zugangsdaten (Standard: aus der Datenbank; die Demo braucht keine echten). */
+	readConfig?: (db: Db) => CalendarConfig | null;
 	/** Aktuelle Zeit (Standard: Systemuhr). */
 	now?: () => Date;
 }
@@ -103,6 +107,7 @@ export function createCalendarService(options: CalendarServiceOptions) {
 	const createClient =
 		options.createClient ??
 		((cfg: CalendarConfig) => createGoogleClient({ calendarId: cfg.calendarId, key: cfg.key }));
+	const readConfig = options.readConfig ?? readCalendarConfig;
 	const now = options.now ?? (() => new Date());
 	const dbSource = options.db;
 	const getDb = async (): Promise<Db> =>
@@ -117,7 +122,7 @@ export function createCalendarService(options: CalendarServiceOptions) {
 	let running: Promise<void> | null = null;
 
 	function currentConfig(db: Db): CalendarConfig | null {
-		if (config === undefined) config = readCalendarConfig(db);
+		if (config === undefined) config = readConfig(db);
 		return config;
 	}
 
@@ -416,21 +421,32 @@ export function listEventsForPerson(
 	return queryEventsForPerson(db, personId, fromDate, days);
 }
 
-// --- Instanz mit der echten Datenbank -------------------------------------------------
+// --- Instanz der laufenden Anfrage ----------------------------------------------------
 
 /** Die echte DB wird erst beim ersten Zugriff geladen (öffnet die Datei, wendet Migrationen an). */
-const service = createCalendarService({
-	db: async () => (await import('../db/index.ts')).db
+const realService = createCalendarService({
+	db: async () => (await import('../db/index.ts')).realDb
 });
 
-export const {
-	saveCalendarSettings,
-	removeCalendarSettings,
-	getCalendarStatus,
-	syncIfStale,
-	startCalendarScheduler,
-	createEvent,
-	getEditableEvent,
-	updateEvent,
-	deleteEvent
-} = service;
+/** Der regelmäßige Abgleich gilt immer dem echten Kalender. */
+export const startCalendarScheduler = realService.startCalendarScheduler;
+
+/** Dienst der laufenden Anfrage: In der Demo (Issue #222) einer ohne Google. */
+const service = (): CalendarService => currentContext()?.calendar ?? realService;
+
+export const saveCalendarSettings: CalendarService['saveCalendarSettings'] = (...args) =>
+	service().saveCalendarSettings(...args);
+export const removeCalendarSettings: CalendarService['removeCalendarSettings'] = (...args) =>
+	service().removeCalendarSettings(...args);
+export const getCalendarStatus: CalendarService['getCalendarStatus'] = (...args) =>
+	service().getCalendarStatus(...args);
+export const syncIfStale: CalendarService['syncIfStale'] = (...args) =>
+	service().syncIfStale(...args);
+export const createEvent: CalendarService['createEvent'] = (...args) =>
+	service().createEvent(...args);
+export const getEditableEvent: CalendarService['getEditableEvent'] = (...args) =>
+	service().getEditableEvent(...args);
+export const updateEvent: CalendarService['updateEvent'] = (...args) =>
+	service().updateEvent(...args);
+export const deleteEvent: CalendarService['deleteEvent'] = (...args) =>
+	service().deleteEvent(...args);

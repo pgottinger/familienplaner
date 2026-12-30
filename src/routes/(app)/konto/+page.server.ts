@@ -17,6 +17,9 @@ export const actions: Actions = {
 	/** Eigene PIN ändern (alte PIN nötig; Fehlversuche zählen zur Sperre). */
 	changePin: async ({ request, locals }) => {
 		if (!locals.person) redirect(303, '/login');
+		// In der Demo (Issue #222) gilt für alle die PIN, die dort als Hinweis steht.
+		if (locals.demo)
+			return fail(403, { pinErrors: { oldPin: 'In der Demo lässt sich die PIN nicht ändern.' } });
 		const form = await request.formData();
 		const oldPin = formString(form, 'oldPin');
 

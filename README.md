@@ -189,6 +189,7 @@ Der bestehende Google-Familienkalender bleibt die gemeinsame Quelle – die App 
 - **Darstellung pro Person**: hell, dunkel oder wie das Gerät – gespeichert im Konto und damit auf allen Geräten gleich.
 - **Hilfe auf jeder Seite**: Das Fragezeichen in der Kopfzeile erklärt, was die aktuelle Seite kann.
 - **Familiengerät im Kioskmodus**: ein Tablet in der Küche zeigt den Tag der ganzen Familie in drei Spalten – Termine, Schule, Aufgaben und fällige Todos mit Zuständigen, Essen, Einkauf. Menü nur als Symbole am unteren Rand, der ganze Platz für den Inhalt. Niemand ist angemeldet: Wer etwas abhakt oder übernimmt, tippt kurz auf sein Bild. Einstellungen und Finanzen sind auf dem Gerät gesperrt.
+- **Demo-Modus**: Eltern zeigen die App mit einer erfundenen Familie, zum Vorführen oder gefahrlosen Ausprobieren. Alle Bereiche funktionieren, auch Kalender und Finanzen; die echten Daten bleiben unberührt, und beim Beenden wird alles verworfen.
 
 ### Als App auf dem Handy
 

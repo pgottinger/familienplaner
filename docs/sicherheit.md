@@ -127,6 +127,17 @@ Innerhalb der Familie gibt es bewusst **keine privaten Daten**: Alle sehen alle 
 
 **Wertung (TM-06, #98):** Eine von jemand anderem erledigte Wochenaufgabe bzw. ein erledigtes Todo darf nur die Person selbst oder ein Elternteil wieder öffnen (das löscht den Wertungseintrag); eine Übernahme darf nur abgeben, wer übernommen hat, oder ein Elternteil. Erledigungen ohne Person darf jeder zurücknehmen. Die Regel steht in `src/lib/score/undo.ts` (`mayUndoFor`) und wird im Fachmodul geprüft; am Familiengerät gilt die gewählte Person als Kind. Zeitpunkte vom Gerät (Offline-Abgleich) gelten höchstens 14 Tage zurück (`MAX_BACKDATE_DAYS`, ältere werden auf die Grenze gesetzt).
 
+### Demo-Modus (Issue #222)
+
+Die Demo zeigt eine erfundene Familie mit vollen Rechten, im selben Prozess wie die echten Daten. Entscheidend ist die Trennung ([Architektur](architektur.md#demo-modus-issue-222)):
+
+- **Im Zweifel ein Fehler, nie echte Daten:** Die Datenbank gehört zur Anfrage; ohne Kontext wirft jeder Zugriff. Ein ungültiges oder abgelaufenes Demo-Cookie bekommt gar keine Datenbank, sondern „Die Demo ist beendet“.
+- **Starten** dürfen nur Eltern (`requireParent`), nie am Familiengerät, auch nicht nach persönlicher Anmeldung dort. Das Demo-Cookie ist `httpOnly`, `sameSite=lax`, `secure`.
+- **Kein Umweg an der Finanz-PIN vorbei:** Der Start sperrt die Finanzen der echten Sitzung. „Beenden“ fragt keine PIN, die echte Sitzung ist danach offen wie vorher – das Gerät also nicht unbeaufsichtigt aus der Hand geben.
+- **Gesperrt** sind Status, Google-Zugang, Familiengeräte, An- und Abmelden und das Ändern der PIN. Google wird nie angesprochen.
+- **Grenzen:** eine Demo gleichzeitig, Fotos höchstens 50 MB unter `/tmp`, Ende nach 4 Stunden ohne Nutzung.
+- **Prüfungen:** Smoke-Test (kein echter Name auf irgendeiner Demo-Seite, Änderungen und Live-Ereignisse bleiben auf ihrer Seite, ungültiges Cookie, Kind und Gerät), `context.spec.ts`, `blocked.spec.ts`.
+
 ### Eingaben und Ausgaben
 
 - Alle Eingaben werden im Fachmodul geprüft (Typ, Länge, Format; IDs als UUID). Datenbankzugriffe laufen über Drizzle mit Parametern; Roh-SQL nur mit dem `sql`-Template (parametrisiert).
@@ -154,7 +165,7 @@ Die CSP steht in `vite.config.ts` (`csp`), die übrigen Header in `src/hooks.ser
 ### Daten auf den Geräten
 
 - Offline gespeichert werden nur Einkaufslisten (IndexedDB) und die letzten Stände von Startseite und Einkauf (Cache des Service Workers); die Startseite enthält auch die Karte „Schule“ mit den nächsten drei Schultagen der Kinder (Issue #66). Sie sind nicht zusätzlich verschlüsselt; geschützt sind sie durch die Gerätesperre.
-- Beim Abmelden werden sie gelöscht.
+- Beim Abmelden und beim Umschalten in die Demo oder zurück werden sie gelöscht. Seiten der Demo speichert der Service Worker nicht.
 
 ### Externe Dienste
 
@@ -257,6 +268,7 @@ Diese Regeln gelten für jede Änderung. Sie sind Teil der [Definition of Done](
 - [ ] Die Auswahl „Wer bist du?“ am Familiengerät bringt nie Admin- oder Elternrechte mit; neue Rechteprüfungen verlassen sich nicht darauf, dass `locals.person` am Gerät ein Platzhalter ist (TM-04).
 - [ ] Am Familiengerät: Zählt bei einer neuen Action die Person (Punkte, Zuständigkeit, Bewertung), gehört sie mit ihrer Route-ID in `ACTOR_ACTIONS` (`src/lib/kiosk.ts`, `kiosk.spec.ts` meldet Routen mit gleichnamigen Actions, die fehlen); sonst speichert sie mit `actingPersonId(locals)` (am Gerät `null`). Geräteweite Einstellungen nur außerhalb von `(app)` und nur für `locals.device`. Was das Gerät entfernt oder Admin-Rechte am Gerät braucht, verlangt die PIN einer Admin-Person (Admin-Recht **vor** der PIN prüfen, PIN über `checkPersonPin`, wie `logoutDeviceWithAdminPin`, TM-11).
 - [ ] Wertung: Wer etwas zurücknimmt, das eine andere Person erledigt oder übernommen hat (Punkte fallen weg), braucht `mayUndoFor` (Person selbst oder Eltern, TM-06). Zeitpunkte vom Gerät nur über `clampClientTime` übernehmen (höchstens jetzt, höchstens 14 Tage zurück).
+- [ ] Demo-Modus: Datenbank nur über `db` (Anfragen) bzw. `realDb` (Hintergrundaufgaben), nie eine eigene Verbindung. Zustand im Speicher über `actualDb(db)` trennen. Seiten mit Betriebsdaten oder Zugängen gehören in `src/lib/demo.ts` und rufen `requireRealData()`.
 - [ ] Smoke-Test um neue Endpunkte ergänzen (ohne Anmeldung → 401, ohne Rechte → 403).
 
 **Eingaben und Ausgaben**

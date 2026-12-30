@@ -3,12 +3,25 @@
  * Getrennt von der Fachlogik, damit Tests ohne `$app/env` auskommen.
  */
 import { DATABASE_URL } from '$app/env/private';
+import { currentContext } from '../db/context.ts';
+import { MAX_TOTAL_BYTES } from './attachments.ts';
 import { attachmentsDirFor } from './files.ts';
 import { cleanupAttachments } from './cleanup.ts';
 
 /** `/data/anhaenge` im Container, lokal `anhaenge/` neben `local.db`. */
+const realDir = () => attachmentsDirFor(DATABASE_URL);
+
+/** Ordner der laufenden Anfrage; die Demo (Issue #222) hat ihren eigenen. */
 export function attachmentsDir(): string {
-	return attachmentsDirFor(DATABASE_URL);
+	return currentContext()?.attachmentsDir ?? realDir();
+}
+
+/** Fotos der Demo liegen im Container im Arbeitsspeicher (`/tmp`), deshalb wenig Platz. */
+const DEMO_MAX_TOTAL_BYTES = 50 * 1024 * 1024;
+
+/** Höchstens so viel Platz belegen alle Fotos zusammen. */
+export function attachmentsLimit(): number {
+	return currentContext()?.attachmentsDir ? DEMO_MAX_TOTAL_BYTES : MAX_TOTAL_BYTES;
 }
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -21,8 +34,8 @@ let running: Promise<void> | null = null;
 export function runAttachmentCleanup(): Promise<void> {
 	running ??= (async () => {
 		try {
-			const { db } = await import('../db/index.ts');
-			await cleanupAttachments(db, attachmentsDir());
+			const { realDb } = await import('../db/index.ts');
+			await cleanupAttachments(realDb, realDir());
 		} catch (err) {
 			console.error('[anhaenge] Aufräumen fehlgeschlagen', err);
 		} finally {

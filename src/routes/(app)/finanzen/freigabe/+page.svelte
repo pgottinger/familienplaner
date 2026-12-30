@@ -22,6 +22,11 @@
 		<Icon name="wallet" class="mx-auto size-10 text-teal-700 dark:text-teal-300" />
 		<h2 class="mt-2 text-2xl font-bold">Finanzen entsperren</h2>
 		<p class="text-slate-600 dark:text-slate-400">PIN von {data.name}</p>
+		{#if data.demoPin}
+			<p class="mt-1 text-sm text-slate-600 dark:text-slate-400">
+				In der Demo lautet die PIN <strong>{data.demoPin}</strong>.
+			</p>
+		{/if}
 	</div>
 	<form
 		action="?/unlock"

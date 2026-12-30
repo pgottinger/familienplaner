@@ -102,6 +102,33 @@
 			zu jeder Seite diese Hilfe.
 		</li>
 	</ul>
+	<h3>Demo-Modus</h3>
+	<p>
+		Eltern können die App mit einer erfundenen Familie zeigen oder ausprobieren:
+		<strong>Demo-Modus</strong>
+		<Icon name="demo" class="inline size-4" /> steht im Menü unten und im Menü an deinem Bild, nicht am
+		Familiengerät.
+	</p>
+	<ul>
+		<li>
+			Du bist dann als <strong>Anna</strong> unterwegs, mit allen Bereichen samt Finanzen und Kalender.
+			Alles lässt sich anlegen, ändern und löschen – deine echten Daten und Google Kalender bleiben unberührt.
+		</li>
+		<li>
+			Der Streifen <strong>„Demo – erfundene Daten“</strong> steht auf jeder Seite.
+			<strong>Neu aufsetzen</strong> stellt die Beispieldaten wieder her,
+			<strong>Beenden</strong> verwirft sie und führt zurück in deine App; du bleibst angemeldet. Die
+			echten Finanzen sind danach gesperrt.
+		</li>
+		<li>
+			Mehrere Geräte mit offener Demo sehen dieselben Beispieldaten. Nach 4 Stunden ohne Nutzung
+			oder einem Neustart der App endet die Demo von selbst.
+		</li>
+		<li>
+			Status, Google-Zugang, Familiengeräte und PIN ändern gibt es in der Demo nicht. Verlangen die
+			Finanzen eine PIN, lautet sie <strong>1234</strong>.
+		</li>
+	</ul>
 	<h3>Ohne Verbindung</h3>
 	<p>
 		Ist der Familienplaner nicht erreichbar, erscheint oben ein Hinweis. Dann funktionieren nur die

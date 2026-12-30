@@ -3,6 +3,7 @@
 	import Icon from '#lib/components/Icon.svelte';
 	import { browser } from '$app/env';
 	import { page } from '$app/state';
+	import { DEMO_BLOCKED_MESSAGE } from '#lib/demo.ts';
 	import { PARENT_ONLY_MESSAGE } from '#lib/roles.ts';
 
 	const messages: Record<number, { title: string; text: string }> = {
@@ -22,18 +23,26 @@
 	// Hinweis, keinen Inhalt und keinen Menüpunkt.
 	const parentOnly = $derived(page.status === 403 && page.error?.message === PARENT_ONLY_MESSAGE);
 
+	// Demo-Modus (Issue #222): Status, Google-Zugang und Familiengeräte.
+	const demoBlocked = $derived(page.status === 403 && page.error?.message === DEMO_BLOCKED_MESSAGE);
+
 	const info = $derived(
 		parentOnly
 			? { title: PARENT_ONLY_MESSAGE, text: 'Diese Seite gibt es für dich nicht.' }
-			: isOffline
+			: demoBlocked
 				? {
-						title: 'Offline nicht verfügbar',
-						text: 'Diese Funktion geht nur mit Verbindung. Die Startseite und die Einkaufslisten kannst du auch offline öffnen.'
+						title: DEMO_BLOCKED_MESSAGE,
+						text: 'Diese Seite gehört zum echten System. Beende die Demo, um sie zu öffnen.'
 					}
-				: (messages[page.status] ?? {
-						title: 'Fehler',
-						text: page.error?.message ?? 'Ein unbekannter Fehler ist aufgetreten.'
-					})
+				: isOffline
+					? {
+							title: 'Offline nicht verfügbar',
+							text: 'Diese Funktion geht nur mit Verbindung. Die Startseite und die Einkaufslisten kannst du auch offline öffnen.'
+						}
+					: (messages[page.status] ?? {
+							title: 'Fehler',
+							text: page.error?.message ?? 'Ein unbekannter Fehler ist aufgetreten.'
+						})
 	);
 </script>
 

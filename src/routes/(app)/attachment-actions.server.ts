@@ -21,7 +21,7 @@ import {
 	type AttachmentTarget,
 	type UploadResult
 } from '#lib/server/attachments/index.ts';
-import { attachmentsDir } from '#lib/server/attachments/service.ts';
+import { attachmentsDir, attachmentsLimit } from '#lib/server/attachments/service.ts';
 
 /** Ziel des Uploads aus Seite und Formular; wirft 404, wenn es das Ziel nicht gibt. */
 export type ResolveTarget = (event: RequestEvent, form: FormData) => AttachmentTarget;
@@ -61,7 +61,15 @@ export async function attachFormFiles(
 	const uploads = await Promise.all(
 		files.map(async (f) => ({ name: f.name, bytes: new Uint8Array(await f.arrayBuffer()) }))
 	);
-	return addAttachments(db, attachmentsDir(), target, uploads, actingPersonId(locals));
+	return addAttachments(
+		db,
+		attachmentsDir(),
+		target,
+		uploads,
+		actingPersonId(locals),
+		new Date(),
+		attachmentsLimit()
+	);
 }
 
 export function attachmentActions(resolveTarget: ResolveTarget) {

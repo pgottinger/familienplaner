@@ -202,5 +202,22 @@ export async function flushBeforeLogout(): Promise<boolean> {
 	);
 }
 
+/**
+ * Vor dem Start der Demo (Issue #222): überträgt Wartendes und löscht dann die gespeicherten
+ * echten Seiten und Listen. false = es wartet noch etwas; dann bleibt alles, wie es ist.
+ */
+export async function prepareDemoSwitch(): Promise<boolean> {
+	try {
+		if ((await outboxAll()).length > 0) {
+			await flushOutbox();
+			if ((await outboxAll()).length > 0) return false;
+		}
+	} catch {
+		// IndexedDB nicht verfügbar: Dann wartet dort auch nichts.
+	}
+	await clearOfflineData();
+	return true;
+}
+
 /** Offline-Daten auf diesem Gerät löschen (nach dem Abmelden). */
 export { clearOfflineData };

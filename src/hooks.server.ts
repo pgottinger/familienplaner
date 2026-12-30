@@ -1,7 +1,10 @@
-import { json, type RequestEvent } from '@sveltejs/kit';
+import { json, redirect, type RequestEvent } from '@sveltejs/kit';
 import type { Handle, ServerInit } from '@sveltejs/kit/hooks';
 import { building, dev } from '$app/env';
-import { db } from '#lib/server/db/index.ts';
+import { db, realDb } from '#lib/server/db/index.ts';
+import { runInContext, type AppContext } from '#lib/server/db/context.ts';
+import { demo, DEMO_COOKIE, startDemoExpiry, type DemoVisit } from '#lib/server/demo/index.ts';
+import { DEMO_BLOCKED_MESSAGE, DEMO_HEADER, demoRoute } from '#lib/demo.ts';
 import { startCalendarScheduler } from '#lib/server/calendar/index.ts';
 import { startAttachmentCleanup } from '#lib/server/attachments/service.ts';
 import {
@@ -41,6 +44,25 @@ const SECURITY_HEADERS: Record<string, string> = {
 	'strict-transport-security': 'max-age=31536000'
 };
 
+const NO_STORE = { ...SECURITY_HEADERS, 'cache-control': 'no-store' };
+
+type HandleInput = Parameters<Handle>[0];
+
+function resetLocals(locals: App.Locals): void {
+	locals.person = null;
+	locals.sessionId = null;
+	locals.deviceSessionEndsAt = null;
+	locals.device = null;
+	locals.actor = false;
+	locals.demo = false;
+}
+
+/** Setzt die Darstellung in `app.html` ein. */
+function themeChunk(theme: CurrentPerson['theme']) {
+	return ({ html }: { html: string }) =>
+		html.replace('%fp.theme%', theme).replace('%fp.themecolor%', themeColorMeta(theme));
+}
+
 function setSecurityHeaders(headers: Headers): void {
 	for (const [name, value] of Object.entries(SECURITY_HEADERS)) {
 		if (!headers.has(name)) headers.set(name, value);
@@ -60,19 +82,19 @@ function plainResponse(status: number, text: string): Response {
 }
 
 /**
- * Abweisung im Finanzbereich: 401 ohne Anmeldung, sonst 403 „Nur für Eltern“. Datenabrufe
- * (`__data.json`) bekommen JSON, damit die Navigation im Browser die Fehlerseite mit
- * diesem Text zeigt.
+ * Abweisung mit Text. Datenabrufe (`__data.json`) bekommen JSON, damit die Navigation im
+ * Browser die Fehlerseite mit diesem Text zeigt.
  */
-function financeDenied(event: RequestEvent, status: 401 | 403): Response {
-	const message = status === 401 ? 'Nicht angemeldet' : PARENT_ONLY_MESSAGE;
+function denied(event: RequestEvent, status: 401 | 403, message: string): Response {
 	if (event.isDataRequest) {
-		return json(
-			{ message },
-			{ status, headers: { ...SECURITY_HEADERS, 'cache-control': 'no-store' } }
-		);
+		return json({ message }, { status, headers: NO_STORE });
 	}
 	return plainResponse(status, message);
+}
+
+/** Abweisung im Finanzbereich: 401 ohne Anmeldung, sonst 403 „Nur für Eltern“. */
+function financeDenied(event: RequestEvent, status: 401 | 403): Response {
+	return denied(event, status, status === 401 ? 'Nicht angemeldet' : PARENT_ONLY_MESSAGE);
 }
 
 // Läuft einmal beim Start des Servers (auch im Dev-Server), nicht in Tests.
@@ -81,18 +103,76 @@ export const init: ServerInit = () => {
 	if (!building) {
 		startCalendarScheduler();
 		startAttachmentCleanup();
+		startDemoExpiry();
 	}
 };
 
-export const handle: Handle = async ({ event, resolve }) => {
-	event.locals.person = null;
-	event.locals.sessionId = null;
-	event.locals.deviceSessionEndsAt = null;
-	event.locals.device = null;
-	event.locals.actor = false;
+const REAL_CONTEXT: AppContext = { db: realDb };
 
-	// Zentrale Zugriffsprüfung: Alles unter (app) und /api braucht eine Anmeldung –
-	// auch Form Actions und Endpunkte, die das Layout-`load` nicht durchlaufen.
+/** Fragt ein offener Tab von selbst ab – zählt nicht als Nutzung der Demo. */
+const BACKGROUND_ROUTES = ['/healthz', '/api/events'];
+
+/**
+ * Echte Daten oder Demo (Issue #222)? Mit Demo-Cookie arbeitet die ganze Anfrage mit der
+ * Demo-Datenbank. Gibt es die Demo nicht mehr, bleibt es dabei: Der Browser sieht „Die Demo
+ * ist beendet“ und wechselt erst mit dem Knopf dort zurück – nie von selbst zu echten Daten.
+ */
+export const handle: Handle = async (input) => {
+	const { event } = input;
+	resetLocals(event.locals);
+	const token = event.cookies.get(DEMO_COOKIE);
+	if (token === undefined) return runInContext(REAL_CONTEXT, () => handleReal(input));
+
+	const visit = demo.visit(token, !BACKGROUND_ROUTES.includes(event.route.id ?? ''));
+	const response = visit
+		? await runInContext(visit.context, () => handleDemo(input, visit))
+		: await handleEndedDemo(input);
+	// Der Service Worker speichert Antworten mit diesem Kennzeichen nicht.
+	response.headers.set(DEMO_HEADER, '1');
+	return response;
+};
+
+/** Anfrage in der laufenden Demo: Sitzung aus dem Demo-Cookie, die echte bleibt unbeachtet. */
+async function handleDemo(input: HandleInput, visit: DemoVisit): Promise<Response> {
+	const { event } = input;
+	event.locals.demo = true;
+	event.locals.person = visit.person;
+	event.locals.sessionId = visit.sessionId;
+
+	const isWrite = event.request.method !== 'GET' && event.request.method !== 'HEAD';
+	const access = demoRoute(event.route.id);
+	if (access === 'real-only') {
+		if (!isWrite) redirect(303, '/');
+		return denied(event, 403, DEMO_BLOCKED_MESSAGE);
+	}
+	// Seitenaufrufe weist das `load` ab (`requireRealData`), damit die Fehlerseite erscheint.
+	const blocked = access === 'blocked';
+	if (blocked && (isWrite || event.isDataRequest)) return denied(event, 403, DEMO_BLOCKED_MESSAGE);
+	const response = await respond(input);
+	return blocked && response.status !== 403 ? denied(event, 403, DEMO_BLOCKED_MESSAGE) : response;
+}
+
+/**
+ * Demo-Cookie ohne laufende Demo. Ohne `runInContext` gibt es hier keine Datenbank: Selbst
+ * eine übersehene Route könnte keine echten Daten liefern.
+ */
+async function handleEndedDemo(input: HandleInput): Promise<Response> {
+	const { event } = input;
+	const routeId = event.route.id ?? '';
+	if (routeId === '/demo') {
+		const response = await input.resolve(event, { transformPageChunk: themeChunk('system') });
+		setSecurityHeaders(response.headers);
+		return response;
+	}
+	// Verbindungsprüfung: Der Server ist erreichbar.
+	if (routeId === '/healthz') return json({ status: 'ok' }, { headers: NO_STORE });
+	const isRead = event.request.method === 'GET' || event.request.method === 'HEAD';
+	if (routeId.startsWith('/api/') || !isRead) return plainResponse(401, 'Die Demo ist beendet.');
+	redirect(303, '/demo');
+}
+
+async function handleReal(input: HandleInput): Promise<Response> {
+	const { event } = input;
 	const routeId = event.route.id ?? '';
 	const isWrite = event.request.method !== 'GET' && event.request.method !== 'HEAD';
 
@@ -166,6 +246,16 @@ export const handle: Handle = async ({ event, resolve }) => {
 			}
 		}
 	}
+	return respond(input);
+}
+
+/** Zugriffsregeln und Antwort – gleich für echte Anfragen und die Demo. */
+async function respond({ event, resolve }: HandleInput): Promise<Response> {
+	const routeId = event.route.id ?? '';
+	const isWrite = event.request.method !== 'GET' && event.request.method !== 'HEAD';
+
+	// Zentrale Zugriffsprüfung: Alles unter (app) und /api braucht eine Anmeldung –
+	// auch Form Actions und Endpunkte, die das Layout-`load` nicht durchlaufen.
 	// Seitenaufrufe (GET) leitet das `load` in (app)/+layout.server.ts auf /login um.
 	if (!event.locals.person) {
 		const isApi = routeId.startsWith('/api/');
@@ -189,10 +279,7 @@ export const handle: Handle = async ({ event, resolve }) => {
 	// Darstellung der angemeldeten Person; ohne Anmeldung (Login-Seite) und am
 	// Familiengerät wie das Gerät.
 	const theme = event.locals.device?.theme ?? event.locals.person?.theme ?? 'system';
-	const response = await resolve(event, {
-		transformPageChunk: ({ html }) =>
-			html.replace('%fp.theme%', theme).replace('%fp.themecolor%', themeColorMeta(theme))
-	});
+	const response = await resolve(event, { transformPageChunk: themeChunk(theme) });
 	const isRedirect = response.status >= 300 && response.status < 400;
 	if (
 		(financeAccess === 'forbidden' && response.status !== 403) ||
@@ -211,4 +298,4 @@ export const handle: Handle = async ({ event, resolve }) => {
 		response.headers.set('cache-control', 'private, no-store');
 	}
 	return response;
-};
+}

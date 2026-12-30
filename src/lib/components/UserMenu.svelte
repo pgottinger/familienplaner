@@ -2,13 +2,17 @@
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 	import Avatar from './Avatar.svelte';
+	import DemoStartForm from './DemoStartForm.svelte';
 	import Icon from './Icon.svelte';
 
 	interface Props {
 		person: CurrentPerson;
+		/** Demo-Modus: kein Abmelden, das beendet der Streifen unter der Kopfzeile. */
+		demo?: boolean;
+		canStartDemo?: boolean;
 	}
 
-	let { person }: Props = $props();
+	let { person, demo = false, canStartDemo = false }: Props = $props();
 
 	// <details> funktioniert auch ohne JavaScript; mit JS schließen wir das Menü
 	// bei Navigation, Klick außerhalb und Escape.
@@ -52,14 +56,22 @@
 			<Icon name="user" class="size-5 text-slate-500 dark:text-slate-400" />
 			Mein Konto
 		</a>
-		<form method="POST" action="/logout">
-			<button
-				type="submit"
+		{#if canStartDemo}
+			<DemoStartForm
 				class="flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-slate-100 dark:hover:bg-slate-700"
-			>
-				<Icon name="logout" class="size-5 text-slate-500 dark:text-slate-400" />
-				Abmelden
-			</button>
-		</form>
+				iconClass="text-slate-500 dark:text-slate-400"
+			/>
+		{/if}
+		{#if !demo}
+			<form method="POST" action="/logout">
+				<button
+					type="submit"
+					class="flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-slate-100 dark:hover:bg-slate-700"
+				>
+					<Icon name="logout" class="size-5 text-slate-500 dark:text-slate-400" />
+					Abmelden
+				</button>
+			</form>
+		{/if}
 	</div>
 </details>

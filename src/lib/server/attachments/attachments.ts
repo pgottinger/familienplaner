@@ -125,7 +125,8 @@ export async function addAttachments(
 	target: AttachmentTarget,
 	files: UploadFile[],
 	createdBy: string | null,
-	now: Date = new Date()
+	now: Date = new Date(),
+	maxTotalBytes = MAX_TOTAL_BYTES
 ): Promise<UploadResult> {
 	const result: UploadResult = { added: [], errors: [] };
 	if (!targetExists(db, target)) {
@@ -149,7 +150,7 @@ export async function addAttachments(
 			result.errors.push(failed(file.name, TOO_MANY));
 			continue;
 		}
-		if (totalBytes(db) + file.bytes.length > MAX_TOTAL_BYTES) {
+		if (totalBytes(db) + file.bytes.length > maxTotalBytes) {
 			result.errors.push(failed(file.name, STORAGE_FULL));
 			continue;
 		}
@@ -161,7 +162,7 @@ export async function addAttachments(
 		const error = db.transaction((tx) => {
 			if (!targetExists(tx, target)) return 'Das Ziel gibt es nicht mehr.';
 			if (countAttachments(tx, target) >= MAX_PER_TARGET) return TOO_MANY;
-			if (totalBytes(tx) + file.bytes.length > MAX_TOTAL_BYTES) return STORAGE_FULL;
+			if (totalBytes(tx) + file.bytes.length > maxTotalBytes) return STORAGE_FULL;
 			tx.insert(attachment)
 				.values({
 					id,

@@ -1846,6 +1846,162 @@ try {
 			return checkDetailPage(target);
 		});
 	}
+	// --- Demo-Modus (Issue #222): erfundene Familie, getrennt von den echten Daten ---
+	const DEMO_STRIP = 'erfundene Daten';
+	const DEMO_NAMES = /Supermarkt|Haushalt|Osterurlaub|Pizza vom Blech/;
+	/** Wie `request`, aber ohne die Cookies des Browsers zu ändern. */
+	const withCookie = (path, cookie, options = {}) =>
+		request(path, { ...options, auth: false, headers: { cookie } });
+	const realSession = jar.get('session');
+	const startDemo = async () => {
+		const res = await request('/demo?/start', { form: {} });
+		const location = res.headers.get('location');
+		expect(res.status === 303 && location === '/', `Status ${res.status} → ${location}`);
+		expect(jar.has('demo'), 'kein Demo-Cookie');
+		return res;
+	};
+	await check('Demo', 'Kind und ohne Anmeldung: kein Knopf, Start abgewiesen', async () => {
+		const cookie = `session=${childSession}`;
+		const home = await (await withCookie('/', cookie)).text();
+		expect(!home.includes('/demo?/start'), 'Knopf „Demo-Modus“ sichtbar');
+		const child = await withCookie('/demo?/start', cookie, { form: {} });
+		expect(child.status === 403, `Kind: Status ${child.status}`);
+		expect(!child.headers.getSetCookie().some((c) => c.startsWith('demo=')), 'Demo-Cookie');
+		const nobody = await request('/demo?/start', { auth: false, form: {} });
+		expect(nobody.status === 401, `ohne Anmeldung: Status ${nobody.status}`);
+	});
+	await check('Demo', 'Eltern starten sie und behalten ihre Sitzung', async () => {
+		const home = await (await request('/')).text();
+		expect(home.includes('/demo?/start'), 'Knopf „Demo-Modus“ fehlt');
+		const res = await startDemo();
+		expect(res.headers.get('clear-site-data') === '"storage"', 'Speicher wird nicht gelöscht');
+		const cookie = res.headers.getSetCookie().find((c) => c.startsWith('demo=')) ?? '';
+		expect(/httponly/i.test(cookie) && /samesite=lax/i.test(cookie), `Cookie: ${cookie}`);
+		expect(jar.get('session') === realSession, 'echte Sitzung geändert');
+		const html = await (await request('/')).text();
+		expect(html.includes(DEMO_STRIP), 'Streifen „Demo“ fehlt');
+		expect(html.includes('Anna') && !html.includes('Smoke'), 'falsche Familie');
+		expect(!html.includes('action="/logout"'), '„Abmelden“ sichtbar');
+		expect(!html.includes('/demo?/start'), 'Knopf „Demo-Modus“ sichtbar');
+	});
+	const demoBlocked = /^\/einstellungen\/(status|kalender|geraete)/;
+	for (const path of appPages()) {
+		await check('Demo', `Seite ${path} ohne echte Daten`, async () => {
+			const res = await request(path);
+			const html = await res.text();
+			expect(!html.includes('Smoke'), 'echter Name bzw. echte Daten auf der Seite');
+			expect(res.headers.get('x-familienplaner-demo') === '1' || res.status === 303, 'Kennzeichen');
+			if (demoBlocked.test(path)) {
+				expect(res.status === 403, `Status ${res.status}`);
+				expect(html.includes('In der Demo nicht verfügbar'), 'Hinweis fehlt');
+				const data = await request(`${path}/__data.json`);
+				expect(data.status === 403, `__data.json: Status ${data.status}`);
+				return;
+			}
+			const location = res.headers.get('location') ?? '';
+			expect(
+				res.status === 200 || ([303, 308].includes(res.status) && !/login|demo/.test(location)),
+				`${res.status} → ${location}`
+			);
+			if (res.status === 200) expect(html.includes(DEMO_STRIP), 'Streifen „Demo“ fehlt');
+		});
+	}
+	await check('Demo', 'Änderungen bleiben auf ihrer Seite, auch live', async () => {
+		const demoCookie = cookieHeader();
+		const realCookie = `session=${realSession}`;
+		const demoEvents = await collectEvents('/api/events', demoCookie, 300);
+		const realEvents = await collectEvents('/api/events', realCookie, 300);
+		const inDemo = await request('/todos?/createList', { form: { name: 'Nur in der Demo' } });
+		expect(inDemo.status < 400, `Demo: Status ${inDemo.status}`);
+		const [inDemoEvents, inRealEvents] = [await demoEvents.stop(), await realEvents.stop()];
+		expect(
+			inDemoEvents.some((e) => e.topic === 'todos'),
+			'Demo bekam kein Ereignis'
+		);
+		expect(inRealEvents.length === 0, 'Ereignis der Demo in der echten App');
+		const inReal = await withCookie('/todos?/createList', realCookie, {
+			form: { name: 'Nur in echt' }
+		});
+		expect(inReal.status < 400, `echt: Status ${inReal.status}`);
+		const demoTodos = await (await request('/todos')).text();
+		const realTodos = await (await withCookie('/todos', realCookie)).text();
+		expect(demoTodos.includes('Nur in der Demo') && !demoTodos.includes('Nur in echt'), 'Demo');
+		expect(realTodos.includes('Nur in echt') && !realTodos.includes('Nur in der Demo'), 'echt');
+		expect(!DEMO_NAMES.test(realTodos), 'Beispieldaten in der echten App');
+	});
+	await check('Demo', 'Echte Anhänge sind nicht abrufbar', async () => {
+		const res = await request(`/api/anhaenge/${attachmentId}`);
+		expect(res.status === 404, `Status ${res.status}`);
+	});
+	await check('Demo', 'Termin anlegen erscheint im Kalender', async () => {
+		const date = new Date(Date.now() + 86_400_000).toISOString().slice(0, 10);
+		const res = await request('/kalender/neu', {
+			form: { title: 'Smoke-Termin', allDay: 'on', date, startDate: date, endDate: date }
+		});
+		expect(res.status === 303, `Status ${res.status}`);
+		const html = await (await request(res.headers.get('location'))).text();
+		expect(html.includes('Smoke-Termin'), 'Termin fehlt');
+	});
+	await check('Demo', 'Anmelden, Abmelden, Gerät, PIN und Status sind gesperrt', async () => {
+		for (const path of ['/login', '/logout', '/geraet/abmelden', '/einstellungen/geraete?/setup']) {
+			const res = await request(path, { form: { x: '1' } });
+			expect(res.status === 403, `${path}: Status ${res.status}`);
+		}
+		const login = await request('/login');
+		expect(login.headers.get('location') === '/', `Login: ${login.status}`);
+		const pin = await request('/konto?/changePin', {
+			form: { oldPin: '1234', pin: '4321', pinRepeat: '4321' }
+		});
+		expect(pin.status === 403, `PIN: Status ${pin.status}`);
+		expect(jar.get('session') === realSession, 'echte Sitzung geändert');
+	});
+	await check('Demo', '„Neu aufsetzen“ verwirft Änderungen und bleibt in der Demo', async () => {
+		const res = await request('/demo?/reset', { form: {} });
+		expect(res.status === 303, `Status ${res.status}`);
+		const html = await (await request('/todos')).text();
+		expect(html.includes(DEMO_STRIP) && !html.includes('Nur in der Demo'), 'Änderung noch da');
+	});
+	await check('Demo', '„Beenden“ führt zurück; echte Finanzen verlangen die PIN', async () => {
+		const res = await request('/demo?/end', { form: {} });
+		expect(res.status === 303 && !jar.has('demo'), `Status ${res.status}`);
+		const html = await (await request('/todos')).text();
+		expect(html.includes('Nur in echt') && !html.includes(DEMO_STRIP), 'nicht zurück');
+		const finance = await request('/finanzen');
+		const location = finance.headers.get('location') ?? '';
+		expect(location.startsWith('/finanzen/freigabe'), `${finance.status} → ${location}`);
+	});
+	await check(
+		'Demo',
+		'Beendete Demo zeigt nie echte Daten, erst „Zur App“ führt zurück',
+		async () => {
+			for (const token of ['ungueltig', '']) {
+				const cookie = `session=${realSession}; demo=${token}`;
+				for (const path of ['/', '/todos', '/finanzen', '/login', '/todos/__data.json']) {
+					const res = await withCookie(path, cookie);
+					const body = await res.text();
+					expect(!body.includes('Smoke') && !body.includes('Nur in echt'), `${path}: echte Daten`);
+					const target = res.headers.get('location') ?? body;
+					expect(target.includes('/demo'), `${path}: Status ${res.status}`);
+				}
+				const page = await withCookie('/demo', cookie);
+				const html = await page.text();
+				expect(page.status === 200 && html.includes('Die Demo ist beendet'), 'Hinweisseite fehlt');
+				expect(!html.includes('Smoke'), 'echte Daten auf der Hinweisseite');
+				const api = await withCookie(`/api/anhaenge/${attachmentId}`, cookie);
+				expect(api.status === 401, `Anhang: Status ${api.status}`);
+				const write = await withCookie('/todos?/createList', cookie, { form: { name: 'Falsch' } });
+				expect(write.status === 401, `Schreiben: Status ${write.status}`);
+				const back = await withCookie('/demo?/end', cookie, { form: {} });
+				expect(back.status === 303 && back.headers.get('location') === '/', `${back.status}`);
+				expect(
+					back.headers.getSetCookie().some((c) => /^demo=;/.test(c)),
+					'Demo-Cookie bleibt'
+				);
+			}
+			const todos = await (await request('/todos')).text();
+			expect(!todos.includes('Falsch'), 'Liste in der echten App angelegt');
+		}
+	);
 	await check(
 		'Finanzen',
 		'Admin macht das Kind zu Eltern → /finanzen in dessen laufender Sitzung 200',
@@ -1894,6 +2050,15 @@ try {
 		expect(data.status === 403, `__data.json: Status ${data.status}`);
 		const xlsx = await request('/api/finanzen/export');
 		expect(xlsx.status === 403, `Export: Status ${xlsx.status}`);
+	});
+	await check('Demo', 'Familiengerät: kein Knopf, Start auch als Elternteil 403', async () => {
+		const home = await (await request('/')).text();
+		expect(!home.includes('/demo?/start'), 'Knopf „Demo-Modus“ am Gerät sichtbar');
+		const cookies = [cookieHeader(), `${cookieHeader()}; actor=${personId}`];
+		for (const cookie of cookies) {
+			const res = await withCookie('/demo?/start', cookie, { form: {} });
+			expect(res.status === 403, `Status ${res.status}`);
+		}
 	});
 	// Sparen am Familiengerät (Entscheidung im Issue #157): alle Konten lesen, nichts ändern.
 	await check('Sparen', 'Familiengerät: Konto lesen, ohne Knöpfe zum Ändern', async () => {

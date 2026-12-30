@@ -2,6 +2,7 @@
 	import { resolve } from '$app/paths';
 	import Icon from '#lib/components/Icon.svelte';
 	import type { IconName } from '#lib/components/icons.ts';
+	import { DEMO_BLOCKED_MESSAGE } from '#lib/demo.ts';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
@@ -19,8 +20,9 @@
 			href: resolve('/(app)/einstellungen/geraete'),
 			icon: 'tablet',
 			title: 'Familiengeräte',
-			detail:
-				data.deviceCount === 0
+			detail: data.demo
+				? DEMO_BLOCKED_MESSAGE
+				: data.deviceCount === 0
 					? 'Tablet oder Display im Kioskmodus'
 					: data.deviceCount === 1
 						? '1 Gerät eingerichtet'
@@ -30,11 +32,13 @@
 			href: resolve('/(app)/einstellungen/kalender'),
 			icon: 'calendar',
 			title: 'Google Kalender',
-			detail: !data.calendar.configured
-				? 'Nicht eingerichtet'
-				: data.calendar.failing
-					? 'Eingerichtet – letzter Abgleich fehlgeschlagen'
-					: 'Eingerichtet',
+			detail: data.demo
+				? DEMO_BLOCKED_MESSAGE
+				: !data.calendar.configured
+					? 'Nicht eingerichtet'
+					: data.calendar.failing
+						? 'Eingerichtet – letzter Abgleich fehlgeschlagen'
+						: 'Eingerichtet',
 			warn: data.calendar.configured && data.calendar.failing
 		},
 		{
@@ -47,8 +51,9 @@
 			href: resolve('/(app)/einstellungen/status'),
 			icon: 'activity',
 			title: 'Status',
-			detail:
-				data.statusWarnings === 0
+			detail: data.demo
+				? DEMO_BLOCKED_MESSAGE
+				: data.statusWarnings === 0
 					? 'Alles in Ordnung'
 					: data.statusWarnings === 1
 						? '1 Punkt braucht Aufmerksamkeit'

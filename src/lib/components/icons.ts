@@ -3,6 +3,13 @@
  * Neue Icons einfach ergänzen; gezeichnet werden sie von `Icon.svelte`.
  */
 export const icons = {
+	// Bildschirm mit Abspielen-Dreieck (Demo-Modus)
+	demo: [
+		'M4 4h16a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1z',
+		'm10 7.5 5 3-5 3z',
+		'M8 21h8',
+		'M12 17v4'
+	],
 	home: ['M3 10.5 12 3l9 7.5', 'M5 9.5V20a1 1 0 0 0 1 1h4v-6h4v6h4a1 1 0 0 0 1-1V9.5'],
 	calendar: [
 		'M4 6a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v13a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z',
