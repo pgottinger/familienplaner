@@ -116,12 +116,15 @@
 			<strong>Alle zeigen</strong> blendet sie ein. Die letzte Zeile zeigt, was je Konto übrig bleibt.
 		</li>
 		<li>
-			<strong>Verlauf:</strong> Der Stand des Kontos vom Gehaltstag bis zum Vortag des nächsten Gehalts;
-			die Daten des Zyklus stehen oben (z. B. 28.11.–27.12.). Liegt der Gehaltstag nach dem 15., beginnt
-			der Zyklus im Vormonat (Gehalt am 28. November gehört zum Dezember), sonst im Monat selbst. Am selben
-			Tag zählen erst die Eingänge, dann die Abgänge. Posten ohne Buchungstag stehen als „ohne Tag“ am
-			Ende. Tage unter dem Puffer sind gelb. Der Startstand kommt von Hand oder aus dem letzten Monatsstand
-			(unter Konten einstellbar); der Verlauf wird immer neu gerechnet, auch für abgeschlossene Versionen.
+			<strong>Verlauf:</strong> Der Stand des Kontos vom Gehaltstag bis zum Vortag des nächsten
+			Gehalts; die Daten des Zyklus stehen oben (z. B. 28.11.–27.12.). Liegt der Gehaltstag nach dem
+			15., beginnt der Zyklus im Vormonat (Gehalt am 28. November gehört zum Dezember), sonst im
+			Monat selbst. Am selben Tag zählen erst die Eingänge, dann die Abgänge; bei mehreren Buchungen
+			steht ihre
+			<strong>Summe</strong> darunter, rechts der Stand am Ende des Tages. Posten ohne Buchungstag stehen
+			als „ohne Tag“ am Ende. Tage unter dem Puffer sind gelb. Der Startstand kommt von Hand oder aus
+			dem letzten Monatsstand (unter Konten einstellbar); der Verlauf wird immer neu gerechnet, auch für
+			abgeschlossene Versionen.
 		</li>
 		<li>
 			<strong>Geldfluss:</strong> zeigt als Bild, woher das Geld kommt und wohin es geht. Die Kästen
