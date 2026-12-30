@@ -1076,9 +1076,15 @@ try {
 				entry.includes(`name="month" value="${current}"`),
 				'Stände eintragen: laufender Monat nicht vorgewählt'
 			);
+			const wrongForm = { month, account: accountId, balance: '1', contribution: '' };
+			const wrong = await request('/finanzen/konten/staende', {
+				form: { ...wrongForm, comment: '', loaded: '', date: `${current}-01` }
+			});
+			expect(wrong.status === 400, `Stichtag im falschen Monat: Status ${wrong.status}`);
 			const save = await request('/finanzen/konten/staende', {
 				form: {
 					month,
+					date: `${month}-15`,
 					account: accountId,
 					balance: '1.234,56',
 					contribution: '',
@@ -1089,6 +1095,10 @@ try {
 			expect(save.status === 200, `Stände speichern: Status ${save.status}`);
 			const page = await (await request(`/finanzen/konten/${accountId}`)).text();
 			expect(page.includes('1.234,56'), 'Stand fehlt auf der Kontoseite');
+			expect(
+				page.includes(`Stand vom 15.${Number(month.slice(5))}.${month.slice(0, 4)}`),
+				'Stichtag fehlt auf der Kontoseite'
+			);
 			const plan = await request(`/finanzen/konten/${accountId}/sparplan/neu?/save`, {
 				form: { fromMonth: month, start: '1.000', rate: '100', rhythm: 'monthly', returnPct: '5' }
 			});

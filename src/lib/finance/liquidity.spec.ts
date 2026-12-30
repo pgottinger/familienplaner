@@ -193,6 +193,16 @@ describe('Startstand aus dem Monatsstand (Stufe 2, US-22)', () => {
 		expect(pickStartBalance(balances, '2026-10-30')).toBeNull();
 	});
 
+	it('ein Stand mit eigenem Stichtag zählt ab diesem Tag (Issue #224)', () => {
+		const balances = [
+			{ month: '2026-11', date: '2026-11-20', balanceCents: 1 },
+			{ month: '2026-12', date: '2026-12-10', balanceCents: 2 }
+		];
+		expect(pickStartBalance(balances, '2026-12-27')?.month).toBe('2026-12');
+		expect(pickStartBalance(balances, '2026-12-09')?.month).toBe('2026-11');
+		expect(pickStartBalance(balances, '2026-11-19')).toBeNull();
+	});
+
 	it('Stichtag im Zyklus: Der Verlauf trifft am 30.11. genau den eingetragenen Stand', () => {
 		// Am 28.11. +3.420,00 (T-260: 1.200,00 → 4.620,00), bis zum 30.11. sonst nichts.
 		const start = startFromBalance(input, '2026-11-30', 498000);

@@ -2,9 +2,11 @@ import { error, fail, redirect } from '@sveltejs/kit';
 import { db } from '#lib/server/db/index.ts';
 import {
 	BALANCE_CLEARED,
+	entryDateError,
 	entryMonthError,
 	getAccount,
 	getBalance,
+	lastEntryDate,
 	listSections,
 	planSections,
 	loadInflows,
@@ -14,8 +16,8 @@ import {
 import { isUuid } from '#lib/server/finance/parse.ts';
 import { euroInput } from '#lib/finance/money.ts';
 import { addMonths, isMonth } from '#lib/finance/months.ts';
-import { targetAt, targetCurve } from '#lib/finance/savings.ts';
-import { notifyFinance, requireFinance } from '../../../../shared.server.ts';
+import { targetCurve } from '#lib/finance/savings.ts';
+import { formId, notifyFinance, requireFinance } from '../../../../shared.server.ts';
 import type { Actions, PageServerLoad } from './$types';
 
 function target(id: string, month: string) {
@@ -36,16 +38,18 @@ export const load: PageServerLoad = (event) => {
 	const b = getBalance(db, a.id, month);
 	const prev = getBalance(db, a.id, addMonths(month, -1));
 	const inflows = loadInflows(db, new Date()).get(a.id);
-	const soll = targetAt(
-		targetCurve(planSections(a, listSections(db, a.id)), month, inflows),
-		month
-	);
+	const curve = targetCurve(planSections(a, listSections(db, a.id)), month, inflows);
+	const last = lastEntryDate(month, new Date());
 	return {
 		account: { id: a.id, name: a.name },
+		/** Vorbelegter Stichtag: gespeicherter Tag, sonst heute bzw. der Monatsletzte. */
+		date: b && b.date < last ? b.date : last,
 		month,
 		exists: !!b,
 		previous: prev?.balanceCents ?? null,
-		soll,
+		/** Soll des Monats; die Seite rechnet es auf den Stichtag um (`targetOn`). */
+		target: curve.at(-1) ?? null,
+		lastDate: last,
 		updated: b && { by: b.updatedByName, at: b.updatedAt },
 		values: {
 			accountId: a.id,
@@ -67,15 +71,23 @@ export const actions: Actions = {
 		const key = `balance-${a.id}`;
 		if (errors[key] === BALANCE_CLEARED)
 			errors[key] = 'Bitte einen Stand eingeben (Löschen geht unten).';
-		if (!rows) return fail(400, { values: values[0], errors });
+		const now = new Date();
+		const date = formId(form, 'date') ?? '';
+		const dateError = entryDateError(event.params.monat, date, now);
+		if (dateError) errors.date = dateError;
+		if (!rows || dateError) return fail(400, { date, values: values[0], errors });
 		if (rows.length === 0) {
 			return fail(400, {
+				date,
 				values: values[0],
 				errors: { [`balance-${a.id}`]: 'Bitte einen Stand eingeben (Löschen geht unten).' }
 			});
 		}
-		const result = saveBalances(db, event.params.monat, rows, actor);
-		if (!result.ok) return fail(409, { values: values[0], errors: { form: result.error } });
+		const result = saveBalances(db, event.params.monat, rows, actor, now, {
+			date,
+			scope: 'all'
+		});
+		if (!result.ok) return fail(409, { date, values: values[0], errors: { form: result.error } });
 		notifyFinance();
 		redirect(303, `/finanzen/konten/${a.id}`);
 	}

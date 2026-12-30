@@ -488,12 +488,7 @@ describe('Export Stufe 2: Monatsstände und Sparpläne (US-19)', () => {
 	it('Kontostände als Matrix Monat × Konto, Lücke leer statt 0', () => {
 		const sheets = exportSheets(loadExportData(db, new Map(), NOW));
 		const matrix = sheets.find((s) => s.name === 'Kontostände')!;
-		expect(matrix.rows[0].map(plain)).toEqual([
-			'Monatsende',
-			'Hauptgiro',
-			'Tagesgeld',
-			'ETF-Depot'
-		]);
+		expect(matrix.rows[0].map(plain)).toEqual(['Monat', 'Hauptgiro', 'Tagesgeld', 'ETF-Depot']);
 		expect(matrix.rows[1]).toEqual([
 			{ date: '2026-11-30' },
 			{ euro: 498000 },

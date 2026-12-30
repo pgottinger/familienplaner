@@ -9,7 +9,7 @@
 -->
 <script lang="ts">
 	import { formatEuro } from '#lib/finance/money.ts';
-	import { monthShort } from '#lib/finance/months.ts';
+	import { asOfLabel, monthShort } from '#lib/finance/months.ts';
 	import { savingsChart, savingsFrame, type SavingsKey } from '#lib/finance/charts.ts';
 
 	interface Props {
@@ -19,6 +19,8 @@
 		 */
 		points: {
 			month: string;
+			/** Stichtag des Stands; null = Monatsletzter. */
+			date?: string | null;
 			ist: number | null;
 			soll: number | null;
 			forecast: boolean;
@@ -67,6 +69,8 @@
 		{ key: 'proj', cls: 'stroke-teal-600' },
 		{ key: 'hist', cls: 'stroke-orange-700 dark:stroke-orange-600' }
 	];
+	const when = (p: { month: string; date?: string | null }) =>
+		p.date ? asOfLabel(p.date) : monthShort(p.month);
 	const rows = $derived(
 		active === null
 			? []
@@ -141,7 +145,7 @@
 		{#each points as p, i (p.month)}
 			{#if p.ist !== null}
 				<circle cx={x(i)} cy={y(p.ist)} r="2.5" class="fill-teal-700 dark:fill-teal-400">
-					<title>{monthShort(p.month)}: {formatEuro(p.ist)}</title>
+					<title>{when(p)}: {formatEuro(p.ist)}</title>
 				</circle>
 			{/if}
 		{/each}
@@ -274,7 +278,7 @@
 					y={PAD.top + 1.4 * fs}
 					class="fill-slate-900 text-(length:--fs) font-semibold dark:fill-slate-100"
 				>
-					{monthShort(points[active].month)}
+					{when(points[active])}
 				</text>
 				{#each rows as r, k (r.key)}
 					<line

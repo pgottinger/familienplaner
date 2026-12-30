@@ -135,7 +135,7 @@ export function startCapital(
 	startMonth: string,
 	extras: ExtraInflows,
 	basis: WithdrawalBasis = 'soll',
-	latest: { month: string; cents: number } | null = null,
+	latest: { month: string; date?: string; cents: number } | null = null,
 	historicMilliPct: number | null = null
 ): WithdrawalCapital | null {
 	const sorted = sortSections(sections);
@@ -235,7 +235,7 @@ export function withdrawalPlan(
 	now: string,
 	assumptions: WithdrawalAssumptions,
 	basis: WithdrawalBasis = 'soll',
-	latest: { month: string; cents: number } | null = null,
+	latest: { month: string; date?: string; cents: number } | null = null,
 	historicMilliPct: number | null = null
 ): WithdrawalPlan | null {
 	const planned = withdrawalStart(sections, target);

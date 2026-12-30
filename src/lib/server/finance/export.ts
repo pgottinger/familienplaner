@@ -517,7 +517,7 @@ const monthEnd = (month: string): Cell => ({ date: dayInMonth(month, 31) });
 function balanceMatrixSheet(savings: AccountSavings[]): Sheet {
 	const withData = savings.filter((s) => s.balances.length);
 	const months = withData.flatMap((s) => s.balances.map((b) => b.month)).sort();
-	const rows: Cell[][] = [[head('Monatsende'), ...withData.map((s) => head(s.account.name))]];
+	const rows: Cell[][] = [[head('Monat'), ...withData.map((s) => head(s.account.name))]];
 	if (months.length) {
 		const lookup = withData.map((s) => new Map(s.balances.map((b) => [b.month, b.balanceCents])));
 		for (const month of monthRange(months[0], months.at(-1)!).reverse()) {
@@ -543,7 +543,7 @@ function balancesSheet(savings: AccountSavings[]): Sheet {
 	const rows: Cell[][] = [
 		[
 			'Konto',
-			'Monatsende',
+			'Stichtag',
 			'Stand',
 			'davon eingezahlt',
 			'Veränderung',
@@ -562,7 +562,7 @@ function balancesSheet(savings: AccountSavings[]): Sheet {
 			if (!e) continue;
 			rows.push([
 				s.account.name,
-				monthEnd(h.month),
+				{ date: e.date },
 				{ euro: e.balanceCents },
 				e.contributionCents === null ? null : { euro: e.contributionCents },
 				h.change === null ? null : { euro: h.change },

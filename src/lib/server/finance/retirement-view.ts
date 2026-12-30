@@ -402,14 +402,19 @@ function projectAccount(
 			paidCents: paidBefore + curve.reduce((sum, p) => sum + p.rate + p.extra, 0)
 		};
 	};
-	const latest = s.latest ? { month: s.latest.month, cents: s.latest.balanceCents } : null;
+	const latest = s.latest
+		? { month: s.latest.month, date: s.latest.date, cents: s.latest.balanceCents }
+		: null;
 	if (hasPlan && !latest) {
 		return {
 			...done(targetCurve(own, to, s.inflows), 0, 0),
 			paidCents: plannedContributions(own, to, s.inflows)
 		};
 	}
-	const from = latest ?? { month: addMonths(now, -1), cents: 0 };
+	const from: { month: string; date?: string; cents: number } = latest ?? {
+		month: addMonths(now, -1),
+		cents: 0
+	};
 	const planned = hasPlan ? plannedContributions(own, from.month, s.inflows) : 0;
 	const paid = planned > 0 ? Math.min(planned, from.cents) : from.cents;
 	if (to <= from.month) return done([], from.cents, paid);
@@ -419,7 +424,8 @@ function projectAccount(
 	if (!hasPlan) {
 		sections = [
 			{
-				fromMonth: months[0],
+				// Ab dem Monat des Stands, damit auch dessen restliche Tage Rendite bringen.
+				fromMonth: from.month,
 				startCents: null,
 				rateCents: 0,
 				rateMonths: 0,

@@ -11,11 +11,13 @@
 	import { splitAccounts } from '#lib/finance/accounts.ts';
 	import { live } from '#lib/live.svelte.ts';
 	import { euroInput, formatEuro } from '#lib/finance/money.ts';
-	import { monthLabel } from '#lib/finance/months.ts';
+	import { dateLabel, dayLabel, monthLabel } from '#lib/finance/months.ts';
+	import { targetOn } from '#lib/finance/savings.ts';
 	import {
 		applyBalanceEdit,
 		balanceChangedMeanwhile,
 		balanceCleared,
+		balanceDate,
 		savedBalancesMessage,
 		shownBalance,
 		type BalanceEdit,
@@ -41,9 +43,12 @@
 	 */
 	let edits = $state<Record<string, BalanceEdit>>({});
 	let editsMonth = $state('');
+	/** Eigener Stichtag; null = vorbelegt. */
+	let picked = $state<string | null>(null);
 	$effect(() => {
 		if (editsMonth !== data.month) {
 			edits = {};
+			picked = null;
 			editsMonth = data.month;
 		}
 	});
@@ -57,6 +62,13 @@
 	const errors = $derived<Record<string, string>>(
 		(form?.month === data.month ? form?.errors : undefined) ?? {}
 	);
+
+	const date = $derived(
+		picked ?? (form?.month === data.month ? form?.date : undefined) ?? data.date
+	);
+	/** Fürs Rechnen immer ein Tag im Monat, auch wenn das Feld gerade leer ist. */
+	const entryDate = $derived(date.startsWith(data.month) ? date : data.date);
+	const rowSoll = (r: Row, day: string) => r.target && targetOn([r.target], day);
 
 	/** Angezeigte Werte und `loaded` aus derselben Quelle: Eingabe, sonst Formular, sonst Server. */
 	const shown = (r: Row): Values => shownBalance(r.values, kept?.get(r.id), edits[r.id]);
@@ -89,7 +101,7 @@
 		>
 			<Icon name="chevronLeft" class="size-5" />
 		</a>
-		<span class="font-semibold">Ende {monthLabel(data.month)}</span>
+		<span class="font-semibold">{monthLabel(data.month)}</span>
 		{#if data.nextMonth}
 			<a
 				href="{base}?monat={data.nextMonth}"
@@ -130,6 +142,24 @@
 				{#if errors.form}<p role="alert" class="ui-alert-error">{errors.form}</p>{/if}
 				{#if errors.month}<p role="alert" class="ui-alert-error">{errors.month}</p>{/if}
 				<input type="hidden" name="month" value={data.month} />
+				<div class="max-w-xl ui-card">
+					<label for="stichtag" class="ui-label">Stichtag</label>
+					<input
+						id="stichtag"
+						name="date"
+						type="date"
+						required
+						min="{data.month}-01"
+						max={data.date}
+						value={date}
+						oninput={(e) => (picked = e.currentTarget.value)}
+						class="ui-input"
+						aria-describedby={errors.date ? 'stichtag-error' : undefined}
+					/>
+					{#if errors.date}
+						<p id="stichtag-error" class="mt-1 ui-field-error">{errors.date}</p>
+					{/if}
+				</div>
 				<!-- Gruppen wie auf der Seite „Konten“, ab Desktop in Spalten von oben nach unten (auch die Tab-Taste). -->
 				<div class="gap-4 space-y-4 lg:columns-2 2xl:columns-3">
 					{#each groups as g (g.key)}
@@ -148,6 +178,8 @@
 										!!(edits[r.id] || kept?.has(r.id))
 									)}
 									{@const cleared = balanceCleared(v)}
+									{@const rowDate = balanceDate(v, r.values, r.date, entryDate)}
+									{@const soll = rowSoll(r, rowDate)}
 									<li class="space-y-2 px-4 py-3">
 										<input type="hidden" name="account" value={r.id} />
 										<input type="hidden" name="loaded" value={v.loaded} />
@@ -157,7 +189,7 @@
 											<p class="text-sm text-slate-600 tabular-nums dark:text-slate-400">
 												{r.previous !== null
 													? `Vormonat ${formatEuro(r.previous)}`
-													: 'Vormonat –'}{r.soll !== null ? ` · Soll ${formatEuro(r.soll)}` : ''}
+													: 'Vormonat –'}{soll !== null ? ` · Soll ${formatEuro(soll)}` : ''}
 											</p>
 										</div>
 										<div class={['grid gap-2', r.hasPlan ? 'grid-cols-2' : 'grid-cols-1']}>
@@ -255,11 +287,15 @@
 													Leeres Feld löscht nicht.
 													<a class="ui-link" href={monthHref(r.id)}>Löschen im Monat</a>
 												</span>
+											{:else if r.date && r.date !== rowDate}
+												<span class="text-slate-600 dark:text-slate-400">
+													bisher Stand vom {dayLabel(r.date)}, neu vom {dateLabel(rowDate)}
+												</span>
 											{:else if r.updated}
 												<span class="text-slate-600 dark:text-slate-400">
-													geändert {r.updated.by ? `von ${r.updated.by} ` : ''}am {day(
-														r.updated.at
-													)}
+													{r.date ? `Stand ${dayLabel(r.date)} · ` : ''}{r.updated.by
+														? `von ${r.updated.by} `
+														: ''}am {day(r.updated.at)}
 												</span>
 											{/if}
 										</p>

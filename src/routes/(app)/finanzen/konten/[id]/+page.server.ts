@@ -103,7 +103,7 @@ export const load: PageServerLoad = (event) => {
 			state: pensionYear?.stateCents !== null && pensionYear?.stateCents !== undefined
 		},
 		latest: s.latest && {
-			month: s.latest.month,
+			date: s.latest.date,
 			cents: s.latest.balanceCents,
 			soll: s.sollAtLatest,
 			deviation: s.deviation
@@ -148,6 +148,7 @@ export const load: PageServerLoad = (event) => {
 		months: s.history
 			.map((h) => ({
 				month: h.month,
+				date: h.entry?.date ?? null,
 				cents: h.entry?.balanceCents ?? null,
 				contribution: h.entry?.contributionCents ?? null,
 				comment: h.entry?.comment ?? '',
@@ -162,11 +163,18 @@ export const load: PageServerLoad = (event) => {
 		chart: [
 			...s.history.map((h, i) => ({
 				month: h.month,
+				date: h.entry?.date ?? null,
 				ist: h.entry?.balanceCents ?? null,
 				soll: c.history[i]?.soll ?? null,
 				forecast: false
 			})),
-			...c.forecast.map((p) => ({ month: p.month, ist: null, soll: p.cents, forecast: true }))
+			...c.forecast.map((p) => ({
+				month: p.month,
+				date: null,
+				ist: null,
+				soll: p.cents,
+				forecast: true
+			}))
 		].map((p) => ({
 			...p,
 			proj: line(c.projection, p.month),
@@ -175,6 +183,8 @@ export const load: PageServerLoad = (event) => {
 		/** Soll und Ist im laufenden Kalendermonat (über dem Diagramm). */
 		now: {
 			month: thisMonth,
+			/** Stichtag des Stands in diesem Monat; das Soll gilt für denselben Tag. */
+			date: s.balances.find((b) => b.month === thisMonth)?.date ?? null,
 			soll: c.history.find((h) => h.month === thisMonth)?.soll ?? targetAt(c.forecast, thisMonth),
 			ist: s.balances.find((b) => b.month === thisMonth)?.balanceCents ?? null
 		},

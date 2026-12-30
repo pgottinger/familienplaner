@@ -61,6 +61,20 @@ export function balanceCleared(shown: BalanceValues): boolean {
 	return !!shown.loaded && shown.balance.trim() === '';
 }
 
+/**
+ * Tag, mit dem eine Zeile gespeichert wird (Issue #224): Ein gespeicherter Stand behält seinen
+ * Tag, solange sein Betrag gleich bleibt; neue und geänderte Beträge bekommen den Stichtag.
+ */
+export function balanceDate(
+	shown: BalanceValues,
+	server: BalanceValues,
+	savedDate: string | null,
+	entryDate: string
+): string {
+	const same = shown.balance.trim() === server.balance || balanceCleared(shown);
+	return savedDate && same ? savedDate : entryDate;
+}
+
 /** Meldung nach dem Speichern. */
 export function savedBalancesMessage(saved: number): string {
 	if (saved === 0) return 'Nichts geändert.';

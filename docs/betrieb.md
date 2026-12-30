@@ -151,6 +151,8 @@ Danach die App am Handy öffnen und kurz prüfen. Neue Migrationen laufen beim S
 
 **Release-Notiz Vertragsdaten (Issue #185, Migration `0035_vertragsdaten`):** Additiv: Spalten `provider` und `contract_number` in `fin_plan_item`, `power_of_attorney` in `fin_account`, alle zunächst leer. **Nach dem Update:** Anbieter und Nummern in der geltenden Version eintragen (gibt es schon eine Version für das nächste Jahr, auch dort), Vollmachten unter Konten → Bearbeiten. Nach einem Zurückrollen ohne Datenbank bleiben die Angaben erhalten; Versionen, die der alte Code kopiert, haben sie nicht.
 
+**Release-Notiz Stichtag der Stände (Issue #224, Migration `0036_staende_stichtag`):** Additiv: Spalte `date` in `fin_balance`, zunächst leer = Monatsletzter; bestehende Stände rechnen unverändert. **Nach dem Update:** Stände, die mitten im Monat abgelesen wurden, auf der Seite des Monats mit dem richtigen Stichtag versehen, vor allem im laufenden Monat. Nach einem Zurückrollen ohne Datenbank rechnet der alte Code wieder mit dem Monatsletzten; ändert er einen Stand, bleibt dessen alter Stichtag stehen und ist nach dem nächsten Update zu prüfen.
+
 ### Von Hand zurückrollen
 
 Fällt ein Fehler erst später auf (die App ist gesund, aber eine Funktion falsch):

@@ -10,7 +10,7 @@
 	import { live } from '#lib/live.svelte.ts';
 	import { ACCOUNT_GROUPS, groupAccounts } from '#lib/finance/accounts.ts';
 	import { formatEuro } from '#lib/finance/money.ts';
-	import { monthLabel, monthShort } from '#lib/finance/months.ts';
+	import { asOfLabel, asOfText } from '#lib/finance/months.ts';
 	import { formatTenthsPct } from '#lib/finance/savings.ts';
 	import type { PageProps } from './$types';
 
@@ -84,9 +84,9 @@
 				>
 					{whole(a.latest.cents)}
 				</span>
-				{#if a.archived || a.latest.month !== data.latestMonth}
+				{#if a.archived || a.latest.date !== data.latestDate}
 					<span class="block text-sm text-slate-600 dark:text-slate-400">
-						Stand {monthShort(a.latest.month)}
+						Stand {asOfLabel(a.latest.date)}
 					</span>
 				{/if}
 			</span>
@@ -101,10 +101,10 @@
 <div class="space-y-4">
 	<FinanzTabs active="konten" />
 	<div class="flex flex-wrap items-end justify-between gap-3">
-		{#if data.latestMonth}
+		{#if data.latestDate}
 			<div>
 				<h2 class="text-sm text-slate-600 dark:text-slate-400">
-					Vermögen · {data.mixedMonths ? 'letzte Stände' : `Ende ${monthLabel(data.latestMonth)}`}
+					Vermögen · {data.mixedDates ? 'letzte Stände' : asOfText(data.latestDate)}
 				</h2>
 				<p
 					class={[

@@ -21,6 +21,7 @@ import {
 	sectionAt,
 	targetAt,
 	targetCurve,
+	targetOn,
 	targetStatus,
 	yearlyTax,
 	type SavingsSection,
@@ -435,6 +436,50 @@ describe('Fortschreibung vom Stand und bisherige Rendite', () => {
 		// Verdreifacht in vier Monaten: weit über ± 50 % p. a.
 		const wild = [...one, { month: '2026-05', balanceCents: 3_000_000, contributionCents: null }];
 		expect(historicReturn(wild, [])).toBeNull();
+	});
+});
+
+describe('Stichtag mitten im Monat (Issue #224)', () => {
+	const flat = section({ fromMonth: '2026-11', startCents: 1_200_000, rateCents: 60_000 });
+	const plan = [{ ...flat, returnMilliPct: 5000 }];
+
+	it('Soll am Stichtag: Rate ab Monatsanfang, Zins nach Tagen, am Monatsletzten das Monatssoll', () => {
+		const curve = targetCurve(plan, '2026-11');
+		// 12.600 € × 5 % ÷ 12 = 52,50 € im November.
+		expect(targetOn(curve, '2026-11-10')).toBe(1_261_750);
+		expect(targetOn(curve, '2026-11-30')).toBe(targetAt(curve, '2026-11'));
+		expect(targetOn(curve, '2026-10-31')).toBeNull();
+	});
+
+	it('Steuer im Dezember zählt erst am Monatsletzten', () => {
+		const tax: TaxSettings = { allowanceCents: 0, partialExemptionBp: 0, churchTaxBp: 0 };
+		const curve = targetCurve(plan, '2026-12', undefined, tax);
+		const { cents, tax: paid } = curve.at(-1)!;
+		expect(paid).toBeGreaterThan(0);
+		expect(targetOn(curve, '2026-12-30')!).toBeGreaterThan(cents);
+		expect(targetOn(curve, '2026-12-31')).toBe(cents);
+	});
+
+	it('Fortschreibung verzinst erst die restlichen Tage des Monats', () => {
+		const curve = targetCurve(plan, '2027-03');
+		const from = { month: '2026-11', date: '2026-11-10', cents: targetOn(curve, '2026-11-10')! };
+		const end = projectCurve(plan, from, '2027-03').at(-1)!.cents;
+		// Genau im Soll gestartet: am Ende wieder das Soll (bis auf Zins auf den Zins des Monats).
+		expect(Math.abs(end - targetAt(curve, '2027-03')!)).toBeLessThanOrEqual(10);
+	});
+
+	it('bisherige Rendite rechnet mit den Tagen, nicht mit ganzen Monaten', () => {
+		const balance = (date: string, balanceCents: number) => ({
+			month: date.slice(0, 7),
+			date,
+			balanceCents,
+			contributionCents: null
+		});
+		const curve = targetCurve(plan, '2027-11');
+		const at = (date: string) => balance(date, targetOn(curve, date)!);
+		expect(historicReturn([at('2026-11-10'), at('2027-11-20')], plan)).toBe(5000);
+		expect(historicReturn([at('2026-11-10'), at('2027-02-09')], plan)).toBeNull();
+		expect(historicReturn([at('2026-11-10'), at('2027-02-10')], plan)).not.toBeNull();
 	});
 });
 

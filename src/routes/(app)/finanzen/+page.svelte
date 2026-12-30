@@ -8,7 +8,7 @@
 	import FinanzTabs from '#lib/components/finance/FinanzTabs.svelte';
 	import { live } from '#lib/live.svelte.ts';
 	import { formatEuro } from '#lib/finance/money.ts';
-	import { dayLabel, monthLabel, monthShort } from '#lib/finance/months.ts';
+	import { dayLabel, asOfText, monthLabel, monthShort } from '#lib/finance/months.ts';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
@@ -222,13 +222,11 @@
 				extra: cascade.perAccount.map((a) => `${a.name} ${whole(a.free)}`)
 			})}
 		{/if}
-		{#if data.savings.latestMonth}
+		{#if data.savings.latestDate}
 			{@render kpi({
 				label: 'Vermögen',
 				cents: data.savings.totalCents,
-				detail: data.savings.mixedMonths
-					? 'letzte Stände'
-					: `Ende ${monthLabel(data.savings.latestMonth)}`,
+				detail: data.savings.mixedDates ? 'letzte Stände' : asOfText(data.savings.latestDate),
 				href: accountsHref
 			})}
 		{/if}
