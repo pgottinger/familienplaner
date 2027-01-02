@@ -125,7 +125,7 @@ Abhängigkeiten zeigen nur nach unten: Routen kennen Fachmodule, Fachmodule kenn
 | Pfad | Inhalt |
 | --- | --- |
 | `src/hooks.server.ts` | Start des Kalender-Abgleichs und des Aufräumens der Anhänge (`init`), Demo oder echte Daten (Issue #222), Sitzung und Familiengerät prüfen, zentrale Zugriffsregeln, Darstellung ins HTML, `cache-control` |
-| `src/env.ts` | Umgebungsvariablen (`DATABASE_URL`, `MIGRATIONS_DIR`, `ORIGIN`); Einstellungen wie der Google Kalender stehen in der Datenbank (`app_setting`) |
+| `src/env.ts` | Umgebungsvariablen (`DATABASE_URL`, `MIGRATIONS_DIR`, `ORIGIN`, `APP_REVISION`); Einstellungen wie der Google Kalender stehen in der Datenbank (`app_setting`) |
 | `src/app.d.ts` | `App.Locals` (`person`, `sessionId`, `device`, `actor`, `demo`) und `CurrentPerson` |
 | `src/routes/(app)/` | alle geschützten Seiten; das Layout leitet ohne Anmeldung auf `/login` um |
 | `src/routes/api/` | `events` (Server-Sent Events), `einkauf/sync` (Offline-Abgleich), `sitzung` (Touch der Sitzung am Familiengerät, #94), `finanzen/export` (Excel-Export, nur Eltern), `anhaenge/[id]` (Foto eines Anhangs, Issue #67) |
@@ -168,6 +168,7 @@ Abhängigkeiten zeigen nur nach unten: Routen kennen Fachmodule, Fachmodule kenn
 | `stats` | gemeinsame Hilfen für Statistik-Zeiträume | `common.ts` |
 | `status` | Statusseite (Issue #125): Prüfungen wie `scripts/status.sh` im Container, Stand vom Pi aus `host-status.json` | `index.ts` |
 | `demo` | Demo-Modus (Issue #222): Beispieldaten relativ zu heute, Kalender-Ersatz im Speicher, Lebenszyklus der Demo; die Beispieldaten nutzen auch die Screenshots der Website | `seed.ts`, `events.ts`, `season.ts`, `calendar.ts`, `service.ts`, `index.ts` |
+| `about.ts` | Version der App aus `package.json` und Commit des Images für „Über die App“ | – |
 | `events.ts` | Ereignis-Bus für den Live-Abgleich, einer für die echten Daten und einer für die Demo | – |
 | `db` | Verbindung, Pragmas, Migrationen beim Start, Schema, In-Memory-Datenbank für Tests | `index.ts`, `context.ts`, `schema.ts`, `test-db.ts` |
 
@@ -683,7 +684,7 @@ flowchart TB
 - **Build:** `vite build` mit `@sveltejs/adapter-node` nach `build/`; der Service Worker wird von SvelteKit mitgebaut und hat ein eigenes `tsconfig`.
 - **Typen und Stil:** `npm run check` (svelte-check und Service Worker), `npm run lint` (Prettier und ESLint).
 - **Tests:** Vitest mit Spec-Dateien neben dem Code; Fachmodule laufen gegen eine In-Memory-SQLite mit allen Migrationen (`createTestDb()`), Google wird über austauschbare Funktionen ersetzt. Dazu ein Smoke-Test gegen den Produktions-Build (`scripts/smoke-test.mjs`). Testebenen, Regeln und Abdeckungsziele: [Qualität und Tests](qualitaet.md).
-- **CI** (`.github/workflows/ci.yml`) für Pull Requests und `main`: Job „Lint, Typen, Tests, Build“ (mit Testabdeckung, Smoke-Test und Qualitätsbericht in der Zusammenfassung des Laufs) und Job „Docker-Image“ (arm64 und amd64 über QEMU, ohne Push). Das Repository nutzt das SHA-256-Objektformat, deshalb holt die CI den Code von Hand statt mit `actions/checkout`.
+- **CI** (`.github/workflows/ci.yml`) für Pull Requests und `main`: Job „Lint, Typen, Tests, Build“ (mit Testabdeckung, Smoke-Test und Qualitätsbericht in der Zusammenfassung des Laufs) und Job „Docker-Image“ (arm64 und amd64 über QEMU, ohne Push). Das Repository nutzt das SHA-256-Objektformat, deshalb holt die CI den Code von Hand statt mit `actions/checkout`. Auf `main` legt der Job „Release“ bei einer neuen Version in `package.json` Tag und GitHub-Release an ([Versionen und Releases](betrieb.md#versionen-und-releases)).
 - **Abhängigkeiten:** Dependabot (`.github/dependabot.yml`) wöchentlich für npm und GitHub Actions.
 
 ## 14. Architekturentscheidungen

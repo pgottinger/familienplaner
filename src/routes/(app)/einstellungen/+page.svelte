@@ -59,6 +59,12 @@
 						? '1 Punkt braucht Aufmerksamkeit'
 						: `${data.statusWarnings} Punkte brauchen Aufmerksamkeit`,
 			warn: data.statusWarnings > 0
+		},
+		{
+			href: resolve('/(app)/einstellungen/ueber'),
+			icon: 'info',
+			title: 'Über die App',
+			detail: `Version ${data.version}`
 		}
 	]);
 </script>

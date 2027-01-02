@@ -211,6 +211,8 @@ Einträge in `.env`:
 
 Den Google Kalender richtet ein Admin in der App ein (Schritt 8), nicht über `.env`.
 
+`APP_REVISION` (Commit für „Über die App“) setzt `scripts/update.sh` beim Bauen; auch das gehört nicht in `.env`. Nach dem ersten Bauen von Hand steht dort nur die Version.
+
 `DATABASE_URL` (Pfad der SQLite-Datei) ist im Image auf `/data/familienplaner.db` gesetzt und gehört **nicht** in `.env` – ein Wert dort würde den Pfad im Container überschreiben. Ein Geheimnis für Sitzungen ist nicht nötig; Logins nutzen zufällige Tokens in der Datenbank.
 
 Die App lauscht nur auf `127.0.0.1:3000`; direkt im Heimnetz ist sie absichtlich nicht erreichbar. Docker-Logs sind auf 3 × 10 MB begrenzt.

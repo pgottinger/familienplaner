@@ -262,7 +262,7 @@ Akteur: jemand, dem ein Elternteil die Demo zeigt, oder ein Kind an einem Gerät
 | STRIDE | Bedrohung | Bewertung |
 | --- | --- | --- |
 | T | Kompromittiertes npm-Paket | ✅ eine Laufzeit-Abhängigkeit, Lockfile, `npm ci`, `allowScripts`, `--ignore-scripts` im Image, Dependabot-Wartezeit, `npm audit` |
-| T | Verschobener Action-Tag | ✅ Actions per Commit-SHA, Anbieter-Allowlist, `permissions: contents: read` |
+| T | Verschobener Action-Tag | ✅ Actions per Commit-SHA, Anbieter-Allowlist, `permissions: contents: read` (Ausnahme: Job „Release“, führt keinen Code aus dem Repository aus) |
 | I | Geheimnisse in CI oder Repository | ✅ keine Repository-Secrets, Geheimnissuche in jeder CI |
 | T | Manipulierter Stand auf `main` wird auf dem Pi gebaut | ➖ kein Branch-Schutz, keine Signaturprüfung in `update.sh` (siehe [sicherheit.md, Abschnitt 6](sicherheit.md#6-github-repository)) |
 | T | Basis-Image ändert sich | ➖ schwebende Tags bewusst (Sicherheitsupdates), offizielle Images |

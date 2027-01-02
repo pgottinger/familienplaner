@@ -103,7 +103,8 @@ revision=""
 image_created=""
 [ "$DOCKER_OK" = true ] && revision=$(dk inspect -f '{{index .Config.Labels "org.opencontainers.image.revision"}}' "$SERVICE" 2>/dev/null || true)
 [ "$DOCKER_OK" = true ] && image_created=$(dk image inspect -f '{{.Created}}' familienplaner:latest 2>/dev/null || true)
-info "Version" "Code $(git log -1 --format='%h %s' 2>/dev/null), im Container ${revision:-unbekannt}"
+app_version=$(sed -n 's/^[[:space:]]*"version": "\(.*\)".*/\1/p' package.json 2>/dev/null | head -n 1)
+info "Version" "${app_version:-unbekannt}, Code $(git log -1 --format='%h %s' 2>/dev/null), im Container ${revision:-unbekannt}"
 if git fetch --quiet origin main 2>/dev/null; then
 	behind=$(git rev-list --count HEAD..origin/main)
 	if [ "$behind" -gt 0 ]; then

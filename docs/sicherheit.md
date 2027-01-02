@@ -212,7 +212,7 @@ Die Schritte stehen in der [Einrichtung](setup.md); hier die Grundsätze.
 ### GitHub Actions
 
 - Fremde Actions sind auf einen **Commit-SHA festgelegt** (Version als Kommentar); Dependabot aktualisiert beides.
-- Das `GITHUB_TOKEN` hat nur Leserechte (`permissions: contents: read`), Workflows dürfen keine PRs freigeben. Einzige Ausnahme: der Veröffentlichungs-Job in `pages.yml` bekommt `pages: write` und `id-token: write` (nur dieser Job, nur auf `main`).
+- Das `GITHUB_TOKEN` hat nur Leserechte (`permissions: contents: read`), Workflows dürfen keine PRs freigeben. Zwei Ausnahmen: der Job „Release“ in `ci.yml` bekommt `contents: write` (nur auf `main`, ohne Code aus dem Repository auszuführen), der Veröffentlichungs-Job in `pages.yml` bekommt `pages: write` und `id-token: write` (nur dieser Job, nur auf `main`).
 - Keine Repository-Secrets; die CI braucht keine. Kein `pull_request_target`, keine Ausführung von Code aus Forks.
 
 ### Geheimnisse

@@ -30,6 +30,8 @@ Migrationen werden beim Start der App automatisch angewendet (`src/lib/server/db
 
 Qualitätsziele, Testebenen, Regeln für Tests und die **Definition of Done** stehen in `docs/qualitaet.md` – vor jedem Feature und jeder Fehlerbehebung lesen und befolgen. Kurz: Fachlogik bekommt Unit- oder Modultests (`createTestDb()`, feste Zeitpunkte, Testnamen als deutscher Satz), Fehlerbehebungen einen Regressionstest, neue Endpunkte oder Zugriffsregeln eine Prüfung im Smoke-Test (`scripts/smoke-test.mjs`). Mindestwerte der Testabdeckung nie senken.
 
+**Version:** Jeder PR, der die App ändert, erhöht die Version mit `npm version minor|patch --no-git-tag-version` (`major`, wenn das Update Handarbeit auf dem Pi braucht). Tag und GitHub-Release legt die CI auf `main` an; der PR-Titel wird zur Zeile im Release. Regeln: `docs/betrieb.md`, „Versionen und Releases“.
+
 ## Sicherheit
 
 Schutzbedarf, Maßnahmen und die **Sicherheitsregeln für neue Features** stehen in `docs/sicherheit.md` – Teil der Definition of Done. Kurz: Seiten unter `(app)`, Endpunkte unter `/api` (zentrale Anmeldeprüfung), Admin-Funktionen mit `requireAdmin()` in `load` und Action, kein `{@html}`, keine fremden Quellen (CSP), neue Abhängigkeiten nur nach Prüfliste, Actions per Commit-SHA, nie Geheimnisse einchecken (`npm run check:secrets`).
