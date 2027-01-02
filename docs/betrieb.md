@@ -158,6 +158,21 @@ Danach die App am Handy öffnen und kurz prüfen. Neue Migrationen laufen beim S
 
 **Release-Notiz Einkommensteuer (Issue #219, Migration `0037_einkommensteuer`):** Additiv: Spalte `tax_relevant` in `fin_plan_item`, zunächst aus. **Nach dem Update:** unter Finanzen → Plan → Einkommensteuer → Posten auswählen die relevanten Posten markieren (gibt es schon eine Version für das nächste Jahr, auch dort). Nach einem Zurückrollen ohne Datenbank bleiben die Haken erhalten; Versionen, die der alte Code kopiert, haben sie nicht.
 
+### Versionen und Releases
+
+Die Version steht in `package.json` und folgt SemVer, bezogen auf den Betrieb der App:
+
+| Stelle | steigt, wenn | Beispiel |
+| --- | --- | --- |
+| Major (`2.0.0`) | das Update Handarbeit auf dem Pi braucht | neue Pflichtangabe in `.env`, Umbau der Docker-Konfiguration |
+| Minor (`1.1.0`) | es neue Funktionen oder sichtbare Änderungen gibt | neuer Bereich, neue Seite |
+| Patch (`1.0.1`) | nur etwas korrigiert wird | Fehlerbehebung, Abhängigkeiten, Texte |
+
+- **Erhöhen:** im Pull Request mit `npm version minor --no-git-tag-version` (bzw. `major`, `patch`); das ändert `package.json` und `package-lock.json`. Nicht nötig, wenn sich an der App nichts ändert (nur Doku, CI, Website), und bei Pull Requests von Dependabot: Sie stehen in der Liste des nächsten Releases.
+- **Release:** Landet eine neue Version auf `main`, legt die CI nach grünen Prüfungen den Tag `v1.1.0` und ein GitHub-Release an. Die Liste der Änderungen besteht aus den Titeln der Pull Requests – sie sollen also verständlich sein. Bei einem Major-Release die Handarbeit von Hand im Release ergänzen.
+- **Anzeige:** Einstellungen → Über die App zeigt Version und Commit des Images, `scripts/status.sh` beides unter „Version“. Zwei parallele Pull Requests können dieselbe Nummer tragen; eindeutig ist der Commit.
+- Der Pi folgt weiter `main`, nicht den Releases.
+
 ### Von Hand zurückrollen
 
 Fällt ein Fehler erst später auf (die App ist gesund, aber eine Funktion falsch):

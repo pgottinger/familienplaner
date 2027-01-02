@@ -140,3 +140,39 @@ jobs:
         run: |
           if [ "${{ job.status }}" = "success" ]; then r="✅ gebaut"; else r="❌ fehlgeschlagen"; fi
           printf '## Docker-Image\n\n| Plattformen | Ergebnis |\n| --- | --- |\n| linux/arm64, linux/amd64 | %s |\n' "$r" >> "$GITHUB_STEP_SUMMARY"
+
+  # Neue Version in package.json auf main → Tag und GitHub-Release (docs/betrieb.md,
+  # „Versionen und Releases“). Als einziger Job hier mit Schreibrecht; er holt deshalb
+  # keinen Code und führt keinen aus, sondern liest nur die Versionsnummer.
+  release:
+    name: Release
+    needs: [check, docker]
+    if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Tag und Release anlegen, falls die Version neu ist
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          version=$(gh api -H 'Accept: application/vnd.github.raw+json' "repos/$GH_REPO/contents/package.json?ref=$GITHUB_SHA" | jq -r .version)
+          if ! [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::Keine gültige Version in package.json: $version"
+            exit 1
+          fi
+          tags=$(gh api --paginate "repos/$GH_REPO/git/matching-refs/tags/v" --jq '.[].ref')
+          if grep -qxF "refs/tags/v$version" <<< "$tags"; then
+            echo "Version $version gibt es schon – kein neues Release." | tee -a "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          if [ -z "$tags" ]; then
+            # Ohne Vorgänger stünden in der Liste alle Pull Requests seit Projektbeginn.
+            notes=(--notes "Erste Version mit Nummer. Was die App kann, steht im README.")
+          else
+            notes=(--generate-notes)
+          fi
+          gh release create "v$version" --target "$GITHUB_SHA" --title "Version $version" "${notes[@]}"
+          echo "Release v$version angelegt." >> "$GITHUB_STEP_SUMMARY"

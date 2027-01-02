@@ -13,5 +13,10 @@ export const variables = defineEnvVars({
 		description:
 			'Öffentliche Adresse der App (auch vom Node-Adapter gelesen). Ohne sie gibt es keine Push-Benachrichtigungen.',
 		schema: (value) => value || ''
+	},
+	APP_REVISION: {
+		description:
+			'Commit des Images, setzt scripts/update.sh beim Bauen (Dockerfile). Gehört nicht in .env.',
+		schema: (value) => value || ''
 	}
 });

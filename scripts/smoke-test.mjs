@@ -13,7 +13,15 @@
  * Keine Abhängigkeiten außer Node 24.
  */
 import { spawn } from 'node:child_process';
-import { mkdtempSync, mkdirSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import {
+	mkdtempSync,
+	mkdirSync,
+	readdirSync,
+	readFileSync,
+	rmSync,
+	statSync,
+	writeFileSync
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, relative, sep } from 'node:path';
 
@@ -131,6 +139,8 @@ const server = spawn(process.execPath, ['build'], {
 		PORT: String(PORT),
 		HOST: '127.0.0.1',
 		ORIGIN: BASE,
+		// Wie im Dockerfile: Commit des Images für „Über die App“.
+		APP_REVISION: 'abc1234',
 		DATABASE_URL: join(tmp, 'smoke.db'),
 		// Wie im Dockerfile: Platz für Foto-Uploads (Issue #67).
 		BODY_SIZE_LIMIT: '6M',
@@ -405,6 +415,12 @@ try {
 		const html = await res.text();
 		expect(html.includes('Smoke &lt;b>kein&lt;/b> Lauf'), 'Punkt vom Pi fehlt oder nicht maskiert');
 		expect(html.includes('Datenbank'), 'Punkt der App fehlt');
+	});
+
+	await check('Ablauf', '„Über die App“ zeigt Version und Commit', async () => {
+		const { version } = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8'));
+		const html = await (await request('/einstellungen/ueber')).text();
+		expect(html.includes(`Version ${version} (abc1234)`), 'Version fehlt');
 	});
 
 	// --- Änderung und Live-Abgleich ---
@@ -694,7 +710,8 @@ try {
 		['POST', '/einstellungen/kalender?/remove'],
 		['GET', '/einstellungen/anhaenge'],
 		['POST', '/einstellungen/anhaenge?/save'],
-		['GET', '/einstellungen/status']
+		['GET', '/einstellungen/status'],
+		['GET', '/einstellungen/ueber']
 	]) {
 		await check('Sicherheit', `Ohne Admin-Rechte: ${method} ${path} → 403`, async () => {
 			expect(childId, 'keine Person ohne Admin-Rechte');

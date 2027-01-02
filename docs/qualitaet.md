@@ -208,6 +208,7 @@ Die CI (`.github/workflows/ci.yml`) läuft für jeden Pull Request gegen `main` 
 | --- | --- |
 | **Lint, Typen, Tests, Build** | Abhängigkeiten → Geheimnissuche → `npm audit` → Formatierung und Lint → Typprüfung → Unit- und Modultests mit Abdeckung → Produktions-Build → Smoke-Test → Qualitätsbericht |
 | **Docker-Image** | Image für arm64 und amd64 bauen (ohne Push) → Zusammenfassung |
+| **Release** | nur auf `main` nach beiden anderen: bei neuer Version in `package.json` Tag und GitHub-Release anlegen ([Versionen und Releases](betrieb.md#versionen-und-releases)) |
 
 Alle Prüfschritte laufen auch dann, wenn ein vorheriger fehlschlägt; rot wird der Job trotzdem. So zeigt der Bericht immer das vollständige Bild.
 
@@ -260,6 +261,7 @@ Eine Änderung ist fertig, wenn alle zutreffenden Punkte erfüllt sind. Diese Li
 
 - [ ] Hilfe in `src/lib/help/` ergänzt bzw. angepasst.
 - [ ] README (Funktionen), [Architektur](architektur.md) und – bei Betriebsänderungen – [Einrichtung](setup.md) aktuell.
+- [ ] Version in `package.json` erhöht, wenn sich die App ändert ([Versionen und Releases](betrieb.md#versionen-und-releases)); der Titel des Pull Requests taugt als Zeile im Release.
 - [ ] `npm run lint`, `npm run check`, `npm run test:coverage` lokal grün.
 - [ ] Pull Request gegen `main` mit `Closes #<issue>`; Merge erst, wenn beide CI-Jobs grün sind und der Qualitätsbericht kein ❌ zeigt.
 

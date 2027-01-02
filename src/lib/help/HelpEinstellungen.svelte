@@ -181,6 +181,17 @@
 			ein neuer Lauf von <code>status.sh</code>.
 		</li>
 	</ul>
+{:else if key === 'ueber'}
+	<p>Welche Version läuft und wo es mehr über die App gibt.</p>
+	<ul>
+		<li>
+			<strong>Version</strong>, z. B. 1.2.0: Die erste Zahl steigt, wenn ein Update Handarbeit auf
+			dem Pi braucht, die zweite bei neuen Funktionen, die dritte bei Korrekturen. In Klammern steht
+			der genaue Stand des Codes.
+		</li>
+		<li><strong>Änderungen</strong> zeigt auf GitHub, was in welcher Version neu ist.</li>
+		<li>Ob es ein Update gibt, steht unter <strong>Status</strong>.</li>
+	</ul>
 {:else if key === 'konto'}
 	<p>Deine persönlichen Einstellungen.</p>
 	<ul>

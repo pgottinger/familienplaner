@@ -356,6 +356,7 @@ export const HELP_TOPICS: Record<string, HelpTopic> = {
 		title: 'Anhänge'
 	},
 	'/(app)/einstellungen/status': { area: 'einstellungen', key: 'status', title: 'Status' },
+	'/(app)/einstellungen/ueber': { area: 'einstellungen', key: 'ueber', title: 'Über die App' },
 
 	'/(app)/konto': { area: 'einstellungen', key: 'konto', title: 'Mein Konto' }
 };
