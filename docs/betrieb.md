@@ -73,6 +73,7 @@ Auf demselben Pi laufen weitere Dienste (Pi-hole, Home Assistant, evcc, Portaine
 | wöchentlich (Mo) | Zertifikat für den Heimnetz-Zugang erneuern | Cron, `scripts/lan-cert.sh` | ✅ |
 | wöchentlich (Mo) | Dependabot-PRs prüfen und mergen | GitHub, nach [Qualität](qualitaet.md#9-checklisten-für-typische-änderungen) | – |
 | nach jedem Merge, mindestens monatlich | Update einspielen, auch das Basis-Image | `scripts/update.sh` bzw. `scripts/update.sh --rebuild` | – |
+| wöchentlich (Mo) | Image mit aktuellem Basis-Image neu bauen und nach ghcr.io hochladen | GitHub Actions (`ci.yml`, Zeitplan); von Hand: Actions → CI → „Run workflow“ | ✅ |
 | monatlich | Status ansehen, Caddy-Image aktualisieren | `scripts/status.sh`; `sudo docker compose pull caddy && sudo docker compose up -d` | – |
 | halbjährlich | Wiederherstellung üben, Geräte prüfen | [Abschnitt 6](#wiederherstellung-üben); Tailscale-Geräteliste, Familiengeräte in der App, Zugriffsregeln | – |
 | jährlich | Konzepte und GitHub-Einstellungen prüfen, Node-Version planen | [Sicherheitskonzept](sicherheit.md#6-github-repository), [Abschnitt 8](#8-kapazität-und-lebenszyklus) | – |
@@ -89,8 +90,9 @@ Die manuellen Termine am besten als wiederkehrende Termine in den Familienkalend
 ```mermaid
 flowchart LR
     pr["Pull Request<br/>CI grün"] --> main["main auf GitHub"]
-    main --> upd["Pi: scripts/update.sh"]
-    upd --> build["Bauen mit<br/>aktuellem Basis-Image"]
+    main --> ci["CI: prüfen, Image bauen,<br/>nach ghcr.io hochladen"]
+    ci --> upd["Pi: scripts/update.sh"]
+    upd --> build["Image zum Commit<br/>laden"]
     build --> backup["App anhalten,<br/>DB sichern nach backups/"]
     backup --> start["Starten,<br/>/healthz abwarten"]
     start -- "gesund" --> ok["fertig,<br/>am Handy prüfen"]
@@ -112,13 +114,15 @@ scripts/update.sh --rebuild   # ohne neuen Code: Sicherheitsupdates des Basis-Im
 Das Skript
 
 1. prüft Voraussetzungen und den Arbeitsstand, holt `origin/main` und zeigt die neuen Commits,
-2. merkt sich das laufende Image als `familienplaner:vorher`,
-3. aktualisiert den Code (nur Fast-Forward) und baut mit `--pull` (aktuelles `node:24-slim`) – die bisherige Version läuft währenddessen weiter,
+2. lädt das fertige Image zu genau diesem Commit von `ghcr.io/pgottinger/familienplaner` – die bisherige Version läuft währenddessen weiter,
+3. merkt sich das laufende Image als `familienplaner:vorher` und aktualisiert den Code (nur Fast-Forward),
 4. hält die App an und sichert die Datenbank nach `backups/` (geprüft mit `integrity_check`, die letzten 10 bleiben),
 5. startet die neue Version und wartet bis zu 2 Minuten auf `/healthz`,
-6. **rollt automatisch zurück**, wenn die App nicht gesund wird: alter Code, altes Image, Datenbank aus der Sicherung. Ein fehlgeschlagener Build ändert nichts an der laufenden Version; schlägt die Sicherung fehl, startet wieder die bisherige Version.
+6. **rollt automatisch zurück**, wenn die App nicht gesund wird: alter Code, altes Image, Datenbank aus der Sicherung. Ein Image, das sich nicht laden lässt, ändert nichts an der laufenden Version; schlägt die Sicherung fehl, startet wieder die bisherige Version.
 
-**Reihenfolge und Verlustfenster (Issue #110):** Gesichert wird erst nach dem Build und bei angehaltener App. Was während des Builds (auf dem Pi einige Minuten) geändert wird, steckt damit in der Sicherung und übersteht ein Zurückrollen. Die App wird angehalten, weil die Sicherung sonst nur der Stand einige Sekunden vor dem Neustart wäre – Änderungen dazwischen gingen beim Zurückrollen verloren; angehalten wird der Container beim Neustart ohnehin, die Auszeit wächst nur um die Sicherung selbst (wenige Sekunden). Verloren gehen beim Zurückrollen nur noch Änderungen, die die **neue Version** zwischen Start und Zurückrollen angenommen hat (höchstens die 2 Minuten bis zum Abbruch, praktisch nichts, weil sie nicht gesund ist). Während der Auszeit schlagen Anfragen fehl; der Einkauf hält Änderungen offline fest und überträgt sie später.
+**Reihenfolge und Verlustfenster (Issue #110):** Gesichert wird erst nach dem Laden des Images und bei angehaltener App. Was währenddessen geändert wird, steckt damit in der Sicherung und übersteht ein Zurückrollen. Die App wird angehalten, weil die Sicherung sonst nur der Stand einige Sekunden vor dem Neustart wäre – Änderungen dazwischen gingen beim Zurückrollen verloren; angehalten wird der Container beim Neustart ohnehin, die Auszeit wächst nur um die Sicherung selbst (wenige Sekunden). Verloren gehen beim Zurückrollen nur noch Änderungen, die die **neue Version** zwischen Start und Zurückrollen angenommen hat (höchstens die 2 Minuten bis zum Abbruch, praktisch nichts, weil sie nicht gesund ist). Während der Auszeit schlagen Anfragen fehl; der Einkauf hält Änderungen offline fest und überträgt sie später.
+
+**Image:** Gebaut wird nicht mehr auf dem Pi, sondern in der CI (Job „Image veröffentlichen“, nur auf `main` und nur nach grünen Prüfungen). Direkt nach einem Merge gibt es das Image deshalb erst, wenn die CI durch ist; vorher bricht `update.sh` ab, ohne etwas zu ändern. Das Package auf GitHub muss **öffentlich** sein (einmalig: GitHub → Profil → Packages → familienplaner → Package settings → Change visibility), dann braucht der Pi keine Anmeldung. Das Image enthält nur den ohnehin öffentlichen Code, keine Daten und keine Geheimnisse.
 
 Danach die App am Handy öffnen und kurz prüfen. Neue Migrationen laufen beim Start automatisch.
 
@@ -305,6 +309,7 @@ Für Probleme bei der Einrichtung (DNS, Zertifikate, Tailscale) siehe [Fehlersuc
 | --- | --- | --- |
 | App nicht erreichbar | `scripts/status.sh`, `sudo docker compose ps`, `tailscale status` | `sudo docker compose up -d`; Logs lesen; Pi neu starten |
 | Container „unhealthy“ oder startet immer wieder | `sudo docker compose logs --tail 100 familienplaner` | nach einem Update: [von Hand zurückrollen](#von-hand-zurückrollen); bei Datenbankfehlern: [wiederherstellen](#datenbank-wiederherstellen) |
+| `scripts/update.sh` meldet „Image nicht ladbar“ | CI auf `main` (GitHub → Actions): läuft noch oder rot? `denied`/`unauthorized`: Package nicht öffentlich | CI abwarten bzw. reparieren, Package öffentlich schalten, dann erneut starten; die App läuft solange unverändert |
 | `scripts/update.sh` meldet „alter Stand läuft wieder“ | Logs in der Ausgabe | Fehler als Issue erfassen, im Code beheben |
 | `scripts/update.sh` meldet „alter Stand startet nicht“ | `sudo docker compose logs` | Datenbank aus `backups/` prüfen (`integrity_check`), sonst aus restic wiederherstellen |
 | `database is locked` im Log | läuft ein zweiter Prozess auf der Datei (z. B. `sqlite3` ohne `.backup`)? | anderen Zugriff beenden; die App wartet bis zu 5 s |

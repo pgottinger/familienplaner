@@ -208,6 +208,7 @@ Die CI (`.github/workflows/ci.yml`) läuft für jeden Pull Request gegen `main` 
 | --- | --- |
 | **Lint, Typen, Tests, Build** | Abhängigkeiten → Geheimnissuche → `npm audit` → Formatierung und Lint → Typprüfung → Unit- und Modultests mit Abdeckung → Produktions-Build → Smoke-Test → Qualitätsbericht |
 | **Docker-Image** | Image für arm64 und amd64 bauen (ohne Push) → Zusammenfassung |
+| **Image veröffentlichen** | nur auf `main` nach beiden anderen, dazu wöchentlich: Image nach ghcr.io hochladen, von dort lädt es der Pi ([Updates](betrieb.md#update)) |
 | **Release** | nur auf `main` nach beiden anderen: bei neuer Version in `package.json` Tag und GitHub-Release anlegen ([Versionen und Releases](betrieb.md#versionen-und-releases)) |
 
 Alle Prüfschritte laufen auch dann, wenn ein vorheriger fehlschlägt; rot wird der Job trotzdem. So zeigt der Bericht immer das vollständige Bild.

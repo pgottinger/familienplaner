@@ -211,7 +211,7 @@ Einträge in `.env`:
 
 Den Google Kalender richtet ein Admin in der App ein (Schritt 8), nicht über `.env`.
 
-`APP_REVISION` (Commit für „Über die App“) setzt `scripts/update.sh` beim Bauen; auch das gehört nicht in `.env`. Nach dem ersten Bauen von Hand steht dort nur die Version.
+`APP_REVISION` (Commit für „Über die App“) setzt die CI beim Bauen des Images; auch das gehört nicht in `.env`. Nach dem ersten Bauen von Hand steht dort nur die Version.
 
 `DATABASE_URL` (Pfad der SQLite-Datei) ist im Image auf `/data/familienplaner.db` gesetzt und gehört **nicht** in `.env` – ein Wert dort würde den Pfad im Container überschreiben. Ein Geheimnis für Sitzungen ist nicht nötig; Logins nutzen zufällige Tokens in der Datenbank.
 
@@ -533,7 +533,7 @@ Die Essensvorschläge laufen über einen eigenen API-Schlüssel und werden **nic
 
 ```bash
 cd ~/apps/familienplaner
-scripts/update.sh             # neuer Stand von main: bauen, sichern, starten, prüfen
+scripts/update.sh             # neuer Stand von main: Image laden, sichern, starten, prüfen
 scripts/update.sh --rebuild   # monatlich: Sicherheitsupdates des Basis-Images
 scripts/status.sh             # Betriebsstatus
 ```

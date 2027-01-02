@@ -30,7 +30,7 @@ RUN npm ci --omit=dev --ignore-scripts && npm cache clean --force
 # --- Laufzeit ---
 FROM ${NODE_IMAGE} AS runtime
 WORKDIR /app
-# Stand des Codes im Image (setzt scripts/update.sh), für scripts/status.sh und „Über die App“.
+# Stand des Codes im Image (setzt die CI), für scripts/status.sh und „Über die App“.
 ARG APP_REVISION=unbekannt
 LABEL org.opencontainers.image.revision=$APP_REVISION
 ENV APP_REVISION=$APP_REVISION

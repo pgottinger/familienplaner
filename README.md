@@ -270,7 +270,7 @@ sudo docker compose up -d --build
 sudo tailscale serve --bg 3000
 ```
 
-Updates einspielen: `scripts/update.sh` – baut, sichert die Datenbank, startet und rollt bei Problemen automatisch zurück ([Betriebskonzept](docs/betrieb.md)). Für den Zugriff im Heimnetz ohne Tailscale siehe [Schritt 5a](docs/setup.md#5a-zugriff-im-heimnetz-ohne-tailscale-optional).
+Updates einspielen: `scripts/update.sh` – lädt das fertige Image, sichert die Datenbank, startet und rollt bei Problemen automatisch zurück ([Betriebskonzept](docs/betrieb.md)). Für den Zugriff im Heimnetz ohne Tailscale siehe [Schritt 5a](docs/setup.md#5a-zugriff-im-heimnetz-ohne-tailscale-optional).
 
 ## Lizenz
 
