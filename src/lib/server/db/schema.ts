@@ -118,6 +118,45 @@ export const appSetting = sqliteTable('app_setting', {
 	updatedBy: text('updated_by').references(() => person.id, { onDelete: 'set null' })
 });
 
+/**
+ * Push-Anmeldung eines Geräts (Issue #234). Hängt an der Sitzung: Abmelden, PIN ändern oder
+ * „alle abmelden“ beenden auch die Benachrichtigungen. Adresse und Schlüssel vergibt der
+ * Browser; wer sie kennt (und den VAPID-Schlüssel hat), kann dem Gerät Nachrichten schicken –
+ * nie loggen. Höchstens eine je Sitzung.
+ */
+export const pushSubscription = sqliteTable('push_subscription', {
+	sessionId: text('session_id')
+		.primaryKey()
+		.references(() => session.id, { onDelete: 'cascade' }),
+	/** Adresse beim Push-Dienst von Apple, Google, Mozilla oder Microsoft. */
+	endpoint: text('endpoint').notNull().unique(),
+	/** Öffentlicher Schlüssel und Geheimnis des Geräts (base64url) zum Verschlüsseln. */
+	p256dh: text('p256dh').notNull(),
+	auth: text('auth').notNull(),
+	/**
+	 * Adresse der App (`ORIGIN`) beim Anmelden. Gesendet wird nur, wenn sie noch passt – sonst
+	 * bekämen echte Handys Nachrichten aus einer Kopie der Datenbank.
+	 */
+	origin: text('origin').notNull(),
+	createdAt: integer('created_at', { mode: 'timestamp_ms' }).notNull(),
+	lastSuccessAt: integer('last_success_at', { mode: 'timestamp_ms' }),
+	/** Fehler des letzten Versands (ohne Adresse), null = ok. */
+	lastError: text('last_error')
+});
+
+/** Welche Benachrichtigungen eine Person möchte (Issue #234); ohne Zeile gelten die Standards. */
+export const pushSetting = sqliteTable('push_setting', {
+	personId: text('person_id')
+		.primaryKey()
+		.references(() => person.id, { onDelete: 'cascade' }),
+	todoAssigned: integer('todo_assigned', { mode: 'boolean' }).notNull().default(true),
+	todoDue: integer('todo_due', { mode: 'boolean' }).notNull().default(true),
+	/** Uhrzeit der täglichen Erinnerung, "HH:MM" (Europe/Berlin). */
+	remindAt: text('remind_at').notNull().default('07:00'),
+	/** Tag der letzten Erinnerung ("YYYY-MM-DD"), damit sie nur einmal am Tag kommt. */
+	lastReminderDate: text('last_reminder_date')
+});
+
 export type Person = typeof person.$inferSelect;
 export type Device = typeof device.$inferSelect;
 export type Session = typeof session.$inferSelect;

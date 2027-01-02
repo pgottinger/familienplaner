@@ -124,14 +124,23 @@ export function addItem(
 	});
 }
 
-/** Ändert Titel, Notiz, Fälligkeit und Zuständige. */
-export function updateItem(db: Db, itemId: string, fields: ItemFields): void {
-	db.transaction((tx) => {
+/** Ändert Titel, Notiz, Fälligkeit und Zuständige; gibt die neu zuständigen Personen zurück. */
+export function updateItem(db: Db, itemId: string, fields: ItemFields): string[] {
+	return db.transaction((tx) => {
+		const before = new Set(
+			tx
+				.select({ id: todoItemAssignee.personId })
+				.from(todoItemAssignee)
+				.where(eq(todoItemAssignee.itemId, itemId))
+				.all()
+				.map((a) => a.id)
+		);
 		tx.update(todoItem)
 			.set({ title: fields.title, note: fields.note, dueDate: fields.dueDate })
 			.where(eq(todoItem.id, itemId))
 			.run();
 		setAssignees(tx, itemId, fields.assigneeIds);
+		return fields.assigneeIds.filter((id) => !before.has(id));
 	});
 }
 

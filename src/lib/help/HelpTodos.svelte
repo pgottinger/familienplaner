@@ -40,7 +40,8 @@
 		</li>
 		<li><strong>Fällig am</strong> leer lassen für ein Todo ohne Datum.</li>
 		<li>
-			<strong>Zuständig</strong> – die Personen, bei denen das Todo unter „Meine Todos“ erscheint.
+			<strong>Zuständig</strong> – die Personen, bei denen das Todo unter „Meine Todos“ erscheint. Wer
+			unter „Mein Konto“ Benachrichtigungen eingeschaltet hat, bekommt eine Nachricht.
 		</li>
 		<li>Über <strong>Liste</strong> verschiebst du das Todo in eine andere Liste.</li>
 		<li>

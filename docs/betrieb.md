@@ -42,6 +42,7 @@ Der Familienplaner ist ein Familiendienst auf einem Raspberry Pi, betrieben von 
 | Pi-hole, Caddy (optional) | Zugang im Heimnetz unter demselben Namen | Zertifikat wöchentlich per Cron (`scripts/lan-cert.sh`) |
 | NAS | Ziel des täglichen Backups (restic) | – |
 | Google Kalender | Quelle der Termine (Dienstkonto) | Schlüssel bei Bedarf tauschen |
+| Push-Dienste (Apple, Google, Mozilla, Microsoft) | Benachrichtigungen auf die Handys; der Pi braucht ausgehendes HTTPS zu `fcm.googleapis.com`, `*.push.apple.com`, `*.push.services.mozilla.com`, `*.notify.windows.com` | – |
 | GitHub | Code, CI, Dependabot | Updates wöchentlich prüfen |
 
 Auf demselben Pi laufen weitere Dienste (Pi-hole, Home Assistant, evcc, Portainer). Sie teilen sich Speicher, Rechenzeit und SD-Karte – der Familienplaner braucht im Betrieb etwa 50–100 MB Arbeitsspeicher und wenig Rechenzeit; Builds bei Updates sind kurz rechenintensiv.
@@ -63,6 +64,7 @@ Auf demselben Pi laufen weitere Dienste (Pi-hole, Home Assistant, evcc, Portaine
 | Wann | Was | Wie | Automatisch |
 | --- | --- | --- | --- |
 | alle 5 Minuten | Kalender abgleichen | App | ✅ |
+| jede Minute | Prüfen, ob eine Erinnerung an fällige Todos ansteht (Issue #234) | App (`push/service.ts`), Log `[push]` | ✅ |
 | täglich (5 Minuten nach dem Start, dann alle 24 Stunden) | Anhänge aufräumen: abgelaufene Fotos, gelöschte nach der Zeit für „Rückgängig“, verwaiste Dateien, Zeilen ohne Datei (Issue #67) | App (`attachments/cleanup.ts`), Log `[anhaenge]` | ✅ |
 | täglich 03:30 | Backup auf das NAS | Cron, [setup.md 7.2](setup.md#72-tägliches-backup-mit-restic) | ✅ |
 | täglich | Betriebsstatus prüfen, bei Warnung melden | Cron mit `scripts/status.sh --quiet` ([Abschnitt 5](#5-überwachung)) | ✅ (nach Einrichtung) |
@@ -186,11 +188,11 @@ Danach den Fehler als Issue erfassen und über einen normalen PR beheben; das n�
 scripts/status.sh
 ```
 
-prüft: App antwortet (`/healthz`), Container läuft und ist gesund, Neustarts, Code- und Image-Stand (neue Commits auf `main`, Image älter als 35 Tage), Größe der Datenbank, Anhänge (Anzahl und Platz, Warnung ab 1 GB, `ATTACHMENTS_WARN_MB`), Kalender-Abgleich (Fehler, älter als 30 Minuten), letztes Backup (älter als 26 Stunden oder Fehler im Log), Speicherplatz (ab 85 %), automatische Sicherheitsupdates des Betriebssystems (`unattended-upgrades` installiert und eingeschaltet), Ablauf des Heimnetz-Zertifikats (unter 14 Tagen). Warnungen erscheinen mit ⚠️ und einem Hinweis, was zu tun ist; das Skript endet dann mit 1.
+prüft: App antwortet (`/healthz`), Container läuft und ist gesund, Neustarts, Code- und Image-Stand (neue Commits auf `main`, Image älter als 35 Tage), Größe der Datenbank, Anhänge (Anzahl und Platz, Warnung ab 1 GB, `ATTACHMENTS_WARN_MB`), Kalender-Abgleich (Fehler, älter als 30 Minuten), Push-Benachrichtigungen (letzter Versand fehlgeschlagen), letztes Backup (älter als 26 Stunden oder Fehler im Log), Speicherplatz (ab 85 %), automatische Sicherheitsupdates des Betriebssystems (`unattended-upgrades` installiert und eingeschaltet), Ablauf des Heimnetz-Zertifikats (unter 14 Tagen). Warnungen erscheinen mit ⚠️ und einem Hinweis, was zu tun ist; das Skript endet dann mit 1.
 
 ### Statusseite in der App
 
-Dieselben Punkte zeigt die App Admins unter **Einstellungen → Status** (Issue #125), auch vom Handy aus. Was der Container selbst sieht, prüft die Seite bei jedem Öffnen: App (Laufzeit, Arbeitsspeicher), Größe der Datenbank, Kalender-Abgleich, Anhänge (Anzahl und Platz, Warnung ab 1 GB), Speicherplatz im Datenordner. Was nur auf dem Pi sichtbar ist (Container und Neustarts, Version und Updates, Alter des Images, Backup, automatische Sicherheitsupdates, Heimnetz-Zertifikat), schreibt `status.sh` bei **jedem** Lauf nach `data/host-status.json`; die Seite zeigt diesen Stand mit Zeitpunkt. Der Container bekommt dafür keine zusätzlichen Rechte (kein Docker-Socket, kein Zugriff auf Repo oder Logs). Ist der Stand älter als 26 Stunden, warnt die Seite – dann läuft der Status-Cron nicht. Kann `status.sh` die Datei nicht schreiben, warnt es selbst („Statusseite“). Die Übersicht der Einstellungen zeigt die Zahl der Warnungen.
+Dieselben Punkte zeigt die App Admins unter **Einstellungen → Status** (Issue #125), auch vom Handy aus. Was der Container selbst sieht, prüft die Seite bei jedem Öffnen: App (Laufzeit, Arbeitsspeicher), Größe der Datenbank, Kalender-Abgleich, Anhänge (Anzahl und Platz, Warnung ab 1 GB), Speicherplatz im Datenordner, Push-Benachrichtigungen. Was nur auf dem Pi sichtbar ist (Container und Neustarts, Version und Updates, Alter des Images, Backup, automatische Sicherheitsupdates, Heimnetz-Zertifikat), schreibt `status.sh` bei **jedem** Lauf nach `data/host-status.json`; die Seite zeigt diesen Stand mit Zeitpunkt. Der Container bekommt dafür keine zusätzlichen Rechte (kein Docker-Socket, kein Zugriff auf Repo oder Logs). Ist der Stand älter als 26 Stunden, warnt die Seite – dann läuft der Status-Cron nicht. Kann `status.sh` die Datei nicht schreiben, warnt es selbst („Statusseite“). Die Übersicht der Einstellungen zeigt die Zahl der Warnungen.
 
 ### Täglich automatisch
 
@@ -287,6 +289,7 @@ Für Probleme bei der Einrichtung (DNS, Zertifikate, Tailscale) siehe [Fehlersuc
 | Dateisystem plötzlich schreibgeschützt | `dmesg`, `mount \| grep ' / '` | SD-Karte stirbt: sofort Backup prüfen, Pi auf neuer Karte aufsetzen |
 | Speicher voll | `df -h`, `sudo docker system df` | `sudo docker image prune -a` (nicht laufende Images), alte Sicherungen in `backups/` löschen, Logs prüfen |
 | Kalender zeigt Fehler | Kalenderseite, `scripts/status.sh` | Fehlertext beachten: Freigabe des Kalenders, Schlüssel gültig?, Google erreichbar? |
+| Benachrichtigungen kommen nicht an, Status warnt bei „Push“ | „Testnachricht senden“ unter Mein Konto; Logs `[push]`; blockiert Pi-hole einen Push-Dienst? | Erlaubnis in den Einstellungen des Handys prüfen, unter Mein Konto aus- und wieder einschalten. „Auf diesem Gerät nicht verfügbar“: `ORIGIN` in `.env` prüfen |
 | Handy zeigt nach einem Update Fehler oder alte Seiten | – | App einmal schließen und neu öffnen bzw. Seite neu laden (Service Worker holt die neue Version) |
 | Offline-Änderungen kommen nicht an | Einkaufsliste zeigt wartende Änderungen | App mit Verbindung öffnen; abgemeldet? Neu anmelden (die Warteschlange bleibt erhalten) |
 | Backup schlägt fehl | `logs/backup.log`, `scripts/backup.sh restic snapshots` | NAS erreichbar? `backup.env` und `.restic-password` vorhanden? Meldung „data/anhaenge nicht lesbar“: Backup als Nutzer mit UID 1000 starten |
@@ -310,6 +313,7 @@ Nach jeder größeren Störung: kurz als Issue festhalten (Ursache, Behebung) un
 | Finanzen: Posten, Buchungen, Protokoll (`fin_*`) | ~50 Posten und ~100 Buchungen je Version und Jahr; Protokoll vor allem durch die Freigaben (jede PIN-Freigabe und jeder Fehlversuch ein Eintrag): bei zwei Eltern und täglicher Nutzung etwa 1.000–2.000 Zeilen im Jahr | Obergrenzen im Fachmodul (30 Versionen, 300 Posten je Version); auch nach Jahren nur wenige hundert KB, kein Aufräumen nötig |
 | Anhänge (Fotos, Issue #67) | je Foto 300–600 KB (im Browser verkleinert), ohne JavaScript bis 5 MB. Bei etwa fünf Fotos pro Woche bleiben durch die Frist einige 10 MB stehen; was „Behalten“ ist, wächst um etwa 100–150 MB im Jahr | Frist nach Erledigen bzw. Terminende (Standard 30 Tage, Einstellungen → Anhänge), höchstens 10 je Todo bzw. Termin, insgesamt höchstens 2 GB; „Behalten“-Fotos wachsen ohne Grenze bis dahin |
 | Schule (Issue #66): Pläne, Änderungen, Noten (`school_*`) | je Kind und Halbjahr ein Plan mit wenigen hundert Zeilen; einige Dutzend Änderungen und Noten im Jahr | Obergrenzen im Fachmodul (10 Pläne, 400 Änderungen, 1.000 Noten je Kind); kein Aufräumen nötig, alte Pläne lassen sich von Hand löschen |
+| Push (`push_subscription`, `push_setting`, Issue #234) | höchstens eine Zeile je Sitzung und eine je Person | verschwindet mit der Sitzung; kein Aufräumen nötig |
 | Kindersparplan (Issue #157): Sparpläne und Buchungen (`kid_savings_*`) | je Kind wenige Versionen und einige Dutzend Buchungen im Jahr; Sparraten und Zinsen werden berechnet, nicht gespeichert | Obergrenzen im Fachmodul (120 Versionen, 5.000 Buchungen je Konto); die Rechnung läuft je Aufruf über alle Monate seit Beginn (Bruchteile einer Millisekunde), kein Aufräumen nötig |
 | Docker-Logs | konstant | 3 × 10 MB je Container |
 | Sicherungen vor Updates | konstant | die letzten 10 |

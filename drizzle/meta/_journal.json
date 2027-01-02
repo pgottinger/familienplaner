@@ -267,6 +267,13 @@
       "when": 1798631540356,
       "tag": "0037_einkommensteuer",
       "breakpoints": true
+    },
+    {
+      "idx": 38,
+      "version": "6",
+      "when": 1798896472456,
+      "tag": "0038_push_benachrichtigungen",
+      "breakpoints": true
     }
   ]
 }

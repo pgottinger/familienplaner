@@ -4,6 +4,7 @@ import { formatTimestamp } from '../../calendar/format.ts';
 import { MAX_TOTAL_BYTES, attachmentUsage } from '../attachments/attachments.ts';
 import type { Db } from '../auth/db-type.ts';
 import { getCalendarStatus, type CalendarStatus } from '../calendar/index.ts';
+import { pushUsage } from '../push/store.ts';
 
 /**
  * Statusseite der App (Issue #125): dieselben Punkte wie `scripts/status.sh`.
@@ -45,7 +46,7 @@ export const DISK_WARN_PERCENT = 85;
 /** Der Status-Cron läuft täglich; älter als das heißt: Cron läuft nicht. */
 export const HOST_MAX_HOURS = 26;
 /** Punkte, die die App selbst (und aktueller) prüft – aus der Datei vom Pi ausgeblendet. */
-const LIVE_LABELS = new Set(['App', 'Datenbank', 'Kalender', 'Anhänge', 'Speicher']);
+const LIVE_LABELS = new Set(['App', 'Datenbank', 'Kalender', 'Anhänge', 'Speicher', 'Push']);
 /** Wie `ATTACHMENTS_WARN_MB` in `scripts/status.sh`: Warnung ab 1 GB (Höchstgrenze 2 GB). */
 export const ATTACHMENTS_WARN_BYTES = 1024 * 1024 * 1024;
 /** Obergrenzen beim Lesen der Datei vom Pi (sie liegt außerhalb der App). */
@@ -109,6 +110,21 @@ export function attachmentsItem(usage: { count: number; bytes: number }): Status
 			label,
 			level: 'warn',
 			text: `${text} – Frist unter Einstellungen → Anhänge verkürzen?`
+		};
+	}
+	return { label, level: 'ok', text };
+}
+
+/** Push-Benachrichtigungen (Issue #234): angemeldete Geräte; Warnung, wenn der Versand scheitert. */
+export function pushItem({ devices, failing }: { devices: number; failing: number }): StatusItem {
+	const label = 'Push';
+	if (devices === 0) return { label, level: 'info', text: 'auf keinem Gerät eingeschaltet' };
+	const text = devices === 1 ? '1 Gerät' : `${devices} Geräte`;
+	if (failing > 0) {
+		return {
+			label,
+			level: 'warn',
+			text: `${text}, letzter Versand an ${failing} fehlgeschlagen – Internet des Pi und Logs ([push]) prüfen`
 		};
 	}
 	return { label, level: 'ok', text };
@@ -260,7 +276,8 @@ export function collectStatus(sources: StatusSources): AppStatus {
 		databaseItem(dbSize === null ? null : dbSize + (fileSize(`${sources.databasePath}-wal`) ?? 0)),
 		calendarItem(getCalendarStatus(sources.db), now),
 		attachmentsItem(attachmentUsage(sources.db)),
-		diskItem(diskStats(dir))
+		diskItem(diskStats(dir)),
+		pushItem(pushUsage(sources.db, new Date(now)))
 	];
 	const host = parseHostStatus(readText(join(dir, HOST_STATUS_FILE)), now);
 	const all = [...items, ...host.items, ...(host.notice ? [host.notice] : [])];

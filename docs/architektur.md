@@ -125,7 +125,7 @@ Abhängigkeiten zeigen nur nach unten: Routen kennen Fachmodule, Fachmodule kenn
 | Pfad | Inhalt |
 | --- | --- |
 | `src/hooks.server.ts` | Start des Kalender-Abgleichs und des Aufräumens der Anhänge (`init`), Demo oder echte Daten (Issue #222), Sitzung und Familiengerät prüfen, zentrale Zugriffsregeln, Darstellung ins HTML, `cache-control` |
-| `src/env.ts` | Umgebungsvariablen (`DATABASE_URL`, `MIGRATIONS_DIR`); Einstellungen wie der Google Kalender stehen in der Datenbank (`app_setting`) |
+| `src/env.ts` | Umgebungsvariablen (`DATABASE_URL`, `MIGRATIONS_DIR`, `ORIGIN`); Einstellungen wie der Google Kalender stehen in der Datenbank (`app_setting`) |
 | `src/app.d.ts` | `App.Locals` (`person`, `sessionId`, `device`, `actor`, `demo`) und `CurrentPerson` |
 | `src/routes/(app)/` | alle geschützten Seiten; das Layout leitet ohne Anmeldung auf `/login` um |
 | `src/routes/api/` | `events` (Server-Sent Events), `einkauf/sync` (Offline-Abgleich), `sitzung` (Touch der Sitzung am Familiengerät, #94), `finanzen/export` (Excel-Export, nur Eltern), `anhaenge/[id]` (Foto eines Anhangs, Issue #67) |
@@ -159,6 +159,7 @@ Abhängigkeiten zeigen nur nach unten: Routen kennen Fachmodule, Fachmodule kenn
 | `shopping` | Einkaufslisten, Artikelkatalog, Stammartikel, Kaufhistorie, Offline-Abgleich, Ausgaben | `lists.ts`, `items.ts`, `articles.ts`, `sync.ts`, `spending.ts`, `stats.ts`, `text.ts` |
 | `attachments` | Fotos an Todos und Terminen (Issue #67): Dateityp an den ersten Bytes, Grenzen, Ablage unter `/data/anhaenge`, Löschfristen (berechnet), Löschen mit Rückgängig, täglicher Aufräumjob; `service.ts` liest den Ordner aus `DATABASE_URL` und startet den Job | `attachments.ts`, `files.ts`, `retention.ts`, `cleanup.ts`, `settings.ts`, `service.ts` |
 | `calendar` | Zugangsdaten (Einstellungen), Google-Client, Abgleich in den Cache, Personenzuordnung, Termine schreiben | `settings.ts`, `google.ts`, `sync.ts`, `store.ts`, `assign.ts`, `write.ts`, `edit.ts`, `index.ts` |
+| `push` | Push-Benachrichtigungen (Issue #234): Anmeldungen der Geräte, Einstellungen je Person, Texte, Verschlüsselung und Ausweis (Web Push mit `node:crypto`), Versand und tägliche Erinnerung | `store.ts`, `messages.ts`, `crypto.ts`, `service.ts`, `index.ts` |
 | `meals` | Rezepte, Tags, Bewertungen, Essensplan, Zutaten auf die Einkaufsliste | `recipes.ts`, `plan.ts`, `shopping.ts`, `stats.ts` |
 | `chores` | Wochenaufgaben, berechnete Zuständigkeit, Übernehmen und Abhaken | `index.ts`, `stats.ts` |
 | `school` | Schule (Issue #66): Stundenpläne der Kinder mit Zeitraster, Fächern, Wochenraster und Betreuung, Kopie zum Halbjahr, Änderungen für einen Tag mit Rückgängig, Noten; Übersicht für Startseite und Familiengerät; Formular-Parser mit Grenzen | `index.ts`, `plans.ts`, `changes.ts`, `grades.ts`, `parse.ts` |
@@ -240,6 +241,8 @@ sequenceDiagram
 ```mermaid
 erDiagram
     person ||--o{ session : "hat"
+    session ||--o| push_subscription : "Push"
+    person ||--o| push_setting : "Benachrichtigungen"
     person ||--o{ device : "legt an"
     todo_list ||--o{ todo_item : "enthält"
     todo_item ||--o{ todo_item_assignee : ""
@@ -308,7 +311,9 @@ Ohne Beziehungen im Bild: `calendar_event` und `calendar_sync_state` (Cache des 
 | `person` | Familienmitglied, Login, Farbe, Kürzel, Darstellung, Rolle | `pin_hash` (scrypt), Fehlversuche und Sperre, optional `google_email`; `role` Eltern/Kind, `is_admin` (setzt Eltern voraus) |
 | `session` | Sitzung einer Person | `id` = SHA-256 des Tokens, 30 Tage gleitend; am Familiengerät mit `device_id` (cascade) und `max_expires_at`: 15 min gleitend, höchstens 1 h (#94) |
 | `device` | Familiengerät (Kioskmodus) | `token_hash`, eigene Darstellung |
-| `app_setting` | Einstellungen der App (Schlüssel → Wert) | Google Kalender: `google.calendarId`, `google.serviceAccountKey` (Geheimnis, verlässt den Server nie); Anhänge: `attachments.retentionDays` (Löschfrist, Standard 30) |
+| `push_subscription` | Push-Anmeldung eines Geräts (Issue #234) | Schlüssel = Sitzung (`cascade`: Abmelden beendet auch Push), Adresse beim Push-Dienst (eindeutig), Schlüssel des Geräts, `origin` der App, letzter Erfolg und Fehler |
+| `push_setting` | Benachrichtigungen je Person | Schalter, Uhrzeit, Tag der letzten Erinnerung; ohne Zeile gelten die Standards |
+| `app_setting` | Einstellungen der App (Schlüssel → Wert) | Google Kalender: `google.calendarId`, `google.serviceAccountKey` (Geheimnis, verlässt den Server nie); Push: `push.vapidKey` (Geheimnis, nur der öffentliche Teil geht an den Browser); Anhänge: `attachments.retentionDays` (Löschfrist, Standard 30) |
 | `todo_list`, `todo_item`, `todo_item_assignee` | Todos | Fälligkeit als Tag, `done_at`/`done_by` |
 | `attachment` | Foto an einem Todo **oder** Termin (Issue #67) | `todo_item_id` (`cascade`) oder `event_id` (Google-ID ohne Fremdschlüssel, weil ein Voll-Abgleich den Cache neu schreibt); `mime` (aus den Bytes), `size`, `keep` („Behalten“), `event_end_date` (letzter bekannter Tag des Termins), `missing_since` (Termin fehlt im Cache), `deleted_at` (gelöscht, wartet auf Rückgängig). Datei `/data/anhaenge/<id>.<jpg\|png\|webp>`; das Löschdatum wird berechnet |
 | `shopping_list`, `shopping_item` | Einkaufslisten | `source`: manuell, stammartikel, essensplan; `checked_at`/`checked_by` |
@@ -469,6 +474,7 @@ flowchart LR
 | Startseite `/`, `/einkauf`, `/einkauf/<id>` (HTML und `__data.json`) | network-first, nach 4 s oder ohne Netz der letzte Stand aus dem Seiten-Cache |
 | andere Seiten offline | `offline.html` („offline nicht verfügbar“), Daten-Requests mit 503 |
 | POST, `/api/*`, fremde Origins | unverändert durch |
+| Push-Nachricht | immer sichtbar anzeigen, Antippen öffnet die Seite (Issue #234) |
 
 Die Startseite lässt beim Öffnen alle Einkaufslisten vorab speichern. `connection.svelte.ts` fragt `/healthz` und graut Bereiche aus, die nur online gehen. Beim Abmelden werden IndexedDB und Seiten-Cache gelöscht.
 
@@ -477,6 +483,17 @@ Die Startseite lässt beim Öffnen alle Einkaufslisten vorab speichern. `connect
 ### Todos
 
 Listen sind sortierbar; Einträge innerhalb einer Liste sind nach Fälligkeit sortiert. Zuständige über `todo_item_assignee`. „Meine Todos“ (`myTodos`) und die Startseite filtern über alle Listen; am Familiengerät zeigt die Übersicht stattdessen „Alle Todos“ (`allTodos`). Abhaken schreibt einen `activity`-Eintrag (für Wertung und Statistik), Zurücknehmen löscht ihn.
+
+### Push-Benachrichtigungen (Issue #234)
+
+Jede Person schaltet sie unter „Mein Konto“ je Gerät ein. Der Browser meldet sich bei seinem Push-Dienst (Apple, Google, Mozilla, Microsoft) an und schickt Adresse und Schlüssel an `/api/push` (`POST`, `DELETE`); die Anmeldung gehört zur Sitzung. Der Pi braucht nur ausgehendes Internet, das Handy empfängt auch ohne Tailscale.
+
+- **Neu zugewiesen:** Die Actions zum Anlegen und Ändern rufen `notifyAssigned` auf. Der Dienst sammelt eine Minute lang (im Speicher, ein Neustart verwirft das), prüft dann, ob die Todos noch offen und zugewiesen sind, und schickt eine Nachricht je Person. Wer selbst zuweist, bekommt nichts.
+- **Heute fällig:** ein Zeitgeber über `init` prüft jede Minute in Berliner Zeit, wessen Uhrzeit erreicht ist (bis drei Stunden später nachholen). `last_reminder_date` wird **vor** dem Senden gesetzt; erreicht die Nachricht kein Gerät, folgt nach zehn Minuten ein neuer Versuch.
+- **Versand** (`service.ts`, Datenbank, Uhr und `fetch` übergeben): verschlüsselt für genau ein Gerät, Zeitlimit 10 s, keine Weiterleitungen. 404 und 410 melden das Gerät ab, andere Fehler stehen in `last_error` und auf der Statusseite.
+- **Kopien der Datenbank** senden nichts: Die Anmeldung merkt sich `ORIGIN`, gesendet wird nur, wenn sie passt. Ohne `ORIGIN` gibt es keine Benachrichtigungen.
+- **Im Browser** (`src/lib/push/`): `restorePush` meldet das Gerät beim Öffnen der App still neu an, wenn die Demo mit dem Speicher auch die Push-Anmeldung gelöscht hat. Der Service Worker zeigt jede Nachricht an und öffnet beim Antippen die Seite.
+- Nicht am Familiengerät und nicht in der Demo.
 
 ### Anhänge (Fotos an Todos und Terminen, Issue #67)
 
@@ -674,11 +691,12 @@ flowchart TB
 | --- | --- | --- |
 | Monolith: eine SvelteKit-App, ein Prozess | eine Familie, ein Pi; einfachster Betrieb | Ereignis-Bus im Speicher genügt; mehrere Instanzen bräuchten einen externen Bus |
 | SQLite statt Datenbankserver | eine Datei, Backup = Datei kopieren | synchrone Zugriffe, kein Netzwerk-Overhead; WAL für die SD-Karte |
-| Form Actions statt JSON-API | funktioniert ohne JavaScript, wenig Code | nur zwei echte API-Endpunkte (SSE, Offline-Abgleich) |
+| Form Actions statt JSON-API | funktioniert ohne JavaScript, wenig Code | nur wenige API-Endpunkte (z. B. SSE, Offline-Abgleich, Push-Anmeldung) |
 | Server-Sent Events statt WebSockets | nur Server → Client nötig, läuft über normale HTTP-Proxys | Änderungen laufen weiter über Form Actions |
 | Live-Meldung lädt Daten neu statt Diffs zu senden | eine Quelle der Wahrheit (`load`), keine Client-Zustandslogik | etwas mehr Datenverkehr, für eine Familie unerheblich |
 | Google-Kalender als Quelle, SQLite als Cache | Familie nutzt Google Kalender weiter am Handy | Seiten schnell und unabhängig von Google; Zuordnung beim Lesen |
 | Google-Anbindung ohne `googleapis` | kleines Image, wenig Abhängigkeiten | JWT und REST selbst gepflegt (`google.ts`) |
+| Web Push direkt, ohne Paket und ohne eigenen Dienst (Issue #234) | `node:crypto` genügt; ein Paket brächte mehrere weitere Abhängigkeiten mit | Verschlüsselung (RFC 8291) und VAPID selbst gepflegt, gegen das Beispiel der RFC getestet |
 | Offline nur für den Einkauf | dort fehlt Empfang tatsächlich; begrenzt die Komplexität | andere Bereiche zeigen offline den letzten Stand bzw. „nicht verfügbar“ |
 | Idempotente Offline-Operationen mit Geräte-UUIDs | doppeltes Senden ist harmlos | Protokolltabelle `shopping_sync_op` mit Aufräumen |
 | Abgeleitetes berechnen (Zuständigkeit, Punkte, Personen) | keine Jobs, Regeländerungen wirken sofort | Berechnung bei jedem Lesen, bei den Datenmengen billig |

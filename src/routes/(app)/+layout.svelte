@@ -15,6 +15,7 @@
 	import { sidebarCollapsedFrom, sidebarCookie } from '#lib/sidebar.ts';
 	import { THEME_COLOR_DARK, themeColorMedia } from '#lib/theme.ts';
 	import { prepareLogout } from '#lib/shopping/offline.svelte.ts';
+	import { restorePush } from '#lib/push/client.ts';
 	import { watchConnection } from '#lib/connection.svelte.ts';
 
 	// Typisiert über CurrentPerson statt über ./$types, damit die Hülle unabhängig
@@ -30,6 +31,8 @@
 			sidebarCollapsed: boolean;
 			/** Demo-Modus: erfundene Daten. */
 			demo: boolean;
+			/** Push ist auf diesem Gerät eingeschaltet: Schlüssel des Servers, sonst null. */
+			pushKey: string | null;
 			canStartDemo: boolean;
 			actorChoices: { id: string; name: string; kuerzel: string; farbe: string }[];
 		};
@@ -55,6 +58,7 @@
 	onMount(() => {
 		// Offline kann die Seite aus dem Cache kommen – mit einem älteren Stand.
 		collapsed = sidebarCollapsedFrom(document.cookie);
+		if (data.pushKey) void restorePush(data.pushKey);
 	});
 	/** Knöpfe ganz unten in der Seitenleiste. */
 	const sidebarButton = $derived(

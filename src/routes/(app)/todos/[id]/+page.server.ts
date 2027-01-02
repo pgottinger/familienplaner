@@ -10,6 +10,7 @@ import {
 	parseItemFields,
 	restoreItem
 } from '#lib/server/todos/index.ts';
+import { notifyAssigned } from '#lib/server/push/index.ts';
 import { todayInBerlin } from '#lib/dates.ts';
 import {
 	MAX_PER_TARGET,
@@ -39,7 +40,9 @@ export const actions: Actions = {
 		const form = await request.formData();
 		const { values, errors } = parseItemFields(db, form);
 		if (Object.keys(errors).length > 0) return fail(400, { add: { values, errors } });
-		const id = addItem(db, list.id, values, actingPersonId(locals));
+		const actorId = actingPersonId(locals);
+		const id = addItem(db, list.id, values, actorId);
+		notifyAssigned(id, values.assigneeIds, actorId);
 		// Fotos gleich beim Anlegen: ohne JavaScript im selben Formular, mit JavaScript lädt
 		// der Browser sie danach einzeln an das neue Todo hoch (`id`).
 		const photos = await attachFormFiles(locals, form, { kind: 'todo', id });
