@@ -7,7 +7,7 @@
 -->
 <script lang="ts">
 	import { afterNavigate } from '$app/navigation';
-	import { resolve } from '$app/paths';
+	import { asset, resolve } from '$app/paths';
 	import Avatar from './Avatar.svelte';
 	import DemoStartForm from './DemoStartForm.svelte';
 	import Icon from './Icon.svelte';
@@ -52,7 +52,7 @@
 >
 	<nav aria-label="Hauptnavigation" class="flex h-full flex-col pt-safe pb-safe pl-safe">
 		<div class="flex h-14 shrink-0 items-center gap-2 pr-2 pl-5">
-			<Icon name="home" class="size-6 text-teal-700 dark:text-teal-300" strokeWidth={2.25} />
+			<img src={asset('icons/icon.svg')} alt="" class="size-7 shrink-0" />
 			<span class="min-w-0 flex-1 truncate font-semibold text-teal-700 dark:text-teal-300">
 				Familienplaner
 			</span>

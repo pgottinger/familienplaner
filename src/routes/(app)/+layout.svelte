@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { onMount, untrack, type Snippet } from 'svelte';
+	import { asset } from '$app/paths';
 	import { page } from '$app/state';
 	import Icon from '#lib/components/Icon.svelte';
 	import DemoNotice from '#lib/components/DemoNotice.svelte';
@@ -162,7 +163,7 @@
 					collapsed ? 'justify-center' : 'px-5'
 				]}
 			>
-				<Icon name="home" class="size-6" strokeWidth={2.25} />
+				<img src={asset('icons/icon.svg')} alt="" class="size-7 shrink-0" />
 				<span class={collapsed ? 'sr-only' : 'short:sr-only'}>Familienplaner</span>
 			</div>
 			<NavList

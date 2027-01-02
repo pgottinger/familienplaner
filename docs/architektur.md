@@ -493,7 +493,7 @@ Jede Person schaltet sie unter „Mein Konto“ je Gerät ein. Der Browser melde
 - **Betriebswarnungen** (Issue #61, `warnings.ts`): Alle 30 Minuten wertet die App dieselben Punkte aus wie die Statusseite (`collectStatus`, samt `host-status.json` vom Pi) und meldet Admins neue Warnungen. Eine Warnung zählt erst bei der zweiten Prüfung nacheinander, gesendet wird zwischen 8 und 21 Uhr, nach einer Woche noch einmal. Was gemeldet ist, steht in `app_setting` (`push.reportedWarnings`) und gilt erst, wenn mindestens ein Gerät erreicht wurde. „Updates“ und „Push“ lösen nichts aus.
 - **Versand** (`service.ts`, Datenbank, Uhr und `fetch` übergeben): verschlüsselt für genau ein Gerät, Zeitlimit 10 s, keine Weiterleitungen. 404 und 410 melden das Gerät ab, andere Fehler stehen in `last_error` und auf der Statusseite.
 - **Kopien der Datenbank** senden nichts: Die Anmeldung merkt sich `ORIGIN`, gesendet wird nur, wenn sie passt. Ohne `ORIGIN` gibt es keine Benachrichtigungen.
-- **Im Browser** (`src/lib/push/`): `restorePush` meldet das Gerät beim Öffnen der App still neu an, wenn die Demo mit dem Speicher auch die Push-Anmeldung gelöscht hat. Der Service Worker zeigt jede Nachricht an und öffnet beim Antippen die Seite.
+- **Im Browser** (`src/lib/push/`): `restorePush` meldet das Gerät beim Öffnen der App still neu an, wenn die Demo mit dem Speicher auch die Push-Anmeldung gelöscht hat. Der Service Worker zeigt jede Nachricht an und öffnet beim Antippen die Seite. Das kleine Symbol in der Android-Statusleiste ist `static/icons/badge-96.png` (weiß auf transparent, Vorlage `badge.svg`).
 - Nicht am Familiengerät und nicht in der Demo.
 
 ### Anhänge (Fotos an Todos und Terminen, Issue #67)
