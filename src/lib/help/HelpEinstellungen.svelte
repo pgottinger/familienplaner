@@ -173,6 +173,10 @@
 			dem Pi startest. Darüber steht, von wann der Stand ist.
 		</li>
 		<li>
+			Neue Warnungen kommen auch als Nachricht aufs Handy, wenn du unter <strong>Mein Konto</strong>
+			Benachrichtigungen einschaltest.
+		</li>
+		<li>
 			<strong>Neu prüfen</strong> aktualisiert die Punkte der App; den Stand vom Pi aktualisiert nur
 			ein neuer Lauf von <code>status.sh</code>.
 		</li>
@@ -206,6 +210,11 @@
 		<li>
 			<strong>Heute fällige Todos</strong> – einmal am Tag zu deiner Uhrzeit, wenn für dich etwas heute
 			fällig oder seit gestern überfällig ist. Todos ohne Zuständige sind nicht dabei.
+		</li>
+		<li>
+			<strong>Betriebswarnungen</strong> (nur Admins) – wenn auf der Statusseite etwas Aufmerksamkeit
+			braucht, z. B. ein fehlendes Backup. Nur zwischen 8 und 21 Uhr und einmal je Warnung; bleibt sie
+			bestehen, nach einer Woche noch einmal. Ist der Pi oder die App ganz aus, kommt keine Nachricht.
 		</li>
 		<li>Auswahl und Uhrzeit gelten für alle deine Geräte.</li>
 		<li>

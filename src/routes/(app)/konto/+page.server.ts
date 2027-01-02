@@ -46,6 +46,10 @@ export const actions: Actions = {
 		if (!pushSession(locals)) return fail(403, { pushError: 'Hier nicht möglich.' });
 		const settings = parseSettings(await request.formData());
 		if (!settings) return fail(400, { pushError: 'Bitte eine gültige Uhrzeit wählen.' });
+		// Das Feld sehen nur Admins; bei allen anderen bleibt der gespeicherte Wert.
+		if (!locals.person.isAdmin) {
+			settings.statusWarnings = pushSettings(db, locals.person.id).statusWarnings;
+		}
 		savePushSettings(db, locals.person.id, settings);
 		return { pushSaved: true };
 	},

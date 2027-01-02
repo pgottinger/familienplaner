@@ -74,7 +74,7 @@
 		</form>
 	</section>
 
-	<PushSettings push={data.push} demo={data.demo} error={form?.pushError} />
+	<PushSettings push={data.push} demo={data.demo} isAdmin={me.isAdmin} error={form?.pushError} />
 
 	<section class="ui-card">
 		<h2 class="text-lg font-semibold">PIN ändern</h2>

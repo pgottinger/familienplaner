@@ -8,16 +8,21 @@ import { myTodos } from '../todos/items.ts';
 import { berlinDateTime, berlinDay } from '../../dates.ts';
 import { encodeMessage, type PushMessage } from '../../push/message.ts';
 import { encryptMessage, vapidAuthorization, vapidPublicKey } from './crypto.ts';
+import type { StatusItem } from '../status/index.ts';
+import { isDaytime, planWarnings, warningMessage } from './warnings.ts';
 import { assignedMessage, dueMessage } from './messages.ts';
 import {
 	lastReminderDate,
 	markReminded,
 	personsWithDevices,
 	pushSettings,
+	readReported,
 	recordResult,
 	subscriptionOfSession,
 	subscriptionsOf,
 	vapidKey,
+	warningRecipients,
+	writeReported,
 	type StoredSubscription
 } from './store.ts';
 
@@ -35,6 +40,7 @@ const TOKEN_MS = 12 * HOUR_MS;
 /** So lange hebt der Push-Dienst die Nachricht auf, wenn das Handy aus ist (Sekunden). */
 const TTL_ASSIGNED = 24 * 60 * 60;
 const TTL_DUE = 12 * 60 * 60;
+const TTL_WARNING = 24 * 60 * 60;
 const TTL_TEST = 5 * 60;
 
 export type SendResult = 'ok' | 'gone' | 'failed';
@@ -43,6 +49,8 @@ export interface PushDeps {
 	db: Db;
 	/** Adresse der App; leer = Benachrichtigungen nicht verfügbar. */
 	origin: string;
+	/** Aktuelle Warnungen der Statusseite (Issue #61). */
+	warnings?: () => StatusItem[];
 	fetch?: typeof fetch;
 	now?: () => Date;
 }
@@ -52,6 +60,7 @@ const minutes = (time: string) => Number(time.slice(0, 2)) * 60 + Number(time.sl
 export function createPushService({
 	db,
 	origin,
+	warnings = () => [],
 	fetch: send = fetch,
 	now = () => new Date()
 }: PushDeps) {
@@ -59,6 +68,9 @@ export function createPushService({
 	const pending = new Map<string, Set<string>>();
 	const retryAt = new Map<string, number>();
 	let checking = false;
+	/** Warnungen der vorigen Prüfung (nach dem Start leer). */
+	let lastWarnings = new Set<string>();
+	let warning = false;
 
 	function authorization(endpoint: string): string {
 		const audience = new URL(endpoint).origin;
@@ -191,6 +203,36 @@ export function createPushService({
 		}
 	}
 
+	/**
+	 * Betriebswarnungen an Admins, alle halbe Stunde (`index.ts`). Als gemeldet gilt eine Warnung
+	 * erst, wenn sie mindestens ein Gerät erreicht hat; sonst folgt bei der nächsten Prüfung ein
+	 * neuer Versuch. Wirft nie.
+	 */
+	async function sendWarnings(): Promise<void> {
+		if (!origin || warning) return;
+		warning = true;
+		try {
+			const current = warnings();
+			const previous = lastWarnings;
+			lastWarnings = new Set(current.map((w) => w.label));
+			const plan = planWarnings(current, previous, readReported(db), now().getTime());
+			writeReported(db, plan.reported, now());
+			const message = warningMessage(plan.send);
+			if (!message || !isDaytime(berlinDateTime(now()).time)) return;
+			const results = await Promise.all(
+				warningRecipients(db, origin, now()).map((id) => sendToPerson(id, message, TTL_WARNING))
+			);
+			if (!results.flat().includes('ok')) return;
+			const at = now().getTime();
+			const sent = Object.fromEntries(plan.send.map((w) => [w.label, at]));
+			writeReported(db, { ...plan.reported, ...sent }, now());
+		} catch (err) {
+			console.error('[push] Betriebswarnungen fehlgeschlagen', err);
+		} finally {
+			warning = false;
+		}
+	}
+
 	/** Testnachricht an das Gerät dieser Sitzung; `none` = nicht angemeldet. */
 	async function sendTest(sessionId: string): Promise<SendResult | 'none'> {
 		const subscription = subscriptionOfSession(db, sessionId, origin);
@@ -202,7 +244,7 @@ export function createPushService({
 		);
 	}
 
-	return { queueAssigned, flushAssigned, sendReminders, sendTest };
+	return { queueAssigned, flushAssigned, sendReminders, sendWarnings, sendTest };
 }
 
 export type PushService = ReturnType<typeof createPushService>;

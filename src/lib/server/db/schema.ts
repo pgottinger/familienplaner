@@ -151,6 +151,8 @@ export const pushSetting = sqliteTable('push_setting', {
 		.references(() => person.id, { onDelete: 'cascade' }),
 	todoAssigned: integer('todo_assigned', { mode: 'boolean' }).notNull().default(true),
 	todoDue: integer('todo_due', { mode: 'boolean' }).notNull().default(true),
+	/** Betriebswarnungen (Issue #61); wirkt nur bei Admins. */
+	statusWarnings: integer('status_warnings', { mode: 'boolean' }).notNull().default(true),
 	/** Uhrzeit der täglichen Erinnerung, "HH:MM" (Europe/Berlin). */
 	remindAt: text('remind_at').notNull().default('07:00'),
 	/** Tag der letzten Erinnerung ("YYYY-MM-DD"), damit sie nur einmal am Tag kommt. */

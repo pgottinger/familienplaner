@@ -1,0 +1,1 @@
+ALTER TABLE `push_setting` ADD `status_warnings` integer DEFAULT true NOT NULL;

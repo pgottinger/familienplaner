@@ -166,7 +166,7 @@ Die CSP steht in `vite.config.ts` (`csp`), die übrigen Header in `src/hooks.ser
 
 - Offline gespeichert werden nur Einkaufslisten (IndexedDB) und die letzten Stände von Startseite und Einkauf (Cache des Service Workers); die Startseite enthält auch die Karte „Schule“ mit den nächsten drei Schultagen der Kinder (Issue #66). Sie sind nicht zusätzlich verschlüsselt; geschützt sind sie durch die Gerätesperre.
 - Beim Abmelden und beim Umschalten in die Demo oder zurück werden sie gelöscht. Seiten der Demo speichert der Service Worker nicht.
-- Benachrichtigungen zeigen Titel von Todos, je nach Einstellung des Handys auch auf dem Sperrbildschirm (Entscheidung zu Issue #234; Hinweis in der Hilfe). Andere Inhalte, vor allem Finanzen, gehören nicht in Nachrichten.
+- Benachrichtigungen zeigen Titel von Todos, je nach Einstellung des Handys auch auf dem Sperrbildschirm (Entscheidung zu Issue #234; Hinweis in der Hilfe). Admins bekommen außerdem Betriebswarnungen mit dem Text der Statusseite (Issue #61). Andere Inhalte, vor allem Finanzen, gehören nicht in Nachrichten.
 
 ### Externe Dienste
 
