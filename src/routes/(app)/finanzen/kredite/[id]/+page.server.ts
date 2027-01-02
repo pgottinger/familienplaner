@@ -122,6 +122,7 @@ export const load: PageServerLoad = (event) => {
 			planCents: l.planCents,
 			loanCents: l.loanCents,
 			items: l.items,
+			averaged: l.averaged,
 			differs: l.differs
 		}))
 	};

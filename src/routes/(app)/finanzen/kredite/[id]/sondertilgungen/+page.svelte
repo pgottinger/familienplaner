@@ -53,8 +53,9 @@
 	{/if}
 	{#if data.planLine?.differs}
 		<p class="ui-alert-warning">
-			Plan und Kredit weichen ab: im Plan {formatEuro(data.planLine.planCents)} je Monat, laut Kredit
-			{formatEuro(data.planLine.loanCents)} im {monthLabel(data.month)} ({data.planLine.items.join(
+			Plan und Kredit weichen ab: im Plan {formatEuro(data.planLine.planCents)}, laut Kredit
+			{formatEuro(data.planLine.loanCents)}
+			{data.planLine.averaged ? 'im Monatsschnitt' : `im ${monthLabel(data.month)}`} ({data.planLine.items.join(
 				', '
 			)}).
 		</p>

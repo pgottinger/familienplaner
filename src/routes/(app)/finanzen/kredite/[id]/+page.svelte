@@ -85,7 +85,8 @@
 	{#each data.planLines.filter((l) => l.differs) as l (l.part)}
 		<p class="ui-alert-warning">
 			Plan und Kredit weichen ab: {l.part} im Plan {euro(l.planCents)}, laut Kredit
-			{euro(l.loanCents)} im {monthLabel(data.month)} ({l.items.join(', ')}).
+			{euro(l.loanCents)}
+			{l.averaged ? 'im Monatsschnitt' : `im ${monthLabel(data.month)}`} ({l.items.join(', ')}).
 		</p>
 	{/each}
 

@@ -9,13 +9,14 @@ import {
 	amortize,
 	compareSpecials,
 	comparePlan,
+	planDueCents,
 	residualOnDate,
 	specialLimitCents,
 	yearsOf,
 	type Amortization,
 	type LoanComparison,
-	type LoanPart,
 	type LoanYear,
+	type PlanLoanItem,
 	type PlanLoanLine
 } from '../../finance/loan.ts';
 import { isActive, itemAmount, monthlyShare, planFor } from '../../finance/plan.ts';
@@ -58,7 +59,7 @@ export interface LoanView {
 }
 
 /** Posten der im Monat geltenden Version mit Verweis auf einen Kredit. */
-export type LoanItems = Map<string, { name: string; part: LoanPart; monthlyCents: number }[]>;
+export type LoanItems = Map<string, PlanLoanItem[]>;
 
 /** Plan-Posten je Kredit aus der Version, die in `month` gilt (nur gültige Posten). */
 export function loanItemsAt(db: Db, month: string, now = new Date()): LoanItems {
@@ -71,7 +72,8 @@ export function loanItemsAt(db: Db, month: string, now = new Date()): LoanItems 
 		list.push({
 			name: item.name,
 			part: item.loanPart,
-			monthlyCents: monthlyShare(itemAmount(item), item.basis)
+			monthlyCents: monthlyShare(itemAmount(item), item.basis),
+			dueCents: planDueCents(itemAmount(item), item.basis, item.dueMonths, month)
 		});
 		map.set(item.loanId, list);
 	}
@@ -83,7 +85,7 @@ export function buildLoanView(
 	periods: Period[],
 	specials: Special[],
 	actuals: Actual[],
-	items: { name: string; part: LoanPart; monthlyCents: number }[],
+	items: PlanLoanItem[],
 	now = new Date()
 ): LoanView {
 	const month = monthOfDate(now);
