@@ -15,8 +15,7 @@ export const variables = defineEnvVars({
 		schema: (value) => value || ''
 	},
 	APP_REVISION: {
-		description:
-			'Commit des Images, setzt scripts/update.sh beim Bauen (Dockerfile). Gehört nicht in .env.',
+		description: 'Commit des Images, setzt die CI beim Bauen (Dockerfile). Gehört nicht in .env.',
 		schema: (value) => value || ''
 	}
 });

@@ -75,7 +75,7 @@ flowchart LR
   P["Push-Dienste<br/>Apple, Google, Mozilla, Microsoft"]
   NAS[("NAS<br/>restic-Repository")]
   GH["GitHub<br/>Repository, Actions, Dependabot"]
-  NPM["npm-Registry,<br/>Docker Hub"]
+  NPM["npm-Registry,<br/>Docker Hub, ghcr.io"]
 
   H -- "HTTPS (TB1/TB3)" --> TS
   K -- "HTTPS (TB2/TB3)" --> TS
@@ -102,7 +102,7 @@ flowchart LR
 | TB5 App ↔ Google | App und Google Calendar API | Dienstkonto-JWT, Termine lesen/schreiben | Scope `calendar.events`, nur freigegebener Kalender |
 | TB5b App ↔ Push-Dienste | App und Push-Dienst des Browsers | verschlüsselte Nachrichten, VAPID-Ausweis | `isPushEndpoint` (nur bekannte Hosts), RFC 8291 |
 | TB6 Betrieb | Pi-Nutzer, Cron, sudo, Backups | Updates, Sicherungen, Zertifikate, Geheimnisse | Betriebsskripte, Dateirechte, restic-Verschlüsselung |
-| TB7 Lieferkette | GitHub, npm, Docker Hub und dem Pi | Code, Abhängigkeiten, Basis-Images | PR + grüne CI, Lockfile, `allowScripts`, Dependabot mit Wartezeit, Actions per SHA |
+| TB7 Lieferkette | GitHub (mit ghcr.io), npm, Docker Hub und dem Pi | Code, Image der App, Abhängigkeiten, Basis-Images | PR + grüne CI, Lockfile, `allowScripts`, Dependabot mit Wartezeit, Actions per SHA |
 
 Wie eine Anfrage im Detail läuft, steht in der [Architektur, Abschnitt 4](architektur.md#4-ablauf-einer-anfrage) und [Abschnitt 10](architektur.md#10-anmeldung-familiengerät-und-sicherheit).
 
@@ -262,9 +262,9 @@ Akteur: jemand, dem ein Elternteil die Demo zeigt, oder ein Kind an einem Gerät
 | STRIDE | Bedrohung | Bewertung |
 | --- | --- | --- |
 | T | Kompromittiertes npm-Paket | ✅ eine Laufzeit-Abhängigkeit, Lockfile, `npm ci`, `allowScripts`, `--ignore-scripts` im Image, Dependabot-Wartezeit, `npm audit` |
-| T | Verschobener Action-Tag | ✅ Actions per Commit-SHA, Anbieter-Allowlist, `permissions: contents: read` (Ausnahme: Job „Release“, führt keinen Code aus dem Repository aus) |
+| T | Verschobener Action-Tag | ✅ Actions per Commit-SHA, Anbieter-Allowlist, `permissions: contents: read` (Ausnahmen: Job „Release“, führt keinen Code aus dem Repository aus; Job „Image veröffentlichen“, nur `packages: write` auf `main`) |
 | I | Geheimnisse in CI oder Repository | ✅ keine Repository-Secrets, Geheimnissuche in jeder CI |
-| T | Manipulierter Stand auf `main` wird auf dem Pi gebaut | ➖ kein Branch-Schutz, keine Signaturprüfung in `update.sh` (siehe [sicherheit.md, Abschnitt 6](sicherheit.md#6-github-repository)) |
+| T | Manipulierter Stand auf `main` kommt als Image auf den Pi | ➖ keine Signaturprüfung in `update.sh` (siehe [sicherheit.md, Abschnitt 6](sicherheit.md#6-github-repository)) |
 | T | Basis-Image ändert sich | ➖ schwebende Tags bewusst (Sicherheitsupdates), offizielle Images |
 
 ## 7. Befundliste

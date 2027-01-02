@@ -1,6 +1,6 @@
 /**
  * Version der App für „Über die App“: aus package.json (SemVer, Regeln in docs/betrieb.md),
- * dahinter der Commit des Images (`APP_REVISION`, setzt scripts/update.sh).
+ * dahinter der Commit des Images (`APP_REVISION`, setzt die CI).
  */
 import { version } from '../../../package.json';
 

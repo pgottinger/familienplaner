@@ -186,7 +186,7 @@ Die Schritte stehen in der [Einrichtung](setup.md); hier die Grundsätze.
 - **Geheimnisse:** `.env`, `caddy/certs/`, `backup.env` und `.restic-password` nur auf dem Pi im Repo-Verzeichnis, Rechte `600`, nie eingecheckt (`.gitignore`, Geheimnissuche) und nicht im Docker-Image (`.dockerignore`). `backup.env` und `.restic-password` sind bewusst nicht in `.env`, weil diese Datei in den App-Container gelangt. Wer die Datenbank liest, hat auch den Google-Schlüssel (`app_setting`) und kann die PINs durchprobieren – deshalb gehören Datenbank-Kopien (`data/`, `backups/`, Testkopien) wie Geheimnisse behandelt. `update.sh` legt `backups/` mit Rechten `700` und die Sicherungen mit `600` an, `backup.sh` arbeitet mit `umask 077` (TM-08, #100). Das restic-Passwort zusätzlich offline aufbewahren.
 - **Updates:**
   - Pi-Betriebssystem automatisch (unattended-upgrades; `scripts/status.sh` warnt, wenn es fehlt oder ausgeschaltet ist), Tailscale mit `--auto-update`.
-  - App: `scripts/update.sh`, monatlich `scripts/update.sh --rebuild` – baut mit aktuellem Basis-Image `node:24-slim` und holt damit dessen Sicherheitsupdates ([Betriebskonzept](betrieb.md#4-updates-einspielen-und-zurückrollen)).
+  - App: `scripts/update.sh`, monatlich `scripts/update.sh --rebuild` – lädt das Image, das die CI wöchentlich mit aktuellem Basis-Image `node:24-slim` baut, und holt damit dessen Sicherheitsupdates ([Betriebskonzept](betrieb.md#4-updates-einspielen-und-zurückrollen)).
   - Caddy-Image: `sudo docker compose pull caddy` beim Update.
 - **Backups:** täglich mit restic, verschlüsselt, auf das NAS; Wiederherstellung einmal im Jahr probeweise.
 - **Überwachen:** Docker-Healthcheck, Kalender-Fehlerstatus in der App; halbjährlich Geräteliste in Tailscale und Familiengeräte in der App prüfen.
@@ -205,6 +205,7 @@ Die Schritte stehen in der [Einrichtung](setup.md); hier die Grundsätze.
 | Bekannte Lücken | Dependabot-Alerts und Sicherheitsupdates aktiv; `npm audit` in jeder CI (Laufzeit-Abhängigkeiten ab „hoch“ brechen ab) |
 | Updates mit Wartezeit | Dependabot wöchentlich, neue Versionen erst nach 3 Tagen (Major 7 Tage) – kompromittierte Releases werden meist vorher zurückgezogen; Sicherheitsupdates sofort |
 | Updates prüfen | Dependabot-PRs wie eigene Änderungen: Release Notes lesen, CI grün, bei Auffälligkeiten (neue Install-Skripte, neue Maintainer, ungewöhnliche Abhängigkeiten) nicht mergen |
+| Image der App | nur die CI lädt es hoch (`ghcr.io`, mit dem kurzlebigen `GITHUB_TOKEN`, kein eigenes Secret); der Pi lädt genau das Image zum Commit von `main`. Der Tag ist nicht signiert: Wer das GitHub-Konto übernimmt, kann ihn ersetzen – so wie den Code auf `main` |
 | Basis-Images | offizielle Images `node:24-slim`, `caddy:2-alpine`; schwebende Tags bewusst, damit ein Neubau Sicherheitsupdates holt |
 
 **Neue Abhängigkeit – Prüfliste:** Wird sie wirklich gebraucht, oder sind es wenige Zeilen eigener Code? Aktiv gepflegt, verbreitet, bekannte Maintainer? Wie viele weitere Pakete zieht sie nach? Hat sie Install-Skripte oder native Module (auf dem Pi problematisch)? Nur Entwicklung oder auch Laufzeit?
@@ -212,7 +213,7 @@ Die Schritte stehen in der [Einrichtung](setup.md); hier die Grundsätze.
 ### GitHub Actions
 
 - Fremde Actions sind auf einen **Commit-SHA festgelegt** (Version als Kommentar); Dependabot aktualisiert beides.
-- Das `GITHUB_TOKEN` hat nur Leserechte (`permissions: contents: read`), Workflows dürfen keine PRs freigeben. Zwei Ausnahmen: der Job „Release“ in `ci.yml` bekommt `contents: write` (nur auf `main`, ohne Code aus dem Repository auszuführen), der Veröffentlichungs-Job in `pages.yml` bekommt `pages: write` und `id-token: write` (nur dieser Job, nur auf `main`).
+- Das `GITHUB_TOKEN` hat nur Leserechte (`permissions: contents: read`), Workflows dürfen keine PRs freigeben. Drei Ausnahmen: der Job „Image veröffentlichen“ in `ci.yml` bekommt `packages: write` (nur auf `main`, nach grünen Prüfungen; der Token geht nicht in den Docker-Build), der Job „Release“ in `ci.yml` bekommt `contents: write` (nur auf `main`, ohne Code aus dem Repository auszuführen), der Veröffentlichungs-Job in `pages.yml` bekommt `pages: write` und `id-token: write` (nur dieser Job, nur auf `main`).
 - Keine Repository-Secrets; die CI braucht keine. Kein `pull_request_target`, keine Ausführung von Code aus Forks.
 
 ### Geheimnisse

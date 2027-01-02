@@ -1,14 +1,14 @@
 #!/usr/bin/env bash
 # Spielt ein Update des Familienplaners auf dem Pi ein (docs/betrieb.md, Abschnitt 4).
 #
-#   scripts/update.sh            neuen Stand von origin/main holen, bauen, starten, prüfen
-#   scripts/update.sh --rebuild  auch ohne neuen Code neu bauen (Sicherheitsupdates des
-#                                Basis-Images node:24-slim; monatlich)
+#   scripts/update.sh            neuen Stand von origin/main holen, starten, prüfen
+#   scripts/update.sh --rebuild  Image auch ohne neuen Code neu laden (Sicherheitsupdates
+#                                des Basis-Images, baut die CI wöchentlich; monatlich)
 #
-# Ablauf: Arbeitsstand prüfen → bisheriges Image merken → Code aktualisieren → bauen (mit
-# aktuellem Basis-Image) → App anhalten → Datenbank sichern → starten → /healthz abwarten.
-# Gesichert wird erst nach dem Build bei angehaltener App: Die Sicherung ist genau der
-# Stand vor dem Neustart, ein Zurückrollen verliert nichts aus der Build-Zeit (Issue #110).
+# Ablauf: Arbeitsstand prüfen → fertiges Image von ghcr.io laden → bisheriges Image merken →
+# Code aktualisieren → App anhalten → Datenbank sichern → starten → /healthz abwarten.
+# Gesichert wird erst nach dem Laden bei angehaltener App: Die Sicherung ist genau der
+# Stand vor dem Neustart, ein Zurückrollen verliert nichts aus der Ladezeit (Issue #110).
 # Wird die App nicht gesund, rollt das Skript automatisch zurück: alter Code, altes Image,
 # Datenbank aus der Sicherung (Migrationen der neuen Version werden so rückgängig gemacht).
 #
@@ -33,6 +33,8 @@ cd "$FP_PROJECT_DIR"
 
 SERVICE=familienplaner
 IMAGE=familienplaner:latest
+# Von der CI veröffentlicht (.github/workflows/ci.yml), Tag = vollständiger Commit.
+REMOTE=ghcr.io/pgottinger/familienplaner
 PREVIOUS=familienplaner:vorher
 DB=data/familienplaner.db
 BACKUP_DIR=backups
@@ -83,7 +85,7 @@ wait_healthy() {
 command -v docker >/dev/null || fail "docker fehlt"
 
 # Docker nur mit sudo, falls nötig. `sudo` verwirft Umgebungsvariablen, deshalb wird
-# APP_REVISION (Label im Image) ausdrücklich mitgegeben.
+# APP_REVISION (Label im Image, falls doch lokal gebaut wird) ausdrücklich mitgegeben.
 if docker info >/dev/null 2>&1; then
 	SUDO=""
 else
@@ -117,6 +119,15 @@ fi
 if [ "$OLD" != "$NEW" ]; then
 	echo "Neu seit $(git rev-parse --short "$OLD"):"
 	git log --format='  %h %s' "$OLD..$NEW"
+fi
+
+# --- Image laden --------------------------------------------------------------------
+# Die CI baut und prüft jeden Stand von main und lädt ihn nach ghcr.io hoch; geladen wird
+# genau das Image zum neuen Commit, damit Code und Image zusammenpassen. Bis hierher ist
+# nichts verändert: Fehlt das Image, läuft die bisherige Version unberührt weiter.
+log "Image laden ($(git rev-parse --short "$NEW"))"
+if ! dk pull "$REMOTE:$NEW"; then
+	fail "Image nicht ladbar – die bisherige Version läuft weiter. Ist die CI auf main schon fertig und grün (GitHub → Actions)? Sonst docs/betrieb.md, Abschnitt 7 (Störungen)."
 fi
 
 # --- Bisheriges Image merken ------------------------------------------------------
@@ -155,16 +166,13 @@ log "Code aktualisieren"
 git merge --quiet --ff-only "$NEW"
 REVISION=$(git rev-parse --short HEAD)
 
-log "Image bauen ($REVISION, mit aktuellem Basis-Image)"
-if ! APP_REVISION=$REVISION dkc build --pull "$SERVICE"; then
-	# Nichts gestartet: nur den Code zurücksetzen, die laufende Version bleibt.
-	git reset --quiet --hard "$OLD"
-	[ "$HAVE_PREVIOUS" = true ] && dk tag "$PREVIOUS" "$IMAGE"
-	fail "Build fehlgeschlagen – die bisherige Version läuft weiter."
-fi
+# Unter dem lokalen Namen weiterführen (docker-compose.yml, Zurückrollen). Der Name mit
+# Commit fällt weg, sonst bliebe jedes alte Image auf der SD-Karte liegen.
+dk tag "$REMOTE:$NEW" "$IMAGE"
+dk rmi "$REMOTE:$NEW" >/dev/null
 
 # --- Sicherung ---------------------------------------------------------------------
-# Erst jetzt, direkt vor dem Neustart, und bei angehaltener App: Während des Builds lief
+# Erst jetzt, direkt vor dem Neustart, und bei angehaltener App: Während des Ladens lief
 # die alte Version weiter und nahm Änderungen an; die stecken so in der Sicherung. Die
 # Auszeit wächst nur um die Sicherung selbst (wenige Sekunden) – angehalten wird der
 # Container beim Neustart ohnehin.
