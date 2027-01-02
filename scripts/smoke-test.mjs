@@ -2398,7 +2398,12 @@ try {
 	);
 
 	// --- PWA ---
-	for (const file of ['/manifest.webmanifest', '/offline.html', '/service-worker.js']) {
+	for (const file of [
+		'/manifest.webmanifest',
+		'/offline.html',
+		'/service-worker.js',
+		'/icons/badge-96.png'
+	]) {
 		await check('PWA', file, async () => {
 			const res = await request(file, { auth: false });
 			expect(res.status === 200, `Status ${res.status}`);

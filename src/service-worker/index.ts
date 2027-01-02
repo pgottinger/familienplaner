@@ -266,6 +266,8 @@ self.addEventListener('push', (event) => {
 			body: message.body,
 			lang: 'de',
 			icon: toPathname('icons/icon-192.png'),
+			// Android zeigt davon nur die Form (Statusleiste); Vorlage: icons/badge.svg.
+			badge: toPathname('icons/badge-96.png'),
 			data: { path: message.path },
 			...(message.tag ? { tag: message.tag } : {})
 		})
