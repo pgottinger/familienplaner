@@ -8,5 +8,10 @@ export const variables = defineEnvVars({
 	MIGRATIONS_DIR: {
 		description: 'Ordner mit den Drizzle-Migrationen (Standard: drizzle).',
 		schema: (value) => value || 'drizzle'
+	},
+	ORIGIN: {
+		description:
+			'Öffentliche Adresse der App (auch vom Node-Adapter gelesen). Ohne sie gibt es keine Push-Benachrichtigungen.',
+		schema: (value) => value || ''
 	}
 });

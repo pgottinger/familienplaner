@@ -72,6 +72,7 @@ flowchart LR
     OPS["scripts/ (update, backup,<br/>status, lan-cert), Cron,<br/>backups/, .restic-password"]
   end
   G["Google Calendar API"]
+  P["Push-Dienste<br/>Apple, Google, Mozilla, Microsoft"]
   NAS[("NAS<br/>restic-Repository")]
   GH["GitHub<br/>Repository, Actions, Dependabot"]
   NPM["npm-Registry,<br/>Docker Hub"]
@@ -84,6 +85,8 @@ flowchart LR
   APP -- "TB4" --> DB
   APP -- "Umgebung" --> SEC
   APP -- "HTTPS, JWT (TB5)" --> G
+  APP -- "HTTPS, verschlüsselte Nachricht (TB5b)" --> P
+  P -- "Push" --> H
   OPS -- "sqlite3 .backup" --> DB
   OPS -- "restic (TB6)" --> NAS
   GH -- "git fetch (Deploy-Key, TB7)" --> OPS
@@ -97,6 +100,7 @@ flowchart LR
 | TB3 Netz | Tailnet bzw. Heimnetz und dem Pi | HTTPS, terminiert von `tailscale serve` bzw. Caddy | Tailscale-Zugriffsregeln, Gerätesperre; im Heimnetz niemand außer der PIN |
 | TB4 App ↔ Datenbank/Dateisystem | Node-Prozess und `/data` | SQL über Drizzle (parametrisiert), Migrationen | Container-Härtung, Dateirechte |
 | TB5 App ↔ Google | App und Google Calendar API | Dienstkonto-JWT, Termine lesen/schreiben | Scope `calendar.events`, nur freigegebener Kalender |
+| TB5b App ↔ Push-Dienste | App und Push-Dienst des Browsers | verschlüsselte Nachrichten, VAPID-Ausweis | `isPushEndpoint` (nur bekannte Hosts), RFC 8291 |
 | TB6 Betrieb | Pi-Nutzer, Cron, sudo, Backups | Updates, Sicherungen, Zertifikate, Geheimnisse | Betriebsskripte, Dateirechte, restic-Verschlüsselung |
 | TB7 Lieferkette | GitHub, npm, Docker Hub und dem Pi | Code, Abhängigkeiten, Basis-Images | PR + grüne CI, Lockfile, `allowScripts`, Dependabot mit Wartezeit, Actions per SHA |
 
@@ -227,7 +231,20 @@ Akteur: jemand, dem ein Elternteil die Demo zeigt, oder ein Kind an einem Gerät
 | T | Manipulierte Termine (z. B. von anderen Kalender-Berechtigten) | ✅ Ausgabe maskiert, Termin-IDs per `encodeURIComponent`; `htmlLink` nur http(s) (TM-07, behoben in #99) |
 | I | Schlüssel in Logs/Fehlermeldungen | ✅ `google.ts` übernimmt den Inhalt nie in Meldungen |
 | D | Google nicht erreichbar | ✅ Zeitlimit 15 s, Fehlerstatus in der App, Cache in SQLite |
-| – | SSRF über Nutzereingaben | ✅ der Server ruft nur Google auf; Rezept-Links werden nicht abgerufen |
+| – | SSRF über Nutzereingaben | ✅ der Server ruft nur Google und die Push-Dienste (TB5b) auf; Rezept-Links werden nicht abgerufen |
+
+### TB5b App ↔ Push-Dienste (Issue #234)
+
+| STRIDE | Bedrohung | Bewertung |
+| --- | --- | --- |
+| S | Fremder schickt Nachrichten im Namen der App | ✅ braucht Adresse und Schlüssel des Geräts **und** `push.vapidKey`; alles nur in der Datenbank |
+| S | Nachrichten gehen nach einem Personenwechsel an das falsche Gerät | ✅ Anmeldung hängt an der Sitzung (`cascade`), jede Adresse gehört höchstens einer |
+| T | Nachricht führt beim Antippen auf eine fremde Seite | ✅ der Service Worker öffnet nur Pfade der App (`appPath`) |
+| I | Push-Dienst liest mit | ✅ Ende-zu-Ende verschlüsselt; sichtbar bleiben Zeitpunkt und Empfängergerät |
+| I | Titel auf dem Sperrbildschirm, auch auf einem verlorenen Handy | akzeptiert; PIN zurücksetzen beendet die Nachrichten |
+| I | Adressen, Titel oder Namen in Logs | ✅ nur die Art des Fehlers (Test) |
+| D | Push-Dienst nicht erreichbar | ✅ Zeitlimit 10 s, Speichern wartet nie darauf, Warnung auf der Statusseite |
+| – | SSRF über die vom Browser gemeldete Adresse | ✅ nur `https` und bekannte Hosts, keine Weiterleitungen |
 
 ### TB6 Betrieb auf dem Pi, Backups, Geheimnisse
 

@@ -6,6 +6,7 @@ describe('Seiten in der Demo', () => {
 		expect(demoRoute('/(app)/einstellungen/status')).toBe('blocked');
 		expect(demoRoute('/(app)/einstellungen/kalender')).toBe('blocked');
 		expect(demoRoute('/(app)/einstellungen/geraete/[id]')).toBe('blocked');
+		expect(demoRoute('/api/push')).toBe('blocked');
 	});
 
 	it('kennt kein An- und Abmelden', () => {

@@ -14,6 +14,7 @@ import {
 	diskItem,
 	formatBytes,
 	parseHostStatus,
+	pushItem,
 	type DiskStats
 } from './index.ts';
 
@@ -203,6 +204,20 @@ describe('Stand vom Pi (Datei von scripts/status.sh)', () => {
 	});
 });
 
+describe('Push-Benachrichtigungen', () => {
+	it('zeigt die Zahl der Geräte und warnt, wenn der Versand scheitert', () => {
+		expect(pushItem({ devices: 0, failing: 0 }).level).toBe('info');
+		expect(pushItem({ devices: 1, failing: 0 })).toEqual({
+			label: 'Push',
+			level: 'ok',
+			text: '1 Gerät'
+		});
+		const failing = pushItem({ devices: 3, failing: 1 });
+		expect(failing.level).toBe('warn');
+		expect(failing.text).toContain('3 Geräte, letzter Versand an 1 fehlgeschlagen');
+	});
+});
+
 describe('Statusseite gesamt', () => {
 	let db: Db;
 	const files = new Map<string, string>();
@@ -242,7 +257,8 @@ describe('Statusseite gesamt', () => {
 			'Datenbank',
 			'Kalender',
 			'Anhänge',
-			'Speicher'
+			'Speicher',
+			'Push'
 		]);
 		expect(status.items[1].text).toBe('4 MB');
 		expect(status.items[2].level).toBe('info');

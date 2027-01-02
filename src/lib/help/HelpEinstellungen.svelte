@@ -192,6 +192,35 @@
 			Datenbank kommt, kann sie in Minuten herausfinden.
 		</li>
 	</ul>
+	<h3>Benachrichtigungen</h3>
+	<ul>
+		<li>
+			<strong>Auf diesem Gerät</strong> schaltet Benachrichtigungen für dieses Handy ein; das Handy fragt
+			dabei um Erlaubnis. Auf iPhone und iPad geht das nur, wenn die App auf dem Home-Bildschirm liegt
+			(Teilen → Zum Home-Bildschirm).
+		</li>
+		<li>
+			<strong>Neue Todos für mich</strong> – wenn dir jemand anderes ein Todo zuweist, nach etwa einer
+			Minute. Mehrere Todos kommen als eine Nachricht.
+		</li>
+		<li>
+			<strong>Heute fällige Todos</strong> – einmal am Tag zu deiner Uhrzeit, wenn für dich etwas heute
+			fällig oder seit gestern überfällig ist. Todos ohne Zuständige sind nicht dabei.
+		</li>
+		<li>Auswahl und Uhrzeit gelten für alle deine Geräte.</li>
+		<li>
+			Nachrichten kommen auch ohne Tailscale an. Zum Öffnen des Todos muss das Handy im Heimnetz
+			oder mit Tailscale verbunden sein.
+		</li>
+		<li>
+			Die Titel der Todos können auf dem Sperrbildschirm stehen. Wer das nicht möchte, blendet die
+			Vorschau in den Einstellungen des Handys aus.
+		</li>
+		<li>
+			Nach dem Abmelden, nach einer PIN-Änderung auf einem anderen Gerät oder wenn du die App 30
+			Tage nicht öffnest, kommt nichts mehr. Dann neu anmelden und wieder einschalten.
+		</li>
+	</ul>
 {:else}
 	<p>Einstellungen für die ganze Familie – nur für Admins.</p>
 	<ul>
@@ -207,6 +236,8 @@
 		</li>
 	</ul>
 	<p>
-		Darstellung und PIN ändert jede Person selbst unter <strong>Mein Konto</strong> (Bild oben rechts).
+		Darstellung, Benachrichtigungen und PIN ändert jede Person selbst unter <strong>
+			Mein Konto
+		</strong> (Bild oben rechts).
 	</p>
 {/if}

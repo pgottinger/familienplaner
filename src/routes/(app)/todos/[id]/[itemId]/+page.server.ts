@@ -9,7 +9,8 @@ import {
 	parseItemFields,
 	updateItem
 } from '#lib/server/todos/index.ts';
-import { listPersonRefs } from '#lib/server/auth/index.ts';
+import { actingPersonId, listPersonRefs } from '#lib/server/auth/index.ts';
+import { notifyAssigned } from '#lib/server/push/index.ts';
 import { todayInBerlin } from '#lib/dates.ts';
 import {
 	MAX_PER_TARGET,
@@ -49,7 +50,8 @@ export const actions: Actions = {
 		if (Object.keys(errors).length > 0 || listError) {
 			return fail(400, { update: { values, errors, listError } });
 		}
-		updateItem(db, item.id, values);
+		const assigned = updateItem(db, item.id, values);
+		notifyAssigned(item.id, assigned, actingPersonId(locals));
 		if (target!.id !== list.id) moveItem(db, item.id, target!.id);
 		publish({ topic: 'todos', listId: list.id, personId: me.id });
 		if (target!.id !== list.id) publish({ topic: 'todos', listId: target!.id, personId: me.id });

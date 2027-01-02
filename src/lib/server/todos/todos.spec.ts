@@ -270,6 +270,13 @@ describe('Todo-Einträge', () => {
 		expect(done.map((i) => [i.title, i.doneByName])).toEqual([['erledigt', 'Anna']]);
 	});
 
+	it('meldet beim Ändern nur die neu zuständigen Personen (für Benachrichtigungen)', () => {
+		const list = createList(db, 'Zuweisen');
+		const id = addItem(db, list, fields('x', { assigneeIds: [anna] }), anna);
+		expect(updateItem(db, id, fields('x', { assigneeIds: [anna, ben] }))).toEqual([ben]);
+		expect(updateItem(db, id, fields('y', { assigneeIds: [ben] }))).toEqual([]);
+	});
+
 	it('ändert Felder und Zuständige, verschiebt und löscht', () => {
 		const other = createList(db, 'Schule');
 		addItem(db, other, fields('schon da'), anna);

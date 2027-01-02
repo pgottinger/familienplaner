@@ -159,6 +159,17 @@ else
 	info "Anhänge" "noch keine"
 fi
 
+# Push-Benachrichtigungen (Issue #234): angemeldete Geräte, letzter Versand.
+push=$(sqlite3 -separator ' ' "file:$DB?mode=ro" "select count(*), count(p.last_error) from push_subscription p join session s on s.id = p.session_id where s.expires_at > cast(strftime('%s', 'now') as int) * 1000" 2>/dev/null || true)
+read -r push_devices push_failing <<<"${push:-0 0}"
+if [ "$push_devices" -eq 0 ]; then
+	info "Push" "auf keinem Gerät eingeschaltet"
+elif [ "$push_failing" -gt 0 ]; then
+	warn "Push" "$push_devices Gerät(e), letzter Versand an $push_failing fehlgeschlagen – Internet des Pi und Logs ([push]) prüfen"
+else
+	ok "Push" "$push_devices Gerät(e)"
+fi
+
 if [ -f "$BACKUP_LOG" ]; then
 	if [ -n "$(find "$BACKUP_LOG" -mmin -$((BACKUP_MAX_HOURS * 60)) 2>/dev/null)" ]; then
 		if tail -n 30 "$BACKUP_LOG" | grep -qiE 'error|fatal|fehler'; then

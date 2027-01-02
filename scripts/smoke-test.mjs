@@ -291,6 +291,12 @@ try {
 		});
 		expect(res.status === 401, `Status ${res.status}`);
 	});
+	await check('Zugriff', 'Push-Anmeldung ohne Anmeldung: 401', async () => {
+		for (const method of ['POST', 'DELETE']) {
+			const res = await request('/api/push', { method, auth: false, headers: { origin: BASE } });
+			expect(res.status === 401, `${method}: Status ${res.status}`);
+		}
+	});
 	await check('Zugriff', 'Schule ohne Anmeldung: Umleitung auf /login, Schreiben 401', async () => {
 		const res = await request('/schule', { auth: false });
 		const location = res.headers.get('location') ?? '';
@@ -511,6 +517,41 @@ try {
 		});
 		expect(res.status === 403, `Status ${res.status}`);
 	});
+	// --- Push (Issue #234): An- und Abmelden des Geräts, ohne etwas zu verschicken ---
+	const subscription = (endpoint) => ({
+		endpoint,
+		keys: {
+			// Öffentlicher Beispielschlüssel aus RFC 8291.
+			p256dh:
+				'BCVxsr7N_eNgVRqvHtD0zTZsEc6-VV-JvLexhqUzORcxaOzi6-AYWXvTBHm4bjyPjs7Vd8pZGH6SRpkNtoIAiw4',
+			auth: 'BTBZMqHH6r4Tts7J_aSIgg'
+		}
+	});
+	await check('Push', 'Fremde Adressen und ungültige Daten: 400', async () => {
+		for (const json of [{}, subscription('https://192.168.0.3/'), subscription('http://x')]) {
+			const res = await request('/api/push', { json });
+			expect(res.status === 400, `Status ${res.status}`);
+		}
+	});
+	await check('Push', 'Gerät an- und abmelden, Einstellungen speichern', async () => {
+		const on = await request('/api/push', {
+			json: subscription('https://fcm.googleapis.com/fcm/send/smoke')
+		});
+		expect(on.status === 204, `Anmelden: Status ${on.status}`);
+		// Die Schalter zeigt erst der Browser; der Schlüssel zum Wiederanmelden steht in den Daten.
+		const data = await (await request('/konto/__data.json')).text();
+		expect(data.includes('pushKey') && data.includes('publicKey'), 'Schlüssel fehlt');
+		expect(!/"d":|fcm\.googleapis/.test(data), 'privater Schlüssel oder Adresse im Browser');
+		const off = await request('/api/push', { method: 'DELETE', headers: { origin: BASE } });
+		expect(off.status === 204, `Abmelden: Status ${off.status}`);
+		const test = await request('/konto?/testPush', { form: {} });
+		expect((await test.text()).includes('nicht angemeldet'), 'Gerät noch angemeldet');
+		const save = await request('/konto?/savePush', { form: { todoDue: 'on', remindAt: '18:15' } });
+		const html = await save.text();
+		expect(save.status === 200 && html.includes('value="18:15"'), `Speichern: ${save.status}`);
+		const bad = await request('/konto?/savePush', { form: { remindAt: 'x' } });
+		expect(bad.status === 400, `ungültige Uhrzeit: Status ${bad.status}`);
+	});
 	let personId = '';
 	let oldSession = '';
 	await check('Anmeldung', 'Abmelden beendet die Sitzung auch auf dem Server', async () => {
@@ -726,6 +767,10 @@ try {
 			expect(html.includes(NOTICE), 'Hinweis in der Kopfzeile fehlt');
 			const touch = await request('/api/sitzung', { method: 'POST', headers: { origin: BASE } });
 			expect(touch.status === 204, `Touch: Status ${touch.status}`);
+			const push = await request('/api/push', {
+				json: subscription('https://fcm.googleapis.com/fcm/send/geraet')
+			});
+			expect(push.status === 403, `Push am Familiengerät: Status ${push.status}`);
 		}
 	);
 	await check(
@@ -1980,6 +2025,12 @@ try {
 			form: { oldPin: '1234', pin: '4321', pinRepeat: '4321' }
 		});
 		expect(pin.status === 403, `PIN: Status ${pin.status}`);
+		const push = await request('/api/push', {
+			json: subscription('https://fcm.googleapis.com/fcm/send/demo')
+		});
+		expect(push.status === 403, `Push: Status ${push.status}`);
+		const settings = await request('/konto?/savePush', { form: { remindAt: '07:00' } });
+		expect(settings.status === 403, `Push-Einstellungen: Status ${settings.status}`);
 		expect(jar.get('session') === realSession, 'echte Sitzung geändert');
 	});
 	await check('Demo', '„Neu aufsetzen“ verwirft Änderungen und bleibt in der Demo', async () => {

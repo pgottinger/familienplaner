@@ -205,7 +205,7 @@ Einträge in `.env`:
 
 | Variable | Beispiel | Zweck | Ab Phase |
 | --- | --- | --- | --- |
-| `ORIGIN` | `https://pi5.<tailnet>.ts.net` | Öffentliche Adresse der App; SvelteKit prüft damit Formular-Anfragen (Schutz gegen CSRF). Falscher Wert: Formulare schlagen mit 403 fehl | 0 |
+| `ORIGIN` | `https://pi5.<tailnet>.ts.net` | Öffentliche Adresse der App; SvelteKit prüft damit Formular-Anfragen (Schutz gegen CSRF). Falscher Wert: Formulare schlagen mit 403 fehl. Wird auch für Push-Benachrichtigungen gebraucht; ändert sich die Adresse, schaltet jede Person sie neu ein | 0 |
 | `ANTHROPIC_API_KEY` | `sk-ant-…` | Claude API, siehe Schritt 9 | 6 |
 | `APP_PORT` | `3000` | Optional: Port auf `127.0.0.1`, falls 3000 belegt ist (auch von `scripts/update.sh` und `scripts/status.sh` genutzt) | – |
 

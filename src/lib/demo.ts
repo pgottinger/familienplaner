@@ -16,7 +16,9 @@ export const DEMO_BLOCKED_MESSAGE = 'In der Demo nicht verfügbar';
 const BLOCKED = [
 	'/(app)/einstellungen/geraete',
 	'/(app)/einstellungen/kalender',
-	'/(app)/einstellungen/status'
+	'/(app)/einstellungen/status',
+	// Push-Anmeldungen gehören zur echten Sitzung (Issue #234).
+	'/api/push'
 ];
 /** An- und Abmelden gibt es in der Demo nicht: Sie ändern die Cookies der echten Sitzung. */
 const REAL_ONLY = ['/login', '/logout', '/einrichtung', '/geraet'];

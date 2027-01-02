@@ -3,7 +3,8 @@ import { demoRoute } from '../../demo.ts';
 
 /**
  * Jedes `load` einer in der Demo gesperrten Seite weist selbst ab, bevor es etwas liest
- * (Issue #222). Schreiben und Datenabrufe weist schon `hooks.server.ts` ab.
+ * (Issue #222). Schreiben, Datenabrufe und Endpunkte (`/api/push`) weist schon
+ * `hooks.server.ts` ab.
  */
 vi.mock('#lib/server/db/index.ts', () => ({
 	db: new Proxy(
@@ -17,7 +18,7 @@ vi.mock('#lib/server/db/index.ts', () => ({
 }));
 
 const files = import.meta.glob<Record<string, unknown>>(
-	'/src/routes/**/+{page.server,layout.server,server}.ts'
+	'/src/routes/**/+{page.server,layout.server}.ts'
 );
 const routeId = (path: string) => path.replace('/src/routes', '').replace(/\/\+[^/]+$/, '');
 const blocked = Object.keys(files).filter((path) => demoRoute(routeId(path)) === 'blocked');

@@ -32,7 +32,7 @@ Wo diese Maßnahmen im aktuellen Stand Lücken haben, steht im [Bedrohungsmodell
 | Kindersparplan (Issue #157) | Kontostand, Sparrate, Ein- und Auszahlungen mit Text der Eltern | mittel (Geldbeträge der Kinder; innerhalb der Familie bewusst für alle sichtbar) | niedrig (virtuelles Konto, kein echtes Geld) | niedrig |
 | Listen, Essensplan, Aufgaben, Statistik | Einkäufe, Ausgaben, wer was erledigt | mittel | mittel | mittel (Einkauf: hoch, offline abgesichert) |
 | Zugangsdaten | PIN-Hashes (kurze PINs sind aus einer Kopie in Minuten herauszufinden), Sitzungs- und Geräte-Tokens | **hoch** | **hoch** | – |
-| Schlüssel | Google-Dienstkonto (darf Termine schreiben), künftig Claude-API-Schlüssel, restic-Passwort | **sehr hoch** | **sehr hoch** | – |
+| Schlüssel | Google-Dienstkonto (darf Termine schreiben), Push-Schlüssel der App, künftig Claude-API-Schlüssel, restic-Passwort | **sehr hoch** | **sehr hoch** | – |
 | Code und Build | Repository, CI, Docker-Image | mittel | **hoch** (manipulierter Code läuft mit allen Daten) | niedrig |
 
 Daraus folgt: Die App darf **nie öffentlich** erreichbar sein, Schlüssel und Tokens müssen besonders geschützt werden, und die **Lieferkette** (Abhängigkeiten, Actions, Images) ist so wichtig wie der eigene Code.
@@ -166,10 +166,12 @@ Die CSP steht in `vite.config.ts` (`csp`), die übrigen Header in `src/hooks.ser
 
 - Offline gespeichert werden nur Einkaufslisten (IndexedDB) und die letzten Stände von Startseite und Einkauf (Cache des Service Workers); die Startseite enthält auch die Karte „Schule“ mit den nächsten drei Schultagen der Kinder (Issue #66). Sie sind nicht zusätzlich verschlüsselt; geschützt sind sie durch die Gerätesperre.
 - Beim Abmelden und beim Umschalten in die Demo oder zurück werden sie gelöscht. Seiten der Demo speichert der Service Worker nicht.
+- Benachrichtigungen zeigen Titel von Todos, je nach Einstellung des Handys auch auf dem Sperrbildschirm (Entscheidung zu Issue #234; Hinweis in der Hilfe). Andere Inhalte, vor allem Finanzen, gehören nicht in Nachrichten.
 
 ### Externe Dienste
 
 - **Google Kalender:** Dienstkonto mit Scope `calendar.events`, nur für den freigegebenen Familienkalender. Den Schlüssel laden Admins unter Einstellungen → Google Kalender hoch (Issue #57). Er liegt nur in der Datenbank (`app_setting`, unter `/data` auf dem Pi und im verschlüsselten restic-Backup); gespeichert werden nur `client_email`, `private_key` und `token_uri`. Er geht nie an den Browser (die Seite zeigt nur die E-Mail des Dienstkontos), wird nicht geloggt und steht in keiner Fehlermeldung. Seite und Actions prüfen `requireAdmin()`, am Familiengerät gesperrt. Die App lädt keine Google-Skripte im Browser.
+- **Push-Dienste** von Apple, Google, Mozilla und Microsoft (Issue #234), nur für Geräte, auf denen eine Person Benachrichtigungen einschaltet. Die Nachricht ist vom Pi bis zum Gerät verschlüsselt (RFC 8291); der Dienst sieht, dass und wann ein Gerät eine Nachricht bekommt, dazu die Internet-Adresse des Pi und als Kontakt die öffentliche Projektseite. Die Adresse zum Senden kommt vom Browser: Angenommen werden nur `https` und die Hosts dieser Dienste (`isPushEndpoint`), Weiterleitungen folgt der Server nicht (SSRF). Der Schlüssel der App (`push.vapidKey`) und die Anmeldungen liegen nur in der Datenbank, nie im Browser anderer Geräte oder in Logs. Eine Anmeldung endet mit der Sitzung (Abmelden, PIN ändern, „Alle abmelden“).
 - **Claude API** (Phase 6, geplant): nur Gerichte und Vorlieben senden, Personen pseudonymisiert („Person A“), Schlüssel wie oben.
 
 ## 4. Sicherheit im Betrieb

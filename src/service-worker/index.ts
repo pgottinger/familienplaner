@@ -14,12 +14,14 @@
 //   für alle anderen Seiten ohne Netz 503, die Fehlerseite zeigt dann „offline nicht
 //   verfügbar“.
 // - Background Sync (`einkauf-sync`) überträgt die Offline-Warteschlange.
+// - Push-Nachrichten (Issue #234) anzeigen und beim Antippen die Seite öffnen.
 // - Formulare/POST, API und fremde Origins laufen unverändert vorbei.
 import { self } from '$app/service-worker';
 import { assets, immutable } from '$app/manifest';
 import { version } from '$app/env';
 import { metaGet, PAGES_CACHE } from '../lib/shopping/offline-db.ts';
 import { flushOutbox, SYNC_TAG } from '../lib/shopping/sync-core.ts';
+import { decodeMessage } from '../lib/push/message.ts';
 // Entscheidungen (welche Anfrage wie, was in den Cache darf) liegen getestet in sw-rules.ts.
 import {
 	dataKey,
@@ -255,3 +257,34 @@ self.addEventListener('sync', ((event: SyncEvent) => {
 		})()
 	);
 }) as EventListener);
+
+// Push: jede Nachricht sichtbar anzeigen – Safari entzieht sonst die Erlaubnis.
+self.addEventListener('push', (event) => {
+	const message = decodeMessage(event.data?.text(), self.location.origin);
+	event.waitUntil(
+		self.registration.showNotification(message.title, {
+			body: message.body,
+			lang: 'de',
+			icon: toPathname('icons/icon-192.png'),
+			data: { path: message.path },
+			...(message.tag ? { tag: message.tag } : {})
+		})
+	);
+});
+
+// Antippen: ein Fenster, das die Seite schon zeigt, nach vorn holen, sonst öffnen. Andere Fenster
+// bleiben, wie sie sind – dort könnte ein halb ausgefülltes Formular stehen.
+self.addEventListener('notificationclick', (event) => {
+	event.notification.close();
+	const path = (event.notification.data as { path?: string } | null)?.path ?? '/';
+	event.waitUntil(
+		(async () => {
+			const windows = await self.clients.matchAll({ type: 'window' });
+			const open = windows.find((client) => {
+				const { pathname, search } = new URL(client.url);
+				return pathname + search === path;
+			});
+			await (open ? open.focus() : self.clients.openWindow(path));
+		})()
+	);
+});

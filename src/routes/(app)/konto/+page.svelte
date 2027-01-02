@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
 	import Avatar from '#lib/components/Avatar.svelte';
+	import PushSettings from '#lib/components/PushSettings.svelte';
 	import Toast from '#lib/components/Toast.svelte';
 	import { THEMES, THEME_LABELS } from '#lib/theme.ts';
 	import { roleSummary } from '#lib/roles.ts';
@@ -8,6 +9,21 @@
 
 	let { data, form }: PageProps = $props();
 	const me = $derived(data.person);
+	const PUSH_TEST = {
+		ok: 'Testnachricht gesendet.',
+		failed: 'Testnachricht fehlgeschlagen. Bitte später noch einmal versuchen.',
+		gone: 'Dieses Gerät ist nicht mehr angemeldet. Bitte neu einschalten.',
+		none: 'Dieses Gerät ist nicht angemeldet. Bitte neu einschalten.'
+	};
+	const message = $derived(
+		form?.pinChanged
+			? 'PIN geändert. Andere Geräte wurden abgemeldet.'
+			: form?.pushSaved
+				? 'Gespeichert.'
+				: form?.pushTest
+					? PUSH_TEST[form.pushTest]
+					: null
+	);
 	const pinErrors = $derived<Record<string, string>>(form?.pinErrors ?? {});
 </script>
 
@@ -57,6 +73,8 @@
 			{#if form?.themeError}<p class="mt-1 ui-field-error">{form.themeError}</p>{/if}
 		</form>
 	</section>
+
+	<PushSettings push={data.push} demo={data.demo} error={form?.pushError} />
 
 	<section class="ui-card">
 		<h2 class="text-lg font-semibold">PIN ändern</h2>
@@ -115,4 +133,4 @@
 	</section>
 </div>
 
-<Toast message={form?.pinChanged ? 'PIN geändert. Andere Geräte wurden abgemeldet.' : null} />
+<Toast {message} />
