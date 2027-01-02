@@ -549,6 +549,7 @@ try {
 		const save = await request('/konto?/savePush', { form: { todoDue: 'on', remindAt: '18:15' } });
 		const html = await save.text();
 		expect(save.status === 200 && html.includes('value="18:15"'), `Speichern: ${save.status}`);
+		expect(html.includes('name="statusWarnings"'), 'Admin: Betriebswarnungen fehlen');
 		const bad = await request('/konto?/savePush', { form: { remindAt: 'x' } });
 		expect(bad.status === 400, `ungültige Uhrzeit: Status ${bad.status}`);
 	});
@@ -857,6 +858,11 @@ try {
 	await check('Finanzen', 'Kind meldet sich an', async () => {
 		const login = await request('/login', { form: { personId: childId, pin: '5678' } });
 		expect(login.status === 303 && jar.has('session'), `Login: Status ${login.status}`);
+	});
+	await check('Push', 'Kind: Benachrichtigungen ohne Betriebswarnungen', async () => {
+		const html = await (await request('/konto')).text();
+		expect(html.includes('name="todoDue"'), 'Benachrichtigungen fehlen');
+		expect(!html.includes('statusWarnings"'), 'Betriebswarnungen sichtbar');
 	});
 	await check('Finanzen', 'Kind: kein Menüpunkt Finanzen', async () => {
 		const html = await (await request('/')).text();

@@ -2,11 +2,13 @@
 import { and, count, eq, gt, isNotNull, isNull, ne } from 'drizzle-orm';
 import type { Db } from '../auth/db-type.ts';
 import { formString } from '../auth/persons.ts';
-import { appSetting, pushSetting, pushSubscription, session } from '../db/schema.ts';
+import { appSetting, person, pushSetting, pushSubscription, session } from '../db/schema.ts';
 import { berlinDateTime } from '../../dates.ts';
 import { createVapidKey, validDeviceKeys, type DeviceKeys, type VapidKey } from './crypto.ts';
+import type { Reported } from './warnings.ts';
 
 const VAPID_KEY = 'push.vapidKey';
+const REPORTED_KEY = 'push.reportedWarnings';
 
 /** Schlüssel der App; beim ersten Bedarf erzeugt. Geht nie an den Browser (nur der öffentliche). */
 export function vapidKey(db: Db): VapidKey {
@@ -187,6 +189,8 @@ export function pushUsage(db: Db, now: Date): { devices: number; failing: number
 export interface PushSettings {
 	todoAssigned: boolean;
 	todoDue: boolean;
+	/** Betriebswarnungen; nur für Admins. */
+	statusWarnings: boolean;
 	/** "HH:MM" */
 	remindAt: string;
 }
@@ -194,24 +198,30 @@ export interface PushSettings {
 export const DEFAULT_SETTINGS: PushSettings = {
 	todoAssigned: true,
 	todoDue: true,
+	statusWarnings: true,
 	remindAt: '07:00'
 };
 
 export function pushSettings(db: Db, personId: string): PushSettings {
 	const row = db.select().from(pushSetting).where(eq(pushSetting.personId, personId)).get();
 	if (!row) return { ...DEFAULT_SETTINGS };
-	const { todoAssigned, todoDue, remindAt } = row;
-	return { todoAssigned, todoDue, remindAt };
+	const { todoAssigned, todoDue, statusWarnings, remindAt } = row;
+	return { todoAssigned, todoDue, statusWarnings, remindAt };
 }
 
-/** Felder `todoAssigned`, `todoDue` (Haken) und `remindAt`; null = ungültige Uhrzeit. */
+/** Felder `todoAssigned`, `todoDue`, `statusWarnings` (Haken) und `remindAt`; null = ungültige Uhrzeit. */
 export function parseSettings(form: FormData): PushSettings | null {
 	// Manche Browser senden Sekunden mit ("07:00:00").
 	const remindAt = /^((?:[01]\d|2[0-3]):[0-5]\d)(?::\d\d)?$/.exec(
 		formString(form, 'remindAt')
 	)?.[1];
 	if (!remindAt) return null;
-	return { todoAssigned: form.has('todoAssigned'), todoDue: form.has('todoDue'), remindAt };
+	return {
+		todoAssigned: form.has('todoAssigned'),
+		todoDue: form.has('todoDue'),
+		statusWarnings: form.has('statusWarnings'),
+		remindAt
+	};
 }
 
 function upsertSetting(db: Db, personId: string, set: Partial<typeof pushSetting.$inferInsert>) {
@@ -270,4 +280,34 @@ export function personsWithDevices(db: Db, origin: string, now: Date): string[] 
 		.where(active(origin, now))
 		.all()
 		.map((row) => row.id);
+}
+
+/** Admins mit angemeldetem Gerät, die Betriebswarnungen möchten. */
+export function warningRecipients(db: Db, origin: string, now: Date): string[] {
+	return db
+		.selectDistinct({ id: person.id })
+		.from(pushSubscription)
+		.innerJoin(session, eq(session.id, pushSubscription.sessionId))
+		.innerJoin(person, eq(person.id, session.personId))
+		.where(and(eq(person.isAdmin, true), active(origin, now)))
+		.all()
+		.map((row) => row.id)
+		.filter((id) => pushSettings(db, id).statusWarnings);
+}
+
+/** Schon gemeldete Betriebswarnungen (überleben einen Neustart der App). */
+export function readReported(db: Db): Reported {
+	const row = db.select().from(appSetting).where(eq(appSetting.key, REPORTED_KEY)).get();
+	return row ? (JSON.parse(row.value) as Reported) : {};
+}
+
+/** Schreibt nur bei einer Änderung (SD-Karte). */
+export function writeReported(db: Db, reported: Reported, now: Date): void {
+	const value = JSON.stringify(reported);
+	if (value === JSON.stringify(readReported(db))) return;
+	const set = { value, updatedAt: now };
+	db.insert(appSetting)
+		.values({ key: REPORTED_KEY, ...set })
+		.onConflictDoUpdate({ target: appSetting.key, set })
+		.run();
 }

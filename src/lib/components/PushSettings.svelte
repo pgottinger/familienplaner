@@ -15,12 +15,18 @@
 		push: {
 			publicKey: string;
 			enabled: boolean;
-			settings: { todoAssigned: boolean; todoDue: boolean; remindAt: string };
+			settings: {
+				todoAssigned: boolean;
+				todoDue: boolean;
+				statusWarnings: boolean;
+				remindAt: string;
+			};
 		} | null;
 		demo: boolean;
+		isAdmin: boolean;
 		error?: string;
 	}
-	let { push, demo, error }: Props = $props();
+	let { push, demo, isAdmin, error }: Props = $props();
 
 	let support = $state<PushSupport | null>(null);
 	let busy = $state(false);
@@ -104,26 +110,33 @@
 		<form
 			method="POST"
 			action="?/savePush"
-			class="mt-4 space-y-3 border-t border-slate-200 pt-4 dark:border-slate-800"
+			class="mt-4 space-y-5 border-t border-slate-200 pt-4 dark:border-slate-800"
 			use:enhance={() =>
 				({ update }) =>
 					update({ reset: false })}
 		>
-			<label class="flex min-h-11 items-center gap-3">
-				<input
-					type="checkbox"
-					name="todoAssigned"
-					checked={push.settings.todoAssigned}
-					class="ui-checkbox"
-				/>
-				Neue Todos für mich
-			</label>
-			<label class="flex min-h-11 items-center gap-3">
-				<input type="checkbox" name="todoDue" checked={push.settings.todoDue} class="ui-checkbox" />
-				Heute fällige Todos
-			</label>
-			<div>
-				<label for="remind-at" class="ui-label">Uhrzeit der Erinnerung</label>
+			<!-- Gruppen heißen wie der Bereich im Menü, aus dem die Nachricht kommt. -->
+			<fieldset>
+				<legend class="ui-section-title">Todos</legend>
+				<label class="mt-1 flex min-h-11 items-center gap-3">
+					<input
+						type="checkbox"
+						name="todoAssigned"
+						checked={push.settings.todoAssigned}
+						class="ui-checkbox"
+					/>
+					Neue Todos für mich
+				</label>
+				<label class="flex min-h-11 items-center gap-3">
+					<input
+						type="checkbox"
+						name="todoDue"
+						checked={push.settings.todoDue}
+						class="ui-checkbox"
+					/>
+					Heute fällige Todos
+				</label>
+				<label for="remind-at" class="mt-1 ui-label">Uhrzeit der Erinnerung</label>
 				<input
 					id="remind-at"
 					name="remindAt"
@@ -132,7 +145,21 @@
 					value={push.settings.remindAt}
 					class="ui-input"
 				/>
-			</div>
+			</fieldset>
+			{#if isAdmin}
+				<fieldset>
+					<legend class="ui-section-title">Einstellungen</legend>
+					<label class="mt-1 flex min-h-11 items-center gap-3">
+						<input
+							type="checkbox"
+							name="statusWarnings"
+							checked={push.settings.statusWarnings}
+							class="ui-checkbox"
+						/>
+						Betriebswarnungen
+					</label>
+				</fieldset>
+			{/if}
 			{#if error}<p class="ui-field-error">{error}</p>{/if}
 			<button type="submit" class="ui-btn-primary w-full">Speichern</button>
 		</form>

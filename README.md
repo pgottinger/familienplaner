@@ -186,7 +186,7 @@ Der bestehende Google-Familienkalender bleibt die gemeinsame Quelle – die App 
 - **Rollen**: Eltern und Kinder; nur Eltern sehen die Finanzen, buchen auf den Sparkonten der Kinder und können Admin sein.
 - **Personenverwaltung** für Admins: Name, Kürzel, Farbe, Rolle und optional die Google-E-Mail für die Kalender-Zuordnung.
 - **Google Kalender** verbinden Admins direkt in den Einstellungen, ohne Konfigurationsdatei auf dem Pi.
-- **Statusseite** für Admins: läuft die App, klappt der Kalender-Abgleich, gibt es Updates, lief das Backup, reicht der Speicher – wie `scripts/status.sh` auf dem Pi, nur vom Handy aus.
+- **Statusseite** für Admins: läuft die App, klappt der Kalender-Abgleich, gibt es Updates, lief das Backup, reicht der Speicher – wie `scripts/status.sh` auf dem Pi, nur vom Handy aus. Neue Warnungen kommen auf Wunsch als Benachrichtigung.
 - **Darstellung pro Person**: hell, dunkel oder wie das Gerät – gespeichert im Konto und damit auf allen Geräten gleich.
 - **Hilfe auf jeder Seite**: Das Fragezeichen in der Kopfzeile erklärt, was die aktuelle Seite kann.
 - **Familiengerät im Kioskmodus**: ein Tablet in der Küche zeigt den Tag der ganzen Familie in drei Spalten – Termine, Schule, Aufgaben und fällige Todos mit Zuständigen, Essen, Einkauf. Menü nur als Symbole am unteren Rand, der ganze Platz für den Inhalt. Niemand ist angemeldet: Wer etwas abhakt oder übernimmt, tippt kurz auf sein Bild. Einstellungen und Finanzen sind auf dem Gerät gesperrt.

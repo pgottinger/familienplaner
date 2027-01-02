@@ -65,6 +65,7 @@ Auf demselben Pi laufen weitere Dienste (Pi-hole, Home Assistant, evcc, Portaine
 | --- | --- | --- | --- |
 | alle 5 Minuten | Kalender abgleichen | App | ✅ |
 | jede Minute | Prüfen, ob eine Erinnerung an fällige Todos ansteht (Issue #234) | App (`push/service.ts`), Log `[push]` | ✅ |
+| alle 30 Minuten | Betriebsstatus auswerten, neue Warnungen an Admins schicken (Issue #61) | App (`push/warnings.ts`), Log `[push]` | ✅ (Benachrichtigungen unter Mein Konto einschalten) |
 | täglich (5 Minuten nach dem Start, dann alle 24 Stunden) | Anhänge aufräumen: abgelaufene Fotos, gelöschte nach der Zeit für „Rückgängig“, verwaiste Dateien, Zeilen ohne Datei (Issue #67) | App (`attachments/cleanup.ts`), Log `[anhaenge]` | ✅ |
 | täglich 03:30 | Backup auf das NAS | Cron, [setup.md 7.2](setup.md#72-tägliches-backup-mit-restic) | ✅ |
 | täglich | Betriebsstatus prüfen, bei Warnung melden | Cron mit `scripts/status.sh --quiet` ([Abschnitt 5](#5-überwachung)) | ✅ (nach Einrichtung) |
@@ -204,7 +205,14 @@ crontab -e
 
 Im Cron kann `sudo` kein Passwort abfragen: `status.sh --quiet` nutzt dann `sudo -n` und lässt die Container-Prüfungen weg, wenn das nicht geht – die Prüfung der App über `/healthz` und alle übrigen Punkte laufen trotzdem.
 
-Für eine Benachrichtigung aufs Handy statt ins Log lässt sich hinter `||` ein Befehl anhängen, z. B. ein Webhook an Home Assistant (läuft auf demselben Pi) – siehe [offene Punkte](#11-offene-punkte).
+### Benachrichtigung aufs Handy
+
+Admins bekommen neue Warnungen als Push-Nachricht (Issue #61), wenn sie unter **Mein Konto → Benachrichtigungen** das Gerät eingeschaltet und „Betriebswarnungen“ angehakt haben (Standard).
+
+- Die App wertet alle 30 Minuten dieselben Punkte aus wie die Statusseite. Punkte vom Pi sind so aktuell wie der letzte Lauf von `status.sh`; läuft der Status-Cron nicht, ist auch das eine Warnung.
+- Gemeldet wird, was bei zwei Prüfungen nacheinander auffällt, zwischen 8 und 21 Uhr, je Warnung einmal. Bleibt sie bestehen, kommt nach einer Woche eine Erinnerung. Ist alles in Ordnung, kommt nichts.
+- Nicht gemeldet werden „Updates“ (neue Commits auf `main` sind keine Störung; ein altes Image wird gemeldet) und „Push“ selbst.
+- **Grenze:** Ist die App, der Pi oder das Internet zu Hause aus, kann niemand etwas senden. Dafür bräuchte es eine Prüfung von außen ([offene Punkte](#11-offene-punkte)).
 
 ### Weitere Quellen
 
@@ -366,7 +374,7 @@ Diese Regeln gelten für jede Änderung. Sie sind Teil der [Definition of Done](
 
 | Punkt | Vorschlag | Issue |
 | --- | --- | --- |
-| Benachrichtigung bei Warnungen | Kanal festlegen (Home Assistant auf demselben Pi, ntfy oder E-Mail) und an den Status-Cron hängen | #61 |
+| Lebenszeichen von außen | Warnungen kommen als Push aus der App; ist die App oder der Pi ganz aus, merkt es nur die Familie. Möglich wäre ein externer Dienst, der sich meldet, wenn der Pi sich nicht mehr meldet | #61 |
 | Zweite Backup-Kopie außer Haus | NAS steht im selben Haus (Brand, Diebstahl): zweites restic-Ziel in der Cloud (verschlüsselt), z. B. wöchentlich | #73 |
 | SD-Karte | NVMe-SSD nachrüsten, wenn die Karte Fehler zeigt oder spätestens nach 2–3 Jahren | #74 |
 | Plattform-Lebenszyklus | Node 26 LTS 2027, Debian-Version des Pi festhalten ([Abschnitt 8](#8-kapazität-und-lebenszyklus)) | #75 |

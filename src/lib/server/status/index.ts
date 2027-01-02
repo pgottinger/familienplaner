@@ -280,6 +280,11 @@ export function collectStatus(sources: StatusSources): AppStatus {
 		pushItem(pushUsage(sources.db, new Date(now)))
 	];
 	const host = parseHostStatus(readText(join(dir, HOST_STATUS_FILE)), now);
+	return { items, host, warnings: warningItems({ items, host }).length };
+}
+
+/** Alle Punkte, die Aufmerksamkeit brauchen – von der App, vom Pi und zum Stand der Datei. */
+export function warningItems({ items, host }: Pick<AppStatus, 'items' | 'host'>): StatusItem[] {
 	const all = [...items, ...host.items, ...(host.notice ? [host.notice] : [])];
-	return { items, host, warnings: all.filter((item) => item.level === 'warn').length };
+	return all.filter((item) => item.level === 'warn');
 }

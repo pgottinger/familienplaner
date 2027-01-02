@@ -7,7 +7,7 @@ import { demo, DEMO_COOKIE, startDemoExpiry, type DemoVisit } from '#lib/server/
 import { DEMO_BLOCKED_MESSAGE, DEMO_HEADER, demoRoute } from '#lib/demo.ts';
 import { startCalendarScheduler } from '#lib/server/calendar/index.ts';
 import { startAttachmentCleanup } from '#lib/server/attachments/service.ts';
-import { startPushReminders } from '#lib/server/push/index.ts';
+import { startPushSchedule } from '#lib/server/push/index.ts';
 import {
 	ACTOR_COOKIE,
 	DEVICE_COOKIE,
@@ -105,7 +105,7 @@ export const init: ServerInit = () => {
 		startCalendarScheduler();
 		startAttachmentCleanup();
 		startDemoExpiry();
-		startPushReminders();
+		startPushSchedule();
 	}
 };
 

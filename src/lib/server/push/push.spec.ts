@@ -190,6 +190,7 @@ describe('Einstellungen', () => {
 		expect(pushSettings(db, ben)).toEqual({
 			todoAssigned: true,
 			todoDue: true,
+			statusWarnings: true,
 			remindAt: '07:00'
 		});
 	});
@@ -198,6 +199,7 @@ describe('Einstellungen', () => {
 		expect(parseSettings(form({ todoDue: 'on', remindAt: '18:30:00' }))).toEqual({
 			todoAssigned: false,
 			todoDue: true,
+			statusWarnings: false,
 			remindAt: '18:30'
 		});
 		for (const remindAt of ['', '24:00', '7:00', '07:60'])
@@ -247,7 +249,12 @@ describe('Nachricht „dir zugewiesen“', () => {
 
 	it('entfällt, wenn die Person sie ausgeschaltet hat', async () => {
 		addDevice(ben, 'handy');
-		savePushSettings(db, ben, { todoAssigned: false, todoDue: true, remindAt: '07:00' }, now);
+		savePushSettings(
+			db,
+			ben,
+			{ todoAssigned: false, todoDue: true, statusWarnings: true, remindAt: '07:00' },
+			now
+		);
 		const { sent, service } = pushServer();
 		service.queueAssigned(todo('A', [ben]), [ben], null);
 		await service.flushAssigned();
@@ -285,7 +292,12 @@ describe('Tägliche Erinnerung', () => {
 	it('wird bis zu drei Stunden später nachgeholt, danach nicht mehr', async () => {
 		addDevice(ben, 'ben');
 		addDevice(anna, 'anna');
-		savePushSettings(db, anna, { todoAssigned: true, todoDue: true, remindAt: '06:30' }, now);
+		savePushSettings(
+			db,
+			anna,
+			{ todoAssigned: true, todoDue: true, statusWarnings: true, remindAt: '06:30' },
+			now
+		);
 		todo('Müll', [ben, anna], TODAY);
 		const { sent, service } = pushServer();
 		now = at('10:00');
@@ -305,7 +317,12 @@ describe('Tägliche Erinnerung', () => {
 	it('gilt nach einer neuen Uhrzeit schon heute, wenn sie noch kommt', async () => {
 		now = at('08:00');
 		addDevice(ben, 'handy');
-		savePushSettings(db, ben, { todoAssigned: true, todoDue: true, remindAt: '18:00' }, now);
+		savePushSettings(
+			db,
+			ben,
+			{ todoAssigned: true, todoDue: true, statusWarnings: true, remindAt: '18:00' },
+			now
+		);
 		todo('Müll', [ben], TODAY);
 		const { sent, service } = pushServer();
 		now = at('18:00');
@@ -314,7 +331,7 @@ describe('Tägliche Erinnerung', () => {
 	});
 
 	it('kommt nicht rückwirkend, wenn man sie erst nach der Uhrzeit einschaltet', async () => {
-		const settings = { todoAssigned: true, remindAt: '07:00' };
+		const settings = { todoAssigned: true, statusWarnings: true, remindAt: '07:00' };
 		addDevice(ben, 'handy');
 		savePushSettings(db, ben, { ...settings, todoDue: false }, now);
 		todo('Müll', [ben], TODAY);
@@ -429,5 +446,97 @@ describe('Versand', () => {
 		expect(await service.sendTest('b')).toBe('ok');
 		expect(await service.sendTest('unbekannt')).toBe('none');
 		expect(sent).toEqual(['b']);
+	});
+});
+
+describe('Betriebswarnungen', () => {
+	const backup = { label: 'Backup', level: 'warn' as const, text: 'kein Lauf' };
+	const settings = { todoAssigned: true, todoDue: true, statusWarnings: true, remindAt: '07:00' };
+	let warnings: (typeof backup)[];
+	let online: boolean;
+	let sent: string[];
+
+	/** Frischer Dienst wie nach einem Neustart der App. */
+	function start() {
+		return createPushService({
+			db,
+			origin: ORIGIN,
+			warnings: () => warnings,
+			fetch: ((url: string) => {
+				if (!online) return Promise.reject(new TypeError('fetch failed'));
+				sent.push(url.slice(FCM.length));
+				return Promise.resolve(new Response(null, { status: 201 }));
+			}) as unknown as typeof globalThis.fetch,
+			now: () => now
+		});
+	}
+	async function check(service: ReturnType<typeof start>, ...times: string[]) {
+		for (const time of times) {
+			now = at(time);
+			await service.sendWarnings();
+		}
+	}
+
+	beforeEach(() => {
+		warnings = [backup];
+		online = true;
+		sent = [];
+		db.update(person).set({ isAdmin: true, role: 'parent' }).where(eq(person.id, anna)).run();
+		addDevice(anna, 'anna');
+		addDevice(ben, 'ben');
+	});
+
+	it('gehen einmal an Admins, auch nach einem Neustart nicht noch einmal', async () => {
+		await check(start(), '09:00', '09:30', '10:00');
+		await check(start(), '10:30', '11:00');
+		expect(sent).toEqual(['anna']);
+	});
+
+	it('warten nachts bis zum Morgen', async () => {
+		const service = start();
+		await check(service, '03:00', '03:30', '07:30');
+		expect(sent).toEqual([]);
+		await check(service, '08:00');
+		expect(sent).toEqual(['anna']);
+	});
+
+	it('kommen erneut, wenn die Störung behoben war und wieder auftritt', async () => {
+		const service = start();
+		await check(service, '09:00', '09:30');
+		warnings = [];
+		await check(service, '10:00');
+		warnings = [backup];
+		await check(service, '10:30', '11:00');
+		expect(sent).toEqual(['anna', 'anna']);
+	});
+
+	it('werden erneut versucht, wenn kein Gerät erreichbar war', async () => {
+		const service = start();
+		online = false;
+		await check(service, '09:00', '09:30');
+		online = true;
+		await check(service, '10:00', '10:30');
+		expect(sent).toEqual(['anna']);
+	});
+
+	it('entfallen, wenn der Admin sie ausgeschaltet hat oder kein Admin mehr ist', async () => {
+		savePushSettings(db, anna, { ...settings, statusWarnings: false }, now);
+		await check(start(), '09:00', '09:30');
+		savePushSettings(db, anna, settings, now);
+		db.update(person).set({ isAdmin: false }).where(eq(person.id, anna)).run();
+		await check(start(), '10:00', '10:30');
+		expect(sent).toEqual([]);
+	});
+
+	it('stoppen die App nicht, wenn die Prüfung selbst scheitert', async () => {
+		const service = createPushService({
+			db,
+			origin: ORIGIN,
+			warnings: () => {
+				throw new Error('Status nicht lesbar');
+			},
+			now: () => now
+		});
+		await expect(service.sendWarnings()).resolves.toBeUndefined();
 	});
 });
