@@ -795,8 +795,9 @@
 			<strong>Je Jahr</strong> steht der übliche Jahresbetrag in einer Zeile, unter „Abweichend“ nur Jahre,
 			die davon abweichen; über dem Sondertilgungsrecht ist das Kalenderjahr markiert. Eine einmalige
 			Sondertilgung muss zwischen erster und letzter Rate liegen. Verweist ein Plan-Posten als Sondertilgung
-			auf den Kredit, vergleicht die App ihn mit den regelmäßigen Sondertilgungen (jährliche zählen mit
-			einem Zwölftel).
+			auf den Kredit, vergleicht die App ihn mit den regelmäßigen Sondertilgungen des laufenden Monats.
+			Eine jährliche zählt nur in ihrem Monat; im Plan gehört dazu ein Jahresposten mit demselben Monat
+			unter „Fällig im“. Ohne diesen Monat vergleicht die App den Monatsschnitt (Jahresbetrag ÷ 12).
 		</li>
 		<li>Löschen geht sofort; auf der Liste lässt es sich 8 Sekunden rückgängig machen.</li>
 	</ul>

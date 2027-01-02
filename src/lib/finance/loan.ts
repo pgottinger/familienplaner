@@ -18,7 +18,7 @@
  * dazu, falls der Plan der Bank abweicht.
  */
 import { roundDiv } from './money.ts';
-import { addMonths } from './months.ts';
+import { ALL_MONTHS, addMonths, monthsOfMask } from './months.ts';
 
 export const LOAN_CONVENTIONS = ['monthly_30_360'] as const;
 export type LoanConvention = (typeof LOAN_CONVENTIONS)[number];
@@ -335,20 +335,48 @@ export const LOAN_PART_LABELS: Record<LoanPart, string> = {
 	special: 'Sondertilgung'
 };
 
+/** Plan-Posten mit Verweis auf einen Kredit, gerechnet für einen Monat. */
+export interface PlanLoanItem {
+	name: string;
+	part: LoanPart;
+	/** Monatsanteil (Jahresbetrag ÷ 12). */
+	monthlyCents: number;
+	/** Im Monat fälliger Betrag; null = Jahresposten ohne Fälligkeitsmonat. */
+	dueCents: number | null;
+}
+
+/**
+ * Betrag eines Plan-Postens, der in `month` fällig ist: Monatsbetrag ganz, Jahresbetrag verteilt
+ * auf seine Fälligkeitsmonate. Ohne Angabe (alle Monate) null: Der Monat ist nicht bekannt.
+ */
+export function planDueCents(
+	cents: number,
+	basis: 'month' | 'year',
+	dueMonths: number,
+	month: string
+): number | null {
+	if (basis === 'month') return cents;
+	if (dueMonths === ALL_MONTHS) return null;
+	const months = monthsOfMask(dueMonths);
+	return months.includes(Number(month.slice(5, 7))) ? roundDiv(cents, months.length) : 0;
+}
+
 export interface PlanLoanLine {
 	part: LoanPart;
-	/** Summe der Monatsanteile der Plan-Posten mit Verweis auf den Kredit. */
+	/** Plan-Posten mit Verweis auf den Kredit: im Monat fällig bzw. Monatsschnitt (`averaged`). */
 	planCents: number;
 	/** Wert laut Kredit im selben Monat. */
 	loanCents: number;
 	/** Namen der Plan-Posten. */
 	items: string[];
+	/** Jährliche Beträge zählen auf beiden Seiten mit einem Zwölftel statt im fälligen Monat. */
+	averaged: boolean;
 	differs: boolean;
 }
 
 /**
- * Regelmäßige Sondertilgung je Monat laut Kredit in `month`: monatliche ganz, jährliche als
- * Zwölftel (wie der Monatsanteil eines Jahrespostens), einmalige nicht.
+ * Regelmäßige Sondertilgung im Monatsschnitt laut Kredit in `month`: monatliche ganz, jährliche
+ * als Zwölftel (wie der Monatsanteil eines Jahrespostens), einmalige nicht.
  */
 export function regularSpecialPerMonth(specials: LoanSpecial[], month: string): number {
 	// Jährliche je Sondertilgung ÷ 12 gerundet – wie der Plan den Monatsanteil je Posten rundet.
@@ -362,12 +390,14 @@ export function regularSpecialPerMonth(specials: LoanSpecial[], month: string): 
 }
 
 /**
- * Abgleich Plan ↔ Kredit (E-20, T-142): je Art (Rate, Sondertilgung) die Monatsanteile der
- * verweisenden Plan-Posten gegen den Kredit im Monat `month`. Nur Arten, für die es Posten
- * gibt. Ist der Kredit in dem Monat schon abbezahlt, zählt die Rate als 0.
+ * Abgleich Plan ↔ Kredit (E-20, T-142): je Art (Rate, Sondertilgung) die verweisenden
+ * Plan-Posten gegen den Kredit im Monat `month`. Nur Arten, für die es Posten gibt. Ist der
+ * Kredit in dem Monat schon abbezahlt, zählt er als 0.
+ * Sondertilgungen zählen in dem Monat, in dem sie fällig sind (jährliche nur dort, einmalige
+ * nie). Hat ein Jahresposten im Plan keinen Fälligkeitsmonat, geht nur der Monatsschnitt.
  */
 export function comparePlan(
-	items: { name: string; part: LoanPart; monthlyCents: number }[],
+	items: PlanLoanItem[],
 	terms: LoanTerms,
 	periods: LoanPeriod[],
 	specials: LoanSpecial[],
@@ -380,17 +410,25 @@ export function comparePlan(
 	for (const part of LOAN_PARTS) {
 		const own = items.filter((i) => i.part === part);
 		if (!own.length) continue;
-		const planCents = own.reduce((s, i) => s + i.monthlyCents, 0);
+		const averaged = part === 'special' && own.some((i) => i.dueCents === null);
+		const due = part === 'special' && !averaged;
+		const planCents = own.reduce((s, i) => s + (due ? (i.dueCents ?? 0) : i.monthlyCents), 0);
 		const loanCents = !running
 			? 0
 			: part === 'payment'
 				? periodAt(terms, periods, month).paymentCents
-				: regularSpecialPerMonth(specials, month);
+				: averaged
+					? regularSpecialPerMonth(specials, month)
+					: specialsIn(
+							specials.filter((s) => s.kind !== 'once'),
+							month
+						);
 		lines.push({
 			part,
 			planCents,
 			loanCents,
 			items: own.map((i) => i.name),
+			averaged,
 			differs: planCents !== loanCents
 		});
 	}

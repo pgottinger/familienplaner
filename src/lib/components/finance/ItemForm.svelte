@@ -314,7 +314,7 @@
 					{@render fieldError('bookingDay')}
 				</div>
 				{#if basis === 'year'}
-					<!-- Mehrere Fälligkeitsmonate (z. B. vierteljährlich); nur Information, gerechnet wird ÷ 12. -->
+					<!-- Mehrere Fälligkeitsmonate (z. B. vierteljährlich); gerechnet wird ÷ 12, nur der Abgleich mit einem Kredit nutzt den Monat. -->
 					<fieldset>
 						<legend class="ui-label">Fällig im</legend>
 						<div class="mt-1 grid grid-cols-4 gap-1.5 sm:grid-cols-6">

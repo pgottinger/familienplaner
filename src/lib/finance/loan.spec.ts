@@ -3,6 +3,7 @@ import {
 	amortize,
 	compareSpecials,
 	comparePlan,
+	planDueCents,
 	formatBp,
 	formatRate,
 	initialRepaymentMilliPct,
@@ -25,7 +26,7 @@ import {
 	type LoanSpecial,
 	type LoanTerms
 } from './loan.ts';
-import { MONTH_NAMES, monthShort } from './months.ts';
+import { ALL_MONTHS, MONTH_NAMES, maskOf, monthShort } from './months.ts';
 
 /**
  * Tilgungsplan (Issue #114, Stufe 3, Kommentar 4: T-130 bis T-140, T-142, T-250). Referenz:
@@ -306,8 +307,18 @@ describe('Sondertilgungen (US-14)', () => {
 
 describe('Plan und Kredit (E-20)', () => {
 	const items = (special: number) => [
-		{ name: 'Kreditrate Baudarlehen', part: 'payment' as const, monthlyCents: 154_667 },
-		{ name: 'Sondertilgung monatlich', part: 'special' as const, monthlyCents: special }
+		{
+			name: 'Kreditrate Baudarlehen',
+			part: 'payment' as const,
+			monthlyCents: 154_667,
+			dueCents: 154_667
+		},
+		{
+			name: 'Sondertilgung monatlich',
+			part: 'special' as const,
+			monthlyCents: special,
+			dueCents: special
+		}
 	];
 	const special250 = { ...MONTHLY_200, amountCents: 25_000 };
 
@@ -320,6 +331,7 @@ describe('Plan und Kredit (E-20)', () => {
 				planCents: 154_667,
 				loanCents: 154_667,
 				items: ['Kreditrate Baudarlehen'],
+				averaged: false,
 				differs: false
 			},
 			{
@@ -327,12 +339,13 @@ describe('Plan und Kredit (E-20)', () => {
 				planCents: 20_000,
 				loanCents: 25_000,
 				items: ['Sondertilgung monatlich'],
+				averaged: false,
 				differs: true
 			}
 		]);
 	});
 
-	it('passen Plan und Kredit, gibt es keinen Hinweis; jährliche zählen mit einem Zwölftel', () => {
+	it('passen Plan und Kredit, gibt es keinen Hinweis; im Monatsschnitt zählen jährliche mit einem Zwölftel', () => {
 		const yearly: LoanSpecial = {
 			kind: 'yearly',
 			month: 12,
@@ -348,6 +361,69 @@ describe('Plan und Kredit (E-20)', () => {
 		).toBe(false);
 		// Ohne verweisende Posten: keine Zeilen.
 		expect(comparePlan([], LOAN, [], [MONTHLY_200], r, '2026-12')).toEqual([]);
+	});
+
+	describe('jährliche Sondertilgung neben der monatlichen', () => {
+		const monthly: LoanSpecial = { ...MONTHLY_200, amountCents: 23_700 };
+		const yearly: LoanSpecial = {
+			kind: 'yearly',
+			month: 4,
+			fromMonth: '2024-01',
+			toMonth: null,
+			amountCents: 200_000
+		};
+		const specials = [monthly, yearly];
+		const yearlyItem = (dueMonths: number, month: string) => ({
+			name: 'Sondertilgung jährlich',
+			part: 'special' as const,
+			monthlyCents: 16_667,
+			dueCents: planDueCents(200_000, 'year', dueMonths, month)
+		});
+		const line = (month: string, dueMonths: number | null) =>
+			comparePlan(
+				[...items(23_700), ...(dueMonths === null ? [] : [yearlyItem(dueMonths, month)])],
+				LOAN,
+				[],
+				specials,
+				rows(LOAN, specials),
+				month
+			)[1];
+
+		it('zählt nur im fälligen Monat, nicht als Zwölftel in jedem Monat', () => {
+			expect(line('2027-01', null)).toMatchObject({
+				planCents: 23_700,
+				loanCents: 23_700,
+				differs: false
+			});
+			// Im April fehlt sie im Plan.
+			expect(line('2027-04', null)).toMatchObject({
+				planCents: 23_700,
+				loanCents: 223_700,
+				differs: true
+			});
+		});
+
+		it('passt zum Jahresposten mit demselben Fälligkeitsmonat', () => {
+			expect(line('2027-01', maskOf([4]))).toMatchObject({ planCents: 23_700, differs: false });
+			expect(line('2027-04', maskOf([4]))).toMatchObject({ planCents: 223_700, differs: false });
+			expect(line('2027-04', maskOf([5]))).toMatchObject({ planCents: 23_700, differs: true });
+		});
+
+		it('wird im Monatsschnitt verglichen, wenn der Jahresposten keinen Fälligkeitsmonat hat', () => {
+			for (const month of ['2027-01', '2027-04']) {
+				expect(line(month, ALL_MONTHS)).toMatchObject({
+					planCents: 40_367,
+					loanCents: 40_367,
+					averaged: true,
+					differs: false
+				});
+			}
+		});
+
+		it('ein Jahresposten mit mehreren Fälligkeitsmonaten verteilt sich auf diese', () => {
+			expect(planDueCents(200_000, 'year', maskOf([4, 10]), '2027-10')).toBe(100_000);
+			expect(planDueCents(200_000, 'year', maskOf([4, 10]), '2027-05')).toBe(0);
+		});
 	});
 
 	it('F7: mehrere jährliche Sondertilgungen werden je Sondertilgung ÷ 12 gerundet', () => {
